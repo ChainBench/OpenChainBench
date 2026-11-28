@@ -38,6 +38,7 @@ import (
 // other feed carries.
 const (
 	metastreamsConnectURL  = "https://api.metastreams.io/v1/stream/connect"
+	metastreamsProxiedURL  = "wss://api.metastreams.io/v1/stream"
 	metastreamsReadTimeout = 90 * time.Second
 	// The quietest bench pool (Solana SOL/USDC Raydium) runs at about 12
 	// transactions a minute. A gap this long is a dead subscription.
@@ -129,41 +130,68 @@ func runMetastreamsHeadLagMonitor(config *Config, stopChan <-chan struct{}, wg *
 	}
 }
 
-func metastreamsConnect(key string) (url, token string, err error) {
-	req, _ := http.NewRequest(http.MethodPost, metastreamsConnectURL, nil)
+type metastreamsRoute struct {
+	URL    string
+	Bearer string
+	Direct bool
+}
+
+func metastreamsResolveRoute(connectURL, key string) (metastreamsRoute, error) {
+	req, err := http.NewRequest(http.MethodPost, connectURL, nil)
+	if err != nil {
+		return metastreamsRoute{}, fmt.Errorf("connect: %w", err)
+	}
 	req.Header.Set("Authorization", "Bearer "+key)
 	resp, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
 	if err != nil {
-		return "", "", fmt.Errorf("connect: %w", err)
+		return metastreamsRoute{}, fmt.Errorf("connect: %w", err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusUnauthorized {
-		return "", "", errMetastreamsUnauthorized
-	}
-	if resp.StatusCode != http.StatusCreated {
-		return "", "", fmt.Errorf("connect: HTTP %d", resp.StatusCode)
+	switch resp.StatusCode {
+	case http.StatusCreated:
+	case http.StatusNotFound:
+		return metastreamsRoute{URL: metastreamsProxiedURL, Bearer: key}, nil
+	case http.StatusUnauthorized:
+		return metastreamsRoute{}, errMetastreamsUnauthorized
+	default:
+		return metastreamsRoute{}, fmt.Errorf("connect: HTTP %d", resp.StatusCode)
 	}
 	var c struct{ URL, Token string }
 	if err := json.NewDecoder(resp.Body).Decode(&c); err != nil {
-		return "", "", fmt.Errorf("connect: %w", err)
+		return metastreamsRoute{}, fmt.Errorf("connect: %w", err)
 	}
-	return c.URL, c.Token, nil
+	return metastreamsRoute{URL: c.URL, Bearer: c.Token, Direct: true}, nil
+}
+
+func metastreamsDial(route metastreamsRoute) (*websocket.Conn, error) {
+	dialer := websocket.Dialer{HandshakeTimeout: 20 * time.Second}
+	h := http.Header{}
+	h.Set("Authorization", "Bearer "+route.Bearer)
+	conn, resp, err := dialer.Dial(route.URL, h)
+	if err == nil {
+		return conn, nil
+	}
+	if resp != nil && resp.StatusCode == http.StatusUnauthorized && !route.Direct {
+		return nil, errMetastreamsUnauthorized
+	}
+	if resp != nil {
+		return nil, fmt.Errorf("dial %s: HTTP %d: %w", route.URL, resp.StatusCode, err)
+	}
+	return nil, fmt.Errorf("dial %s: %w", route.URL, err)
 }
 
 func metastreamsConnectAndStream(config *Config, stopChan <-chan struct{}) error {
-	url, token, err := metastreamsConnect(config.MetastreamsAPIKey)
+	route, err := metastreamsResolveRoute(metastreamsConnectURL, config.MetastreamsAPIKey)
 	if err != nil {
 		return err
 	}
-	dialer := websocket.Dialer{HandshakeTimeout: 20 * time.Second}
-	h := http.Header{}
-	h.Set("Authorization", "Bearer "+token)
-	conn, resp, err := dialer.Dial(url, h)
+	if !route.Direct {
+		log.Printf("[HEAD-LAG][METASTREAMS] no direct route (connect 404), dialling %s",
+			route.URL)
+	}
+	conn, err := metastreamsDial(route)
 	if err != nil {
-		if resp != nil && resp.StatusCode == http.StatusUnauthorized {
-			return errMetastreamsUnauthorized
-		}
-		return fmt.Errorf("dial: %w", err)
+		return err
 	}
 	defer conn.Close()
 
