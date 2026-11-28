@@ -24,7 +24,8 @@ import (
 // One socket, one subscription per chain: the documented stream limits are
 // per key (20 subscriptions), and one connection carrying three is how their
 // own quickstart is written. The key buys a token from the connect call, behind
-// Cloudflare; the token opens the socket on the direct stream, past it.
+// Cloudflare; the token opens the socket on the direct stream, past it. A 404
+// there means no direct route, and the key opens the proxied stream instead.
 //
 // Three of the four bench chains. Metastreams does not index Base (its chains
 // are solana, bsc, robinhood and elysium), and all three it does are
@@ -33,9 +34,9 @@ import (
 // measured on 2026-11-17 ends in 000), so providerLag is computed for
 // completeness and must never become a headline.
 //
-// Dialled direct, like every other WebSocket in this bench: the proxy is for
-// the scraping paths, and a proxy hop on one feed only would be a handicap no
-// other feed carries.
+// Never through our proxy (proxy.go), connect call included, like every other
+// WebSocket in this bench: the proxy is for the scraping paths, and a proxy hop
+// on one feed only would be a handicap no other feed carries.
 const (
 	metastreamsConnectURL  = "https://api.metastreams.io/v1/stream/connect"
 	metastreamsProxiedURL  = "wss://api.metastreams.io/v1/stream"
@@ -130,6 +131,11 @@ func runMetastreamsHeadLagMonitor(config *Config, stopChan <-chan struct{}, wg *
 	}
 }
 
+var metastreamsConnectClient = &http.Client{
+	Timeout:   10 * time.Second,
+	Transport: &http.Transport{Proxy: nil, IdleConnTimeout: 90 * time.Second},
+}
+
 type metastreamsRoute struct {
 	URL    string
 	Bearer string
@@ -142,7 +148,7 @@ func metastreamsResolveRoute(connectURL, key string) (metastreamsRoute, error) {
 		return metastreamsRoute{}, fmt.Errorf("connect: %w", err)
 	}
 	req.Header.Set("Authorization", "Bearer "+key)
-	resp, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	resp, err := metastreamsConnectClient.Do(req)
 	if err != nil {
 		return metastreamsRoute{}, fmt.Errorf("connect: %w", err)
 	}
