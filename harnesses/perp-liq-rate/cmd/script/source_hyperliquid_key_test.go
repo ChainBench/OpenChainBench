@@ -12,4 +12,7 @@ func TestHyperliquid_NoKeyMeansNoLiquidationSource(t *testing.T) {
 	if !(&Hyperliquid{archiveAPIKey: "k"}).HasLiquidationSource() {
 		t.Fatal("HasLiquidationSource must be true with a key")
 	}
+	if !(&Hyperliquid{ironflowAPIKey: "k"}).HasLiquidationSource() {
+		t.Fatal("HasLiquidationSource must be true with an Ironflow key")
+	}
 }
