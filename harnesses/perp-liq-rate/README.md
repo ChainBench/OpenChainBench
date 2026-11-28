@@ -9,7 +9,7 @@ gauges on `:2112/metrics`.
 
 | Slug | Assets | Liquidation source | Ranks? (every measured row goes through the band in `plausibility.go`; shares below were measured 2026-09-27 and move) |
 |---|---|---|---|
-| `hyperliquid` | ETH BTC SOL | 0xArchive `/v1/hyperliquid/liquidations`, all liquidation types; no rate without the key | on the band |
+| `hyperliquid` | ETH BTC SOL | Ironflow `/v1/liquidations` (else 0xArchive `/v1/hyperliquid/liquidations`), all liquidation types; no rate without a key | on the band |
 | `lighter` | ETH BTC | Coinalyze hourly buckets, symbols `0.T` `1.T` | on the band |
 | `aster` | ETH BTC SOL | Coinalyze hourly buckets, symbols `ETHUSDT.S` `BTCUSDT.S` `SOLUSDT.S` | on the band |
 | `gmx` | ETH BTC | Subsquid `tradeActions`, `orderType` 7; carries the position, so the forfeited share too | on the band |
@@ -50,7 +50,8 @@ docker run -p 2112:2112 perp-liq-rate
 | `LISTEN_ADDR` | `:2112` | metrics listen address |
 | `STATE_PATH` | `/state/perp-liq-windows.json` | where the 24h windows are kept across restarts; set empty to disable |
 | `COINALYZE_API_KEY` | unset | required for the lighter and aster numerators |
-| `OXARCHIVE_API_KEY` | unset | required for the Hyperliquid numerator; without it the row reads N/A, since the HLP vault fallback sees backstop liquidations only |
+| `IRONFLOW_API_KEY` | unset | Hyperliquid numerator from Ironflow; takes precedence over `OXARCHIVE_API_KEY` |
+| `OXARCHIVE_API_KEY` | unset | Hyperliquid numerator from 0xArchive when no Ironflow key is set; without either key the row reads N/A, since the HLP vault fallback sees backstop liquidations only |
 
 ## Metrics
 
@@ -428,7 +429,7 @@ perp_realized_vol_24h_pct{chain}
   because on 2026-09-28 Ostium BTC sat inside the band on $338 from one
   event, above Hyperliquid.
 - **Page caps hand over what they read.** The tapes that page newest first
-  (dYdX, Paradex, Orderly, Ostium, the GMX squid) return the rows read plus
+  (dYdX, Paradex, Orderly, Ironflow, Ostium, the GMX squid) return the rows read plus
   a `partialWindowError` naming the oldest row reached. The runner folds the
   rows in, counts `partial_window`, advances the high-water mark so the next
   request fits, and holds the rank until the unread edge has aged out of the

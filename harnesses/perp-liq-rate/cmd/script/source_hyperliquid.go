@@ -2,10 +2,10 @@ package main
 
 // source_hyperliquid.go: Hyperliquid perps.
 //
-// Liquidations: 0xArchive REST API when OXARCHIVE_API_KEY is set (full
-// coverage: all liquidation types including market-order fills). Fallback
-// without a key: userFillsByTime on the HLP liquidator vault (backstop only,
-// minority of volume).
+// Liquidations: Ironflow when IRONFLOW_API_KEY is set, else 0xArchive when
+// OXARCHIVE_API_KEY is set (both full coverage: all liquidation types
+// including market-order fills). Fallback without a key: userFillsByTime on
+// the HLP liquidator vault (backstop only, minority of volume).
 // OI: POST /info {"type":"metaAndAssetCtxs"}; openInterest * midPx. ✓
 
 import (
@@ -33,14 +33,18 @@ type Hyperliquid struct {
 	archiveBaseURL string // 0xArchive API base, defaults to oxArchiveBaseURL
 	archiveAPIKey  string // from env OXARCHIVE_API_KEY (currently returns empty data)
 	// Note: Coinalyze does not cover Hyperliquid: no HL symbols in /future-markets.
+	ironflowBaseURL string
+	ironflowAPIKey  string
 }
 
 // NewHyperliquid returns the Hyperliquid source.
 func NewHyperliquid() *Hyperliquid {
 	return &Hyperliquid{
-		infoURL:        hyperliquidInfoURL,
-		archiveBaseURL: oxArchiveBaseURL,
-		archiveAPIKey:  os.Getenv("OXARCHIVE_API_KEY"),
+		infoURL:         hyperliquidInfoURL,
+		archiveBaseURL:  oxArchiveBaseURL,
+		archiveAPIKey:   os.Getenv("OXARCHIVE_API_KEY"),
+		ironflowBaseURL: ironflowBaseURL,
+		ironflowAPIKey:  os.Getenv("IRONFLOW_API_KEY"),
 	}
 }
 
@@ -149,23 +153,29 @@ func (h *Hyperliquid) fetchOxaLiquidations(coin string, sinceMs int64) ([]LiqEve
 		oxaMaxPages*oxaPageLimit, startISO, coin)
 }
 
-// HasLiquidationSource reports whether the 0xArchive key is present. The HLP
-// vault fallback sees backstop liquidations only, a knowably partial
-// numerator that must not publish under the same gauge as the full feed; the
-// row reads N/A without the key, the rule Lighter and Aster already follow.
-func (h *Hyperliquid) HasLiquidationSource() bool { return h.archiveAPIKey != "" }
+// HasLiquidationSource reports whether an Ironflow or 0xArchive key is
+// present. The HLP vault fallback sees backstop liquidations only, a knowably
+// partial numerator that must not publish under the same gauge as the full
+// feed; the row reads N/A without a key, the rule Lighter and Aster already
+// follow.
+func (h *Hyperliquid) HasLiquidationSource() bool {
+	return h.ironflowAPIKey != "" || h.archiveAPIKey != ""
+}
 
 // FetchLiquidationsSince returns liquidation events newer than sinceMs.
-// Priority: (1) 0xArchive when OXARCHIVE_API_KEY is set, (2) HLP vault
-// backstop fallback. Coinalyze lists Hyperliquid (exchange code H) but its
-// liquidation-history returned nothing for ETH.H or BTC.H on 2026-09-27, so
-// it is not used here.
+// Priority: (1) Ironflow when IRONFLOW_API_KEY is set, (2) 0xArchive when
+// OXARCHIVE_API_KEY is set, (3) HLP vault backstop fallback. Coinalyze lists
+// Hyperliquid (exchange code H) but its liquidation-history returned nothing
+// for ETH.H or BTC.H on 2026-09-27, so it is not used here.
 func (h *Hyperliquid) FetchLiquidationsSince(asset string, sinceMs int64) ([]LiqEvent, error) {
 	coin, ok := hyperliquidCoins[asset]
 	if !ok {
 		return nil, fmt.Errorf("hyperliquid: unsupported asset %q", asset)
 	}
 
+	if h.ironflowAPIKey != "" {
+		return h.fetchIronflowLiquidations(coin, sinceMs)
+	}
 	if h.archiveAPIKey != "" {
 		return h.fetchOxaLiquidations(coin, sinceMs)
 	}
