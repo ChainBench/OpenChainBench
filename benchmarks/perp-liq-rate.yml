@@ -171,6 +171,8 @@ findings:
 
 source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/perp-liq-rate
 
+data_credit: "Hyperliquid liquidation data provided by Ironflow (https://ironflow.sh)."
+
 prometheus:
   window: 24h
   expected_freshness_seconds: 1800

@@ -406,6 +406,7 @@ export type Benchmark = {
    *  does not declare `provider_notes` — UI renders unchanged. */
   providerNotes?: Record<string, string>;
   providerFootnotes?: Record<string, string>;
+  dataCredit?: string;
   feesRemovable?: boolean;
   findings: string[];
   methodology: string[];
