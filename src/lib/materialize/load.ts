@@ -206,6 +206,7 @@ export function buildEditorial(
     ledgerReliability: spec.ledger_reliability,
     providerNotes: spec.provider_notes,
     providerFootnotes: spec.provider_footnotes,
+    dataCredit: spec.data_credit,
     feesRemovable: spec.fees_removed ? true : undefined,
   };
 }

@@ -8,6 +8,7 @@ import { matchesChainSlug } from "@/lib/chain-aliases";
 import { ChainTabs } from "@/components/chain-tabs";
 import { LedgerTable } from "@/components/ledger-table";
 import { ProviderFootnotes } from "@/components/provider-footnotes";
+import { LinkifiedText } from "@/components/linkified-text";
 import { HlArchiveLeaderboard } from "@/components/hl-archive-leaderboard";
 import { TimeSeriesChart } from "@/components/time-series-chart";
 import type { Range as ChartRange } from "@/components/time-series-chart/scales";
@@ -1450,6 +1451,11 @@ export function BenchmarkBody({
               </>
             )}
           </div>
+          {benchmark.dataCredit && (
+            <p className="mt-2 text-[11px] text-ink-muted">
+              <LinkifiedText text={benchmark.dataCredit} />
+            </p>
+          )}
 
           {viewBenchmark.unit !== "count" &&
             Object.keys(benchmark.extras.regions).length > 0 && (
