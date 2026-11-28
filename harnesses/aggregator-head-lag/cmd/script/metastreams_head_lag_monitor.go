@@ -23,7 +23,9 @@ import (
 //
 // One socket, one subscription per chain: the documented stream limits are
 // per key (20 subscriptions), and one connection carrying three is how their
-// own quickstart is written. Auth is a Bearer key on the upgrade request.
+// own quickstart is written. The key buys a token from the connect call, behind
+// Cloudflare; the token opens the socket on the direct stream, past it. A 404
+// there means no direct route, and the key opens the proxied stream instead.
 //
 // Three of the four bench chains. Metastreams does not index Base (its chains
 // are solana, bsc, robinhood and elysium), and all three it does are
@@ -32,11 +34,12 @@ import (
 // measured on 2026-11-17 ends in 000), so providerLag is computed for
 // completeness and must never become a headline.
 //
-// Dialled direct, like every other WebSocket in this bench: the proxy is for
-// the scraping paths, and a proxy hop on one feed only would be a handicap no
-// other feed carries.
+// Never through our proxy (proxy.go), connect call included, like every other
+// WebSocket in this bench: the proxy is for the scraping paths, and a proxy hop
+// on one feed only would be a handicap no other feed carries.
 const (
-	metastreamsWSURL       = "wss://api.metastreams.io/v1/stream"
+	metastreamsConnectURL  = "https://api.metastreams.io/v1/stream/connect"
+	metastreamsProxiedURL  = "wss://api.metastreams.io/v1/stream"
 	metastreamsReadTimeout = 90 * time.Second
 	// The quietest bench pool (Solana SOL/USDC Raydium) runs at about 12
 	// transactions a minute. A gap this long is a dead subscription.
@@ -128,16 +131,73 @@ func runMetastreamsHeadLagMonitor(config *Config, stopChan <-chan struct{}, wg *
 	}
 }
 
-func metastreamsConnectAndStream(config *Config, stopChan <-chan struct{}) error {
+var metastreamsConnectClient = &http.Client{
+	Timeout:   10 * time.Second,
+	Transport: &http.Transport{Proxy: nil, IdleConnTimeout: 90 * time.Second},
+}
+
+type metastreamsRoute struct {
+	URL    string
+	Bearer string
+	Direct bool
+}
+
+func metastreamsResolveRoute(connectURL, key string) (metastreamsRoute, error) {
+	req, err := http.NewRequest(http.MethodPost, connectURL, nil)
+	if err != nil {
+		return metastreamsRoute{}, fmt.Errorf("connect: %w", err)
+	}
+	req.Header.Set("Authorization", "Bearer "+key)
+	resp, err := metastreamsConnectClient.Do(req)
+	if err != nil {
+		return metastreamsRoute{}, fmt.Errorf("connect: %w", err)
+	}
+	defer resp.Body.Close()
+	switch resp.StatusCode {
+	case http.StatusCreated:
+	case http.StatusNotFound:
+		return metastreamsRoute{URL: metastreamsProxiedURL, Bearer: key}, nil
+	case http.StatusUnauthorized:
+		return metastreamsRoute{}, errMetastreamsUnauthorized
+	default:
+		return metastreamsRoute{}, fmt.Errorf("connect: HTTP %d", resp.StatusCode)
+	}
+	var c struct{ URL, Token string }
+	if err := json.NewDecoder(resp.Body).Decode(&c); err != nil {
+		return metastreamsRoute{}, fmt.Errorf("connect: %w", err)
+	}
+	return metastreamsRoute{URL: c.URL, Bearer: c.Token, Direct: true}, nil
+}
+
+func metastreamsDial(route metastreamsRoute) (*websocket.Conn, error) {
 	dialer := websocket.Dialer{HandshakeTimeout: 20 * time.Second}
 	h := http.Header{}
-	h.Set("Authorization", "Bearer "+config.MetastreamsAPIKey)
-	conn, resp, err := dialer.Dial(metastreamsWSURL, h)
+	h.Set("Authorization", "Bearer "+route.Bearer)
+	conn, resp, err := dialer.Dial(route.URL, h)
+	if err == nil {
+		return conn, nil
+	}
+	if resp != nil && resp.StatusCode == http.StatusUnauthorized && !route.Direct {
+		return nil, errMetastreamsUnauthorized
+	}
+	if resp != nil {
+		return nil, fmt.Errorf("dial %s: HTTP %d: %w", route.URL, resp.StatusCode, err)
+	}
+	return nil, fmt.Errorf("dial %s: %w", route.URL, err)
+}
+
+func metastreamsConnectAndStream(config *Config, stopChan <-chan struct{}) error {
+	route, err := metastreamsResolveRoute(metastreamsConnectURL, config.MetastreamsAPIKey)
 	if err != nil {
-		if resp != nil && resp.StatusCode == http.StatusUnauthorized {
-			return errMetastreamsUnauthorized
-		}
-		return fmt.Errorf("dial: %w", err)
+		return err
+	}
+	if !route.Direct {
+		log.Printf("[HEAD-LAG][METASTREAMS] no direct route (connect 404), dialling %s",
+			route.URL)
+	}
+	conn, err := metastreamsDial(route)
+	if err != nil {
+		return err
 	}
 	defer conn.Close()
 
