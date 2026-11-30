@@ -13,13 +13,28 @@ import { displayResults, isStaleBench } from "@/lib/provider-filters";
 import { rankResults } from "@/lib/ranking";
 import { fmtHeadline, fmtUnit } from "@/lib/format";
 import { rowHref } from "@/lib/row-link";
-import { rankedCandidates, rpcChainLabel } from "@/lib/citation";
+import { LEADER_MIN_SUCCESS_PCT, rankedCandidates, rpcChainLabel } from "@/lib/citation";
 import { countRows, nounFor, nounLabel } from "@/lib/row-noun";
 import { valueColumnLabel, valueQualifier } from "@/lib/value-window";
-import type { Benchmark } from "@/types/benchmark";
+import type { Benchmark, ProviderResult } from "@/types/benchmark";
 import { rateDecimals } from "@/lib/sample-precision";
 import { panelsForStaticLedger } from "@/lib/static-panels";
 import { FootnoteMark, ProviderFootnotes } from "@/components/provider-footnotes";
+
+function captionFor(reasonless: ProviderResult[]): string {
+  const sample = (r: ProviderResult) =>
+    r.unrankedLabel === "Provisional" || r.dataConfidence === "insufficient";
+  const reasons = [
+    reasonless.some(sample) ? "sample below the ranking floor" : null,
+    reasonless.some((r) => !sample(r) && r.successRate != null)
+      ? `success rate below the ${LEADER_MIN_SUCCESS_PCT} % floor`
+      : null,
+    reasonless.some((r) => !sample(r) && r.successRate == null) ? "no success figure" : null,
+  ].filter((s): s is string => s != null);
+  if (reasons.length === 0) return "Measured, not ranked";
+  const last = reasons.pop();
+  return `Measured, not ranked: ${reasons.length > 0 ? `${reasons.join(", ")} or ` : ""}${last}`;
+}
 
 export function StaticLedger({
   benchmark,
@@ -49,14 +64,13 @@ export function StaticLedger({
   const ordered = [...rankedRows, ...provisionalRows];
   // Rows outside the ranking are there for different reasons. A spec-declared
   // label ("On-chain DEX price", "RFQ or batch") names its own, and is printed
-  // beside the row; only rows without one are below the sample floor. The
+  // beside the row; rows without one are below the sample floor or the
+  // success floor, or have no success figure. The
   // caption used to give the floor as the reason for every one of them, which
   // told crawlers that bench 305's on-chain feed lacked samples.
   const declaredReason = (r: (typeof rows)[number]) =>
     r.unrankedLabel && r.unrankedLabel !== "Provisional" ? r.unrankedLabel : null;
-  const unrankedCaption = provisionalRows.some((r) => !declaredReason(r))
-    ? "Measured, not ranked: sample below the ranking floor"
-    : "Measured, not ranked";
+  const unrankedCaption = captionFor(provisionalRows.filter((r) => !declaredReason(r)));
   const rowNounOne = nounFor(benchmark, 1);
   const qualifier = valueQualifier(benchmark);
   // Metric panels are tabs in the interactive body, so the served HTML

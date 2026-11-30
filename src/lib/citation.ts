@@ -23,16 +23,40 @@ import { valueSuffix } from "@/lib/value-window";
  *  benches). */
 export const LEADER_MIN_SUCCESS_PCT = 50;
 
+function clearsSuccessFloor(
+  b: Pick<Benchmark, "results" | "expectedN">,
+): (r: ProviderResult) => boolean {
+  const measured = displayResults(b.results).some(
+    (r) =>
+      !r.unrankedLabel &&
+      !(b.expectedN && r.dataConfidence === "insufficient") &&
+      r.successRate != null,
+  );
+  return (r) => (r.successRate == null ? !measured : r.successRate >= LEADER_MIN_SUCCESS_PCT);
+}
+
+function unmeasuredCount(b: Benchmark): number {
+  const clears = clearsSuccessFloor(b);
+  return displayResults(b.results).filter((r) => !r.unrankedLabel && r.successRate == null && !clears(r)).length;
+}
+
+export function fallbackCandidates(b: Benchmark): ProviderResult[] {
+  const clears = clearsSuccessFloor(b);
+  return liveResults(b.results).filter((r) => r.successRate != null || clears(r));
+}
+
 /** Provider set used to derive the headline figures. Drops rows whose
  *  per-provider sample-health is "insufficient" (set on the load path
  *  when the bench declares expected_n and the row falls below the 10
- *  percent of expected floor) and rows whose measured success rate
- *  sits below the reliability floor. Those rows can still render in
+ *  percent of expected floor), rows whose measured success rate
+ *  sits below the reliability floor, and rows without a success
+ *  figure on a bench that measures success. Those rows can still render in
  *  some surfaces with a soft tag, but they must not contribute to the
  *  leader claim shipped to AI agents and journalists via the citable
- *  APIs. Falls back to the full live pool when every provider is
- *  below the reliability floor so a totally-degraded bench still
- *  reports a best-of-bad-options leader instead of vanishing.
+ *  APIs. Outside chain RPC pages, falls back to the rows the table
+ *  shows when every provider is below the reliability floor so a
+ *  totally-degraded bench still reports a best-of-bad-options leader
+ *  instead of vanishing.
  *
  *  Exported so downstream machine-readable surfaces (`/api/stat`
  *  rankings, `/api/llm-context`, MCP `get_benchmark`, `/api/compare`)
@@ -47,9 +71,8 @@ export function citationCandidates(b: Benchmark): ProviderResult[] {
   // template ({{best_name}}), /api/stat and the citation did not (Ondo
   // Perps at 0 stddev led perp-funding-stability, 2026-09-21).
   const live = liveResults(b.results).filter((r) => !r.unrankedLabel);
-  const reliable = live.filter(
-    (r) => (r.successRate ?? 100) >= LEADER_MIN_SUCCESS_PCT,
-  );
+  const clears = clearsSuccessFloor(b);
+  const reliable = live.filter(clears);
   // Chain RPC pages do not fall back: crowning a 23 % success endpoint
   // as "the fastest Starknet RPC" in the TL;DR, StatisticalReport and
   // /api/stat is worse than saying nobody cleared the floor. Elsewhere
@@ -57,7 +80,9 @@ export function citationCandidates(b: Benchmark): ProviderResult[] {
   // floor), never every live row: a gauge frozen for a month at 0.9 %
   // success was crowned "closest to NAV" while the table excluded it
   // (usdy-nav-basis audit, 2026-09-23).
-  const shown = displayResults(b.results).filter((r) => !r.unrankedLabel);
+  const shown = displayResults(b.results).filter(
+    (r) => !r.unrankedLabel && r.successRate != null,
+  );
   const pool =
     reliable.length > 0 ? reliable : rpcChainLabel(b) ? [] : shown;
   if (!b.expectedN) return pool;
@@ -223,9 +248,11 @@ export function headlineParts(b: Benchmark): { claim: string; rest: string } {
   const top = leader(b);
   const chainForFloor = rpcChainLabel(b);
   if (!top && chainForFloor && liveResults(b.results).length > 0) {
+    const unmeasured = unmeasuredCount(b);
+    const blank = unmeasured > 0 ? `; ${unmeasured} ${unmeasured === 1 ? "endpoint has" : "endpoints have"} no success figure` : "";
     return {
       claim: "",
-      rest: `${b.title}. No ${chainForFloor} endpoint answered above the ${LEADER_MIN_SUCCESS_PCT} % success floor in the last 24h.`,
+      rest: `${b.title}. No ${chainForFloor} endpoint ${unmeasured > 0 ? "was measured" : "answered"} above the ${LEADER_MIN_SUCCESS_PCT} % success floor in the last 24h${blank}.`,
     };
   }
   if (!top) {
@@ -296,14 +323,16 @@ export function headlineParts(b: Benchmark): { claim: string; rest: string } {
     // The keyed variant of a chain page names its cohort: "API-key
     // Arbitrum RPC endpoints", never "free public".
     const cohort = nonHeadlineTier(b) === "keyed" ? "private (API-key)" : "free public";
+    const unmeasured = unmeasuredCount(b);
+    const blank = unmeasured > 0 ? `${unmeasured} without a success figure` : "";
     const claim =
       ranked === 1 && listed === 1
         ? silent > 0
           ? `${top.name} is the only one of the ${listed + silent} ${cohort} ${chain} RPC endpoints answering our probes, at ${value}`
           : `${top.name} is the only ${cohort} ${chain} RPC endpoint measured, at ${value}`
         : ranked === 1
-          ? `${top.name} is the only one of the ${listed} ${cohort} ${chain} RPC endpoints measured above the ${LEADER_MIN_SUCCESS_PCT} % success floor, at ${value}`
-          : `${top.name} has the lowest median latency of the ${ranked} ${cohort} ${chain} RPC endpoints measured${below > 0 ? ` above the ${LEADER_MIN_SUCCESS_PCT} % success floor (${listed} listed)` : ""}, ${value}`;
+          ? `${top.name} is the only one of the ${listed} ${cohort} ${chain} RPC endpoints measured above the ${LEADER_MIN_SUCCESS_PCT} % success floor${unmeasured > 0 ? ` (${unmeasured} ${unmeasured === 1 ? "other has" : "others have"} no success figure)` : ""}, at ${value}`
+          : `${top.name} has the lowest median latency of the ${ranked} ${cohort} ${chain} RPC endpoints measured${below > 0 ? ` above the ${LEADER_MIN_SUCCESS_PCT} % success floor (${listed} listed${blank ? `, ${blank}` : ""})` : ""}, ${value}`;
     return { claim, rest: `(p50, 24h, 3 regions).` };
   }
   const verb = b.higherIsBetter ? "leads" : "posts the lowest";
