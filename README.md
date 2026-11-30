@@ -67,7 +67,7 @@ It exposes `list_benchmarks`, `get_benchmark`, `search_benchmarks`, `compare_pro
 
 ## One benchmark, end to end
 
-A benchmark is a spec, a harness, and the surfaces generated from them. Take `aggregator-head-lag`, which measures how long a data API takes to emit a swap that is already on chain.
+A benchmark is a spec, a harness, and the surfaces generated from them. Take `aggregator-head-lag`, which races data APIs on every swap and measures which one emits it first.
 
 **The spec** ([`benchmarks/aggregator-head-lag.yml`](./benchmarks/aggregator-head-lag.yml)) declares the metric, the unit, whether higher is better, the written methodology, and one PromQL query per provider per percentile. No number on the page is typed by hand.
 
@@ -78,14 +78,14 @@ A benchmark is a spec, a harness, and the surfaces generated from them. Take `ag
 ```jsonc
 {
   "slug": "aggregator-head-lag",
-  "metric": "Head lag",
-  "unit": "s",
-  "higherIsBetter": false,
-  "value": 0.240038,                  // example reading, 2026-10-25
-  "leader":   { "name": "Codex", "slug": "codex", "value": 0.240038 },
+  "metric": "First to report",
+  "unit": "pct",
+  "higherIsBetter": true,
+  "value": 92.72,                     // example reading, 2026-11-30 (Base)
+  "leader":   { "name": "Codex", "slug": "codex", "value": 92.72 },
   // ms holds the raw series value in the benchmark's stored unit, which is
   // not always milliseconds: on a percent benchmark it holds a percent.
-  "rankings": [ { "name": "Codex", "ms": { "p50": 240.038, "p90": 399.49 } } ],
+  "rankings": [ { "name": "Codex", "ms": { "p50": 92.72 } } ],
   "sparkline": [ /* 73 points, last 24h */ ],
   "sampleSize": 184980,
   "measured": 6,
