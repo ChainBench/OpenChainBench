@@ -245,14 +245,15 @@ providers:
           series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="serialized", region="sgp"}[1h]))
 
   # Three of the four bench chains: Metastreams indexes solana, bsc, robinhood
-  # and elysium, not Base. Subscribed per pool (spot.trades takes a pools
-  # filter), so every arrival is a bench trade. Its trade timestamp is block
-  # time rounded to the second; all three chains race, so it is never read.
+  # and elysium, not Base. Subscribed per pool (spot.trades and spot.fastSwaps
+  # both take a pools filter), so every arrival is a bench trade. Its
+  # spot.trades timestamp is block time rounded to the second; all three chains
+  # race, so it is never read.
   # Tested 3h40 in eu-west on 2026-11-17 next to the other feeds before adding.
   - slug: metastreams
     name: Metastreams
-    tag: WebSocket `spot.trades` stream
-    formula: "Share of the last 24 h of bench-pool trades on which Metastreams' WebSocket spot.trades stream delivered the trade before every other feed. One winner per trade, the earliest arrival."
+    tag: WebSocket `spot.fastSwaps` stream (`spot.trades` on Solana)
+    formula: "Share of the last 24 h of bench-pool trades on which Metastreams' WebSocket stream (spot.fastSwaps; spot.trades on Solana) delivered the trade before every other feed. One winner per trade, the earliest arrival."
     queries:
       p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="metastreams"})
       success: clamp_max(avg by (aggregator) (count_over_time(head_lag_first_share_pct{aggregator="metastreams"}[24h]) / 2880), 1)
