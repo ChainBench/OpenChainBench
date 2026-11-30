@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -66,7 +67,7 @@ var metastreamsChains = []struct {
 type metastreamsTrade struct {
 	Chain           string `json:"chain"`
 	TransactionHash string `json:"transactionHash"`
-	Timestamp       int64  `json:"timestamp"` // ms, block time rounded to the second
+	Timestamp       int64  `json:"timestamp"` // spot.trades: ms, block time rounded to the second
 	TxHash          string `json:"txHash"`    // spot.fastSwaps' name for transactionHash
 	Removed         bool   `json:"removed"`   // spot.fastSwaps re-sends a reorged-out swap with this set
 }
@@ -305,7 +306,7 @@ func metastreamsConnectAndStream(config *Config, stopChan <-chan struct{}) error
 }
 
 func metastreamsHandleTrade(config *Config, chain string, t metastreamsTrade, receiveTime time.Time) {
-	hash := strings.TrimSpace(t.TransactionHash + t.TxHash)
+	hash := cmp.Or(strings.TrimSpace(t.TransactionHash), strings.TrimSpace(t.TxHash))
 	if hash == "" || t.Removed {
 		return
 	}

@@ -245,9 +245,10 @@ providers:
           series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="serialized", region="sgp"}[1h]))
 
   # Three of the four bench chains: Metastreams indexes solana, bsc, robinhood
-  # and elysium, not Base. Subscribed per pool (both channels take a pools
-  # filter), so every arrival is a bench trade. Its spot.trades timestamp is block
-  # time rounded to the second; all three chains race, so it is never read.
+  # and elysium, not Base. Subscribed per pool (spot.trades and spot.fastSwaps
+  # both take a pools filter), so every arrival is a bench trade. Its
+  # spot.trades timestamp is block time rounded to the second; all three chains
+  # race, so it is never read.
   # Tested 3h40 in eu-west on 2026-11-17 next to the other feeds before adding.
   - slug: metastreams
     name: Metastreams
