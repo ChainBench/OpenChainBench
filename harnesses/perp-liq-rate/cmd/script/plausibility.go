@@ -171,7 +171,7 @@ func evaluateRank(in rankInput) (bool, rankReason) {
 // rateIsMeaningful says whether perp_liq_rate_24h_pct may be published for a
 // row the gate refused. An unranked row still renders its headline figure, so
 // a refusal that means "this ratio does not describe anything" has to delete
-// the series rather than merely set perp_liq_ranked to 0: Gains ETH published
+// the series rather than merely log the reason: Gains ETH published
 // 952% against a denominator that no longer existed, and a reader who sees
 // that will not go looking for the reason.
 //

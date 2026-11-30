@@ -30,6 +30,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"sync"
@@ -74,6 +75,7 @@ type oiStateFile struct {
 	Liq       map[string][]liqEntry `json:"liq,omitempty"`
 	NoDetail  map[string]bool       `json:"no_event_detail,omitempty"`
 	LiqRead   map[string]liqRead    `json:"liq_read,omitempty"`
+	Refreshed map[string]int64      `json:"refreshed_ms,omitempty"`
 }
 
 type liqRead struct {
@@ -83,13 +85,14 @@ type liqRead struct {
 
 // oiStateStore reads and writes the open-interest windows.
 type oiStateStore struct {
-	mu       sync.Mutex
-	path     string
-	onDisk   map[string][]oiSample
-	liq      map[string][]liqEntry
-	noDetail map[string]bool
-	liqRead  map[string]liqRead
-	warned   bool // a write failed once; do not repeat the log every tick
+	mu        sync.Mutex
+	path      string
+	onDisk    map[string][]oiSample
+	liq       map[string][]liqEntry
+	noDetail  map[string]bool
+	liqRead   map[string]liqRead
+	refreshed map[string]int64
+	warned    bool // a write failed once; do not repeat the log every tick
 }
 
 func oiStateKey(venue, asset string) string { return venue + "/" + asset }
@@ -98,7 +101,7 @@ func oiStateKey(venue, asset string) string { return venue + "/" + asset }
 // unparseable file starts an empty store and says so once.
 func newOIStateStore(path string) *oiStateStore {
 	s := &oiStateStore{path: path, onDisk: map[string][]oiSample{},
-		liq: map[string][]liqEntry{}, noDetail: map[string]bool{}}
+		liq: map[string][]liqEntry{}, noDetail: map[string]bool{}, refreshed: map[string]int64{}}
 	if path == "" {
 		return s
 	}
@@ -126,7 +129,27 @@ func newOIStateStore(path string) *oiStateStore {
 	if f.LiqRead != nil {
 		s.liqRead = f.LiqRead
 	}
+	if f.Refreshed != nil {
+		s.refreshed = f.Refreshed
+	}
 	return s
+}
+
+func (s *oiStateStore) stampRefreshed(venue string, t time.Time) {
+	setVenueRefreshed(venue, t)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refreshed[venue] = t.UnixMilli()
+}
+
+func (s *oiStateStore) restoreRefreshed(venues map[string]bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for venue, ms := range s.refreshed {
+		if venues[venue] {
+			setVenueRefreshed(venue, time.UnixMilli(ms))
+		}
+	}
 }
 
 // restore puts the saved readings back into a pair's window, dropping any
@@ -229,6 +252,7 @@ func (s *oiStateStore) save(pairs []*pairRuntime, now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.onDisk, s.liq, s.noDetail, s.liqRead = f.Windows, f.Liq, f.NoDetail, f.LiqRead
+	f.Refreshed = maps.Clone(s.refreshed)
 	b, err := json.Marshal(f)
 	if err != nil {
 		s.warnOnce("encode: %v", err)

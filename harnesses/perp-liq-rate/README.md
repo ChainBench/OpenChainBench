@@ -75,7 +75,6 @@ perp_liq_venue_volume_24h_usd{venue,chain}
 perp_liq_share_of_volume_pct{venue,chain}
 perp_liq_largest_event_share_pct{venue,chain}
 perp_liq_newest_event_age_seconds{venue,chain}
-perp_liq_ranked{venue,chain}
 perp_liq_warming_up{venue}
 perp_liq_health{venue}
 perp_liq_source_available{venue}
@@ -395,8 +394,10 @@ perp_realized_vol_24h_pct{chain}
   since boot, and on 2026-09-28 Gains ETH published **952%** against a peak
   of $2.9M when the book had actually held $43.7M inside the window.
   Restored liquidation keys go back into the `SeenSet`, so a source that
-  re-reports them cannot double count. An unset or unwritable path is a
-  degraded mode, logged once, not a failure.
+  re-reports them cannot double count. Each venue's last refresh time is
+  kept too and republished on boot, so the bench's freshness reads the last
+  full read rather than nothing until the first tick completes. An unset or
+  unwritable path is a degraded mode, logged once, not a failure.
   Deploying: the image runs as `perpliq` (uid 1000), so the mounted volume
   has to be writable by it. `docker run ... -v /data/state/perp-liq:/state`
   plus `chown 1000:1000` on the host directory; a root-owned volume logs
@@ -421,9 +422,8 @@ perp_realized_vol_24h_pct{chain}
   liquidated, no single liquidation is more than half of the figure (rows
   with event detail), the venue publishes a 24h notional, and liquidated
   notional is between 0.01% and 3% of that notional. Every other case
-  publishes its figures with `perp_liq_ranked = 0`, and the harness logs the
-  reason by name. The band exists because the venues do not agree on what a
-  liquidation is: measured on 2026-09-27, Hyperliquid read 0.17% of its own
+  publishes its figures and the harness logs the reason by name. The band
+  exists because the venues do not agree on what a liquidation is: measured on 2026-09-27, Hyperliquid read 0.17% of its own
   BTC volume and 0.005% on ETH off a short feed, Aster 0.18%, Lighter 0.024%,
   dYdX 0.00085% and Gains 14.9% of venue-level volume. The size gates exist
   because on 2026-09-28 Ostium BTC sat inside the band on $338 from one
@@ -432,8 +432,12 @@ perp_realized_vol_24h_pct{chain}
   (dYdX, Paradex, Orderly, Ironflow, Ostium, the GMX squid) return the rows read plus
   a `partialWindowError` naming the oldest row reached. The runner folds the
   rows in, counts `partial_window`, advances the high-water mark so the next
-  request fits, and holds the rank until the unread edge has aged out of the
-  window. 0xArchive keeps the refusal (its cap is 29x a busy BTC day).
+  request fits, and withdraws `perp_liq_volume_24h_usd` until the unread edge
+  has aged out of the window. An Ironflow row whose price or size does not
+  parse sets that edge at its own timestamp, even inside the re-read overlap,
+  or at the time of the read when that timestamp falls outside the request,
+  and counts `parse`; it never fails the read, so venue health is untouched. 0xArchive keeps the refusal (its cap is
+  29x a busy BTC day).
 - On a fetch error `perp_liq_fetch_errors_total` is incremented and the
   error is logged. A failed liquidation read withdraws
   `perp_liq_volume_24h_usd` for the asset and drops `perp_liq_health{venue}`

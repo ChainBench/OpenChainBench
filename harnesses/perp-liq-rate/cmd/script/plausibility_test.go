@@ -227,8 +227,8 @@ func TestSampleWindowPrunesOnAdd(t *testing.T) {
 }
 
 // An unranked row still renders its headline figure, so a refusal that means
-// the ratio describes nothing has to withhold the ratio and not merely set
-// perp_liq_ranked to 0. Gains ETH published 952% while unranked for
+// the ratio describes nothing has to withhold the ratio and not merely log
+// the reason. Gains ETH published 952% while unranked for
 // single_event_is_the_window, against a peak open interest that covered the
 // quiet hour after the cascade rather than the book the cascade liquidated.
 func TestRateIsMeaningful(t *testing.T) {

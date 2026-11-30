@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func ironflowRow(market, address string, ts, block, seq int64, price, size string) string {
@@ -91,22 +92,66 @@ func TestHyperliquid_Ironflow_PageCapHandsOverReadRows(t *testing.T) {
 	}
 }
 
-func TestHyperliquid_Ironflow_PageEnds(t *testing.T) {
-	good := ironflowRow("SOL-PERP", "", 1700000100000, 5, 1, "80", "10")
-	bad := ironflowRow("SOL-PERP", "", 1700000100000, 5, 1, "n/a", "10")
+func TestHyperliquid_Ironflow_SkippedRowOutsideTheRead(t *testing.T) {
 	cases := []struct {
-		name        string
-		body        string
-		wantEvents  int
-		wantPartial bool
-		wantErr     bool
+		name string
+		ts   int64
+	}{
+		{"no timestamp", 0},
+		{"timestamp in microseconds", 1700000100000 * 1000},
+		{"timestamp before the request", 1600000000000},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			row := ironflowRow("SOL-PERP", "", tc.ts, 5, 1, "n/a", "10")
+			page := `{"data":[` + row + `],"pagination":{"next_cursor":null,"has_more":false}}`
+			body := func(w http.ResponseWriter, _ *http.Request) { _, _ = fmt.Fprint(w, page) }
+			srv := httptest.NewServer(http.HandlerFunc(body))
+			defer srv.Close()
+
+			h := &Hyperliquid{infoURL: srv.URL, ironflowBaseURL: srv.URL, ironflowAPIKey: "k"}
+			before := time.Now().UnixMilli()
+			_, err := h.FetchLiquidationsSince("SOL", 1700000000000)
+
+			var partial *partialWindowError
+			if !errors.As(err, &partial) {
+				t.Fatalf("err = %v, want a partial read", err)
+			}
+			if got := partial.SkippedRowMs; got < before || got > time.Now().UnixMilli() {
+				t.Errorf("skipped row edge = %d, want the time of the read", got)
+			}
+		})
+	}
+}
+
+func TestHyperliquid_Ironflow_PageEnds(t *testing.T) {
+	const rowMs = 1700000100000
+	good := ironflowRow("SOL-PERP", "", rowMs, 5, 1, "80", "10")
+	bad := ironflowRow("SOL-PERP", "", rowMs, 5, 2, "n/a", "10")
+	badLater := ironflowRow("SOL-PERP", "", rowMs+60000, 6, 1, "n/a", "10")
+	const last = `],"pagination":{"next_cursor":null,"has_more":false}}`
+	cases := []struct {
+		name          string
+		body          string
+		wantEvents    int
+		wantOldestMs  int64
+		wantSkippedMs int64
+		wantErr       bool
 	}{
 		{"last page with a cursor", `{"data":[` + good +
-			`],"pagination":{"next_cursor":"x","has_more":false}}`, 1, false, false},
+			`],"pagination":{"next_cursor":"x","has_more":false}}`, 1, 0, 0, false},
 		{"more rows but no cursor", `{"data":[` + good +
-			`],"pagination":{"next_cursor":null,"has_more":true}}`, 1, true, true},
-		{"unreadable price", `{"data":[` + bad +
-			`],"pagination":{"next_cursor":null,"has_more":false}}`, 0, false, true},
+			`],"pagination":{"next_cursor":null,"has_more":true}}`, 1, rowMs, 0, true},
+		{"empty page", `{"data":[` + last, 0, 0, 0, false},
+		{"unreadable price skips the row", `{"data":[` + good + `,` + bad + last,
+			1, 0, rowMs, true},
+		{"two unreadable rows keep the newer",
+			`{"data":[` + good + `,` + bad + `,` + badLater + last, 1, 0, rowMs + 60000, true},
+		{"one unreadable row alone", `{"data":[` + bad + last, 0, 0, rowMs, true},
+		{"capped read with a later unreadable row", `{"data":[` + good + `,` + badLater +
+			`],"pagination":{"next_cursor":null,"has_more":true}}`, 1, rowMs, rowMs + 60000, true},
+		{"every row unreadable", `{"data":[` + badLater + `,` + bad + last,
+			0, 0, rowMs + 60000, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -118,8 +163,13 @@ func TestHyperliquid_Ironflow_PageEnds(t *testing.T) {
 			events, err := h.FetchLiquidationsSince("SOL", 1700000000000)
 
 			var partial *partialWindowError
-			if got := errors.As(err, &partial); got != tc.wantPartial {
-				t.Errorf("partial window = %v, want %v (err %v)", got, tc.wantPartial, err)
+			var got partialWindowError
+			if errors.As(err, &partial) {
+				got = *partial
+			}
+			if got.OldestReadMs != tc.wantOldestMs || got.SkippedRowMs != tc.wantSkippedMs {
+				t.Errorf("oldest read %d, skipped row %d; want %d, %d (err %v)", got.OldestReadMs,
+					got.SkippedRowMs, tc.wantOldestMs, tc.wantSkippedMs, err)
 			}
 			if (err != nil) != tc.wantErr {
 				t.Errorf("err = %v, want error %v", err, tc.wantErr)

@@ -83,6 +83,7 @@ func main() {
 		venues[va.Venue] = true
 	}
 	state.logRestore(pairs, restoredOI, restoredLiq)
+	state.restoreRefreshed(venues)
 
 	// Before the first tick completes, every venue is warming up.
 	for venue := range venues {
@@ -149,7 +150,7 @@ func main() {
 		for venue, allOK := range venueOK {
 			setVenueHealth(venue, allOK)
 			if allOK {
-				setVenueRefreshed(venue, now)
+				state.stampRefreshed(venue, now)
 			}
 			setVenueWarming(venue, !venueWarm[venue])
 		}
