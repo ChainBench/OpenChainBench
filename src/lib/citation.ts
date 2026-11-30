@@ -666,7 +666,7 @@ export type CohortSummary = {
   sentence: string;
   leader: { name: string; slug: string; value: number } | null;
   measured: number;
-  rankings: Array<{ name: string; slug: string; p50: number; p99: number; successRate: number }>;
+  rankings: Array<{ name: string; slug: string; p50: number; p99: number; successRate: number | null }>;
 };
 
 /** Compact, JSON-ready summary of every cohort (see cohortViews). */

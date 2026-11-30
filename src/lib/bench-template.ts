@@ -252,6 +252,7 @@ export function renderTemplate(text: string, benchmark: Benchmark): string {
         if (!provider) return UNRESOLVED;
         if (k === "name") return provider.name;
         if (k === "success") {
+          if (provider.successRate == null) return "—";
           return `${provider.successRate.toFixed(1).replace(/\.0$/, "")} %`;
         }
         const raw = provider.ms[k as "p50" | "p90" | "p99" | "mean"];

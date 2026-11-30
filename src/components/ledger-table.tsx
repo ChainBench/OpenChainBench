@@ -39,10 +39,10 @@ function isHexAddressSlug(slug: string): boolean {
 
 /** Absolute count of failed probes in the 24h window, derived from the
  *  fields the ledger already has (no new data): sample size × failure
- *  rate. Null when the row has no sampleSize (bench doesn't report it),
+ *  rate. Null when the row has no sampleSize or no success rate,
  *  rendered as "—" and sorted to the bottom. */
 function errorCount(r: ProviderResult): number | null {
-  if (r.sampleSize == null) return null;
+  if (r.sampleSize == null || r.successRate == null) return null;
   return Math.round(r.sampleSize * (1 - r.successRate / 100));
 }
 
@@ -50,9 +50,11 @@ function errorCount(r: ProviderResult): number | null {
  *  See src/lib/sample-precision.ts: this column used to print two decimals
  *  regardless, so four bridges with ~70 executions a week all read 100.00%. */
 function fmtSuccess(r: ProviderResult): string {
+  if (r.successRate == null) return "—";
   return `${r.successRate.toFixed(rateDecimals(r.sampleSize))}%`;
 }
 function successTooltip(r: ProviderResult): string | undefined {
+  if (r.successRate == null) return "No success figure in this window.";
   return successTitle(r.successRate, r.sampleSize);
 }
 
@@ -304,7 +306,7 @@ export function LedgerTable({
     if (k === "p99") return r.ms.p99;
     if (k === "mean") return r.ms.mean;
     if (k === "delta") return deltaForSort(r);
-    if (k === "success") return r.successRate ?? 0;
+    if (k === "success") return r.successRate ?? -Infinity;
     if (k === "errors") return errorCount(r) ?? -Infinity;
     if (k === "slot_p50") return r.slots?.p50 ?? Infinity;
     if (k.startsWith("col_")) {
@@ -338,7 +340,7 @@ export function LedgerTable({
   // and the data-bar scale so they can't distort any claim above.
   const unresponsiveRows = [...results]
     .filter((r) => r.unresponsive)
-    .sort((a, b) => b.successRate - a.successRate);
+    .sort((a, b) => (b.successRate ?? -Infinity) - (a.successRate ?? -Infinity));
 
   // Spec-declared unranked members (provider.unranked, e.g. "Pre-TGE" on
   // a valuation bench): no headline value by design. Listed below the

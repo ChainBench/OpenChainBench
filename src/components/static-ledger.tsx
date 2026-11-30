@@ -197,8 +197,8 @@ export function StaticLedger({
                     the copy claiming the certainty. */}
                 {showReliability && (
                   <td className="py-2 pl-3 text-right tabular-nums text-ink-soft">
-                    {r.successRate.toFixed(rateDecimals(r.sampleSize))}%
-                    {r.sampleSize != null && (
+                    {r.successRate == null ? "—" : `${r.successRate.toFixed(rateDecimals(r.sampleSize))}%`}
+                    {r.successRate != null && r.sampleSize != null && (
                       <span className="text-ink-faint"> (n={Math.round(r.sampleSize)})</span>
                     )}
                   </td>

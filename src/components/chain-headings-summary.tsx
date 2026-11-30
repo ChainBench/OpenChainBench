@@ -122,7 +122,7 @@ export function ChainHeadingsSummary({ benchmark }: { benchmark: Benchmark }) {
                   {fmtUnit(r.ms.p50, benchmark.unit)}
                 </span>{" "}
                 {valueQualifier(benchmark) === "latest value" ? "latest value" : valueQualifier(benchmark)}
-                {r.successRate < 99
+                {r.successRate != null && r.successRate < 99
                   ? ` · ${r.successRate.toFixed(1)}% success rate`
                   : ""}
                 {r.tag ? ` · ${r.tag}` : ""}

@@ -149,7 +149,7 @@ export async function PublicEndpointsSection({ benchmark }: { benchmark: Benchma
                 className="w-[56px] text-right tabular-nums text-ink-faint text-[12px]"
                 title={(r.successRate ?? 100) < LEADER_MIN_SUCCESS_PCT ? `Below the ${LEADER_MIN_SUCCESS_PCT} % success floor: not eligible for the headline` : undefined}
               >
-                {`${r.successRate.toFixed(1)}%`}
+                {r.successRate == null ? "—" : `${r.successRate.toFixed(1)}%`}
                 {(r.successRate ?? 100) < LEADER_MIN_SUCCESS_PCT ? " ▾" : ""}
               </span>
             </li>
@@ -182,7 +182,7 @@ export async function PublicEndpointsSection({ benchmark }: { benchmark: Benchma
                   {r.endpoint}
                 </code>
                 <span className="tabular-nums text-ink-soft">
-                  {r.successRate.toFixed(1)} % success over 24 h
+                  {r.successRate == null ? "No success figure" : `${r.successRate.toFixed(1)} % success`} over 24 h
                 </span>
               </li>
             ))}
