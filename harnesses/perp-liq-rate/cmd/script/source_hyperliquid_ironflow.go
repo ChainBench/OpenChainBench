@@ -14,6 +14,7 @@ const (
 
 type ironflowLiquidation struct {
 	Market      string `json:"market"`
+	Address     string `json:"address"`
 	Timestamp   int64  `json:"timestamp"`
 	BlockNumber int64  `json:"block_number"`
 	Sequence    int64  `json:"sequence"`
@@ -61,6 +62,7 @@ func (h *Hyperliquid) ironflowPageURL(market string, sinceMs int64, cursor strin
 func (h *Hyperliquid) fetchIronflowLiquidations(coin string, sinceMs int64) ([]LiqEvent, error) {
 	market := coin + "-PERP"
 	var events []LiqEvent
+	var accounts []hlLiquidatedAccount
 	var oldestReadMs int64
 	cursor := ""
 	for range ironflowMaxPages {
@@ -78,13 +80,19 @@ func (h *Hyperliquid) fetchIronflowLiquidations(coin string, sinceMs int64) ([]L
 			if err != nil {
 				return nil, fmt.Errorf("hyperliquid ironflow %s: %w", market, err)
 			}
+			if l.Address != "" {
+				accounts = append(accounts, hlLiquidatedAccount{
+					event:   len(events),
+					address: l.Address,
+				})
+			}
 			events = append(events, ev)
 			if oldestReadMs == 0 || l.Timestamp < oldestReadMs {
 				oldestReadMs = l.Timestamp
 			}
 		}
 		if !resp.Pagination.HasMore {
-			return events, nil
+			return h.withLeverage(coin, events, accounts), nil
 		}
 		next := resp.Pagination.NextCursor
 		if next == nil || *next == "" {
@@ -92,7 +100,7 @@ func (h *Hyperliquid) fetchIronflowLiquidations(coin string, sinceMs int64) ([]L
 		}
 		cursor = *next
 	}
-	return events, &partialWindowError{
+	return h.withLeverage(coin, events, accounts), &partialWindowError{
 		OldestReadMs: oldestReadMs,
 		Cap:          ironflowMaxPages * ironflowPageLimit,
 		What:         "hyperliquid ironflow liquidations " + market,
