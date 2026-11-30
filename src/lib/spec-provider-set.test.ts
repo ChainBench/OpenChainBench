@@ -239,6 +239,9 @@ describe("the provider set behind the cache keys", () => {
     // dimensions): v213/v206, providers-v81.
     // An ADDITION on 2026-11-27: Prow joins bench 030 (no
     // dimensions): v214/v207, providers-v82.
+    // A REMOVAL on 2026-11-30: GeckoTerminal leaves bench 001, whose
+    // headline became First to report (pct): v216/v209/v128,
+    // providers-v83.
     expect(
       hash,
       [
@@ -257,6 +260,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("44897dd3a7acc700");
+    ).toBe("f4e3b1a163a234d4");
   });
 });

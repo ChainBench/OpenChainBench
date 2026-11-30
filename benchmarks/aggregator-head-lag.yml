@@ -2,67 +2,65 @@
 
 slug: aggregator-head-lag
 number: "001"
-title: Fastest crypto price API, live head lag across 7 data providers
-seo_title: "Fastest crypto price API 2026: live head lag by chain"
-seo_description: "{{best_name}} leads cross-chain head lag at {{best_p50}} (p50, 24h); per-chain leaders differ. Mobula, Codex, GeckoTerminal, Serialized, OKX, Birdeye and Metastreams measured live."
-subtitle: Wall-clock head lag in seconds from on-chain swap event to API emission, measured live for Mobula, Codex, GeckoTerminal, Serialized, OKX, Birdeye and Metastreams on Base, BNB Chain, Solana and Robinhood Chain. OKX and Birdeye do not index Robinhood Chain; Metastreams does not index Base.
+title: Fastest crypto price API, first to report each trade across 6 data providers
+seo_title: "Fastest crypto price API 2026: first to report, by chain"
+seo_description: "{{best_name}} reported {{best_p50}} of Base trades before every other feed (24h). Mobula, Codex, Serialized, OKX, Birdeye and Metastreams raced per trade."
+subtitle: Share of trades each data provider delivered before every other feed, raced per transaction for Mobula, Codex, Serialized, OKX, Birdeye and Metastreams on Base, BNB Chain, Solana and Robinhood Chain. OKX and Birdeye do not index Robinhood Chain; Metastreams does not index Base.
 
 per_chain_explainer:
   - slug: base
-    h2: "Lowest Base price feed head lag"
+    h2: "Fastest Base price feed, first to report"
     body: |
-      {{best_name:chain:base}} currently leads Base head lag at {{best_p50:chain:base}} (p50, 24h) across the measured providers. Since the Denim upgrade (2026-11-05) Base seals a canonical block every 200 ms, so the chain sets a floor of about 0.2 s and anything above it is pipeline work (indexer, fan-out, edge). Measured by holding a log subscription on Base's sequencer node and timestamping each provider's emission of the same swap from us-east, eu-west and Singapore, so the zero point is the moment the trade becomes public.
+      {{best_name:chain:base}} currently reports the most Base trades first, {{best_p50:chain:base}} of the last 24 h. Every bench-pool swap is raced between the feeds that deliver it, timestamped on arrival from us-east, eu-west and Singapore, and credited to the earliest. Since the Denim upgrade (2026-11-05) Base seals a canonical block every 200 ms, so the race is decided by provider pipeline (indexer, fan-out, edge).
   - slug: bnb
-    h2: "Lowest BNB Chain price feed head lag"
+    h2: "Fastest BNB Chain price feed, first to report"
     body: |
-      {{best_name:chain:bnb}} currently leads BNB Chain head lag at {{best_p50:chain:bnb}} (p50, 24h). BNB Smart Chain runs a Parlia PoSA consensus with 21 active validators on a fixed 3 s slot (recently tightened toward 0.75 s under BEP-524 testing), which sets the structural floor for any price-feed provider; the spread between leader and trailer reflects indexer pipeline depth, not chain speed. Cross-region samples taken every 30 seconds.
+      {{best_name:chain:bnb}} currently reports the most BNB Chain trades first, {{best_p50:chain:bnb}} of the last 24 h. BNB Smart Chain runs Parlia PoSA with 21 active validators, so every feed sees the same block at the same time and the race measures indexer pipeline depth, not chain speed.
   - slug: solana
-    h2: "Lowest Solana price feed head lag"
+    h2: "Fastest Solana price feed, first to report"
     body: |
-      {{best_name:chain:solana}} currently leads Solana head lag at {{best_p50:chain:solana}} (p50, 24h). Solana runs a 400 ms slot under Proof of History with confirmed status at typically 1-2 slots, so any second-scale provider latency lives entirely in the indexer pipeline rather than in the chain. Providers that subscribe to Yellowstone gRPC streams of confirmed blocks beat REST-pollers by definition. Measured against a canonical archive node from us-east, eu-west and Singapore.
+      {{best_name:chain:solana}} currently reports the most Solana trades first, {{best_p50:chain:solana}} of the last 24 h. Solana runs a 400 ms slot and has no on-chain timestamp with sub-second precision, so the race between feeds on a common clock is the measurement; providers reading Yellowstone gRPC streams beat REST pollers by construction.
   - slug: robinhood
-    h2: "Lowest Robinhood Chain price feed head lag"
+    h2: "Fastest Robinhood Chain price feed, first to report"
     body: |
-      {{best_name:chain:robinhood}} currently leads Robinhood Chain head lag at {{best_p50:chain:robinhood}} (p50, 24h). Robinhood Chain is an Arbitrum Orbit L2 with sub-second block cadence, so nearly all of the latency you see here is provider pipeline (indexer, fan-out, edge) rather than chain time. It is also the youngest chain on this bench: indexer coverage is uneven across providers, which makes the leader-to-trailer spread wider than on mature chains. Measured on the highest-activity pool (USDG/WETH, about 40k swaps per day) from us-east, eu-west and Singapore.
+      {{best_name:chain:robinhood}} currently reports the most Robinhood Chain trades first, {{best_p50:chain:robinhood}} of the last 24 h. Robinhood Chain is an Arbitrum Orbit L2 with sub-second blocks, raced on its highest-activity pool (USDG/WETH, about 40k swaps per day) from us-east, eu-west and Singapore.
 
 category: Aggregators
 status: live
-metric: Head lag
-unit: s
+metric: First to report
+unit: pct
+higher_is_better: true
+# A feed that never wins a race reads 0%, a result, not a missing value.
+zero_is_a_value: true
 
 seo_intro: |
-  This benchmark measures the question every builder of a trading UI, a
-  PnL tracker or a live DEX dashboard has to answer before picking a
-  data provider. how many seconds elapse between a swap landing on
-  chain and the same event appearing on the provider's feed. Marketing
-  pages quote "real-time" without a number; this page quotes the
-  number. Mobula's WebSocket, Codex's GraphQL feed, GeckoTerminal's
-  REST endpoint and Serialized's WebSocket trades stream are watched
-  from three regions (us-east, eu-west, sgp). On Base the zero point is
-  a log subscription on the sequencer node, which we hold
-  ourselves; on BNB Chain, Solana and Robinhood Chain it is the
-  on-chain timestamp against canonical-tip archive nodes. Because each chain has its own
-  base block cadence (Base's 200 ms blocks, Solana's ~400 ms slots,
-  BNB's sub-second to 3 s blocks), the headline winner shifts by chain. On Solana the leader
-  is {{best_name:chain:solana}} at {{best_p50:chain:solana}}; on Base
-  it's {{best_name:chain:base}} at {{best_p50:chain:base}}; on BNB
-  Chain it's {{best_name:chain:bnb}} at {{best_p50:chain:bnb}}.
-  p50 and p99 are computed via Prometheus `quantile_over_time` over a
-  24-hour window so the leaderboard reflects sustained freshness, not
-  a cherry-picked cold-start sample. The same harness tracks presence
-  (2,880 expected samples per provider per day), so a provider whose
-  feed dropped for an hour shows it on the success rate column rather
-  than disappearing silently from the latency aggregate.
+  This benchmark answers the question every builder of a trading UI, a
+  PnL tracker or a live DEX dashboard asks before picking a data
+  provider: which feed hands me the trade first. Every swap on the bench
+  pools is raced between the feeds that deliver it, Mobula's WebSocket,
+  Codex's GraphQL feed, Serialized's trades stream, OKX, Birdeye and
+  Metastreams, each arrival timestamped on one clock from three regions
+  (us-east, eu-west, sgp), and the trade is credited to the earliest
+  arrival. On Base the leader is {{best_name:chain:base}} at
+  {{best_p50:chain:base}} of trades; on Solana
+  {{best_name:chain:solana}} at {{best_p50:chain:solana}}; on BNB Chain
+  {{best_name:chain:bnb}} at {{best_p50:chain:bnb}}.
+  The figure is a share of wins over a rolling 24 hours, not a latency:
+  exactly one feed wins each trade, so the shares on a chain add up to
+  100. A feed at 0% delivered the trades but never first.
 
 abstract: |
-  We measure the gap between a transaction settling on chain and the same
-  transaction appearing on each aggregator's data feed. The harness watches
-  reference pools across Base, BNB Chain, Solana and Robinhood Chain from three regions
-  (us-east, eu-west, sgp), records every new on-chain event with millisecond
-  timestamps, and observes when each aggregator's WebSocket reflects the
-  same event.
+  We race every data feed on the same transaction. The harness watches
+  reference pools across Base, BNB Chain, Solana and Robinhood Chain from
+  three regions (us-east, eu-west, sgp), timestamps each feed's arrival of
+  a trade on one clock, and credits the trade to the earliest arrival.
+  Each provider's figure is the share of the last 24 hours of trades it
+  delivered before every other feed.
 
 methodology:
+  - "Headline (since 2026-11-30): First to report on every chain, Base included. Base was ranked by head lag against our own node subscription, and an emission that arrived before that reference was discarded rather than floored, the defect BNB Chain left on 2026-11-01. The column was scored on each feed's slower trades, and on 2026-11-30 the Base chart had no value for 47 of its last 73 hourly points on every feed."
+  - "The race between feeds does not depend on the reference, so it has no such gap. Shares add up to 100 per chain; trades only one feed reported are not scored."
+  - "GeckoTerminal left the table on 2026-11-30. It is read by REST polling and not matched to trades by transaction hash, so it never enters the per-trade race and has no First to report figure. Its head lag is still recorded by the harness."
   - "Aggregators measured: Mobula, Codex, GeckoTerminal and Serialized on all four chains; OKX and Birdeye on Base, BNB and Solana. Neither can scope a subscription to a pool, so both are subscribed per token and matched to the bench pool by transaction hash, their off-pool trades discarded rather than scored. Both send whole-second timestamps, which is why they are measured only on chains whose headline reads a clock we hold rather than the provider's own."
   - "Robinhood Chain carries four of the six feeds. Neither OKX nor Birdeye indexes it, measured rather than inferred: both accept the subscription and then deliver nothing (0 trades in 40 to 45 s, on the pool and on its non-stable leg) while Base and BNB on the same code delivered hundreds. An accepted subscription is not evidence of coverage on either feed."
   - "Chains: Base, BNB Chain, Solana, Robinhood Chain."
@@ -94,67 +92,34 @@ methodology:
   - "Codex auth: the harness authenticates with an API key Codex supplied for this bench. Earlier figures read every chain from `graph.codex.io` with a token minted from a defined.fi web session, Base at the default commitment level."
 
 findings:
-  - "Cross-chain average puts {{best_name}} on top at {{best_p50}} (p50, 24h) across {{count}} providers. Per-chain leaders differ: Base {{best_name:chain:base}} at {{best_p50:chain:base}}, Solana {{best_name:chain:solana}} at {{best_p50:chain:solana}}, BNB {{best_name:chain:bnb}} at {{best_p50:chain:bnb}}, Robinhood {{best_name:chain:robinhood}} at {{best_p50:chain:robinhood}}. Block cadence (Base 200 ms, Solana 400 ms) shifts the floor independently of provider speed."
-  - "On Solana the leader is {{best_name:chain:solana}} at {{best_p50:chain:solana}} (p50, 24 h) behind the first feed to report each trade; the trailer is {{worst_name:chain:solana}} at {{worst_p50:chain:solana}}. The First to report view gives the share of trades each feed delivered first; the leader's lag reads near zero by construction and the spread between push feeds is tens of milliseconds."
-  - "On Base the leader is {{best_name:chain:base}} at {{best_p50:chain:base}} (p50, 24 h); the trailer is {{worst_name:chain:base}} at {{worst_p50:chain:base}}. Measured against our own log subscription on the sequencer node, so the number is how long after a trade became public the provider delivered it."
-  - "On BNB Chain the leader is {{best_name:chain:bnb}} at {{best_p50:chain:bnb}} (p50, 24 h); the trailer is {{worst_name:chain:bnb}} at {{worst_p50:chain:bnb}}. BNB's ~3 s blocks set the floor; the spread between leader and trailer is the provider-side delta."
-  - "Push feeds (WebSocket, GraphQL subscription) compress latency by emitting the moment the provider's indexer has the event rather than waiting for the next poll cycle, which is the architectural reason real-time integrations prefer them over REST. Which push feed leads shifts by chain, see the per-chain lines above."
-  - "Before Denim, what a provider read on Base mattered more than its pipeline: flashblock preconfirmations came about 1.6 s (median over 21,538 transactions) before the sealed block was queryable. Since 2026-11-05 every block is sealed and 200 ms long, there is no preconfirmation layer left to read, and the Base spread is provider pipeline."
-  - "{{name:geckoterminal}} trails on every chain. REST polling adds the poll interval to every read, so head lag tracks the publisher's chosen cadence rather than raw infrastructure speed."
-  - "p99 is the integration-grade number. The gap between p50 and {{p99:mobula}} / {{p99:codex}} / {{p99:serialized}} / {{p99:geckoterminal}} is what a live UI feels when a chain spikes or a region's path degrades."
+  - "On Base {{best_name:chain:base}} reported {{best_p50:chain:base}} of trades before every other feed over the last 24 h; the trailer is {{worst_name:chain:base}} at {{worst_p50:chain:base}}."
+  - "On Solana {{best_name:chain:solana}} leads at {{best_p50:chain:solana}} of trades, on BNB Chain {{best_name:chain:bnb}} at {{best_p50:chain:bnb}}, on Robinhood Chain {{best_name:chain:robinhood}} at {{best_p50:chain:robinhood}}. Which feed is first shifts by chain: pick on the chain you integrate."
+  - "A share of wins is not a speed ratio. A feed first on 3% of trades can trail the leader by a few milliseconds or by seconds; the share says who arrived first, not by how much."
+  - "Push feeds (WebSocket, GraphQL subscription) emit the moment the provider's indexer has the event rather than on the next poll cycle, which is why every feed in this race is a push feed and why REST pollers cannot enter it."
+  - "Before Denim, what a provider read on Base mattered more than its pipeline: flashblock preconfirmations came about 1.6 s (median over 21,538 transactions) before the sealed block was queryable. Since 2026-11-05 every block is sealed and 200 ms long, there is no preconfirmation layer left to read, and the Base race is decided by provider pipeline."
 
 source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/aggregator-head-lag
 
-# Per-transaction race (harness race.go): share of trades each feed
-# reported first over the last 24 h, our node reference included as a
-# competitor. The avg by (aggregator) collapses chain x region series the
-# way the headline queries do; the chain filter narrows it per chain.
-chart:
-  # Every chain whose headline is the race opens on the race. On these the
-  # leading feed's lag is 1 ms by construction (it is zero behind itself), so
-  # the lag column answers "how far behind the others arrived" and the share
-  # answers "who was first", which is the question.
-  default_panel_by_chain:
-    solana: first_share
-    bnb: first_share
-    robinhood: first_share
-  hide_headline_by_chain: [solana, bnb, robinhood]
-
-metric_panels:
-  - id: first_share
-    label: First to report
-    label_key: aggregator
-    metric: avg by (aggregator) (head_lag_first_share_pct{})
-    unit: pct
-    higher_is_better: true
-    description: "Share of the last 24 hours of trades this feed delivered before every other feed (one winner per trade, the earliest arrival, so the shares add up to 100). Trades only one feed reported are not scored. Our own node is not a competitor here; it sets the zero point of the lag views."
-
 prometheus:
   window: 24h
-  # Live-feed sanity gate. Sums event-arrival changes across every
-  # aggregator series in the last 15min. If this is 0, ALL our probes
-  # are silent (harness crash / Prom scrape failing / config drift) and
-  # the per-provider "Feed down" badges would be misleading, so the UI
-  # suppresses them. If > 0, at least one provider is actively receiving
-  # events from us, which means a provider showing 0 changes on its own
-  # is genuinely silent from Codex/Mobula/Gecko upstream.
-  probe_ok: sum(changes(head_lag_seconds[15m]))
+  # Live-feed sanity gate. Sums share changes across every aggregator
+  # series in the last 15min: the gauge moves on every race closed. If
+  # this is 0, ALL our probes are silent (harness crash / Prom scrape
+  # failing / config drift) and the per-provider "Feed down" badges would
+  # be misleading, so the UI suppresses them.
+  probe_ok: sum(changes(head_lag_first_share_pct[15m]))
 
 faq:
-  - q: "Which crypto data API has the lowest latency right now?"
-    a: "It depends on the chain, because each chain's base block cadence sets a different floor. On Solana the leader is {{best_name:chain:solana}} at {{best_p50:chain:solana}} (p50, 24 h). On Base it's {{best_name:chain:base}} at {{best_p50:chain:base}}. On BNB Chain it's {{best_name:chain:bnb}} at {{best_p50:chain:bnb}}. On Robinhood Chain it's {{best_name:chain:robinhood}} at {{best_p50:chain:robinhood}}. Pick a provider based on the chain you are integrating, not a cross-chain average."
-  - q: "What is head lag in a crypto data feed?"
-    a: "Head lag is the wall-clock interval between a transaction landing in a confirmed block on chain and the same transaction appearing on the data provider's feed. A provider with 200 ms head lag pushes the event a fifth of a second after it settled; a provider with 6 s head lag pushes it after six seconds. The number controls how live a trading UI, a chart or a PnL tracker actually feels when the underlying chain moves."
+  - q: "Which crypto data API is the fastest right now?"
+    a: "It depends on the chain. On Base {{best_name:chain:base}} reported {{best_p50:chain:base}} of trades first over the last 24 h; on Solana {{best_name:chain:solana}} at {{best_p50:chain:solana}}; on BNB Chain {{best_name:chain:bnb}} at {{best_p50:chain:bnb}}; on Robinhood Chain {{best_name:chain:robinhood}} at {{best_p50:chain:robinhood}}. Pick a provider based on the chain you are integrating, not a cross-chain average."
+  - q: "What does First to report measure?"
+    a: "For every swap on the bench pools, the harness timestamps each feed's arrival of that trade on one clock and credits the trade to the earliest arrival. A feed's figure is the share of the last 24 hours of trades it won. Exactly one feed wins each trade, so the shares on a chain add up to 100; trades only one feed reported are not scored."
+  - q: "Why not rank by head lag in seconds?"
+    a: "Head lag needs a zero point that arrives before every feed. On Solana there is none with sub-second precision, and on BNB Chain and Base the feeds reached the trade before our own node subscription on most trades, so a lag against it was discarded or read as negative. A race between feeds on a common clock needs no zero point, which is why every chain is ranked on it."
   - q: "Is WebSocket faster than REST for crypto market data?"
-    a: "Yes, structurally. A WebSocket connection pushes events the moment the provider's indexer has them, so latency tracks the publisher's indexer speed and the network path. REST polling adds the poll interval to every read: a one-second poll cadence puts a floor of one second on top of whatever the indexer adds. The leaderboard shows the difference live, with Mobula on a WebSocket feed, Codex on GraphQL subscriptions and GeckoTerminal on REST."
-  - q: "How fast does GeckoTerminal update prices?"
-    a: "{{name:geckoterminal}} currently sits at {{p50:geckoterminal}} (p50, 24 h) head lag on this benchmark. REST endpoints update at the publisher's chosen cadence rather than the moment a swap lands, which is the architectural reason REST polling reads slower than WebSocket feeds for the same underlying chain data."
-  - q: "Why does the Solana leader show a lag near zero?"
-    a: "Because on Solana the ruler is the first feed to report the trade, not the chain. Solana's blockTime has one-second resolution and nothing on chain marks the millisecond a trade became observable, so measuring each provider against the timestamp it sends compared clock conventions: one provider's field was its own ingestion time (a constant 0.10 s), another's the blockTime (0.75 s on average). Against a common clock the two are 10 to 30 ms apart. The First to report view answers the question directly: the share of trades each feed delivered first. Our own node runs in the race and only wins on a small share of trades, which tells you these push feeds beat a plain RPC subscription; an absolute number needs a geyser-grade reference, which no RPC WebSocket we tested provides."
-  - q: "How is head lag measured on OpenChainBench?"
-    a: "On Base the harness holds a log subscription on the sequencer node in every region and timestamps each transaction the first time it appears there. On Solana, BNB Chain and Robinhood Chain the ruler is the first feed to report each trade, so the headline is the lag behind that first arrival and the leading feed reads 1 ms by construction. Every swap is timestamped with millisecond precision; p50, p90 and p99 are aggregated over 24 hours via Prometheus `quantile_over_time`. Errors and dropouts are tracked separately as a presence ratio so a fast feed that disappears does not silently rank above a slower feed that stays up."
+    a: "Yes, structurally. A WebSocket connection pushes events the moment the provider's indexer has them; REST polling adds the poll interval to every read. That is also why REST pollers such as GeckoTerminal are not in this race: they cannot be matched to a trade by transaction hash at the moment it lands."
   - q: "Which data provider should I pick for a real-time trading interface?"
-    a: "Read both the p50 and the p99 columns. p50 tells the typical experience, p99 tells the worst minute a user will see when a chain spikes or a region's path degrades. A 500 ms p50 with a 30 s p99 means most of the time the UI feels snappy and once per minute it stutters. The leaderboard splits both, plus the success rate column flags providers whose feed dropped during the measurement window."
+    a: "Read the share on the chain you integrate, then the success column. The share tells you which feed delivers a trade first most often; the success column tells you whether the feed stayed up for the whole window. A feed that wins races but drops out for an hour is visible there rather than silently ranked."
 
 # Chain filter tabs above the chart. prom.scalar takes result[0] from
 # multi-series vectors, so bare quantile_over_time queries in "All chains"
@@ -195,109 +160,86 @@ dimensions:
 # infra (which assumes a `provider` label) lines up. Validator only
 # checks the query string carries the `provider` token; the actual
 # Prom evaluation runs identically against either label.
-rank_matrix_query: avg by (provider, chain, region) (label_replace(quantile_over_time(0.5, head_lag_seconds[24h]), "provider", "$1", "aggregator", "(.+)"))
+rank_matrix_query: avg by (provider, chain, region) (label_replace(head_lag_first_share_pct, "provider", "$1", "aggregator", "(.+)"))
 
 # Legacy comment (resolved by the region block above):
 # a region selector inline (TimeSeriesChart's built-in switch), which is a
 # better-placed affordance. The top-level dimensions framework still
 # supports it generically if any other bench wants two-axis filtering.
 
-# Real metric exposed by the head-lag harness:
-#   head_lag_seconds{aggregator, chain, region}   . gauge in seconds
-#   head_lag_errors_total{aggregator, chain, region, error_type} . counter
+# Headline metric exposed by the head-lag harness (race.go):
+#   head_lag_first_share_pct{aggregator, chain, region} . gauge, percent,
+#     rolling 24 h share of races the feed won, computed in-process.
+#   head_lag_races_total{chain, region} . counter, races scored.
 #
-# Label is `aggregator=`, not `provider=`. Values are in seconds; queries
-# multiply by 1000 so the loader stores milliseconds (consistent across the
-# repo). The `unit: s` field tells the page to display in seconds.
+# Label is `aggregator=`, not `provider=`. head_lag_seconds is still
+# scraped (Grafana, the signed reference series) but no longer read here.
 
 providers:
   - slug: mobula
     name: Mobula
     tag: WebSocket feed
-    formula: "Median seconds between an on-chain swap landing on Base/BNB/Solana archive nodes and the same event arriving on Mobula's WebSocket, sampled every 15s over 24h."
+    formula: "Share of the last 24 h of bench-pool trades on which Mobula's WebSocket delivered the trade before every other feed. One winner per trade, the earliest arrival."
     queries:
-      p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="mobula"}[24h])) * 1000
-      p90: avg by (aggregator) (quantile_over_time(0.90, head_lag_seconds{aggregator="mobula"}[24h])) * 1000
-      p99: avg by (aggregator) (quantile_over_time(0.99, head_lag_seconds{aggregator="mobula"}[24h])) * 1000
-      mean: avg by (aggregator) (avg_over_time(head_lag_seconds{aggregator="mobula"}[24h])) * 1000
-      success: clamp_max(avg by (aggregator) (count_over_time(head_lag_seconds{aggregator="mobula"}[24h]) / 2880), 1)
-      sample_size: sum(count_over_time(head_lag_seconds{aggregator="mobula"}[24h]))
-      # Hybrid `unless` guard: drop the sample when the gauge saw no
-      # fresh event in the last 15 min AND we have enough scrapes in
-      # that window to trust the changes() reading (>5 samples). The
-      # count_over_time gate skips false-drops on backfilled data
-      # that Prom compacted to ~1 sample per hour — on that vintage
-      # changes([15m]) reads 0 by construction, without the gate the
-      # 30D view lost its first ~8 days to a fake wall-to-wall gap.
-      # Modern data at 15s cadence carries ~60 samples per 15 min so
-      # the guard still fires the moment a WS goes silent.
-      series: avg_over_time(head_lag_seconds{aggregator="mobula"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="mobula"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="mobula"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="mobula", chain=""}[15m]) > 0.8)
-      # Total gauge-value changes on this aggregator across chains and
-      # regions in the last 15min. Non-zero = fresh events arrived; 0 =
-      # every subscription has been silent for 15+ minutes (the gauge is
-      # frozen at its last value). Threshold is > 0 rather than a rate
-      # so quiet chains at night don't false-flag the aggregate view.
-      live_activity: sum(changes(head_lag_seconds{aggregator="mobula"}[15m]))
+      p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="mobula"})
+      success: clamp_max(avg by (aggregator) (count_over_time(head_lag_first_share_pct{aggregator="mobula"}[24h]) / 2880), 1)
+      sample_size: sum(increase(head_lag_races_total{}[24h]))
+      series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="mobula"}[1h]))
+      live_activity: sum(changes(head_lag_first_share_pct{aggregator="mobula"}[15m]))
       regions:
         - region: us-east
-          p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="mobula", region="us-east"}[24h])) * 1000
-          series: avg_over_time(head_lag_seconds{aggregator="mobula", region="us-east"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="mobula", region="us-east"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="mobula", region="us-east"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{region="us-east"}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="mobula", region="us-east", chain=""}[15m]) > 0.8)
+          p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="mobula", region="us-east"})
+          series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="mobula", region="us-east"}[1h]))
         - region: eu-west
-          p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="mobula", region="eu-west"}[24h])) * 1000
-          series: avg_over_time(head_lag_seconds{aggregator="mobula", region="eu-west"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="mobula", region="eu-west"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="mobula", region="eu-west"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{region="eu-west"}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="mobula", region="eu-west", chain=""}[15m]) > 0.8)
+          p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="mobula", region="eu-west"})
+          series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="mobula", region="eu-west"}[1h]))
         - region: ap-southeast
-          p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="mobula", region="sgp"}[24h])) * 1000
-          series: avg_over_time(head_lag_seconds{aggregator="mobula", region="sgp"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="mobula", region="sgp"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="mobula", region="sgp"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{region="sgp"}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="mobula", region="sgp", chain=""}[15m]) > 0.8)
+          p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="mobula", region="sgp"})
+          series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="mobula", region="sgp"}[1h]))
 
   - slug: codex
     name: Codex
     tag: GraphQL feed
-    formula: "Median seconds between an on-chain swap landing on Base/BNB/Solana archive nodes and the same event arriving on Codex's GraphQL subscription, sampled every 15s over 24h."
+    formula: "Share of the last 24 h of bench-pool trades on which Codex's GraphQL subscription delivered the trade before every other feed. One winner per trade, the earliest arrival."
     queries:
-      p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="codex"}[24h])) * 1000
-      p90: avg by (aggregator) (quantile_over_time(0.90, head_lag_seconds{aggregator="codex"}[24h])) * 1000
-      p99: avg by (aggregator) (quantile_over_time(0.99, head_lag_seconds{aggregator="codex"}[24h])) * 1000
-      mean: avg by (aggregator) (avg_over_time(head_lag_seconds{aggregator="codex"}[24h])) * 1000
-      success: clamp_max(avg by (aggregator) (count_over_time(head_lag_seconds{aggregator="codex"}[24h]) / 2880), 1)
-      sample_size: sum(count_over_time(head_lag_seconds{aggregator="codex"}[24h]))
-      series: avg_over_time(head_lag_seconds{aggregator="codex"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="codex"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="codex"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="codex", chain=""}[15m]) > 0.8)
-      live_activity: sum(changes(head_lag_seconds{aggregator="codex"}[15m]))
+      p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="codex"})
+      success: clamp_max(avg by (aggregator) (count_over_time(head_lag_first_share_pct{aggregator="codex"}[24h]) / 2880), 1)
+      sample_size: sum(increase(head_lag_races_total{}[24h]))
+      series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="codex"}[1h]))
+      live_activity: sum(changes(head_lag_first_share_pct{aggregator="codex"}[15m]))
       regions:
         - region: us-east
-          p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="codex", region="us-east"}[24h])) * 1000
-          series: avg_over_time(head_lag_seconds{aggregator="codex", region="us-east"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="codex", region="us-east"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="codex", region="us-east"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{region="us-east"}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="codex", region="us-east", chain=""}[15m]) > 0.8)
+          p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="codex", region="us-east"})
+          series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="codex", region="us-east"}[1h]))
         - region: eu-west
-          p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="codex", region="eu-west"}[24h])) * 1000
-          series: avg_over_time(head_lag_seconds{aggregator="codex", region="eu-west"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="codex", region="eu-west"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="codex", region="eu-west"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{region="eu-west"}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="codex", region="eu-west", chain=""}[15m]) > 0.8)
+          p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="codex", region="eu-west"})
+          series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="codex", region="eu-west"}[1h]))
         - region: ap-southeast
-          p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="codex", region="sgp"}[24h])) * 1000
-          series: avg_over_time(head_lag_seconds{aggregator="codex", region="sgp"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="codex", region="sgp"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="codex", region="sgp"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{region="sgp"}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="codex", region="sgp", chain=""}[15m]) > 0.8)
+          p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="codex", region="sgp"})
+          series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="codex", region="sgp"}[1h]))
 
 
 
   - slug: serialized
     name: Serialized
     tag: WebSocket trades stream
-    formula: "Median seconds between an on-chain swap on the bench pools and the same trade arriving on Serialized's WebSocket trades stream (subscribed per pool by its token side), sampled every 15s over 24h."
+    formula: "Share of the last 24 h of bench-pool trades on which Serialized's WebSocket trades stream delivered the trade before every other feed. One winner per trade, the earliest arrival."
     queries:
-      p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="serialized"}[24h])) * 1000
-      p90: avg by (aggregator) (quantile_over_time(0.90, head_lag_seconds{aggregator="serialized"}[24h])) * 1000
-      p99: avg by (aggregator) (quantile_over_time(0.99, head_lag_seconds{aggregator="serialized"}[24h])) * 1000
-      mean: avg by (aggregator) (avg_over_time(head_lag_seconds{aggregator="serialized"}[24h])) * 1000
-      success: clamp_max(avg by (aggregator) (count_over_time(head_lag_seconds{aggregator="serialized"}[24h]) / 2880), 1)
-      sample_size: sum(count_over_time(head_lag_seconds{aggregator="serialized"}[24h]))
-      series: avg_over_time(head_lag_seconds{aggregator="serialized"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="serialized"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="serialized"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="serialized", chain=""}[15m]) > 0.8)
-      live_activity: sum(changes(head_lag_seconds{aggregator="serialized"}[15m]))
+      p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="serialized"})
+      success: clamp_max(avg by (aggregator) (count_over_time(head_lag_first_share_pct{aggregator="serialized"}[24h]) / 2880), 1)
+      sample_size: sum(increase(head_lag_races_total{}[24h]))
+      series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="serialized"}[1h]))
+      live_activity: sum(changes(head_lag_first_share_pct{aggregator="serialized"}[15m]))
       regions:
         - region: us-east
-          p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="serialized", region="us-east"}[24h])) * 1000
-          series: avg_over_time(head_lag_seconds{aggregator="serialized", region="us-east"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="serialized", region="us-east"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="serialized", region="us-east"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{region="us-east"}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="serialized", region="us-east", chain=""}[15m]) > 0.8)
+          p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="serialized", region="us-east"})
+          series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="serialized", region="us-east"}[1h]))
         - region: eu-west
-          p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="serialized", region="eu-west"}[24h])) * 1000
-          series: avg_over_time(head_lag_seconds{aggregator="serialized", region="eu-west"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="serialized", region="eu-west"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="serialized", region="eu-west"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{region="eu-west"}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="serialized", region="eu-west", chain=""}[15m]) > 0.8)
+          p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="serialized", region="eu-west"})
+          series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="serialized", region="eu-west"}[1h]))
         - region: ap-southeast
-          p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="serialized", region="sgp"}[24h])) * 1000
-          series: avg_over_time(head_lag_seconds{aggregator="serialized", region="sgp"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="serialized", region="sgp"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="serialized", region="sgp"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{region="sgp"}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="serialized", region="sgp", chain=""}[15m]) > 0.8)
+          p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="serialized", region="sgp"})
+          series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="serialized", region="sgp"}[1h]))
 
   # Three of the four bench chains: Metastreams indexes solana, bsc, robinhood
   # and elysium, not Base. Subscribed per pool (spot.trades takes a pools
@@ -307,50 +249,23 @@ providers:
   - slug: metastreams
     name: Metastreams
     tag: WebSocket `spot.trades` stream
-    formula: "Median seconds between an on-chain swap on the bench pools and the same trade arriving on Metastreams' WebSocket spot.trades stream (subscribed per pool), over 24h. BNB, Solana and Robinhood Chain."
+    formula: "Share of the last 24 h of bench-pool trades on which Metastreams' WebSocket spot.trades stream delivered the trade before every other feed. One winner per trade, the earliest arrival."
     queries:
-      p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="metastreams"}[24h])) * 1000
-      p90: avg by (aggregator) (quantile_over_time(0.90, head_lag_seconds{aggregator="metastreams"}[24h])) * 1000
-      p99: avg by (aggregator) (quantile_over_time(0.99, head_lag_seconds{aggregator="metastreams"}[24h])) * 1000
-      mean: avg by (aggregator) (avg_over_time(head_lag_seconds{aggregator="metastreams"}[24h])) * 1000
-      success: clamp_max(avg by (aggregator) (count_over_time(head_lag_seconds{aggregator="metastreams"}[24h]) / 2880), 1)
-      sample_size: sum(count_over_time(head_lag_seconds{aggregator="metastreams"}[24h]))
-      series: avg_over_time(head_lag_seconds{aggregator="metastreams"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="metastreams"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="metastreams"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="metastreams", chain=""}[15m]) > 0.8)
-      live_activity: sum(changes(head_lag_seconds{aggregator="metastreams"}[15m]))
+      p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="metastreams"})
+      success: clamp_max(avg by (aggregator) (count_over_time(head_lag_first_share_pct{aggregator="metastreams"}[24h]) / 2880), 1)
+      sample_size: sum(increase(head_lag_races_total{}[24h]))
+      series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="metastreams"}[1h]))
+      live_activity: sum(changes(head_lag_first_share_pct{aggregator="metastreams"}[15m]))
       regions:
         - region: us-east
-          p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="metastreams", region="us-east"}[24h])) * 1000
-          series: avg_over_time(head_lag_seconds{aggregator="metastreams", region="us-east"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="metastreams", region="us-east"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="metastreams", region="us-east"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{region="us-east"}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="metastreams", region="us-east", chain=""}[15m]) > 0.8)
+          p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="metastreams", region="us-east"})
+          series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="metastreams", region="us-east"}[1h]))
         - region: eu-west
-          p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="metastreams", region="eu-west"}[24h])) * 1000
-          series: avg_over_time(head_lag_seconds{aggregator="metastreams", region="eu-west"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="metastreams", region="eu-west"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="metastreams", region="eu-west"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{region="eu-west"}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="metastreams", region="eu-west", chain=""}[15m]) > 0.8)
+          p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="metastreams", region="eu-west"})
+          series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="metastreams", region="eu-west"}[1h]))
         - region: ap-southeast
-          p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="metastreams", region="sgp"}[24h])) * 1000
-          series: avg_over_time(head_lag_seconds{aggregator="metastreams", region="sgp"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="metastreams", region="sgp"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="metastreams", region="sgp"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{region="sgp"}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="metastreams", region="sgp", chain=""}[15m]) > 0.8)
-
-  - slug: geckoterminal
-    name: GeckoTerminal
-    tag: REST feed
-    formula: "Median seconds between an on-chain swap landing on Base/BNB/Solana archive nodes and the same event surfacing on GeckoTerminal's REST endpoint, sampled every 15s over 24h."
-    queries:
-      p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="geckoterminal"}[24h])) * 1000
-      p90: avg by (aggregator) (quantile_over_time(0.90, head_lag_seconds{aggregator="geckoterminal"}[24h])) * 1000
-      p99: avg by (aggregator) (quantile_over_time(0.99, head_lag_seconds{aggregator="geckoterminal"}[24h])) * 1000
-      mean: avg by (aggregator) (avg_over_time(head_lag_seconds{aggregator="geckoterminal"}[24h])) * 1000
-      success: clamp_max(avg by (aggregator) (count_over_time(head_lag_seconds{aggregator="geckoterminal"}[24h]) / 2880), 1)
-      sample_size: sum(count_over_time(head_lag_seconds{aggregator="geckoterminal"}[24h]))
-      series: avg_over_time(head_lag_seconds{aggregator="geckoterminal"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="geckoterminal"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="geckoterminal"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{}[15m])) > 5)
-      live_activity: sum(changes(head_lag_seconds{aggregator="geckoterminal"}[15m]))
-      regions:
-        - region: us-east
-          p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="geckoterminal", region="us-east"}[24h])) * 1000
-          series: avg_over_time(head_lag_seconds{aggregator="geckoterminal", region="us-east"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="geckoterminal", region="us-east"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="geckoterminal", region="us-east"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{region="us-east"}[15m])) > 5)
-        - region: eu-west
-          p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="geckoterminal", region="eu-west"}[24h])) * 1000
-          series: avg_over_time(head_lag_seconds{aggregator="geckoterminal", region="eu-west"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="geckoterminal", region="eu-west"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="geckoterminal", region="eu-west"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{region="eu-west"}[15m])) > 5)
-        - region: ap-southeast
-          p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="geckoterminal", region="sgp"}[24h])) * 1000
-          series: avg_over_time(head_lag_seconds{aggregator="geckoterminal", region="sgp"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="geckoterminal", region="sgp"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="geckoterminal", region="sgp"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{region="sgp"}[15m])) > 5)
+          p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="metastreams", region="sgp"})
+          series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="metastreams", region="sgp"}[1h]))
 
 
   # Three chains, and the one constraint is the provider's clock rather than
@@ -372,26 +287,23 @@ providers:
   - slug: okx
     name: OKX
     tag: WebSocket trades stream
-    formula: "Median seconds between an on-chain swap on the bench pools and the same trade arriving on OKX's DEX WebSocket trades stream, subscribed per token and matched to the pool by transaction hash, over 24h. Base, BNB and Solana."
+    formula: "Share of the last 24 h of bench-pool trades on which OKX's DEX WebSocket trades stream (matched by hash) delivered the trade before every other feed. One winner per trade, the earliest arrival."
     queries:
-      p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="okx"}[24h])) * 1000
-      p90: avg by (aggregator) (quantile_over_time(0.90, head_lag_seconds{aggregator="okx"}[24h])) * 1000
-      p99: avg by (aggregator) (quantile_over_time(0.99, head_lag_seconds{aggregator="okx"}[24h])) * 1000
-      mean: avg by (aggregator) (avg_over_time(head_lag_seconds{aggregator="okx"}[24h])) * 1000
-      success: clamp_max(avg by (aggregator) (count_over_time(head_lag_seconds{aggregator="okx"}[24h]) / 2880), 1)
-      sample_size: sum(count_over_time(head_lag_seconds{aggregator="okx"}[24h]))
-      series: avg_over_time(head_lag_seconds{aggregator="okx"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="okx"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="okx"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="okx", chain=""}[15m]) > 0.8)
-      live_activity: sum(changes(head_lag_seconds{aggregator="okx"}[15m]))
+      p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="okx"})
+      success: clamp_max(avg by (aggregator) (count_over_time(head_lag_first_share_pct{aggregator="okx"}[24h]) / 2880), 1)
+      sample_size: sum(increase(head_lag_races_total{}[24h]))
+      series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="okx"}[1h]))
+      live_activity: sum(changes(head_lag_first_share_pct{aggregator="okx"}[15m]))
       regions:
         - region: us-east
-          p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="okx", region="us-east"}[24h])) * 1000
-          series: avg_over_time(head_lag_seconds{aggregator="okx", region="us-east"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="okx", region="us-east"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="okx", region="us-east"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{region="us-east"}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="okx", region="us-east", chain=""}[15m]) > 0.8)
+          p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="okx", region="us-east"})
+          series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="okx", region="us-east"}[1h]))
         - region: eu-west
-          p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="okx", region="eu-west"}[24h])) * 1000
-          series: avg_over_time(head_lag_seconds{aggregator="okx", region="eu-west"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="okx", region="eu-west"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="okx", region="eu-west"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{region="eu-west"}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="okx", region="eu-west", chain=""}[15m]) > 0.8)
+          p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="okx", region="eu-west"})
+          series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="okx", region="eu-west"}[1h]))
         - region: ap-southeast
-          p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="okx", region="sgp"}[24h])) * 1000
-          series: avg_over_time(head_lag_seconds{aggregator="okx", region="sgp"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="okx", region="sgp"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="okx", region="sgp"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{region="sgp"}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="okx", region="sgp", chain=""}[15m]) > 0.8)
+          p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="okx", region="sgp"})
+          series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="okx", region="sgp"}[1h]))
 
   # Three of the four bench chains. Birdeye's blockUnixTime is in whole
   # seconds, so a chain publishing receiveTime minus the provider's own
@@ -412,23 +324,20 @@ providers:
   - slug: birdeye
     name: Birdeye
     tag: WebSocket trades stream
-    formula: "Median seconds between an on-chain swap on the bench pools and the same trade arriving on Birdeye's trades WebSocket, subscribed per token and matched to the pool by transaction hash, over 24h. Base, BNB and Solana."
+    formula: "Share of the last 24 h of bench-pool trades on which Birdeye's trades WebSocket (matched by hash) delivered the trade before every other feed. One winner per trade, the earliest arrival."
     queries:
-      p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="birdeye"}[24h])) * 1000
-      p90: avg by (aggregator) (quantile_over_time(0.90, head_lag_seconds{aggregator="birdeye"}[24h])) * 1000
-      p99: avg by (aggregator) (quantile_over_time(0.99, head_lag_seconds{aggregator="birdeye"}[24h])) * 1000
-      mean: avg by (aggregator) (avg_over_time(head_lag_seconds{aggregator="birdeye"}[24h])) * 1000
-      success: clamp_max(avg by (aggregator) (count_over_time(head_lag_seconds{aggregator="birdeye"}[24h]) / 2880), 1)
-      sample_size: sum(count_over_time(head_lag_seconds{aggregator="birdeye"}[24h]))
-      series: avg_over_time(head_lag_seconds{aggregator="birdeye"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="birdeye"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="birdeye"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="birdeye", chain=""}[15m]) > 0.8)
-      live_activity: sum(changes(head_lag_seconds{aggregator="birdeye"}[15m]))
+      p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="birdeye"})
+      success: clamp_max(avg by (aggregator) (count_over_time(head_lag_first_share_pct{aggregator="birdeye"}[24h]) / 2880), 1)
+      sample_size: sum(increase(head_lag_races_total{}[24h]))
+      series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="birdeye"}[1h]))
+      live_activity: sum(changes(head_lag_first_share_pct{aggregator="birdeye"}[15m]))
       regions:
         - region: us-east
-          p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="birdeye", region="us-east"}[24h])) * 1000
-          series: avg_over_time(head_lag_seconds{aggregator="birdeye", region="us-east"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="birdeye", region="us-east"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="birdeye", region="us-east"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{region="us-east"}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="birdeye", region="us-east", chain=""}[15m]) > 0.8)
+          p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="birdeye", region="us-east"})
+          series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="birdeye", region="us-east"}[1h]))
         - region: eu-west
-          p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="birdeye", region="eu-west"}[24h])) * 1000
-          series: avg_over_time(head_lag_seconds{aggregator="birdeye", region="eu-west"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="birdeye", region="eu-west"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="birdeye", region="eu-west"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{region="eu-west"}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="birdeye", region="eu-west", chain=""}[15m]) > 0.8)
+          p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="birdeye", region="eu-west"})
+          series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="birdeye", region="eu-west"}[1h]))
         - region: ap-southeast
-          p50: avg by (aggregator) (quantile_over_time(0.50, head_lag_seconds{aggregator="birdeye", region="sgp"}[24h])) * 1000
-          series: avg_over_time(head_lag_seconds{aggregator="birdeye", region="sgp"}[1h]) * 1000 unless (changes(head_lag_seconds{aggregator="birdeye", region="sgp"}[15m]) == 0 and count_over_time(head_lag_seconds{aggregator="birdeye", region="sgp"}[15m]) > 5 and on(chain, region) sum by (chain, region) (changes(head_lag_seconds{region="sgp"}[15m])) > 5 and on(aggregator, region) avg_over_time(ws_connected{aggregator="birdeye", region="sgp", chain=""}[15m]) > 0.8)
+          p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="birdeye", region="sgp"})
+          series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="birdeye", region="sgp"}[1h]))
