@@ -17,7 +17,7 @@ import (
 // Metastreams head lag monitor
 // ============================================================================
 //
-// Metastreams' spot.trades channel takes a `pools` filter, so unlike OKX and
+// Metastreams' trade channels take a `pools` filter, so unlike OKX and
 // Birdeye the subscription is scoped to the bench pool itself and everything
 // that arrives should be a bench trade. It is not in tokenScopedAggregators.
 //
@@ -30,8 +30,8 @@ import (
 // Three of the four bench chains. Metastreams does not index Base (its chains
 // are solana, bsc, robinhood and elysium), and all three it does are
 // raceChains, so the headline is our own receive time against the first
-// feed. Its `timestamp` is the block time in whole SECONDS (every frame
-// measured on 2026-11-17 ends in 000), so providerLag is computed for
+// feed. Its spot.trades `timestamp` is the block time in whole SECONDS (every
+// frame measured on 2026-11-17 ends in 000), so providerLag is computed for
 // completeness and must never become a headline.
 //
 // Never through our proxy (proxy.go), connect call included, like every other
@@ -55,17 +55,20 @@ var metastreamsChains = []struct {
 	ChainName string // metrics label, must match headLagPools
 	Slug      string // Metastreams chain slug
 	Pool      string
+	Channel   string // spot.fastSwaps on EVM; it rejects solana
 }{
-	{ChainName: "solana", Slug: "solana", Pool: "7qbRF6YsyGuLUVs6Y1q64bdVrfe4ZcUUz1JRdoVNUJnm"},
+	{ChainName: "solana", Slug: "solana", Pool: "7qbRF6YsyGuLUVs6Y1q64bdVrfe4ZcUUz1JRdoVNUJnm", Channel: "spot.trades"},
 	// "bsc", not "bnb", on their side.
-	{ChainName: "bnb", Slug: "bsc", Pool: "0x172fcd41e0913e95784454622d1c3724f546f849"},
-	{ChainName: "robinhood", Slug: "robinhood", Pool: "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a"},
+	{ChainName: "bnb", Slug: "bsc", Pool: "0x172fcd41e0913e95784454622d1c3724f546f849", Channel: "spot.fastSwaps"},
+	{ChainName: "robinhood", Slug: "robinhood", Pool: "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a", Channel: "spot.fastSwaps"},
 }
 
 type metastreamsTrade struct {
 	Chain           string `json:"chain"`
 	TransactionHash string `json:"transactionHash"`
 	Timestamp       int64  `json:"timestamp"` // ms, block time rounded to the second
+	TxHash          string `json:"txHash"`    // spot.fastSwaps' name for transactionHash
+	Removed         bool   `json:"removed"`   // spot.fastSwaps re-sends a reorged-out swap with this set
 }
 
 type metastreamsFrame struct {
@@ -205,7 +208,7 @@ func metastreamsConnectAndStream(config *Config, stopChan <-chan struct{}) error
 		_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 		if err := conn.WriteJSON(map[string]any{
 			"action":  "subscribe",
-			"channel": "spot.trades",
+			"channel": c.Channel,
 			"filters": map[string]any{"chains": []string{c.Slug}, "pools": []string{c.Pool}},
 			"id":      c.ChainName,
 		}); err != nil {
@@ -302,8 +305,8 @@ func metastreamsConnectAndStream(config *Config, stopChan <-chan struct{}) error
 }
 
 func metastreamsHandleTrade(config *Config, chain string, t metastreamsTrade, receiveTime time.Time) {
-	hash := strings.TrimSpace(t.TransactionHash)
-	if hash == "" {
+	hash := strings.TrimSpace(t.TransactionHash + t.TxHash)
+	if hash == "" || t.Removed {
 		return
 	}
 	// EVM hashes are compared lowercase across feeds; Solana signatures are
