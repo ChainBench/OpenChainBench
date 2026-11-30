@@ -100,6 +100,9 @@ findings:
 
 source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/aggregator-head-lag
 
+excluded_providers:
+  - { name: GeckoTerminal, reason: "REST poller, not matched to trades by transaction hash, so it never enters the per-trade race", since: "2026-11-30" }
+
 prometheus:
   window: 24h
   # Live-feed sanity gate. Sums share changes across every aggregator
