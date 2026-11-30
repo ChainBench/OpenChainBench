@@ -186,7 +186,7 @@ export default async function DataApiHubPage() {
                   ? `${snapshot.totals.headlinePriceFeed.name} · ${snapshot.totals.headlinePriceFeed.value}`
                   : "..."
               }
-              tip="Best provider on aggregator-head-lag (p50 head lag, 24h, all chains & regions)."
+              tip="Best provider on aggregator-head-lag (share of Base trades reported first, 24h, all regions)."
               accent="#f59e0b"
             />
             {/* The "Fastest wallet indexing" tile was removed on 2026-10-09

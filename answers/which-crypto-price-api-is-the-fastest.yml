@@ -1,36 +1,33 @@
 slug: which-crypto-price-api-is-the-fastest
-question: "Which crypto price API has the lowest head lag in 2026?"
+question: "Which crypto price API delivers trades first in 2026?"
 short_answer: |
-  {{best_name}} currently posts the lowest head lag at {{best_p50}} (p50, 24h) across Mobula, Codex and GeckoTerminal on Base, BNB Chain and Solana, measured live by OpenChainBench from 3 regions.
+  {{best_name}} currently reports the most Base trades first, {{best_p50}} of the last 24h, raced per trade against Mobula, Codex, Serialized, OKX and Birdeye by OpenChainBench from 3 regions.
 
 benchmark: aggregator-head-lag
 
 intro: |
-  Every builder of a trading UI, a PnL tracker or a live DEX dashboard has to answer the same question before picking a data provider. How many seconds elapse between a swap landing on chain and the same event appearing on the provider's feed. Marketing pages quote "real time" without a number; this page quotes the number. OpenChainBench watches reference pools across Base, BNB Chain and Solana from three regions (us-east, eu-west, sgp) against canonical tip archive nodes, records every new on chain swap with millisecond precision, and measures when each aggregator's feed reflects the same event. Because each chain has its own base block cadence (Solana's 400 ms slots vs Base 2s sequencer vs BNB Chain 3s blocks under Parlia PoSA), the headline winner shifts by chain: on Solana the leader is {{best_name:chain:solana}} at {{best_p50:chain:solana}}, on Base {{best_name:chain:base}} at {{best_p50:chain:base}}, on BNB Chain {{best_name:chain:bnb}} at {{best_p50:chain:bnb}}. p50 and p99 are computed via Prometheus `quantile_over_time` over a 24 hour window so the leaderboard reflects sustained freshness, not a cherry picked cold start sample.
+  Every builder of a trading UI, a PnL tracker or a live DEX dashboard has to answer the same question before picking a data provider: which feed hands me the trade first. Marketing pages quote "real time" without a number; this page quotes the number. OpenChainBench watches reference pools across Base, BNB Chain, Solana and Robinhood Chain from three regions (us-east, eu-west, sgp), timestamps each feed's arrival of every swap on one clock, and credits the trade to the earliest arrival. The winner shifts by chain: on Base the leader is {{best_name:chain:base}} at {{best_p50:chain:base}} of trades, on Solana {{best_name:chain:solana}} at {{best_p50:chain:solana}}, on BNB Chain {{best_name:chain:bnb}} at {{best_p50:chain:bnb}}. Each figure is a share over a rolling 24 hours, so the leaderboard reflects sustained delivery, not a cherry picked sample.
 
 methodology: |
-  The harness holds a live WebSocket subscription to canonical tip archive nodes on each measured chain (Base, BNB Chain, Solana). Every new on chain swap is timestamped on receipt with millisecond precision. The harness then watches each provider's feed (Mobula WebSocket, Codex GraphQL subscription, GeckoTerminal ActionCable WebSocket) for the same event and computes the delta. Probes run from us-east, eu-west and sgp; the cross region median is the headline. The metric `head_lag_seconds{aggregator, chain, region}` is sampled every 30 seconds (2,880 expected samples per provider per day) and aggregated via `quantile_over_time` over 24h. A presence ratio (count of actual samples divided by 2,880) carries the success rate column so a feed that dropped for an hour shows it there rather than disappearing silently from the latency aggregate.
+  The harness subscribes to every provider's feed on the bench pools (Mobula WebSocket, Codex GraphQL subscription, Serialized, OKX, Birdeye and Metastreams WebSockets) in three regions. Every arrival is timestamped on receipt with millisecond precision and matched to its trade by transaction hash. For each trade, the earliest arrival wins; exactly one feed wins each trade, so the shares on a chain add up to 100. Trades only one feed reported are not scored. Each provider's figure is the share of the last 24 hours of trades it won.
 
 limitations:
-  - "Cross chain aggregate mixes chains with very different baseline cadences (Solana 400 ms vs Base 2s vs BNB 3s). The aggregate headline is informative but the per chain tabs are what to read for an integration decision."
-  - "Each chain's block cadence is the floor below which no provider can publish. On Base, the OP Stack 2s sequencer cadence means any sub second p50 would be impossible. The leaderboard surfaces pipeline latency on top of that floor, not absolute speed in vacuum."
-  - "REST polling (GeckoTerminal) adds the publisher's poll interval to every read by construction. Comparing a REST aggregator against a WebSocket feed on raw latency is a comparison of architectures as much as of indexer speed."
-  - "Three chains, three regions and three providers gives 27 active series; long tail chains (Avalanche, Polygon, Arbitrum) and long tail tokens are not on the leaderboard. The head lag dynamics on a thinly traded pool can diverge from the reference pools measured."
-  - "Reference archive nodes are the ground truth for tip timestamps. A provider that publishes earlier than the archive node sees (preconfirmed events) would show negative head lag; the harness clamps such samples and treats them as parser bugs."
+  - "A share of wins is not a speed ratio. A feed first on 3 percent of trades can trail the leader by a few milliseconds or by seconds; the share says who arrived first, not by how much."
+  - "Shares are per chain. A feed's share on Base says nothing about Solana, and the race is only between the feeds that index that chain: Metastreams does not index Base, OKX and Birdeye do not index Robinhood Chain."
+  - "REST pollers (GeckoTerminal) are not in the race: they are not matched to a trade by transaction hash at the moment it lands, so they cannot be credited with a first."
+  - "The bench pools are one high-activity pool per chain. Delivery on a thinly traded pool or a long tail token can diverge from what is measured here."
 
 faq:
-  - q: "Which crypto data API has the lowest latency right now?"
-    a: "It depends on the chain because each chain's base block cadence sets a different floor. On Solana the leader is {{best_name:chain:solana}} at {{best_p50:chain:solana}}. On Base it is {{best_name:chain:base}} at {{best_p50:chain:base}}. On BNB Chain it is {{best_name:chain:bnb}} at {{best_p50:chain:bnb}}. The unfiltered cross chain aggregate puts {{best_name}} on top at {{best_p50}}, but that ranking is influenced by chain mix as much as by provider pipeline speed."
-  - q: "What is head lag in a crypto data feed?"
-    a: "Head lag is the wall clock interval between a transaction landing in a confirmed block on chain and the same transaction appearing on the data provider's feed. A provider with 200 ms head lag pushes the event a fifth of a second after it settled; a provider with 6 s head lag pushes it after six seconds. The number controls how live a trading UI, a chart or a PnL tracker actually feels when the underlying chain moves."
+  - q: "Which crypto data API is the fastest right now?"
+    a: "It depends on the chain. On Base {{best_name:chain:base}} reported {{best_p50:chain:base}} of trades first over the last 24h. On Solana it is {{best_name:chain:solana}} at {{best_p50:chain:solana}}. On BNB Chain it is {{best_name:chain:bnb}} at {{best_p50:chain:bnb}}. Pick on the chain you integrate."
+  - q: "What does First to report measure?"
+    a: "For every swap on the bench pools, the harness timestamps each feed's arrival of that trade on one clock and credits the trade to the earliest arrival. A feed's figure is the share of the last 24 hours of trades it won."
   - q: "Is WebSocket faster than REST for crypto market data?"
-    a: "Yes, structurally. A WebSocket connection pushes events the moment the provider's indexer has them, so latency tracks the publisher's indexer speed and the network path. REST polling adds the poll interval to every read: a one second poll cadence puts a floor of one second on top of whatever the indexer adds. The leaderboard shows the difference live, with Mobula on WebSocket, Codex on GraphQL subscriptions and GeckoTerminal on REST."
-  - q: "How fast does GeckoTerminal update prices?"
-    a: "{{name:geckoterminal}} currently sits at {{p50:geckoterminal}} (p50, 24h) head lag on this benchmark. REST endpoints update at the publisher's chosen cadence rather than the moment a swap lands, which is the architectural reason REST polling reads slower than WebSocket feeds for the same underlying chain data."
-  - q: "How is head lag measured on OpenChainBench?"
-    a: "The harness holds a WebSocket subscription to canonical tip archive nodes on Base, BNB Chain and Solana. Every new on chain swap is timestamped on receipt with millisecond precision. The harness watches each provider's feed for the same event and computes the delta. p50, p90 and p99 are aggregated over 24 hours via Prometheus `quantile_over_time`. Errors and dropouts are tracked separately as a presence ratio so a fast feed that disappears does not silently rank above a slower feed that stays up."
+    a: "Yes, structurally. A WebSocket connection pushes events the moment the provider's indexer has them; REST polling adds the poll interval to every read. Every feed in this race is a push feed for that reason."
+  - q: "Why not rank by head lag in seconds?"
+    a: "Head lag needs a zero point that arrives before every feed. On Solana there is none with sub-second precision, and on Base and BNB Chain the feeds reached trades before our own node subscription, so those samples could not be scored. A race between feeds on a common clock needs no zero point."
   - q: "Which data provider should I pick for a real time trading interface?"
-    a: "Read both the p50 and the p99 columns. p50 tells the typical experience, p99 tells the worst minute a user will see when a chain spikes or a region's path degrades. A 500 ms p50 with a 30 s p99 means most of the time the UI feels snappy and once per minute it stutters. The leaderboard splits both, plus the success rate column flags providers whose feed dropped during the window."
+    a: "Read the share on the chain you integrate, then the success column. The share tells you which feed delivers a trade first most often; the success column flags feeds that dropped out during the window."
 
 related:
   - which-solana-dex-aggregator-is-the-fastest
@@ -38,11 +35,11 @@ related:
   - which-crypto-oracle-is-the-most-accurate
   - which-crypto-price-api-is-the-most-accurate
 
-seo_title: "Which crypto price API has the lowest head lag in 2026?"
-seo_description: "{{best_name}} leads crypto data head lag at {{best_p50}} (p50, 24h) across Mobula, Codex and GeckoTerminal on Base, BNB Chain and Solana. Measured live by OpenChainBench from 3 regions."
+seo_title: "Which crypto price API delivers trades first in 2026?"
+seo_description: "{{best_name}} reports {{best_p50}} of Base trades first (24h) among Mobula, Codex, Serialized, OKX and Birdeye. Raced per trade by OpenChainBench from 3 regions."
 status: live
 
 expert_take: |
-  Head lag is set by two floors and one pipeline. The first floor is the chain's own block cadence, which is a protocol constant; no data provider can publish a swap before the block it lives in is produced. The second floor is the transport contract with the provider. A persistent WebSocket pushes events as soon as the indexer has them, a GraphQL subscription behaves similarly, and a REST poll adds the client's poll interval to every read by construction. Comparing a REST feed to a WebSocket feed on raw p50 is comparing two architectures, not two pipelines. On top of those floors sits the provider's own indexer speed, which is what the benchmark actually isolates when the transport and the chain are held constant. Readers building a trading UI should weigh p99 as heavily as p50; a feed that is quick most of the time but stalls for 20 seconds once a minute makes a chart stutter in a way p50 alone does not surface. Success ratio catches feeds that disappear during volatility.
+  For a live UI the question is not how fast a feed is in the abstract but which feed hands you the trade before the others. Every feed sees the same block at the same time, so the race isolates the provider's pipeline: indexer, fan-out and edge. The share of wins answers who is first, not by how much, so read it next to the success column: a feed that wins most races but disappears during volatility is worse in production than its share suggests.
 
-expert_take_reviewed: "2026-07-16"
+expert_take_reviewed: "2026-11-30"

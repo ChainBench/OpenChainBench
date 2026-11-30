@@ -1091,7 +1091,9 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v212: bench 305 ranks Metastreams and Serialized on the asset tabs they price (ranked_on).
   // v213: bench 030 adds PerpSlap.
   // v214: bench 030 adds Prow.
-  ["bench-unfiltered-v214", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v215: used on dev only (data_credit).
+  // v216: bench 001 headline is First to report (pct), GeckoTerminal leaves it.
+  ["bench-unfiltered-v216", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1484,7 +1486,9 @@ const loadAllBenchmarksCached = unstable_cache(
   // v205: lockstep with bench-unfiltered-v212 (ranked_on on bench 305).
   // v206: lockstep with bench-unfiltered-v213 (bench 030 adds PerpSlap).
   // v207: lockstep with bench-unfiltered-v214 (bench 030 adds Prow).
-  ["all-benchmarks-v207", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v208: used on dev only.
+  // v209: lockstep with bench-unfiltered-v216 (bench 001 on First to report).
+  ["all-benchmarks-v209", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1775,7 +1779,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v125: lockstep with bench-unfiltered-v210. Bench 007 CEX rows, all tabs.
   // v126: lockstep with bench-unfiltered-v211. 305 and 008 declare kind tabs.
   // v127: lockstep with bench-unfiltered-v212. Bench 305 asset tabs rank its on-chain feeds.
-  ["bench-filters-v127", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v128: bench 001 headline is First to report on every chain tab.
+  ["bench-filters-v128", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 

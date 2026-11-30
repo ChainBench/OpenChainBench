@@ -236,7 +236,7 @@ export const USE_CASES: { id: string; matches: string[]; category: string; prefe
     matches: ["price", "price feed", "market data", "quotes", "ticker", "aggregator", "ohlcv"],
     category: "Aggregators",
     prefer: ["aggregator-head-lag"],
-    why: "Head lag measures the delay between a swap landing on chain and the provider publishing it.",
+    why: "First to report races every feed on the same trade and credits the earliest arrival, per chain.",
   },
   {
     id: "bridge",

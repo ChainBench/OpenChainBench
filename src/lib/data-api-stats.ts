@@ -106,7 +106,7 @@ const BENCH_SLUGS = Object.keys(BENCH_GROUP).filter(
 
 /** Short display titles for table rows (trimmed from the full spec title). */
 const BENCH_SHORT_TITLE: Record<string, string> = {
-  "aggregator-head-lag": "Price feed head lag",
+  "aggregator-head-lag": "Price feed first to report",
   "price-api-accuracy": "Price gap to the exchange",
   "metadata-coverage": "Token metadata coverage",
   "asset-registry-coverage": "Asset registry chains",
