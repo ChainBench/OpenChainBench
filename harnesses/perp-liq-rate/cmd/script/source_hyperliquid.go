@@ -37,6 +37,7 @@ type Hyperliquid struct {
 	ironflowAPIKey  string
 	now             func() time.Time
 	leverages       hlLeverageCache
+	offered         *SeenSet
 }
 
 // NewHyperliquid returns the Hyperliquid source.
@@ -48,6 +49,7 @@ func NewHyperliquid() *Hyperliquid {
 		ironflowBaseURL: ironflowBaseURL,
 		ironflowAPIKey:  os.Getenv("IRONFLOW_API_KEY"),
 		now:             time.Now,
+		offered:         NewSeenSet(),
 	}
 }
 

@@ -268,6 +268,15 @@ func httpGetJSON(rawURL string, out any) error {
 // httpPostJSON performs a POST with a JSON payload and decodes the JSON
 // response into out (out may be nil to discard the body).
 func httpPostJSON(rawURL string, payload any, out any) error {
+	return postJSON(doRaw, rawURL, payload, out)
+}
+
+func postJSON(
+	do func(*http.Request) ([]byte, error),
+	rawURL string,
+	payload any,
+	out any,
+) error {
 	buf, err := json.Marshal(payload)
 	if err != nil {
 		return fmt.Errorf("marshal payload: %w", err)
@@ -277,7 +286,7 @@ func httpPostJSON(rawURL string, payload any, out any) error {
 		return fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	body, err := doRaw(req)
+	body, err := do(req)
 	if err != nil {
 		return err
 	}

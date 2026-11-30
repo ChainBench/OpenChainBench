@@ -80,10 +80,10 @@ func (h *Hyperliquid) fetchIronflowLiquidations(coin string, sinceMs int64) ([]L
 			if err != nil {
 				return nil, fmt.Errorf("hyperliquid ironflow %s: %w", market, err)
 			}
-			if l.Address != "" {
+			if addr, ok := hlAccountAddress(l.Address); ok {
 				accounts = append(accounts, hlLiquidatedAccount{
 					event:   len(events),
-					address: l.Address,
+					address: addr,
 				})
 			}
 			events = append(events, ev)

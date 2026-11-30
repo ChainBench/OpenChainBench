@@ -1,16 +1,22 @@
 package main
 
 import (
+	"encoding/hex"
+	"errors"
 	"log"
+	"strings"
 	"sync"
 	"time"
 )
 
 const (
-	hlLeverageMaxAge       = 30 * time.Minute
-	hlLeverageReadsPerTick = 10
+	hlLeverageReadWindow   = 30 * time.Minute
+	hlLeverageReadsPerTick = 5
 	hlLeverageCacheTTL     = time.Hour
+	hlAddressLen           = 42
 )
+
+var errNoLeverage = errors.New("activeAssetData carried no leverage")
 
 type hlLiquidatedAccount struct {
 	event   int
@@ -53,23 +59,29 @@ func (c *hlLeverageCache) put(key string, value float64, now time.Time) {
 
 type hlActiveAssetData struct {
 	Leverage struct {
-		Type  string  `json:"type"`
 		Value float64 `json:"value"`
 	} `json:"leverage"`
 }
 
-func (h *Hyperliquid) clock() time.Time {
-	if h.now == nil {
-		return time.Now()
+func hlAccountAddress(raw string) (string, bool) {
+	a := strings.ToLower(raw)
+	if len(a) != hlAddressLen || !strings.HasPrefix(a, "0x") {
+		return "", false
 	}
-	return h.now()
+	if _, err := hex.DecodeString(a[2:]); err != nil {
+		return "", false
+	}
+	return a, true
 }
 
 func (h *Hyperliquid) fetchLeverage(address, coin string) (float64, error) {
 	payload := map[string]any{"type": "activeAssetData", "user": address, "coin": coin}
 	var resp hlActiveAssetData
-	if err := httpPostJSON(h.infoURL, payload, &resp); err != nil {
+	if err := postJSON(doRawOnce, h.infoURL, payload, &resp); err != nil {
 		return 0, err
+	}
+	if resp.Leverage.Value <= 0 {
+		return 0, errNoLeverage
 	}
 	return resp.Leverage.Value, nil
 }
@@ -79,31 +91,39 @@ func (h *Hyperliquid) withLeverage(
 	events []LiqEvent,
 	accounts []hlLiquidatedAccount,
 ) []LiqEvent {
-	now := h.clock()
+	if len(accounts) == 0 {
+		return events
+	}
+	now := h.now()
+	h.offered.Prune(now.Add(-hlLeverageReadWindow).UnixMilli())
 	out := append([]LiqEvent(nil), events...)
-	reads := 0
+	budget := hlLeverageReadsPerTick
 	for _, a := range accounts {
-		if now.Sub(time.UnixMilli(out[a.event].TimestampMs)) > hlLeverageMaxAge {
+		ev := &out[a.event]
+		if now.Sub(time.UnixMilli(ev.TimestampMs)) > hlLeverageReadWindow {
+			continue
+		}
+		if !h.offered.Add(ev.Key, ev.TimestampMs) {
 			continue
 		}
 		key := a.address + "/" + coin
 		lev, ok := h.leverages.get(key, now)
 		if !ok {
-			if reads >= hlLeverageReadsPerTick {
+			if budget == 0 {
 				continue
 			}
-			reads++
+			budget--
 			v, err := h.fetchLeverage(a.address, coin)
 			if err != nil {
-				log.Printf("[hyperliquid/%s] leverage reads stopped after %d: %v",
-					coin, reads-1, err)
-				reads = hlLeverageReadsPerTick
+				recordFetchError("hyperliquid", coin, "leverage")
+				log.Printf("[hyperliquid/%s] leverage reads stopped for the tick: %v", coin, err)
+				budget = 0
 				continue
 			}
 			h.leverages.put(key, v, now)
 			lev = v
 		}
-		out[a.event].Leverage = lev
+		ev.Leverage = lev
 	}
 	return out
 }

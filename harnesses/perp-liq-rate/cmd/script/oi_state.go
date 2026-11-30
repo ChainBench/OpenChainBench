@@ -73,6 +73,12 @@ type oiStateFile struct {
 	Windows   map[string][]oiSample `json:"windows"`
 	Liq       map[string][]liqEntry `json:"liq,omitempty"`
 	NoDetail  map[string]bool       `json:"no_event_detail,omitempty"`
+	LiqRead   map[string]liqRead    `json:"liq_read,omitempty"`
+}
+
+type liqRead struct {
+	ThroughMs      int64 `json:"through_ms"`
+	UnreadBeforeMs int64 `json:"unread_before_ms,omitempty"`
 }
 
 // oiStateStore reads and writes the open-interest windows.
@@ -82,6 +88,7 @@ type oiStateStore struct {
 	onDisk   map[string][]oiSample
 	liq      map[string][]liqEntry
 	noDetail map[string]bool
+	liqRead  map[string]liqRead
 	warned   bool // a write failed once; do not repeat the log every tick
 }
 
@@ -116,6 +123,9 @@ func newOIStateStore(path string) *oiStateStore {
 	if f.NoDetail != nil {
 		s.noDetail = f.NoDetail
 	}
+	if f.LiqRead != nil {
+		s.liqRead = f.LiqRead
+	}
 	return s
 }
 
@@ -148,9 +158,14 @@ func (s *oiStateStore) restoreLiq(venue, asset string, st *pairState, nowMs int6
 	s.mu.Lock()
 	saved := s.liq[key]
 	noDetail := s.noDetail[key]
+	read, hasRead := s.liqRead[key]
 	s.mu.Unlock()
 	if noDetail {
 		st.noEventDetail = true
+	}
+	if hasRead {
+		st.liqRestoredThroughMs = read.ThroughMs
+		st.unreadBeforeMs = read.UnreadBeforeMs
 	}
 	if len(saved) == 0 {
 		return 0
@@ -181,6 +196,7 @@ func (s *oiStateStore) save(pairs []*pairRuntime, now time.Time) {
 		Windows:  make(map[string][]oiSample, len(pairs)),
 		Liq:      make(map[string][]liqEntry, len(pairs)),
 		NoDetail: make(map[string]bool, len(pairs)),
+		LiqRead:  make(map[string]liqRead, len(pairs)),
 	}
 	for _, p := range pairs {
 		key := oiStateKey(p.va.Venue, p.va.Asset)
@@ -204,11 +220,15 @@ func (s *oiStateStore) save(pairs []*pairRuntime, now time.Time) {
 		if p.st.noEventDetail {
 			f.NoDetail[key] = true
 		}
+		f.LiqRead[key] = liqRead{
+			ThroughMs:      max(p.sinceMs, p.st.liqRestoredThroughMs),
+			UnreadBeforeMs: p.st.unreadBeforeMs,
+		}
 	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.onDisk, s.liq, s.noDetail = f.Windows, f.Liq, f.NoDetail
+	s.onDisk, s.liq, s.noDetail, s.liqRead = f.Windows, f.Liq, f.NoDetail, f.LiqRead
 	b, err := json.Marshal(f)
 	if err != nil {
 		s.warnOnce("encode: %v", err)
