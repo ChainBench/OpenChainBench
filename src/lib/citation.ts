@@ -42,7 +42,54 @@ function unmeasuredCount(b: Benchmark): number {
 
 export function fallbackCandidates(b: Benchmark): ProviderResult[] {
   const clears = clearsSuccessFloor(b);
-  return liveResults(b.results).filter((r) => r.successRate != null || clears(r));
+  return displayResults(b.results).filter((r) => !r.unrankedLabel && (r.successRate != null || clears(r)));
+}
+
+export const NO_SUCCESS_FIGURE = "no success figure";
+export const SAMPLE_BELOW_FLOOR = "sample below the ranking floor";
+export const SUCCESS_BELOW_FLOOR = `success rate below the ${LEADER_MIN_SUCCESS_PCT} % floor`;
+
+export function successFloorReason(r: ProviderResult): string | null {
+  if (r.successRate == null) return NO_SUCCESS_FIGURE;
+  return r.successRate < LEADER_MIN_SUCCESS_PCT ? SUCCESS_BELOW_FLOOR : null;
+}
+
+export function rankedSlugs(b: Benchmark): Set<string> {
+  return new Set(rankedCandidates(b).map((r) => r.slug));
+}
+
+export function rankedFirst<T extends { slug: string }>(rows: T[], ranked: Set<string>): T[] {
+  return [...rows.filter((r) => ranked.has(r.slug)), ...rows.filter((r) => !ranked.has(r.slug))];
+}
+
+const CURRENTLY_UNAVAILABLE = "currently unavailable";
+
+const sampleBelowFloor = (r: ProviderResult) =>
+  r.unrankedLabel === "Provisional" || r.dataConfidence === "insufficient";
+
+export function notRankedReason(r: ProviderResult): string {
+  if (r.availability === "unavailable") return CURRENTLY_UNAVAILABLE;
+  if (sampleBelowFloor(r)) return SAMPLE_BELOW_FLOOR;
+  return successFloorReason(r) ?? SAMPLE_BELOW_FLOOR;
+}
+
+export function declaredHeading(labels: string[]): string {
+  return `Not ranked: ${[...new Set(labels)].join(" · ")}`;
+}
+
+export function notRankedHeading(rows: ProviderResult[]): string {
+  const measured = rows.filter((r) => r.availability !== "unavailable");
+  return notRankedCaption(measured, measured.length < rows.length);
+}
+
+export function notRankedCaption(rows: ProviderResult[], unavailable = false): string {
+  const found = new Set(rows.map((r) => (sampleBelowFloor(r) ? SAMPLE_BELOW_FLOOR : successFloorReason(r))));
+  const reasons = [SAMPLE_BELOW_FLOOR, SUCCESS_BELOW_FLOOR, NO_SUCCESS_FIGURE].filter((s) => found.has(s));
+  if (unavailable) reasons.push(CURRENTLY_UNAVAILABLE);
+  const lead = unavailable ? "Not ranked" : "Measured, not ranked";
+  if (reasons.length === 0) return lead;
+  const last = reasons.pop();
+  return `${lead}: ${reasons.length > 0 ? `${reasons.join(", ")} or ` : ""}${last}`;
 }
 
 /** Provider set used to derive the headline figures. Drops rows whose
@@ -80,11 +127,8 @@ export function citationCandidates(b: Benchmark): ProviderResult[] {
   // floor), never every live row: a gauge frozen for a month at 0.9 %
   // success was crowned "closest to NAV" while the table excluded it
   // (usdy-nav-basis audit, 2026-09-23).
-  const shown = displayResults(b.results).filter(
-    (r) => !r.unrankedLabel && r.successRate != null,
-  );
   const pool =
-    reliable.length > 0 ? reliable : rpcChainLabel(b) ? [] : shown;
+    reliable.length > 0 ? reliable : rpcChainLabel(b) ? [] : fallbackCandidates(b);
   if (!b.expectedN) return pool;
   return pool.filter((r) => r.dataConfidence !== "insufficient");
 }
@@ -200,7 +244,7 @@ export function metricInSentence(metric: string): string {
  *  read from the title patterns the cluster uses; null elsewhere. */
 export function rpcChainLabel(b: Pick<Benchmark, "slug" | "category" | "title">): string | null {
   if (b.category !== "RPCs" || !b.slug.endsWith("-rpc") || b.slug === "mev-protect-rpc") return null;
-  const m = b.title.match(/free ([A-Za-z0-9 .-]+?) RPC/i) ?? b.title.match(/^([A-Za-z0-9 .-]+?) RPC endpoints/i);
+  const m = b.title.match(/free ([^,:]+?) RPC/i) ?? b.title.match(/^([^,:]+?) RPC endpoints/i);
   return m ? m[1] : null;
 }
 

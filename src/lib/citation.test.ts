@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { leader, fieldValue, rankedCandidates, leaderNames, headlineParts } from "./citation";
+import { leader, fieldValue, rankedCandidates, leaderNames, headlineParts, notRankedHeading, notRankedReason } from "./citation";
 import { publicEndpointRows } from "@/components/public-endpoints-section";
 import { renderTemplate } from "@/lib/bench-template";
 import { rankProviders } from "@/lib/providers";
@@ -151,22 +151,51 @@ describe("a row without a success figure", () => {
 
   const chain = (rows: ProviderResult[]) => ({ ...bench(rows), slug: "abc-rpc", title: "Fastest free Abc RPC" });
 
-  test("is not the fallback leader when every measured row is below the floor", () => {
-    const b = bench([row("fast", 1, null), row("low", 2, 30)]);
+  const belowFloor = [
+    row("fast", 1, null),
+    row("low", 2, 30),
+    { ...row("off", 3, null), unrankedLabel: "Not served" },
+    row("silent", 0.5, 2),
+    { ...row("unserved", 0.7, 99), unrankedLabel: "Not served" },
+  ];
+
+  test("is not the fallback leader below the floor", () => {
+    const b = bench(belowFloor);
     expect(leader(b)?.slug).toBe("low");
-    expect(publicEndpointRows(b).map((x) => x.slug)).toEqual(["low", "fast"]);
+    expect(renderTemplate("{{best_name}}", b)).toBe("low");
+    expect(rankProviders(b)[0].slug).toBe("low");
+    expect(publicEndpointRows(b).map((x) => x.slug)[0]).toBe("low");
   });
 
   test("is not the fallback pick on a leaderless chain page", () => {
-    const b = chain([row("fast", 1, null), row("low", 2, 30), { ...row("off", 3, null), unrankedLabel: "Not served" }]);
+    const b = chain(belowFloor);
     expect(headlineParts(b).rest).toEndWith(
       "No Abc endpoint was measured above the 50 % success floor in the last 24h; 1 endpoint has no success figure.",
     );
     expect(headlineParts(chain([row("low", 2, 30)])).rest).toEndWith(
       "No Abc endpoint answered above the 50 % success floor in the last 24h.",
     );
-    expect(renderTemplate("{{best_name}}", b)).toBe("low");
-    expect(rankProviders(b)[0].slug).toBe("low");
+  });
+
+  test.each([
+    ["b2-rpc", "Fastest free B² Network RPC, live no-key endpoint latency", "B² Network"],
+    ["xpla-rpc", "CONX (ex-XPLA) RPC endpoints: free public URLs", "CONX (ex-XPLA)"],
+  ])("%s names no leader below the floor", (slug, title, label) => {
+    const b = { ...bench([row("low", 2, 30)]), slug, title };
+    expect(leader(b)).toBeNull();
+    expect(headlineParts(b).rest).toEndWith(`No ${label} endpoint answered above the 50 % success floor in the last 24h.`);
+  });
+
+  test("shares a heading with unavailable rows", () => {
+    const off = { ...row("off", 3, 99), availability: "unavailable" as const };
+    expect(notRankedHeading([row("fast", 1, null), off])).toBe("Not ranked: no success figure or currently unavailable");
+    expect(notRankedHeading([row("fast", 1, null)])).toBe("Measured, not ranked: no success figure");
+  });
+
+  test("names a thin sample before a low success rate", () => {
+    const thin = { ...row("thin", 1, 30), unrankedLabel: "Provisional" };
+    expect(notRankedReason(thin)).toBe("sample below the ranking floor");
+    expect(notRankedHeading([thin])).toBe("Measured, not ranked: sample below the ranking floor");
   });
 
   test("is counted apart in a chain headline", () => {

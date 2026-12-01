@@ -20,7 +20,15 @@ import { CopyButton } from "@/components/copy-button";
 import { fmtUnit } from "@/lib/format";
 import { canonicalize } from "@/lib/providers";
 import { EVM_CHAIN_IDS } from "@/lib/evm-chain-ids";
-import { LEADER_MIN_SUCCESS_PCT, rankedCandidates, rpcChainLabel } from "@/lib/citation";
+import {
+  LEADER_MIN_SUCCESS_PCT,
+  NO_SUCCESS_FIGURE,
+  SAMPLE_BELOW_FLOOR,
+  SUCCESS_BELOW_FLOOR,
+  rankedSlugs,
+  rpcChainLabel,
+  notRankedReason,
+} from "@/lib/citation";
 import { belowDisplayFloor, displayResults, liveResults, MIN_DISPLAY_SUCCESS_PCT } from "@/lib/provider-filters";
 import { CHAIN_BY_SLUG } from "@/lib/chains";
 import type { Benchmark, ProviderResult } from "@/types/benchmark";
@@ -33,15 +41,11 @@ import type { Benchmark, ProviderResult } from "@/types/benchmark";
  *  it announces is the count the table shows. */
 export function publicEndpointRows(benchmark: Benchmark) {
   const dir = benchmark.higherIsBetter ? -1 : 1;
-  const eligible = headlineSlugs(benchmark);
+  const eligible = rankedSlugs(benchmark);
   const tier = (r: ProviderResult) => (eligible.has(r.slug) ? 0 : 1);
   return displayResults(benchmark.results)
     .filter((r) => r.endpoint && !r.unrankedLabel)
     .sort((a, b) => tier(a) - tier(b) || dir * (a.ms.p50 - b.ms.p50));
-}
-
-function headlineSlugs(benchmark: Benchmark): Set<string> {
-  return new Set(rankedCandidates(benchmark).map((r) => r.slug));
 }
 
 /**
@@ -66,32 +70,33 @@ export function silentEndpointRows(benchmark: Benchmark) {
   return belowDisplayFloor(benchmark.results).filter((r) => r.endpoint && !r.unrankedLabel);
 }
 
-const NOT_ELIGIBLE = "not eligible for the headline";
+const NOT_RANKED = "not ranked";
 
-function ineligibleReason(r: ProviderResult): string {
-  return r.successRate == null ? "no success figure" : `below the ${LEADER_MIN_SUCCESS_PCT} % success floor`;
-}
+
+const verb = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+const FLAG_PHRASES: [string, (n: number) => string][] = [
+  [SAMPLE_BELOW_FLOOR, (n) => `${verb(n, "has", "have")} a sample below the ranking floor`],
+  [SUCCESS_BELOW_FLOOR, (n) => `${verb(n, "has", "have")} a success rate below the ${LEADER_MIN_SUCCESS_PCT} % floor`],
+  [NO_SUCCESS_FIGURE, (n) => `${verb(n, "has", "have")} no success figure`],
+];
 
 function listedLastNote(rows: ProviderResult[], eligible: Set<string>) {
   const flagged = rows.filter((r) => !eligible.has(r.slug));
-  const below = flagged.filter((r) => r.successRate != null).length;
-  const blank = flagged.length - below;
-  if (below + blank === 0) return null;
-  const all = below + blank === rows.length;
-  const floor = (n: number) => `${n === 1 ? "sits" : "sit"} below the ${LEADER_MIN_SUCCESS_PCT} % success floor`;
-  const none = (n: number) => `${n === 1 ? "has" : "have"} no success figure`;
+  if (flagged.length === 0) return null;
+  const all = flagged.length === rows.length;
+  const groups = FLAG_PHRASES.map(([reason, phrase]) => ({
+    n: flagged.filter((r) => notRankedReason(r) === reason).length,
+    phrase,
+  })).filter((g) => g.n > 0);
   const who = (n: number) => (!all ? `${n} of them` : n === 1 ? "it" : n === 2 ? "both" : `all ${n}`);
-  const head =
-    below > 0 && blank > 0
-      ? `${below} of them ${floor(below)} and ${blank} ${none(blank)}`
-      : below > 0
-        ? `${who(below)} ${floor(below)}`
-        : `${who(blank)} ${none(blank)}`;
+  const parts = groups.map((g, i) => `${groups.length === 1 ? who(g.n) : i === 0 ? `${g.n} of them` : g.n} ${g.phrase(g.n)}`);
+  const head = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
   return (
     <>
       {`; ${head}, so ${flagged.length === 1 ? "it is" : "they are"} ${all ? "" : "listed last and "}marked `}
       <span aria-hidden>▾ </span>
-      {`as ${NOT_ELIGIBLE}`}
+      {`as ${NOT_RANKED}`}
     </>
   );
 }
@@ -117,7 +122,7 @@ export async function PublicEndpointsSection({ benchmark }: { benchmark: Benchma
   const chainSlug = benchmark.slug.replace(/-rpc$/, "");
   const chainId = EVM_CHAIN_IDS[chainSlug];
   const symbol = CHAIN_BY_SLUG.get(chainSlug)?.nativeSymbol;
-  const eligible = headlineSlugs(benchmark);
+  const eligible = rankedSlugs(benchmark);
 
   // The "<chain> rpc provider" searcher (414 impressions, 0 clicks on
   // 2026-09-19) wants the keyed providers named too. They are the bench's
@@ -160,7 +165,8 @@ export async function PublicEndpointsSection({ benchmark }: { benchmark: Benchma
       <ul className="mt-4 divide-y divide-rule rounded-lg border border-rule card-soft">
         {rows.map((r) => {
           const canon = canonicalize(r.slug);
-          const reason = eligible.has(r.slug) ? null : ineligibleReason(r);
+          const reason = eligible.has(r.slug) ? null : notRankedReason(r);
+          const blank = r.successRate == null;
           return (
             <li key={r.slug} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-sm">
               <span className="flex items-center gap-2 min-w-[140px]">
@@ -178,14 +184,18 @@ export async function PublicEndpointsSection({ benchmark }: { benchmark: Benchma
               </span>
               <span
                 className="w-[56px] text-right tabular-nums text-ink-faint text-[12px]"
-                title={reason ? `Not eligible for the headline: ${reason}` : undefined}
+                title={
+                  reason ? `Not ranked: ${reason}` : blank ? "No success figure over the last 24 hours" : undefined
+                }
               >
-                {r.successRate != null ? `${r.successRate.toFixed(1)}%` : reason ? <span aria-hidden>—</span> : "—"}
+                {r.successRate != null ? `${r.successRate.toFixed(1)}%` : <span aria-hidden>—</span>}
                 {reason ? (
                   <>
                     <span aria-hidden> ▾</span>
-                    <span className="sr-only">{`, ${NOT_ELIGIBLE}: ${reason}`}</span>
+                    <span className="sr-only">{`, ${NOT_RANKED}: ${reason}`}</span>
                   </>
+                ) : blank ? (
+                  <span className="sr-only">{NO_SUCCESS_FIGURE}</span>
                 ) : null}
               </span>
             </li>
