@@ -28,7 +28,7 @@ import {
 } from "@/lib/spec-schema";
 import { DEV_ONLY_BENCH_SLUGS, REMOVED_BENCH_SLUGS } from "@/lib/removed-benches";
 import { renderBenchmarkText } from "@/lib/bench-template";
-import { liveResults as liveProviderResults } from "@/lib/provider-filters";
+import { liveResults as liveProviderResults, NOINDEX_AFTER_HOURS } from "@/lib/provider-filters";
 import { notServedLabel, notServedOnEveryView } from "@/lib/no-figure-label";
 import { notServedReason, priceReading, rankGateReason } from "@/lib/not-served-reason";
 import { rankGateLabel } from "@/lib/rank-gate";
@@ -1785,11 +1785,17 @@ async function tryLoadLive(
       // Ask Prometheus for the AGE, not the timestamp: prom.scalar keeps
       // 6 significant digits, which rounds a unix time to the nearest
       // ~1000 s (18:36:50 came back as 17:46:40 on 2026-09-19).
-      const ageSec = await prom.scalar(`time() - max(${freshnessTsMetric})`);
+      const stampAge = (range: string) =>
+        prom.scalar(
+          `time() - max(last_over_time(${freshnessTsMetric}[${range}]))`,
+        );
+      const ageSec =
+        (await stampAge("1h")) ??
+        (await stampAge(`${NOINDEX_AFTER_HOURS}h`));
       if (ageSec != null && Number.isFinite(ageSec) && ageSec >= 0 && ageSec < 10 * 365 * 86_400) {
         lastRunAt = new Date(Date.now() - Math.floor(ageSec * 1000)).toISOString();
       } else {
-        // No run recorded at all: say so rather than pretending.
+        // No run within the noindex window: say so rather than pretending.
         lastRunAt = new Date(0).toISOString();
       }
     } else if (freshnessMetric) {

@@ -189,3 +189,28 @@ func TestOIStateFileIsFlatlyKeyedOnBothHalves(t *testing.T) {
 		}
 	}
 }
+
+func TestOIState_RefreshSurvivesRestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "windows.json")
+	at := time.Now().Add(-10 * time.Minute).Truncate(time.Second)
+	before := newOIStateStore(path)
+	before.stampRefreshed("refreshkept", at)
+	before.stampRefreshed("refreshdropped", at)
+	if got, ok := gaugeLookup(t, liqLastRefresh, map[string]string{"venue": "refreshkept"}); !ok ||
+		got != float64(at.Unix()) {
+		t.Fatalf("stamped refresh = %v (present %v), want %d", got, ok, at.Unix())
+	}
+	before.save(nil, time.Now())
+	liqLastRefresh.DeleteLabelValues("refreshkept")
+	liqLastRefresh.DeleteLabelValues("refreshdropped")
+
+	newOIStateStore(path).restoreRefreshed(map[string]bool{"refreshkept": true})
+
+	got, ok := gaugeLookup(t, liqLastRefresh, map[string]string{"venue": "refreshkept"})
+	if !ok || got != float64(at.Unix()) {
+		t.Errorf("restored refresh = %v (present %v), want %d", got, ok, at.Unix())
+	}
+	if _, ok := gaugeLookup(t, liqLastRefresh, map[string]string{"venue": "refreshdropped"}); ok {
+		t.Error("a venue no longer configured got its refresh time back")
+	}
+}

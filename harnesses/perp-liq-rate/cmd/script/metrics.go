@@ -121,11 +121,6 @@ var (
 		Help: "Seconds since the most recent liquidation the feed reported for this row. A large age against a busy book is a feed that has stopped, not a quiet venue: 0xArchive's ETH feed sat nine hours stale on 2026-09-27 while BTC and SOL were current.",
 	}, []string{"venue", "chain"})
 
-	liqRanked = prometheus.NewGaugeVec(prometheus.GaugeOpts{
-		Name: "perp_liq_ranked",
-		Help: "1 when the row's liquidation rate is comparable to the rest of the field and takes a rank, 0 when it is published but not ranked. Read perp_liq_share_of_volume_pct, perp_liq_largest_event_share_pct and perp_liq_source_available for which condition failed; the harness logs the reason by name on every tick.",
-	}, []string{"venue", "chain"})
-
 	liqWarmingUp = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "perp_liq_warming_up",
 		Help: "1 while any of the venue's rows holds fewer than twelve open-interest readings, during which its rate and peak are not published; 0 once they are. The numerator is backfilled in full on the first tick, so this is only the denominator filling.",
@@ -143,7 +138,7 @@ var (
 	liqLastRefresh = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "perp_liq_last_refresh_timestamp_seconds",
 		Help: "Unix timestamp of the last tick on which " +
-			"perp_liq_health read 1.",
+			"perp_liq_health read 1, kept across restarts.",
 	}, []string{"venue"})
 
 	liqFetchErrors = prometheus.NewCounterVec(prometheus.CounterOpts{
@@ -188,7 +183,6 @@ func registerMetrics() *prometheus.Registry {
 		liqShareOfVolume,
 		liqLargestShare,
 		liqNewestAge,
-		liqRanked,
 		liqWarmingUp,
 		liqHealth,
 		liqLastRefresh,
@@ -207,15 +201,6 @@ func metricsHandler(reg *prometheus.Registry) http.Handler {
 // setLiqVolume publishes the 24h liquidation volume for a venue/asset.
 func setLiqVolume(venue, asset string, volumeUSD float64) {
 	liqVolume.WithLabelValues(venue, asset).Set(volumeUSD)
-}
-
-// setRanked publishes whether the row takes a rank on the board.
-func setRanked(venue, asset string, ranked bool) {
-	v := 0.0
-	if ranked {
-		v = 1.0
-	}
-	liqRanked.WithLabelValues(venue, asset).Set(v)
 }
 
 // recordFetchError increments the error counter with a classified type.

@@ -112,6 +112,7 @@ func TestRunTick_RateInputs(t *testing.T) {
 	since := time.Now().Add(-time.Hour)
 	hole := &partialWindowError{OldestReadMs: since.Add(30 * time.Minute).UnixMilli(), Cap: 1}
 	overlap := &partialWindowError{OldestReadMs: since.Add(-time.Hour).UnixMilli(), Cap: 1}
+	lateRow := &partialWindowError{SkippedRowMs: since.Add(-10 * time.Minute).UnixMilli()}
 	cases := []struct {
 		name    string
 		src     flakySource
@@ -126,6 +127,7 @@ func TestRunTick_RateInputs(t *testing.T) {
 		{"liquidation read fails", flakySource{liqErr: failed}, false, false, true},
 		{"capped read leaves a hole", flakySource{liqErr: hole}, true, false, true},
 		{"capped read inside the overlap", flakySource{liqErr: overlap}, true, true, true},
+		{"unreadable row inside the overlap", flakySource{liqErr: lateRow}, true, false, true},
 		{"no feed, OI read", flakySource{noFeed: true}, true, false, true},
 		{"no feed, OI fails", flakySource{noFeed: true, oiErr: failed}, false, false, true},
 		{"no feed, OI reads zero", flakySource{noFeed: true, zeroOI: true}, false, false, true},
@@ -149,6 +151,21 @@ func TestRunTick_RateInputs(t *testing.T) {
 				t.Errorf("venue volume published = %v, want %v", got, tc.wantVol)
 			}
 		})
+	}
+}
+
+func TestRunTick_UnreadEdgeKeepsTheNewer(t *testing.T) {
+	since := time.Now().Add(-time.Hour)
+	capped := since.Add(10 * time.Minute).UnixMilli()
+	skipped := since.Add(20 * time.Minute).UnixMilli()
+	read := &partialWindowError{OldestReadMs: capped, SkippedRowMs: skipped, Cap: 1}
+	va := VenueAsset{Venue: "flakyedge", Asset: "ETH", Source: &flakySource{liqErr: read}}
+	st := newPairState()
+
+	runTick(va, st, since.UnixMilli(), 5*time.Minute)
+
+	if st.unreadBeforeMs != skipped {
+		t.Errorf("unread edge = %d, want the skipped row at %d", st.unreadBeforeMs, skipped)
 	}
 }
 
@@ -244,5 +261,16 @@ func TestRunTick_CappedReadAfterRestore(t *testing.T) {
 				t.Errorf("liquidated 24h published = %v, want %v", got, tc.wantPublished)
 			}
 		})
+	}
+}
+
+func TestRunTick_MedianLeverageWithdrawn(t *testing.T) {
+	va := VenueAsset{Venue: "flakylev", Asset: "ETH", Source: &flakySource{}}
+	liqMedianLeverage.WithLabelValues(va.Venue, va.Asset).Set(25)
+
+	runTick(va, newPairState(), time.Now().Add(-time.Hour).UnixMilli(), 5*time.Minute)
+
+	if _, got := gaugeLookup(t, liqMedianLeverage, row(va.Venue, va.Asset)); got {
+		t.Error("median leverage still published with no leveraged liquidation in the window")
 	}
 }

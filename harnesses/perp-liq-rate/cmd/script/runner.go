@@ -30,9 +30,10 @@ type pairState struct {
 	// no meaning for such a row, including on a tick where the source hands
 	// over nothing new.
 	noEventDetail bool
-	// unreadBeforeMs is the edge left by a read a page cap cut short: rows
-	// older than it were never read. Zero when the window is whole. The row
-	// does not rank while the edge is inside the window, and the edge clears
+	// unreadBeforeMs is the edge left by a read a page cap cut short, or by a
+	// row the source returned but that did not parse: some row at or before
+	// it was never read. Zero when the window is whole. The liquidation gauge
+	// is withdrawn while the edge is inside the window, and the edge clears
 	// once it has aged out.
 	unreadBeforeMs       int64
 	liqRestoredThroughMs int64
@@ -80,17 +81,18 @@ func runTick(va VenueAsset, st *pairState, sinceMs int64, tick time.Duration) bo
 		events, liqErr = va.Source.FetchLiquidationsSince(va.Asset, sinceMs-liqFetchOverlap.Milliseconds())
 		var partial *partialWindowError
 		if errors.As(liqErr, &partial) {
-			// The rows read are real and go into the window; what was not
-			// read is older than all of them. The tick counts as a success
-			// so the high-water mark advances and the next request fits,
-			// and the row is held from ranking until the unread edge has
-			// aged out of the window.
-			readFromMs := max(sinceMs, st.liqRestoredThroughMs)
-			if partial.OldestReadMs > readFromMs && partial.OldestReadMs > st.unreadBeforeMs {
-				st.unreadBeforeMs = partial.OldestReadMs
+			// The rows read are real and go into the window. The tick counts
+			// as a success so the high-water mark advances and the next
+			// request fits, and the liquidation gauge is withdrawn until the
+			// unread edge has aged out of the window.
+			edge := partial.SkippedRowMs
+			if partial.OldestReadMs > max(sinceMs, st.liqRestoredThroughMs) {
+				edge = max(edge, partial.OldestReadMs)
 			}
+			st.unreadBeforeMs = max(st.unreadBeforeMs, edge)
 			recordFetchError(va.Venue, va.Asset, "partial_window")
-			log.Printf("[%s/%s] liquidations read short: %v; the row does not rank until the unread edge ages out", va.Venue, va.Asset, liqErr)
+			log.Printf("[%s/%s] liquidations read short: %v; the liquidation gauge is "+
+				"withdrawn until the unread edge ages out", va.Venue, va.Asset, liqErr)
 			liqErr = nil
 		}
 		if liqErr != nil {
@@ -240,9 +242,7 @@ func runTick(va VenueAsset, st *pairState, sinceMs int64, tick time.Duration) bo
 		if col, ok := st.window.SumCollateral(); ok {
 			liqCollateral.WithLabelValues(va.Venue, va.Asset).Set(col)
 		}
-		if lev, ok := st.window.MedianLeverage(); ok {
-			liqMedianLeverage.WithLabelValues(va.Venue, va.Asset).Set(lev)
-		}
+		publishMedianLeverage(va, st)
 		// What the forced closes cost the traders behind them, where the feed
 		// says. The notional rate above answers "how much of the book was
 		// closed by force"; this answers "and how much of a trader's own money
@@ -295,16 +295,10 @@ func runTick(va VenueAsset, st *pairState, sinceMs int64, tick time.Duration) bo
 		oiSpansWindow:   oiSpans,
 		oiHeadAgrees:    !st.oiHeadDisagrees,
 	}
-	// The share is republished only when both sides were read this tick. On
-	// a failed fetch it keeps its last good value, so a reader has to take
-	// perp_liq_ranked and the logged reason as the verdict and the share as
-	// the last measurement, not as this tick's. It is never written as a 0
-	// that the panel text would call "an absence".
 	if in.fetchOK && in.hasVolume && vol > 0 {
 		liqShareOfVolume.WithLabelValues(va.Venue, va.Asset).Set(in.shareOfVolumePct())
 	}
 	ranked, reason := evaluateRank(in)
-	setRanked(va.Venue, va.Asset, ranked)
 
 	// The ratio is published only when the row's verdict leaves it meaning
 	// something: it is the one figure a reader would take at face value
@@ -320,6 +314,15 @@ func runTick(va VenueAsset, st *pairState, sinceMs int64, tick time.Duration) bo
 	}
 
 	return ok
+}
+
+func publishMedianLeverage(va VenueAsset, st *pairState) {
+	lev, ok := st.window.MedianLeverage()
+	if !ok {
+		liqMedianLeverage.DeleteLabelValues(va.Venue, va.Asset)
+		return
+	}
+	liqMedianLeverage.WithLabelValues(va.Venue, va.Asset).Set(lev)
 }
 
 func publishOI(va VenueAsset, peak, mean, trough float64) {

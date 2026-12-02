@@ -167,19 +167,31 @@ func venueVolume24h(s Source, asset string) (float64, bool, error) {
 // pages newest first (dYdX createdBeforeOrAt, Paradex and Orderly by page,
 // the Ostium subgraph and the GMX squid by timestamp desc), so the unread
 // part is older than everything read: rows before OldestReadMs. The runner
-// folds the rows in, remembers the edge, holds the row from ranking until
+// folds the rows in, remembers the edge, withdraws the liquidation gauge until
 // the edge has aged out of the window, and lets the high-water mark advance
 // so the next request fits. Repeating a 26h request that did not fit would
 // not fit next tick either, and a pair could sit unpublished for as long as
 // the tape stayed busy, which is exactly when liquidations happen.
+// SkippedRowMs is the newest row the source returned but could not parse,
+// with or without a cap: that row was never read however late it was
+// indexed, so its edge holds even inside the overlap the runner re-reads.
 type partialWindowError struct {
 	OldestReadMs int64
+	SkippedRowMs int64
 	Cap          int
 	What         string
 }
 
 func (e *partialWindowError) Error() string {
-	return fmt.Sprintf("%s: page cap of %d rows reached; rows older than %d unread", e.What, e.Cap, e.OldestReadMs)
+	if e.Cap == 0 {
+		return fmt.Sprintf("%s: row at %d did not parse", e.What, e.SkippedRowMs)
+	}
+	msg := fmt.Sprintf("%s: page cap of %d rows reached; rows older than %d unread",
+		e.What, e.Cap, e.OldestReadMs)
+	if e.SkippedRowMs > 0 {
+		msg += fmt.Sprintf("; row at %d did not parse", e.SkippedRowMs)
+	}
+	return msg
 }
 
 // poolOpenInterest documents the open-interest convention, which differs
