@@ -3,6 +3,7 @@
 import { type ReactNode, useMemo, useState } from "react";
 import type { Benchmark } from "@/types/benchmark";
 import { liveResults } from "@/lib/provider-filters";
+import { rankedFirst, rankedSlugs } from "@/lib/citation";
 import { ProviderLogo } from "@/components/provider-logo";
 import { fmtUnit } from "@/lib/format";
 import { buildProviderColors } from "@/lib/series-colors";
@@ -67,10 +68,11 @@ export function DonutChart({
     () =>
       topN == null
         ? liveAll
-        : [...liveAll]
-            .sort((a, b) => b.ms.p50 - a.ms.p50)
-            .slice(0, topN),
-    [liveAll, topN],
+        : rankedFirst(
+            [...liveAll].sort((a, b) => b.ms.p50 - a.ms.p50),
+            rankedSlugs(benchmark),
+          ).slice(0, topN),
+    [liveAll, topN, benchmark],
   );
   const live = liveClipped.filter((r) => !excluded.has(r.slug));
   const total = live.reduce((s, r) => s + r.ms.p50, 0);

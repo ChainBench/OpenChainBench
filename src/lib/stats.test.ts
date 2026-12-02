@@ -64,6 +64,6 @@ describe("computeFieldStats", () => {
 
   test("empty field yields zeros", () => {
     const s = computeFieldStats([row("x", 0)]);
-    expect(s).toEqual({ fieldMin: 0, fieldMedian: 0, fieldMax: 0, tailMin: 0, tailMax: 0, tailSpread: 0 });
+    expect(s).toEqual({ fieldMin: 0, fieldMedian: 0, fieldMax: 0, tailMin: 0, tailMax: 0, tailSpread: 0, fieldCount: 0 });
   });
 });

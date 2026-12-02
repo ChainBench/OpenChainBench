@@ -1,11 +1,13 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import type { Benchmark } from "@/types/benchmark";
 import { FootnoteMark } from "@/components/provider-footnotes";
 import { fmtHeadline, fmtUnit } from "@/lib/format";
 import { buildProviderColors } from "@/lib/series-colors";
 import { MIN_DISPLAY_SUCCESS_PCT } from "@/lib/provider-filters";
+import { notRankedHeading, notRankedReason, rankedSlugs } from "@/lib/citation";
+import { NotRankedDivider } from "@/components/not-ranked-divider";
 import { useChartExclusion } from "@/hooks/use-chart-exclusion";
 import { useTopN } from "@/hooks/use-top-n";
 import { LiveDot } from "@/components/live-dot";
@@ -39,6 +41,7 @@ type Props = {
   /** Sentence rendered instead of an empty bar list. The caller knows WHY a
    *  filter has no rows; the chart only knows that it has none. */
   emptyNote?: string;
+  rankedFrom?: Benchmark;
 };
 
 export function RankedBarChart({
@@ -51,6 +54,7 @@ export function RankedBarChart({
   headerActions,
   statLabel = "p50",
   emptyNote,
+  rankedFrom,
 }: Props) {
   const { excluded, toggle, reset } = useChartExclusion(
     controlledExcluded,
@@ -73,6 +77,10 @@ export function RankedBarChart({
   // are pure visual noise on a "ranked by performance" view. The
   // ledger below mirrors the same filter so the two surfaces tell the
   // same story.
+  const rankedSet = useMemo(
+    () => rankedSlugs(rankedFrom ?? benchmark),
+    [rankedFrom, benchmark],
+  );
   const allRows = useMemo(() => {
     // See ledger-table for the rationale on this filter — same intent
     // here: drop rows whose headline metric is zero so the ranked-bar
@@ -94,7 +102,8 @@ export function RankedBarChart({
         !r.unrankedLabel
     );
     const sorted = scored.sort((a, b) =>
-      benchmark.higherIsBetter ? b.ms.p50 - a.ms.p50 : a.ms.p50 - b.ms.p50
+      Number(rankedSet.has(b.slug)) - Number(rankedSet.has(a.slug)) ||
+      (benchmark.higherIsBetter ? b.ms.p50 - a.ms.p50 : a.ms.p50 - b.ms.p50)
     );
     return sorted.map((r) => ({
       slug: r.slug,
@@ -105,7 +114,7 @@ export function RankedBarChart({
       formula: r.formula,
       query: r.query,
     }));
-  }, [benchmark, colors]);
+  }, [benchmark, colors, rankedSet]);
 
   // Top-N selector — sized off the providers that actually scored on
   // the headline metric (`allRows`), via the shared `useTopN` hook so
@@ -142,6 +151,9 @@ export function RankedBarChart({
     return Math.max(0, (Math.log10(v) - lo) / (hi - lo));
   };
 
+  const firstNotRanked = rows.find((r) => !rankedSet.has(r.slug))?.slug;
+  const notRankedRows = benchmark.results.filter((r) => !rankedSet.has(r.slug) && rows.some((x) => x.slug === r.slug));
+  const reasonBySlug = new Map(notRankedRows.map((r) => [r.slug, notRankedReason(r)]));
   const excludedCount = excluded.size;
   // Visible-row ranking - excluded rows lose their #N badge so the
   // remaining list reads as a clean leaderboard. Precomputed so the JSX
@@ -149,7 +161,7 @@ export function RankedBarChart({
   const rankBySlug = new Map<string, number>();
   let visibleRank = 0;
   for (const r of rows) {
-    if (!excluded.has(r.slug)) {
+    if (!excluded.has(r.slug) && rankedSet.has(r.slug)) {
       visibleRank += 1;
       rankBySlug.set(r.slug, visibleRank);
     }
@@ -208,76 +220,86 @@ export function RankedBarChart({
           const isHovered = hoveredSlug === r.slug;
           const rank = rankBySlug.get(r.slug) ?? null;
           return (
-            <li
-              key={r.slug}
-              onClick={() => toggle(r.slug)}
-              onMouseEnter={() => setHoveredSlug(r.slug)}
-              onMouseLeave={() => setHoveredSlug(null)}
-              onFocus={() => setHoveredSlug(r.slug)}
-              onBlur={() => setHoveredSlug(null)}
-              role="button"
-              tabIndex={0}
-              aria-pressed={isOff}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  toggle(r.slug);
-                }
-              }}
-              className={`relative grid grid-cols-[2rem_minmax(5rem,8rem)_1fr_auto] sm:grid-cols-[2.5rem_minmax(7rem,11rem)_1fr_auto] items-center gap-3 sm:gap-4 cursor-pointer rounded-sm transition-colors hover:bg-paper-soft/40 ${
-                isHovered ? "z-40" : ""
-              } ${isOff ? "opacity-40" : ""}`}
-            >
-              <span className="font-sans tabular text-[11px] text-ink-faint text-right">
-                {rank !== null ? `#${rank}` : "-"}
-              </span>
-              <span
-                className={`inline-flex items-center gap-2 text-[13px] min-w-0 ${
-                  isOff ? "text-ink-faint line-through decoration-1" : "text-ink"
-                }`}
-              >
-                <ProviderLogo slug={r.slug} name={r.name} size={18} />
-                <span className="truncate">{r.name}</span>
-                <FootnoteMark
-                  benchmark={benchmark}
-                  slug={r.slug}
-                  className="-ml-1.5"
-                />
-              </span>
-              <div className="relative h-7 bg-paper-soft/60 rounded-sm overflow-hidden">
-                <div
-                  className="h-full rounded-sm transition-[width,opacity] duration-300"
-                  style={{
-                    width: `${Math.max(w * 100, isOff ? 0 : 0.6)}%`,
-                    background: r.color,
-                    opacity: isOff ? 0 : 0.85,
-                  }}
-                />
-              </div>
-              <span
-                className={`font-sans tabular text-[12px] tabular-nums whitespace-nowrap ${
-                  isOff ? "text-ink-faint" : "text-ink-soft"
-                }`}
-              >
-                {statLabel === "p50" ? fmtHeadline(r.value, benchmark, r.slug) : fmtUnit(r.value, benchmark.unit)}
-              </span>
-              {hasFormula && isHovered && (
-                <div
-                  role="tooltip"
-                  className="pointer-events-none absolute left-[calc(2.5rem+0.75rem)] top-full z-50 mt-1 w-[min(28rem,90vw)] rounded-md border border-rule bg-paper px-3 py-2 shadow-xl"
-                >
-                  <p className="text-xs leading-snug text-ink-soft">
-                    <span
-                      className="font-medium"
-                      style={{ color: r.color }}
-                    >
-                      {r.name}:
-                    </span>{" "}
-                    {r.formula}
-                  </p>
-                </div>
+            <Fragment key={r.slug}>
+              {r.slug === firstNotRanked && (
+                <NotRankedDivider text={notRankedHeading(notRankedRows)} className="pt-2" />
               )}
-            </li>
+              <li
+                key={r.slug}
+                onClick={() => toggle(r.slug)}
+                onMouseEnter={() => setHoveredSlug(r.slug)}
+                onMouseLeave={() => setHoveredSlug(null)}
+                onFocus={() => setHoveredSlug(r.slug)}
+                onBlur={() => setHoveredSlug(null)}
+                role="button"
+                tabIndex={0}
+                aria-pressed={isOff}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    toggle(r.slug);
+                  }
+                }}
+                className={`relative grid grid-cols-[2rem_minmax(5rem,8rem)_1fr_auto] sm:grid-cols-[2.5rem_minmax(7rem,11rem)_1fr_auto] items-center gap-3 sm:gap-4 cursor-pointer rounded-sm transition-colors hover:bg-paper-soft/40 ${
+                  isHovered ? "z-40" : ""
+                } ${isOff ? "opacity-40" : ""}`}
+              >
+                <span className="font-sans tabular text-[11px] text-ink-faint text-right">
+                  {rank !== null ? `#${rank}` : rankedSet.has(r.slug) ? "-" : (
+                    <>
+                      <span aria-hidden>—</span>
+                      <span className="sr-only">{`not ranked: ${reasonBySlug.get(r.slug)}`}</span>
+                    </>
+                  )}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-2 text-[13px] min-w-0 ${
+                    isOff ? "text-ink-faint line-through decoration-1" : "text-ink"
+                  }`}
+                >
+                  <ProviderLogo slug={r.slug} name={r.name} size={18} />
+                  <span className="truncate">{r.name}</span>
+                  <FootnoteMark
+                    benchmark={benchmark}
+                    slug={r.slug}
+                    className="-ml-1.5"
+                  />
+                </span>
+                <div className="relative h-7 bg-paper-soft/60 rounded-sm overflow-hidden">
+                  <div
+                    className="h-full rounded-sm transition-[width,opacity] duration-300"
+                    style={{
+                      width: `${Math.max(w * 100, isOff ? 0 : 0.6)}%`,
+                      background: r.color,
+                      opacity: isOff ? 0 : 0.85,
+                    }}
+                  />
+                </div>
+                <span
+                  className={`font-sans tabular text-[12px] tabular-nums whitespace-nowrap ${
+                    isOff ? "text-ink-faint" : "text-ink-soft"
+                  }`}
+                >
+                  {statLabel === "p50" ? fmtHeadline(r.value, benchmark, r.slug) : fmtUnit(r.value, benchmark.unit)}
+                </span>
+                {hasFormula && isHovered && (
+                  <div
+                    role="tooltip"
+                    className="pointer-events-none absolute left-[calc(2.5rem+0.75rem)] top-full z-50 mt-1 w-[min(28rem,90vw)] rounded-md border border-rule bg-paper px-3 py-2 shadow-xl"
+                  >
+                    <p className="text-xs leading-snug text-ink-soft">
+                      <span
+                        className="font-medium"
+                        style={{ color: r.color }}
+                      >
+                        {r.name}:
+                      </span>{" "}
+                      {r.formula}
+                    </p>
+                  </div>
+                )}
+              </li>
+            </Fragment>
           );
         })}
       </ul>

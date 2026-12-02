@@ -36,6 +36,8 @@ import { SummaryStat } from "@/components/summary-stat";
 import { ViewSwitcher } from "@/components/view-switcher";
 import { fmtAsOfUtc, fmtHeadline, fmtUnit } from "@/lib/format";
 import { computeFieldStats, rankedRows } from "@/lib/stats";
+import { nounFor } from "@/lib/row-noun";
+import { rankedCandidates } from "@/lib/citation";
 import { defaultViewFor, viewsForBenchmark } from "@/lib/views";
 import { isSelectablePanelView, resolvePanelView } from "@/lib/panel-view";
 import { useViewPreference } from "@/hooks/use-view-preference";
@@ -974,8 +976,8 @@ export function BenchmarkBody({
     .filter((v): v is string => !!v && v !== "all")
     .join(" · ");
   const isDraft = viewBenchmark.status === "draft";
-  const { fieldMin, fieldMedian, fieldMax, tailMin, tailMax, tailSpread } =
-    computeFieldStats(viewBenchmark.results, viewBenchmark.zeroIsAValue);
+  const { fieldMin, fieldMedian, fieldMax, tailMin, tailMax, tailSpread, fieldCount } =
+    computeFieldStats(rankedCandidates(viewBenchmark), viewBenchmark.zeroIsAValue);
 
   // Warm / cold toggle, shown only on the private cohort and only next to the
   // numbers it changes.
@@ -1231,11 +1233,13 @@ export function BenchmarkBody({
         const higherIsBetter = benchmark.higherIsBetter === true;
         const bestValue = higherIsBetter ? fieldMax : fieldMin;
         const worstValue = higherIsBetter ? fieldMin : fieldMax;
+        const noneRanked = fieldCount === 0;
         return (
           <dl className={"mt-10 card rounded-xl grid grid-cols-2 sm:flex sm:flex-wrap divide-y divide-x sm:divide-y-0 divide-rule overflow-hidden" + pendingCls}>
             <SummaryStat
               label="Best"
-              value={fmtHeadline(
+              hint={noneRanked ? "none ranked" : `of ${fieldCount} ranked ${nounFor(viewBenchmark, fieldCount)}`}
+              value={noneRanked ? "-" : fmtHeadline(
                 bestValue,
                 viewBenchmark,
                 viewBenchmark.results.find((r) => r.ms.p50 === bestValue)?.slug,
@@ -1243,11 +1247,11 @@ export function BenchmarkBody({
             />
             <SummaryStat
               label="Median"
-              value={fmtUnit(fieldMedian, benchmark.unit)}
+              value={noneRanked ? "-" : fmtUnit(fieldMedian, benchmark.unit)}
             />
             <SummaryStat
               label="Worst"
-              value={fmtUnit(worstValue, benchmark.unit)}
+              value={noneRanked ? "-" : fmtUnit(worstValue, benchmark.unit)}
             />
             <SummaryStat
               label="p99 spread"
@@ -1300,6 +1304,7 @@ export function BenchmarkBody({
                   })()}
                 <RankedBarChart
                   benchmark={panelViewBenchmark}
+                  rankedFrom={viewBenchmark}
                   excluded={excluded}
                   onToggleExclude={toggleExclude}
                   onResetExcluded={resetExcluded}
