@@ -259,6 +259,20 @@ describe("missing success sample", () => {
     expect(provisional).toContain("Embed badge");
   });
 
+  test("provisional rows alone carry no group heading", async () => {
+    const bench = await loadBench();
+    const results = bench.results.map((r) =>
+      r.slug === ANSWERING ? r : { ...r, unrankedLabel: "Provisional" },
+    );
+    const provisionalOnly = { ...bench, results };
+    const ledger = renderToStaticMarkup(<LedgerTable benchmark={provisionalOnly} />);
+    expect(ledger).toContain(">Provisional<");
+    expect(ledger).not.toContain('scope="rowgroup"');
+    const served = renderToStaticMarkup(<StaticLedger benchmark={provisionalOnly} />);
+    expect(served).toContain(">dRPC<");
+    expect(served).not.toContain('scope="rowgroup"');
+  });
+
   test("interactive ledger, unavailable row keeps its pill", async () => {
     const bench = await loadBench();
     const results = bench.results.map((r) =>
