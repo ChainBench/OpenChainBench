@@ -1093,7 +1093,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v214: bench 030 adds Prow.
   // v215: used on dev only (data_credit).
   // v216: bench 001 headline is First to report (pct), GeckoTerminal leaves it.
-  ["bench-unfiltered-v216", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v217: bench 208 perp-liq-rate is served on production.
+  ["bench-unfiltered-v217", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1488,7 +1489,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v207: lockstep with bench-unfiltered-v214 (bench 030 adds Prow).
   // v208: used on dev only.
   // v209: lockstep with bench-unfiltered-v216 (bench 001 on First to report).
-  ["all-benchmarks-v209", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v210: lockstep with bench-unfiltered-v217 (bench 208 on production).
+  ["all-benchmarks-v210", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1780,7 +1782,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v126: lockstep with bench-unfiltered-v211. 305 and 008 declare kind tabs.
   // v127: lockstep with bench-unfiltered-v212. Bench 305 asset tabs rank its on-chain feeds.
   // v128: bench 001 headline is First to report on every chain tab.
-  ["bench-filters-v128", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v129: lockstep with bench-unfiltered-v217. Bench 208 declares chain tabs.
+  ["bench-filters-v129", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
