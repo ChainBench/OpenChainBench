@@ -7,6 +7,7 @@ import { brandColor } from "@/lib/brand";
 import { buildProviderColors } from "@/lib/series-colors";
 import { useChartExclusion } from "@/hooks/use-chart-exclusion";
 import { useTopN } from "@/hooks/use-top-n";
+import { rankedSlugs } from "@/lib/citation";
 import { LiveDot } from "@/components/live-dot";
 import { ChartExportButton } from "@/components/chart-export-button";
 import { TopNSelector } from "@/components/top-n-selector";
@@ -598,8 +599,10 @@ export function TimeSeriesChart({
     // table below which sorts the same way. Without this the chart and
     // ledger would disagree on what Top 5 means.
     const higherIsBetter = higherIsBetterOverride ?? benchmark.higherIsBetter;
+    const rankedSet = rankedSlugs(benchmark);
     built.sort((a, b) => {
       if (a.unranked !== b.unranked) return a.unranked ? 1 : -1;
+      if (rankedSet.has(a.slug) !== rankedSet.has(b.slug)) return rankedSet.has(a.slug) ? -1 : 1;
       const av = mean(a.values.slice(-6));
       const bv = mean(b.values.slice(-6));
       return higherIsBetter ? bv - av : av - bv;

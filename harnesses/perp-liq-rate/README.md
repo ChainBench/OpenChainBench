@@ -86,7 +86,7 @@ perp_realized_vol_24h_pct{chain}
 
 `error_type` values: `http_4xx`, `http_5xx`, `http_status`, `timeout`,
 `decode`, `parse`, `unavailable`, `oi_zero`, `partial_window`,
-`oi_head_mismatch`, `other`.
+`oi_head_mismatch`, `leverage`, `other`.
 
 ## Semantics
 
@@ -434,9 +434,21 @@ perp_realized_vol_24h_pct{chain}
   rows in, counts `partial_window`, advances the high-water mark so the next
   request fits, and holds the rank until the unread edge has aged out of the
   window. 0xArchive keeps the refusal (its cap is 29x a busy BTC day).
-- On a fetch error the previously published gauges are kept,
-  `perp_liq_fetch_errors_total` is incremented and the error is logged;
-  `perp_liq_health{venue}` drops to 0 for the tick.
+- On a fetch error `perp_liq_fetch_errors_total` is incremented and the
+  error is logged. A failed liquidation read withdraws
+  `perp_liq_volume_24h_usd` for the asset and drops `perp_liq_health{venue}`
+  to 0 for the tick. A failed or zero volume read withdraws
+  `perp_liq_venue_volume_24h_usd` for the tick, and `perp_liq_volume_24h_usd`
+  is withdrawn while a capped read leaves a hole after the previous read, so
+  none of those hours counts as measured. An open-interest failure leaves
+  health alone on a venue with a liquidation feed; the open-interest gauges
+  are withdrawn once no reading is left in the window. A venue without a
+  feed (Aevo) reads health 0 when its open interest fails or reads zero.
+- Hyperliquid leverage: each Ironflow liquidation under 30 minutes old is
+  offered once to `POST /info {type:activeAssetData}`, at most 5 new
+  accounts per asset per tick, one attempt each, cached per account and coin
+  for an hour. A failed read counts `leverage` and stops the reads for that
+  asset until the next tick; the liquidation keeps its notional.
 - `lighter`: HTTP 404/501 marks the venue unavailable (health 0). After 3
   consecutive unavailable ticks it logs once and suppresses further error
   increments until recovery.

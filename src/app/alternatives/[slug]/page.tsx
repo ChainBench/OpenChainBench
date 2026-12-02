@@ -7,6 +7,7 @@ import { TimeSeriesChart } from "@/components/time-series-chart";
 import { CountLeaderboard } from "@/components/count-leaderboard";
 import { fmtUnit, unitSuffix, fmtValue } from "@/lib/format";
 import { computeFieldStats } from "@/lib/stats";
+import { nounFor } from "@/lib/row-noun";
 import { getBenchCreatedAt } from "@/lib/seo/bench-dates";
 import { capDescription, capSnippet } from "@/lib/seo-text";
 import { SectionLabel, SummaryStat } from "@/components/summary-stat";
@@ -17,7 +18,7 @@ import { benchOgImage } from "@/lib/bench-links";
 import { scopeNote } from "@/lib/venue-type-filter";
 import { Breadcrumb } from "@/components/breadcrumb";
 import { buildBreadcrumbJsonLd, safeJsonLd } from "@/lib/jsonld";
-import { citableAsOf } from "@/lib/citation";
+import { citableAsOf, rankedCandidates } from "@/lib/citation";
 import { ProviderLogo } from "@/components/provider-logo";
 import { ProviderTypeBadge } from "@/components/provider-type-badge";
 import { isRegion } from "@/lib/brand";
@@ -108,21 +109,19 @@ export default async function AlternativePage({
 
   const { bench } = alt;
   const isDraft = bench.status === "draft";
-  const { fieldMin, fieldMedian, fieldMax, tailMin, tailMax, tailSpread } =
-    computeFieldStats(bench.results, bench.zeroIsAValue);
+  const { fieldMin, fieldMedian, fieldMax, tailMin, tailMax, tailSpread, fieldCount } =
+    computeFieldStats(rankedCandidates(bench), bench.zeroIsAValue);
+  const fieldStat = (v: number) => (fieldCount > 0 ? `${fmtValue(v, bench.unit)}${unitSuffix(bench.unit, v)}` : "-");
 
   // Top alternatives = leading bench results, excluding the target product
   // itself, region pseudo-slugs, and any zero-data fallback rows (Prom miss
   // at build time renders p50=0 for every provider - drop those instead of
   // showing "0%" cards).
   const targetSlug = alt.target_product.toLowerCase().replace(/\s+/g, "-");
-  const sortedResults = [...bench.results]
+  const sortedResults = rankedCandidates(bench)
     .filter((r) => !isRegion(r.slug))
     .filter((r) => r.slug.toLowerCase() !== targetSlug)
-    .filter((r) => r.ms.p50 > 0 || r.ms.p99 > 0)
-    .sort((a, b) =>
-      bench.higherIsBetter ? b.ms.p50 - a.ms.p50 : a.ms.p50 - b.ms.p50,
-    );
+    .filter((r) => r.ms.p50 > 0 || r.ms.p99 > 0);
   const topAlternatives = sortedResults.slice(0, 5);
 
   // Is the product this page is about actually measured on the bench the page
@@ -380,15 +379,16 @@ export default async function AlternativePage({
           <dl className="mt-10 grid grid-cols-2 sm:flex sm:flex-wrap items-baseline gap-x-8 gap-y-3 border-y border-rule py-4">
             <SummaryStat
               label="Best"
-              value={`${fmtValue(bench.higherIsBetter ? fieldMax : fieldMin, bench.unit)}${unitSuffix(bench.unit, bench.higherIsBetter ? fieldMax : fieldMin)}`}
+              value={fieldStat(bench.higherIsBetter ? fieldMax : fieldMin)}
+              hint={fieldCount > 0 ? `of ${fieldCount} ranked ${nounFor(bench, fieldCount)}` : "none ranked"}
             />
             <SummaryStat
               label="Median"
-              value={`${fmtValue(fieldMedian, bench.unit)}${unitSuffix(bench.unit, fieldMedian)}`}
+              value={fieldStat(fieldMedian)}
             />
             <SummaryStat
               label="Worst"
-              value={`${fmtValue(bench.higherIsBetter ? fieldMin : fieldMax, bench.unit)}${unitSuffix(bench.unit, bench.higherIsBetter ? fieldMin : fieldMax)}`}
+              value={fieldStat(bench.higherIsBetter ? fieldMin : fieldMax)}
             />
             <SummaryStat
               label="p99 spread"

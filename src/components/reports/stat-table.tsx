@@ -88,9 +88,9 @@ export async function StatTable({
             {ranked.map((r, i) => {
               const isFastest = r.slug === fastestSlug;
               const isReliable = reliableSlug !== null && r.slug === reliableSlug;
-              const successPct = r.successRate ?? 100;
+              const successPct = r.successRate;
               const successColor =
-                successPct >= 99
+                successPct == null || successPct >= 99
                   ? "text-ink"
                   : successPct >= 95
                     ? "text-ink-soft"
@@ -154,11 +154,17 @@ export async function StatTable({
                   {hasSuccess && (
                     <td className={`py-2 text-right label-mono text-[13px] tabular-nums ${successColor}`}>
                       <span className="flex items-center justify-end gap-2">
-                        <span
-                          className="hidden sm:block h-1 rounded-full bg-current opacity-25 shrink-0"
-                          style={{ width: `${Math.round(successPct * 0.4)}px` }}
-                        />
-                        {successPct.toFixed(1)}%
+                        {successPct == null ? (
+                          "—"
+                        ) : (
+                          <>
+                            <span
+                              className="hidden sm:block h-1 rounded-full bg-current opacity-25 shrink-0"
+                              style={{ width: `${Math.round(successPct * 0.4)}px` }}
+                            />
+                            {successPct.toFixed(1)}%
+                          </>
+                        )}
                       </span>
                     </td>
                   )}

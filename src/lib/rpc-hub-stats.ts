@@ -269,7 +269,7 @@ async function buildChain(spec: Spec, tier?: string): Promise<RpcHubChain | null
           unresponsive: unresponsiveRows.map((r) => ({
             provider: r.slug,
             name: r.name,
-            ...(Number.isFinite(r.successRate)
+            ...(r.successRate != null && Number.isFinite(r.successRate)
               ? { successPct: round2(r.successRate) }
               : {}),
             ...(r.sampleSize != null
@@ -314,7 +314,7 @@ async function buildChain(spec: Spec, tier?: string): Promise<RpcHubChain | null
       p99Ms: Number.isFinite(r.ms.p99) && r.ms.p99 > 0 ? round1(r.ms.p99) : undefined,
       archiveDepth: r.archiveDepth,
       successPct:
-        Number.isFinite(r.successRate) && r.successRate > 0
+        r.successRate != null && Number.isFinite(r.successRate) && r.successRate > 0
           ? round2(r.successRate)
           : undefined,
       sampleSize: r.sampleSize != null ? Math.round(r.sampleSize) : undefined,

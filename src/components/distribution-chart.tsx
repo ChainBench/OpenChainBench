@@ -1,8 +1,10 @@
 "use client";
 
-import { type ReactNode, useMemo } from "react";
+import { Fragment, type ReactNode, useMemo } from "react";
 import type { Benchmark } from "@/types/benchmark";
-import { liveResults } from "@/lib/provider-filters";
+import { MIN_DISPLAY_SUCCESS_PCT, liveResults } from "@/lib/provider-filters";
+import { notRankedHeading, notRankedReason, rankedSlugs } from "@/lib/citation";
+import { NotRankedDivider } from "@/components/not-ranked-divider";
 import { Hint } from "@/components/hint";
 import { ProviderLogo } from "@/components/provider-logo";
 import { fmtUnit } from "@/lib/format";
@@ -80,16 +82,23 @@ export function DistributionChart({
   // A declared unranked row ("No open market" on rwa-solana-depth) is
   // stored live with every percentile at 0, which this ascending sort
   // would draw as the cheapest sale; it is not a measurement.
-  const live = liveResults(results).filter((r) => !r.unrankedLabel);
+  const live = liveResults(results).filter(
+    (r) => !r.unrankedLabel && (r.successRate ?? 100) >= MIN_DISPLAY_SUCCESS_PCT,
+  );
 
+  const rankedSet = useMemo(
+    () => rankedSlugs(benchmark),
+    [benchmark],
+  );
   // Sort once; sort order does NOT depend on the excluded set, so a
   // row stays in its slot when toggled and the rank #N is stable.
   const sortedAll = useMemo(
     () =>
       [...live].sort((a, b) =>
-        higherIsBetter ? b.ms.p50 - a.ms.p50 : a.ms.p50 - b.ms.p50,
+        Number(rankedSet.has(b.slug)) - Number(rankedSet.has(a.slug)) ||
+        (higherIsBetter ? b.ms.p50 - a.ms.p50 : a.ms.p50 - b.ms.p50),
       ),
-    [live, higherIsBetter],
+    [live, higherIsBetter, rankedSet],
   );
   // Top-N selector — shared shape with the other chart views so the
   // reader can focus on the top tail without losing the option to widen.
@@ -98,6 +107,8 @@ export function DistributionChart({
     () => (topN == null ? sortedAll : sortedAll.slice(0, topN)),
     [sortedAll, topN],
   );
+  const firstNotRanked = sorted.find((r) => !rankedSet.has(r.slug))?.slug;
+  const notRankedRows = sorted.filter((r) => !rankedSet.has(r.slug));
 
   // The animated domain is driven by the *visible* set's min/max snapped
   // to log-decade landmarks. Toggling a provider only moves the axis
@@ -207,144 +218,149 @@ export function DistributionChart({
           // sits between the connector and the whisker, never above
           // the data. Same x positions as the tick rail above.
           return (
-            <li
-              key={r.slug}
-              role="button"
-              tabIndex={0}
-              aria-pressed={isOff}
-              aria-label={`${r.name}: p50 ${fmtUnit(r.ms.p50, unit)}, p99 ${fmtUnit(r.ms.p99, unit)}. ${isOff ? "Click to include." : "Click to exclude."}`}
-              onClick={() => toggle(r.slug)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  toggle(r.slug);
-                }
-              }}
-              className={`grid grid-cols-[1.5rem_minmax(6rem,9rem)_1fr_3.5rem_3.5rem] sm:grid-cols-[2rem_minmax(7rem,10rem)_1fr_4rem_4rem] items-center gap-2 sm:gap-3 py-2.5 border-b border-rule/50 last:border-b-0 cursor-pointer transition-all duration-300 hover:bg-paper-soft/40 ${
-                isOff ? "opacity-30" : ""
-              }`}
-              style={{ transitionProperty: "opacity, background-color" }}
-            >
-              {/* Stable rank #N — does NOT renumber on exclude. The
-                  reader sees the same provider in the same slot the
-                  whole time they're toggling. */}
-              <span className="font-sans tabular text-[10.5px] text-ink-faint text-right tabular-nums">
-                #{i + 1}
-              </span>
-
-              <span className="flex items-center gap-2 min-w-0 justify-end">
-                <ProviderLogo slug={r.slug} name={r.name} size={18} />
-                <span
-                  className={`font-sans font-medium text-[12.5px] truncate ${
-                    isOff ? "line-through decoration-1 text-ink-faint" : "text-ink"
-                  }`}
-                >
-                  {r.name}
-                </span>
-              </span>
-
-              {/* The whisker. */}
-              <div className="relative h-5">
-                {/* Faint vertical gridlines at every landmark.
-                    Per-row (not a single backdrop) so the row's hover
-                    background paints behind them cleanly. */}
-                {landmarks.ticks.map((t) => (
-                  <span
-                    key={t.value}
-                    className="absolute top-1 bottom-1 w-px bg-rule/40"
-                    style={{ left: `${x(t.value)}%` }}
-                    aria-hidden
-                  />
-                ))}
-                <Hint
-                  label={
-                    hasMean
-                      ? `p50 ${fmtUnit(r.ms.p50, unit)} · mean ${fmtUnit(r.ms.mean, unit)} · p90 ${fmtUnit(r.ms.p90, unit)} · p99 ${fmtUnit(r.ms.p99, unit)}`
-                      : `p50 ${fmtUnit(r.ms.p50, unit)} · p90 ${fmtUnit(r.ms.p90, unit)} · p99 ${fmtUnit(r.ms.p99, unit)}`
+            <Fragment key={r.slug}>
+              {r.slug === firstNotRanked && (
+                <NotRankedDivider text={notRankedHeading(notRankedRows)} className="py-2 border-b border-rule/50" />
+              )}
+              <li
+                key={r.slug}
+                role="button"
+                tabIndex={0}
+                aria-pressed={isOff}
+                aria-label={`${r.name}: ${rankedSet.has(r.slug) ? "" : `not ranked: ${notRankedReason(r)}, `}p50 ${fmtUnit(r.ms.p50, unit)}, p99 ${fmtUnit(r.ms.p99, unit)}. ${isOff ? "Click to include." : "Click to exclude."}`}
+                onClick={() => toggle(r.slug)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    toggle(r.slug);
                   }
-                >
-                  <div
-                    className="absolute inset-0"
-                    style={{
-                      opacity: isOff ? 0 : 1,
-                      transition: "opacity 0.3s ease-out",
-                    }}
-                  >
-                    {/* Connector — faint line from axis floor to p50.
-                        Helps the eye locate the whisker in negative
-                        space when a row's p50 sits far to the right. */}
-                    <span
-                      className="absolute top-1/2 -translate-y-1/2 h-px"
-                      style={{
-                        left: 0,
-                        width: `${p50Pct}%`,
-                        background: color,
-                        opacity: 0.2,
-                      }}
-                    />
-                    {/* p50 → p90 — the "typical worst case" band, full opacity. */}
-                    <span
-                      className="absolute top-1/2 -translate-y-1/2 h-[3px] rounded-sm"
-                      style={{
-                        left: `${p50Pct}%`,
-                        width: `${Math.max(0, p90Pct - p50Pct)}%`,
-                        background: color,
-                        opacity: 0.85,
-                      }}
-                    />
-                    {/* p90 → p99 — the heavy-tail band, lower opacity so
-                        the eye can separate "typical bad day" from
-                        "real outlier territory". */}
-                    <span
-                      className="absolute top-1/2 -translate-y-1/2 h-[2px]"
-                      style={{
-                        left: `${p90Pct}%`,
-                        width: `${Math.max(0, p99Pct - p90Pct)}%`,
-                        background: color,
-                        opacity: 0.45,
-                      }}
-                    />
-                    {/* p50 — filled dot, the headline. Drawn AFTER the
-                        bands so it sits on top when the spread collapses
-                        to a single point. */}
-                    <span
-                      className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full"
-                      style={{ left: `${p50Pct}%`, background: color }}
-                      aria-label={`p50 ${fmtUnit(r.ms.p50, unit)}`}
-                    />
-                    {/* p99 wall — small vertical tick marking the tail's
-                        absolute edge. Sits on top of the tail band. */}
-                    <span
-                      className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-px h-2.5"
-                      style={{ left: `${p99Pct}%`, background: color }}
-                      aria-label={`p99 ${fmtUnit(r.ms.p99, unit)}`}
-                    />
-                    {/* Mean — small outlined ring. Shows where the
-                        average sits versus the median (p50 dot). When
-                        the ring drifts right of the dot, the tail is
-                        pulling the average up. */}
-                    {meanPct != null && (
-                      <span
-                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2 h-2 rounded-full"
-                        style={{
-                          left: `${meanPct}%`,
-                          border: `1.2px solid ${color}`,
-                          background: "var(--color-paper)",
-                        }}
-                        aria-label={`mean ${fmtUnit(r.ms.mean, unit)}`}
-                      />
-                    )}
-                  </div>
-                </Hint>
-              </div>
+                }}
+                className={`grid grid-cols-[1.5rem_minmax(6rem,9rem)_1fr_3.5rem_3.5rem] sm:grid-cols-[2rem_minmax(7rem,10rem)_1fr_4rem_4rem] items-center gap-2 sm:gap-3 py-2.5 border-b border-rule/50 last:border-b-0 cursor-pointer transition-all duration-300 hover:bg-paper-soft/40 ${
+                  isOff ? "opacity-30" : ""
+                }`}
+                style={{ transitionProperty: "opacity, background-color" }}
+              >
+                {/* Stable rank #N — does NOT renumber on exclude. The
+                    reader sees the same provider in the same slot the
+                    whole time they're toggling. */}
+                <span className="font-sans tabular text-[10.5px] text-ink-faint text-right tabular-nums">
+                  {rankedSet.has(r.slug) ? `#${i + 1}` : <span aria-hidden>—</span>}
+                </span>
 
-              <span className="font-mono tabular text-[11.5px] text-ink-soft text-right tabular-nums">
-                {fmtUnit(r.ms.p50, unit)}
-              </span>
-              <span className="font-mono tabular text-[11.5px] text-ink-faint text-right tabular-nums">
-                {fmtUnit(r.ms.p99, unit)}
-              </span>
-            </li>
+                <span className="flex items-center gap-2 min-w-0 justify-end">
+                  <ProviderLogo slug={r.slug} name={r.name} size={18} />
+                  <span
+                    className={`font-sans font-medium text-[12.5px] truncate ${
+                      isOff ? "line-through decoration-1 text-ink-faint" : "text-ink"
+                    }`}
+                  >
+                    {r.name}
+                  </span>
+                </span>
+
+                {/* The whisker. */}
+                <div className="relative h-5">
+                  {/* Faint vertical gridlines at every landmark.
+                      Per-row (not a single backdrop) so the row's hover
+                      background paints behind them cleanly. */}
+                  {landmarks.ticks.map((t) => (
+                    <span
+                      key={t.value}
+                      className="absolute top-1 bottom-1 w-px bg-rule/40"
+                      style={{ left: `${x(t.value)}%` }}
+                      aria-hidden
+                    />
+                  ))}
+                  <Hint
+                    label={
+                      hasMean
+                        ? `p50 ${fmtUnit(r.ms.p50, unit)} · mean ${fmtUnit(r.ms.mean, unit)} · p90 ${fmtUnit(r.ms.p90, unit)} · p99 ${fmtUnit(r.ms.p99, unit)}`
+                        : `p50 ${fmtUnit(r.ms.p50, unit)} · p90 ${fmtUnit(r.ms.p90, unit)} · p99 ${fmtUnit(r.ms.p99, unit)}`
+                    }
+                  >
+                    <div
+                      className="absolute inset-0"
+                      style={{
+                        opacity: isOff ? 0 : 1,
+                        transition: "opacity 0.3s ease-out",
+                      }}
+                    >
+                      {/* Connector — faint line from axis floor to p50.
+                          Helps the eye locate the whisker in negative
+                          space when a row's p50 sits far to the right. */}
+                      <span
+                        className="absolute top-1/2 -translate-y-1/2 h-px"
+                        style={{
+                          left: 0,
+                          width: `${p50Pct}%`,
+                          background: color,
+                          opacity: 0.2,
+                        }}
+                      />
+                      {/* p50 → p90 — the "typical worst case" band, full opacity. */}
+                      <span
+                        className="absolute top-1/2 -translate-y-1/2 h-[3px] rounded-sm"
+                        style={{
+                          left: `${p50Pct}%`,
+                          width: `${Math.max(0, p90Pct - p50Pct)}%`,
+                          background: color,
+                          opacity: 0.85,
+                        }}
+                      />
+                      {/* p90 → p99 — the heavy-tail band, lower opacity so
+                          the eye can separate "typical bad day" from
+                          "real outlier territory". */}
+                      <span
+                        className="absolute top-1/2 -translate-y-1/2 h-[2px]"
+                        style={{
+                          left: `${p90Pct}%`,
+                          width: `${Math.max(0, p99Pct - p90Pct)}%`,
+                          background: color,
+                          opacity: 0.45,
+                        }}
+                      />
+                      {/* p50 — filled dot, the headline. Drawn AFTER the
+                          bands so it sits on top when the spread collapses
+                          to a single point. */}
+                      <span
+                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full"
+                        style={{ left: `${p50Pct}%`, background: color }}
+                        aria-label={`p50 ${fmtUnit(r.ms.p50, unit)}`}
+                      />
+                      {/* p99 wall — small vertical tick marking the tail's
+                          absolute edge. Sits on top of the tail band. */}
+                      <span
+                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-px h-2.5"
+                        style={{ left: `${p99Pct}%`, background: color }}
+                        aria-label={`p99 ${fmtUnit(r.ms.p99, unit)}`}
+                      />
+                      {/* Mean — small outlined ring. Shows where the
+                          average sits versus the median (p50 dot). When
+                          the ring drifts right of the dot, the tail is
+                          pulling the average up. */}
+                      {meanPct != null && (
+                        <span
+                          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2 h-2 rounded-full"
+                          style={{
+                            left: `${meanPct}%`,
+                            border: `1.2px solid ${color}`,
+                            background: "var(--color-paper)",
+                          }}
+                          aria-label={`mean ${fmtUnit(r.ms.mean, unit)}`}
+                        />
+                      )}
+                    </div>
+                  </Hint>
+                </div>
+
+                <span className="font-mono tabular text-[11.5px] text-ink-soft text-right tabular-nums">
+                  {fmtUnit(r.ms.p50, unit)}
+                </span>
+                <span className="font-mono tabular text-[11.5px] text-ink-faint text-right tabular-nums">
+                  {fmtUnit(r.ms.p99, unit)}
+                </span>
+              </li>
+            </Fragment>
           );
         })}
       </ul>

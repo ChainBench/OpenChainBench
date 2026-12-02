@@ -596,7 +596,7 @@ export default async function ProviderPage({
       (a.result.ms?.p50 ?? 0) > 0 &&
       a.benchmark.status === "live" &&
       a.result.dataConfidence !== "insufficient" &&
-      (a.result.successRate ?? 100) >= 50,
+      (a.result.successRate ?? 0) >= 50,
   );
   if (
     p.appearances.length >= 8 &&

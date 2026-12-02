@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { STICKY_HEADING } from "@/components/not-ranked-divider";
 /**
  * Server-rendered results table, used as the Suspense fallback around
  * BenchmarkBody. The interactive body is a client component that bails
@@ -13,7 +14,7 @@ import { displayResults, isStaleBench } from "@/lib/provider-filters";
 import { rankResults } from "@/lib/ranking";
 import { fmtHeadline, fmtUnit } from "@/lib/format";
 import { rowHref } from "@/lib/row-link";
-import { rankedCandidates, rpcChainLabel } from "@/lib/citation";
+import { declaredHeading, notRankedCaption, rankedCandidates, rankedSlugs, rpcChainLabel } from "@/lib/citation";
 import { countRows, nounFor, nounLabel } from "@/lib/row-noun";
 import { valueColumnLabel, valueQualifier } from "@/lib/value-window";
 import type { Benchmark } from "@/types/benchmark";
@@ -43,20 +44,28 @@ export function StaticLedger({
   // sees, and it numbered Phantom 1 at 160 bps while the TL;DR two blocks
   // above named FOMO the leader at 216. The interactive table sorts them
   // below with a Provisional hint after hydration; nothing did so before.
-  const rankedSlugs = new Set(rankedCandidates(benchmark).map((r) => r.slug));
-  const rankedRows = rows.filter((r) => rankedSlugs.has(r.slug));
-  const provisionalRows = rows.filter((r) => !rankedSlugs.has(r.slug));
-  const ordered = [...rankedRows, ...provisionalRows];
+  const rankedSet = rankedSlugs(benchmark);
+  const rankedRows = rows.filter((r) => rankedSet.has(r.slug));
+  const provisionalRows = rows.filter((r) => !rankedSet.has(r.slug));
   // Rows outside the ranking are there for different reasons. A spec-declared
   // label ("On-chain DEX price", "RFQ or batch") names its own, and is printed
-  // beside the row; only rows without one are below the sample floor. The
+  // beside the row; rows without one are below the sample floor or the
+  // success floor, or have no success figure. The
   // caption used to give the floor as the reason for every one of them, which
   // told crawlers that bench 305's on-chain feed lacked samples.
   const declaredReason = (r: (typeof rows)[number]) =>
     r.unrankedLabel && r.unrankedLabel !== "Provisional" ? r.unrankedLabel : null;
-  const unrankedCaption = provisionalRows.some((r) => !declaredReason(r))
-    ? "Measured, not ranked: sample below the ranking floor"
-    : "Measured, not ranked";
+  const measuredRows = provisionalRows.filter((r) => !declaredReason(r));
+  const declaredRows = provisionalRows.filter((r) => declaredReason(r));
+  const ordered = [...rankedRows, ...measuredRows, ...declaredRows];
+  const unrankedCaption = notRankedCaption(measuredRows);
+  const captions = new Map([
+    [measuredRows[0]?.slug, unrankedCaption],
+    [
+      declaredRows[0]?.slug,
+      declaredHeading(declaredRows.map((r) => r.unrankedLabel ?? "")),
+    ],
+  ]);
   const rowNounOne = nounFor(benchmark, 1);
   const qualifier = valueQualifier(benchmark);
   // Metric panels are tabs in the interactive body, so the served HTML
@@ -125,11 +134,11 @@ export function StaticLedger({
           <tbody>
             {ordered.map((r, i) => (
               <Fragment key={r.slug}>
-                {i === rankedRows.length && provisionalRows.length > 0 ? (
+                {captions.has(r.slug) ? (
                   <tr className="border-b border-ink/10">
-                    <td colSpan={99} className="py-2 pr-3 text-[11px] uppercase tracking-[0.14em] text-ink-faint">
-                      {unrankedCaption}
-                    </td>
+                    <th scope="rowgroup" colSpan={99} className="py-2 text-left font-normal text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+                      <span className={STICKY_HEADING}>{captions.get(r.slug)}</span>
+                    </th>
                   </tr>
                 ) : null}
               <tr className="border-b border-ink/10">
@@ -197,8 +206,8 @@ export function StaticLedger({
                     the copy claiming the certainty. */}
                 {showReliability && (
                   <td className="py-2 pl-3 text-right tabular-nums text-ink-soft">
-                    {r.successRate.toFixed(rateDecimals(r.sampleSize))}%
-                    {r.sampleSize != null && (
+                    {r.successRate == null ? "—" : `${r.successRate.toFixed(rateDecimals(r.sampleSize))}%`}
+                    {r.successRate != null && r.sampleSize != null && (
                       <span className="text-ink-faint"> (n={Math.round(r.sampleSize)})</span>
                     )}
                   </td>

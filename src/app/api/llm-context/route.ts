@@ -2,7 +2,7 @@ import { getBenchmarks } from "@/data/benchmarks";
 import { SITE } from "@/data/site";
 import { AllBenchmarksDraftError } from "@/lib/spec";
 import { fmtUnit } from "@/lib/format";
-import { rankingLines } from "@/lib/markdown-views";
+import { rankingLines, successNote } from "@/lib/markdown-views";
 import {
   cohortViews,
   fieldValue,
@@ -117,7 +117,7 @@ export async function GET(req: Request) {
       for (let i = 0; i < ranked.length; i++) {
         const r = ranked[i];
         lines.push(
-          `${i + 1}. ${r.name}: ${fmtUnit(r.ms.p50, b.unit)} (p99 ${fmtUnit(r.ms.p99, b.unit)}, success ${r.successRate.toFixed(1)}%, sample ${r.sampleSize ?? "n/a"})`,
+          `${i + 1}. ${r.name}: ${fmtUnit(r.ms.p50, b.unit)} (p99 ${fmtUnit(r.ms.p99, b.unit)}, success ${successNote(r.successRate)}, sample ${r.sampleSize ?? "n/a"})`,
         );
       }
     }

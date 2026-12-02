@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { nounFor } from "@/lib/row-noun";
 import Link from "next/link";
 
@@ -8,6 +8,8 @@ import type { Benchmark } from "@/types/benchmark";
 import { fmtValue } from "@/lib/format";
 import { rankResults } from "@/lib/ranking";
 import { displayResults } from "@/lib/provider-filters";
+import { declaredHeading, notRankedHeading, notRankedReason, rankedFirst, rankedSlugs } from "@/lib/citation";
+import { NotRankedDivider } from "@/components/not-ranked-divider";
 import { buildProviderColors } from "@/lib/series-colors";
 import { ProviderLogo } from "@/components/provider-logo";
 
@@ -35,10 +37,19 @@ export function CountLeaderboard({
   // an Ethereum plan, so the loader had already marked them unavailable and
   // the header already ignored them. Only this list did not, so the page
   // contradicted itself: "LEADER $29.5 BlockPI" above five cheaper rows.
-  const ranked = rankResults(
+  const byValue = rankResults(
     displayResults(benchmark.results),
     benchmark.higherIsBetter,
   );
+  const rankedSet = rankedSlugs(benchmark);
+  const declared = (r: (typeof byValue)[number]) => !!r.unrankedLabel && r.unrankedLabel !== "Provisional";
+  const declaredRows = byValue.filter(declared);
+  const ranked = [...rankedFirst(byValue.filter((r) => !declared(r)), rankedSet), ...declaredRows];
+  const notRankedRows = ranked.filter((r) => !rankedSet.has(r.slug) && !declared(r));
+  const dividers = new Map([
+    [notRankedRows[0]?.slug, notRankedHeading(notRankedRows)],
+    [declaredRows[0]?.slug, declaredHeading(declaredRows.map((r) => r.unrankedLabel ?? ""))],
+  ]);
   // Exclude +Inf from max so finite bars render at meaningful widths
   // instead of collapsing to 0% (Inf/Inf = NaN).
   const finiteVals = ranked.map((r) => r.ms.p50).filter(Number.isFinite);
@@ -53,10 +64,11 @@ export function CountLeaderboard({
 
   // Zero is a real reading on a flow metric and a missing one elsewhere,
   // so only a bench that actually has negatives keeps its zero rows.
-  const validRanked = ranked.filter((r) =>
-    hasNegative ? Number.isFinite(r.ms.p50) : r.ms.p50 > 0,
+  const validRanked = byValue.filter((r) =>
+    rankedSet.has(r.slug) && (hasNegative ? Number.isFinite(r.ms.p50) : r.ms.p50 > 0),
   );
   const leader = validRanked[0];
+  const numbered = ranked.filter((r) => rankedSet.has(r.slug)).length;
   const trailer = validRanked[validRanked.length - 1];
   // A ratio across zero is meaningless: -$457M is not "885.9x worse" than
   // $1.04M, it is on the other side of the axis.
@@ -92,7 +104,7 @@ export function CountLeaderboard({
         <CountStat
           label="Leader"
           value={leader ? fmtValue(leader.ms.p50, benchmark.unit) : "-"}
-          hint={leader?.name}
+          hint={leader?.name ?? "none ranked"}
         />
         <CountStat
           label="Range"
@@ -101,12 +113,12 @@ export function CountLeaderboard({
               ? `${fmtValue(rangeMin.ms.p50, benchmark.unit)} → ${fmtValue(rangeMax.ms.p50, benchmark.unit)}`
               : "-"
           }
-          hint={`${validRanked.length} ${nounFor(benchmark, validRanked.length)}`}
+          hint={numbered > 0 ? `${numbered} ${nounFor(benchmark, numbered)} ranked` : undefined}
         />
         <CountStat
           label="Gap"
-          value={gapRatio != null && gapRatio > 0 ? `${gapRatio.toFixed(1)}×` : "-"}
-          hint="leader vs lowest"
+          value={validRanked.length > 1 && gapRatio != null && gapRatio > 0 ? `${gapRatio.toFixed(1)}×` : "-"}
+          hint={validRanked.length > 1 ? "leader vs lowest" : undefined}
         />
       </dl>
 
@@ -125,66 +137,70 @@ export function CountLeaderboard({
             const color = colors.get(r.slug) ?? "var(--color-ink-soft)";
             const hasFormula = Boolean(r.formula);
             const isHovered = hoveredSlug === r.slug;
+            const divider = dividers.get(r.slug);
             return (
-              <li
-                key={r.slug}
-                className={`relative ${isHovered ? "z-40" : ""}`}
-                onMouseEnter={() => setHoveredSlug(r.slug)}
-                onMouseLeave={() => setHoveredSlug(null)}
-              >
-                <div className="flex items-baseline justify-between gap-3 mb-1.5">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="font-sans tabular text-[11px] text-ink-faint w-5 shrink-0">
-                      {String(i + 1).padStart(2, "0")}
-                    </span>
-                    <ProviderLogo slug={r.slug} name={r.name} size={18} />
-                    <Link
-                      href={`/products/${r.slug}`}
-                      className="font-medium text-ink truncate hover:underline"
-                    >
-                      {r.name}
-                    </Link>
-                    {r.tag ? (
-                      <span className="text-xs text-ink-muted hidden sm:inline truncate">
-                        {r.tag}
+              <Fragment key={r.slug}>
+                {divider && <NotRankedDivider text={divider} className="pt-1" />}
+                <li
+                  key={r.slug}
+                  className={`relative ${isHovered ? "z-40" : ""}`}
+                  onMouseEnter={() => setHoveredSlug(r.slug)}
+                  onMouseLeave={() => setHoveredSlug(null)}
+                >
+                  <div className="flex items-baseline justify-between gap-3 mb-1.5">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="font-sans tabular text-[11px] text-ink-faint w-5 shrink-0">
+                        {rankedSet.has(r.slug) ? String(i + 1).padStart(2, "0") : <><span aria-hidden>—</span><span className="sr-only">{`not ranked: ${declared(r) ? r.unrankedLabel : notRankedReason(r)}`}</span></>}
                       </span>
-                    ) : null}
+                      <ProviderLogo slug={r.slug} name={r.name} size={18} />
+                      <Link
+                        href={`/products/${r.slug}`}
+                        className="font-medium text-ink truncate hover:underline"
+                      >
+                        {r.name}
+                      </Link>
+                      {r.tag ? (
+                        <span className="text-xs text-ink-muted hidden sm:inline truncate">
+                          {r.tag}
+                        </span>
+                      ) : null}
+                    </div>
+                    <span className="font-sans tabular text-base text-ink shrink-0">
+                      {fmtValue(r.ms.p50, benchmark.unit)}
+                    </span>
                   </div>
-                  <span className="font-sans tabular text-base text-ink shrink-0">
-                    {fmtValue(r.ms.p50, benchmark.unit)}
-                  </span>
-                </div>
-                <div className="h-2 bg-rule/40 overflow-hidden rounded-sm">
-                  <div
-                    className="h-full"
-                    style={{
-                      width: `${pct}%`,
-                      // The sign has to be legible on the bar itself: two
-                      // bars of the same length, one an inflow and one an
-                      // outflow, otherwise read as the same result.
-                      opacity: isOutflow ? 0.45 : undefined,
-                      backgroundImage: isOutflow
-                        ? "repeating-linear-gradient(45deg, transparent, transparent 3px, rgba(0,0,0,0.25) 3px, rgba(0,0,0,0.25) 6px)"
-                        : undefined,
-                      background: color,
-                      transition: "width 0.6s ease",
-                    }}
-                  />
-                </div>
-                {hasFormula && isHovered && (
-                  <div
-                    role="tooltip"
-                    className="pointer-events-none absolute left-8 top-full z-50 mt-1 w-[min(28rem,90vw)] rounded-md border border-rule bg-paper px-3 py-2 shadow-xl"
-                  >
-                    <p className="text-xs leading-snug text-ink-soft">
-                      <span className="font-medium" style={{ color }}>
-                        {r.name}:
-                      </span>{" "}
-                      {r.formula}
-                    </p>
+                  <div className="h-2 bg-rule/40 overflow-hidden rounded-sm">
+                    <div
+                      className="h-full"
+                      style={{
+                        width: `${pct}%`,
+                        // The sign has to be legible on the bar itself: two
+                        // bars of the same length, one an inflow and one an
+                        // outflow, otherwise read as the same result.
+                        opacity: isOutflow ? 0.45 : undefined,
+                        backgroundImage: isOutflow
+                          ? "repeating-linear-gradient(45deg, transparent, transparent 3px, rgba(0,0,0,0.25) 3px, rgba(0,0,0,0.25) 6px)"
+                          : undefined,
+                        background: color,
+                        transition: "width 0.6s ease",
+                      }}
+                    />
                   </div>
-                )}
-              </li>
+                  {hasFormula && isHovered && (
+                    <div
+                      role="tooltip"
+                      className="pointer-events-none absolute left-8 top-full z-50 mt-1 w-[min(28rem,90vw)] rounded-md border border-rule bg-paper px-3 py-2 shadow-xl"
+                    >
+                      <p className="text-xs leading-snug text-ink-soft">
+                        <span className="font-medium" style={{ color }}>
+                          {r.name}:
+                        </span>{" "}
+                        {r.formula}
+                      </p>
+                    </div>
+                  )}
+                </li>
+              </Fragment>
             );
           })}
         </ol>
