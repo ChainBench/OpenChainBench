@@ -1,8 +1,15 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
 )
 
 // A counter source restating its window as zero must clear the entry, not
@@ -66,5 +73,176 @@ func TestRunTick_ZeroRestatementClearsTheWindow(t *testing.T) {
 	}
 	if !st.noEventDetail {
 		t.Fatal("the no-event-detail mark must stick across a tick with a zero figure")
+	}
+}
+
+type flakySource struct {
+	liqErr, oiErr, volErr error
+	zeroVol, zeroOI       bool
+	noFeed                bool
+}
+
+func (s *flakySource) HasLiquidationSource() bool { return !s.noFeed }
+
+func (s *flakySource) FetchOI(string) (float64, error) {
+	if s.oiErr != nil {
+		return 0, s.oiErr
+	}
+	if s.zeroOI {
+		return 0, nil
+	}
+	return 1e6, nil
+}
+
+func (s *flakySource) FetchVolume24hUSD(string) (float64, error) {
+	if s.volErr != nil || s.zeroVol {
+		return 0, s.volErr
+	}
+	return 5e6, nil
+}
+
+func (s *flakySource) FetchLiquidationsSince(string, int64) ([]LiqEvent, error) {
+	now := time.Now().UnixMilli()
+	return []LiqEvent{{Key: fmt.Sprintf("flaky:%d", now), NotionalUSD: 1000, TimestampMs: now}},
+		s.liqErr
+}
+
+func TestRunTick_RateInputs(t *testing.T) {
+	failed := errors.New("read failed")
+	since := time.Now().Add(-time.Hour)
+	hole := &partialWindowError{OldestReadMs: since.Add(30 * time.Minute).UnixMilli(), Cap: 1}
+	overlap := &partialWindowError{OldestReadMs: since.Add(-time.Hour).UnixMilli(), Cap: 1}
+	cases := []struct {
+		name    string
+		src     flakySource
+		wantOK  bool
+		wantLiq bool
+		wantVol bool
+	}{
+		{"open interest fails", flakySource{oiErr: failed}, true, true, true},
+		{"open interest reads zero", flakySource{zeroOI: true}, true, true, true},
+		{"volume read fails", flakySource{volErr: failed}, true, true, false},
+		{"volume reads zero", flakySource{zeroVol: true}, true, true, false},
+		{"liquidation read fails", flakySource{liqErr: failed}, false, false, true},
+		{"capped read leaves a hole", flakySource{liqErr: hole}, true, false, true},
+		{"capped read inside the overlap", flakySource{liqErr: overlap}, true, true, true},
+		{"no feed, OI read", flakySource{noFeed: true}, true, false, true},
+		{"no feed, OI fails", flakySource{noFeed: true, oiErr: failed}, false, false, true},
+		{"no feed, OI reads zero", flakySource{noFeed: true, zeroOI: true}, false, false, true},
+	}
+	for i, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			venue := fmt.Sprintf("flaky%d", i)
+			first := &flakySource{noFeed: tc.src.noFeed}
+			va := VenueAsset{Venue: venue, Asset: "ETH", Source: first}
+			st := newPairState()
+			runTick(va, st, since.UnixMilli(), 5*time.Minute)
+
+			va.Source = &tc.src
+			if got := runTick(va, st, since.UnixMilli(), 5*time.Minute); got != tc.wantOK {
+				t.Errorf("tick ok = %v, want %v", got, tc.wantOK)
+			}
+			if _, got := gaugeLookup(t, liqVolume, row(venue, "ETH")); got != tc.wantLiq {
+				t.Errorf("liquidated 24h published = %v, want %v", got, tc.wantLiq)
+			}
+			if _, got := gaugeLookup(t, liqVenueVolume, row(venue, "ETH")); got != tc.wantVol {
+				t.Errorf("venue volume published = %v, want %v", got, tc.wantVol)
+			}
+		})
+	}
+}
+
+func TestRunTick_OIOutageWithdrawsGauges(t *testing.T) {
+	va := VenueAsset{Venue: "flakyoi", Asset: "ETH",
+		Source: &flakySource{oiErr: errors.New("read failed")}}
+	st := newPairState()
+	stale := time.Now().Add(-25 * time.Hour).UnixMilli()
+	for i := range minOISamples {
+		st.oi.Add(stale+int64(i), 1e6)
+	}
+	gauges := map[string]*prometheus.GaugeVec{"peak": liqOpenInterestPeak,
+		"avg": liqOpenInterestAvg, "trough": liqOpenInterestTrough}
+	for _, g := range gauges {
+		g.WithLabelValues(va.Venue, va.Asset).Set(1e6)
+	}
+
+	runTick(va, st, time.Now().Add(-time.Hour).UnixMilli(), 5*time.Minute)
+
+	for name, g := range gauges {
+		if _, got := gaugeLookup(t, g, row(va.Venue, va.Asset)); got {
+			t.Errorf("%s OI still published after a day without an OI read", name)
+		}
+	}
+}
+
+func dropReadTimes(t *testing.T, path string) {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &file); err != nil {
+		t.Fatal(err)
+	}
+	delete(file, "liq_read")
+	raw, err = json.Marshal(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRunTick_CappedReadAfterRestore(t *testing.T) {
+	now := time.Now()
+	ago := func(h float64) int64 {
+		return now.Add(-time.Duration(h * float64(time.Hour))).UnixMilli()
+	}
+	cases := []struct {
+		name          string
+		readThroughMs int64
+		unreadEdgeMs  int64
+		failedBoots   int
+		legacyState   bool
+		wantPublished bool
+	}{
+		{"restored window covers the unread rows", ago(0.1), 0, 0, false, true},
+		{"pair was failing when saved", ago(3), 0, 0, false, false},
+		{"saved window had its own unread edge", ago(0.1), ago(4), 0, false, false},
+		{"saved unread edge has aged out", ago(0.1), ago(25), 0, false, true},
+		{"a boot without a read keeps the saved window", ago(0.1), 0, 1, false, true},
+		{"state file without read times", ago(0.1), 0, 0, true, false},
+	}
+	for i, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "windows.json")
+			va := VenueAsset{Venue: fmt.Sprintf("flakyrestore%d", i), Asset: "ETH"}
+			before := &pairRuntime{va: va, st: newPairState(), sinceMs: tc.readThroughMs}
+			before.st.unreadBeforeMs = tc.unreadEdgeMs
+			before.st.window.AddEvent(LiqEvent{Key: "tx:1", NotionalUSD: 5000,
+				TimestampMs: ago(20)})
+			newOIStateStore(path).save([]*pairRuntime{before}, now)
+			if tc.legacyState {
+				dropReadTimes(t, path)
+			}
+
+			st := newPairState()
+			newOIStateStore(path).restoreLiq(va.Venue, va.Asset, st, now.UnixMilli())
+			for range tc.failedBoots {
+				failing := &pairRuntime{va: va, st: st, sinceMs: ago(24)}
+				newOIStateStore(path).save([]*pairRuntime{failing}, now)
+				st = newPairState()
+				newOIStateStore(path).restoreLiq(va.Venue, va.Asset, st, now.UnixMilli())
+			}
+			va.Source = &flakySource{liqErr: &partialWindowError{OldestReadMs: ago(2), Cap: 1}}
+			runTick(va, st, ago(24), 5*time.Minute)
+
+			_, got := gaugeLookup(t, liqVolume, row(va.Venue, va.Asset))
+			if got != tc.wantPublished {
+				t.Errorf("liquidated 24h published = %v, want %v", got, tc.wantPublished)
+			}
+		})
 	}
 }

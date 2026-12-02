@@ -8,10 +8,10 @@ import (
 	"testing"
 )
 
-func ironflowRow(market string, ts, block, seq int64, price, size string) string {
-	const row = `{"source":"hyperliquid","market":%q,"timestamp":%d,` +
+func ironflowRow(market, address string, ts, block, seq int64, price, size string) string {
+	const row = `{"source":"hyperliquid","market":%q,"address":%q,"timestamp":%d,` +
 		`"block_number":%d,"sequence":%d,"price":%q,"size":%q,"side":"sell"}`
-	return fmt.Sprintf(row, market, ts, block, seq, price, size)
+	return fmt.Sprintf(row, market, address, ts, block, seq, price, size)
 }
 
 func TestHyperliquid_Ironflow_PagesNewestFirst(t *testing.T) {
@@ -30,12 +30,12 @@ func TestHyperliquid_Ironflow_PagesNewestFirst(t *testing.T) {
 		if q.Get("cursor") == "" {
 			const first = `{"data":[%s,%s],"pagination":{"next_cursor":"p2","has_more":true}}`
 			_, _ = fmt.Fprintf(w, first,
-				ironflowRow("ETH-PERP", 1700000300000, 20, 7, "2000", "1.5"),
-				ironflowRow("xyz:ETH", 1700000250000, 19, 1, "2000", "100"))
+				ironflowRow("ETH-PERP", "", 1700000300000, 20, 7, "2000", "1.5"),
+				ironflowRow("xyz:ETH", "", 1700000250000, 19, 1, "2000", "100"))
 			return
 		}
 		_, _ = fmt.Fprintf(w, `{"data":[%s],"pagination":{"next_cursor":null,"has_more":false}}`,
-			ironflowRow("ETH-PERP", 1700000100000, 10, 3, "1900", "0.5"))
+			ironflowRow("ETH-PERP", "", 1700000100000, 10, 3, "1900", "0.5"))
 	}))
 	defer srv.Close()
 
@@ -72,7 +72,7 @@ func TestHyperliquid_Ironflow_PageCapHandsOverReadRows(t *testing.T) {
 		page++
 		ts := int64(1700010000000 - page*1000)
 		_, _ = fmt.Fprintf(w, `{"data":[%s],"pagination":{"next_cursor":"more","has_more":true}}`,
-			ironflowRow("BTC-PERP", ts, int64(page), 0, "60000", "0.1"))
+			ironflowRow("BTC-PERP", "", ts, int64(page), 0, "60000", "0.1"))
 	}))
 	defer srv.Close()
 
@@ -92,8 +92,8 @@ func TestHyperliquid_Ironflow_PageCapHandsOverReadRows(t *testing.T) {
 }
 
 func TestHyperliquid_Ironflow_PageEnds(t *testing.T) {
-	good := ironflowRow("SOL-PERP", 1700000100000, 5, 1, "80", "10")
-	bad := ironflowRow("SOL-PERP", 1700000100000, 5, 1, "n/a", "10")
+	good := ironflowRow("SOL-PERP", "", 1700000100000, 5, 1, "80", "10")
+	bad := ironflowRow("SOL-PERP", "", 1700000100000, 5, 1, "n/a", "10")
 	cases := []struct {
 		name        string
 		body        string

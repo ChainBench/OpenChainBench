@@ -806,7 +806,7 @@ export const SpecSchema = z
           metric: z
             .string()
             .min(1)
-            .max(200)
+            .max(400)
             .refine(
               (m) => m.includes("{") || /^[A-Za-z_:][A-Za-z0-9_:]*$/.test(m.trim()),
               "A panel metric without a brace must be a bare metric name: the " +
