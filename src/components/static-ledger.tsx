@@ -58,7 +58,8 @@ export function StaticLedger({
   const measuredRows = provisionalRows.filter((r) => !declaredReason(r));
   const declaredRows = provisionalRows.filter((r) => declaredReason(r));
   const ordered = [...rankedRows, ...measuredRows, ...declaredRows];
-  const unrankedCaption = notRankedCaption(measuredRows);
+  const onlyProvisional = measuredRows.every((r) => r.unrankedLabel === "Provisional");
+  const unrankedCaption = onlyProvisional ? null : notRankedCaption(measuredRows);
   const captions = new Map([
     [measuredRows[0]?.slug, unrankedCaption],
     [
@@ -134,7 +135,7 @@ export function StaticLedger({
           <tbody>
             {ordered.map((r, i) => (
               <Fragment key={r.slug}>
-                {captions.has(r.slug) ? (
+                {captions.get(r.slug) ? (
                   <tr className="border-b border-ink/10">
                     <th scope="rowgroup" colSpan={99} className="py-2 text-left font-normal text-[10px] uppercase tracking-[0.14em] text-ink-muted">
                       <span className={STICKY_HEADING}>{captions.get(r.slug)}</span>
