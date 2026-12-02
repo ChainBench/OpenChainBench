@@ -19,8 +19,7 @@ import { raceShareOf } from "@/lib/format";
 export { isHexAddressSlug };
 import { loadSpecsUncached } from "@/lib/materialize/load";
 import { REMOVED_BENCH_SLUGS } from "@/lib/removed-benches";
-import { liveResults } from "@/lib/provider-filters";
-import { citationCandidates } from "@/lib/citation";
+import { citationCandidates, fallbackCandidates } from "@/lib/citation";
 import { readBestPerChain } from "@/lib/per-chain-contract";
 import type { Benchmark, ProviderResult } from "@/types/benchmark";
 
@@ -442,11 +441,11 @@ export function rankProviders(b: Benchmark): ProviderResult[] {
   // chips. Shares the reliability + insufficient-sample filters with
   // `leader()` (citation.ts) so a provider that is filtered from the
   // bench headline never gets credited as a bench winner on its
-  // product page. Falls back to the raw live pool when every
+  // product page. Falls back to `fallbackCandidates` when every
   // candidate is filtered so a totally degraded bench still surfaces
   // a best-of-bad-options ranking.
   const pool = citationCandidates(b);
-  const live = pool.length > 0 ? pool : liveResults(b.results);
+  const live = pool.length > 0 ? pool : fallbackCandidates(b);
   return [...live].sort((a, c) =>
     b.higherIsBetter ? c.ms.p50 - a.ms.p50 : a.ms.p50 - c.ms.p50,
   );

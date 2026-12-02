@@ -62,7 +62,7 @@
 import { renderCostCells } from "@/lib/cost-cell";
 import type { Benchmark, ProviderResult } from "@/types/benchmark";
 import { liveResults, displayResults } from "@/lib/provider-filters";
-import { citationCandidates, joinNames, leaderNames, rankedCandidates } from "@/lib/citation";
+import { citationCandidates, fallbackCandidates, joinNames, leaderNames, rankedCandidates } from "@/lib/citation";
 import { rankResults } from "@/lib/ranking";
 import { fmtUnit } from "@/lib/format";
 
@@ -180,7 +180,7 @@ export function renderTemplate(text: string, benchmark: Benchmark): string {
   const live = liveResults(benchmark.results);
   const bestPool = citationCandidates(benchmark);
   const sorted = rankResults(
-    bestPool.length > 0 ? bestPool : live,
+    bestPool.length > 0 ? bestPool : fallbackCandidates(benchmark),
     benchmark.higherIsBetter,
   );
   const best = sorted[0];
@@ -252,6 +252,7 @@ export function renderTemplate(text: string, benchmark: Benchmark): string {
         if (!provider) return UNRESOLVED;
         if (k === "name") return provider.name;
         if (k === "success") {
+          if (provider.successRate == null) return "—";
           return `${provider.successRate.toFixed(1).replace(/\.0$/, "")} %`;
         }
         const raw = provider.ms[k as "p50" | "p90" | "p99" | "mean"];

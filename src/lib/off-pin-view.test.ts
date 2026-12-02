@@ -7,7 +7,7 @@ const row = (slug: string, p50: number): ProviderResult =>
     slug,
     name: slug,
     ms: { p50, p90: p50, p99: p50, mean: p50 },
-    successRate: 1,
+    successRate: 100,
     sampleSize: 1000,
     availability: "live",
   }) as unknown as ProviderResult;

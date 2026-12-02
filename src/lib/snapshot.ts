@@ -81,7 +81,7 @@ const ProviderResultSchema = z.object({
     mean: z.number(),
   }),
   slots: z.object({ p50: z.number(), p99: z.number() }).optional(),
-  successRate: z.number(),
+  successRate: z.number().nullable(),
   sampleSize: z.number().optional(),
   dataConfidence: z.enum(["healthy", "low", "insufficient"]).optional(),
   sampleHealth: z.number().optional(),

@@ -46,7 +46,7 @@ export type ProviderResult = {
    *  When present, the providers table renders a "Slot delta" column
    *  next to the ms columns. */
   slots?: { p50: number; p99: number };
-  successRate: number;
+  successRate: number | null;
   /** Per-provider sample count over the run window. */
   sampleSize?: number;
   /** RPC-cluster only: which archive depths this provider supports

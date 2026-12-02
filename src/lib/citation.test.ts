@@ -1,12 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { leader, fieldValue, rankedCandidates, leaderNames, headlineParts } from "./citation";
+import { leader, fieldValue, rankedCandidates, leaderNames, headlineParts, notRankedHeading, notRankedReason } from "./citation";
+import { publicEndpointRows } from "@/components/public-endpoints-section";
+import { renderTemplate } from "@/lib/bench-template";
+import { rankProviders } from "@/lib/providers";
 import type { Benchmark, ProviderResult } from "@/types/benchmark";
 
 function r(
   slug: string,
   name: string,
   p50: number,
-  successRate = 100,
+  successRate: number | null = 100,
 ): ProviderResult {
   return {
     slug,
@@ -109,6 +112,97 @@ describe("citation reliability threshold", () => {
     const ranks = rankedCandidates(b);
     expect(top?.slug).toBe(ranks[0].slug);
     expect(top?.value).toBe(ranks[0].ms.p50);
+  });
+});
+
+describe("a row without a success figure", () => {
+  const row = (slug: string, p50: number, successRate: number | null) => ({
+    ...r(slug, slug, p50, successRate),
+    endpoint: `https://${slug}.example`,
+  });
+  test.each<[string, ProviderResult[], string]>([
+    ["does not lead a bench that measures success", [row("fast", 1, null), row("slow", 2, 99)], "slow"],
+    ["leads a bench that measures none", [row("fast", 1, null), row("slow", 2, null)], "fast"],
+    [
+      "leads when only a silent row has a figure",
+      [row("fast", 1, null), row("slow", 2, null), row("silent", 3, 1)],
+      "fast",
+    ],
+    [
+      "leads when only a placeholder row has a figure",
+      [row("fast", 1, null), row("slow", 2, null), { ...row("dead", 3, 99), availability: "unavailable" }],
+      "fast",
+    ],
+    [
+      "leads when only an undersized row has a figure",
+      [row("fast", 1, null), row("slow", 2, null), { ...row("tiny", 3, 99), dataConfidence: "insufficient" }],
+      "fast",
+    ],
+    [
+      "leads when only an unranked row has a figure",
+      [row("fast", 1, null), row("slow", 2, null), { ...row("unserved", 3, 100), unrankedLabel: "Not served" }],
+      "fast",
+    ],
+  ])("%s", (_, rows, want) => {
+    const b = { ...bench(rows), slug: "abc-rpc", title: "Fastest free Abc RPC", expectedN: 100 };
+    expect(leader(b)?.slug).toBe(want);
+    expect(publicEndpointRows(b)[0].slug).toBe(want);
+  });
+
+  const chain = (rows: ProviderResult[]) => ({ ...bench(rows), slug: "abc-rpc", title: "Fastest free Abc RPC" });
+
+  const belowFloor = [
+    row("fast", 1, null),
+    row("low", 2, 30),
+    { ...row("off", 3, null), unrankedLabel: "Not served" },
+    row("silent", 0.5, 2),
+    { ...row("unserved", 0.7, 99), unrankedLabel: "Not served" },
+  ];
+
+  test("is not the fallback leader below the floor", () => {
+    const b = bench(belowFloor);
+    expect(leader(b)?.slug).toBe("low");
+    expect(renderTemplate("{{best_name}}", b)).toBe("low");
+    expect(rankProviders(b)[0].slug).toBe("low");
+    expect(publicEndpointRows(b).map((x) => x.slug)[0]).toBe("low");
+  });
+
+  test("is not the fallback pick on a leaderless chain page", () => {
+    const b = chain(belowFloor);
+    expect(headlineParts(b).rest).toEndWith(
+      "No Abc endpoint was measured above the 50 % success floor in the last 24h; 1 endpoint has no success figure.",
+    );
+    expect(headlineParts(chain([row("low", 2, 30)])).rest).toEndWith(
+      "No Abc endpoint answered above the 50 % success floor in the last 24h.",
+    );
+  });
+
+  test.each([
+    ["b2-rpc", "Fastest free B² Network RPC, live no-key endpoint latency", "B² Network"],
+    ["xpla-rpc", "CONX (ex-XPLA) RPC endpoints: free public URLs", "CONX (ex-XPLA)"],
+  ])("%s names no leader below the floor", (slug, title, label) => {
+    const b = { ...bench([row("low", 2, 30)]), slug, title };
+    expect(leader(b)).toBeNull();
+    expect(headlineParts(b).rest).toEndWith(`No ${label} endpoint answered above the 50 % success floor in the last 24h.`);
+  });
+
+  test("shares a heading with unavailable rows", () => {
+    const off = { ...row("off", 3, 99), availability: "unavailable" as const };
+    expect(notRankedHeading([row("fast", 1, null), off])).toBe("Not ranked: no success figure or currently unavailable");
+    expect(notRankedHeading([row("fast", 1, null)])).toBe("Measured, not ranked: no success figure");
+  });
+
+  test("names a thin sample before a low success rate", () => {
+    const thin = { ...row("thin", 1, 30), unrankedLabel: "Provisional" };
+    expect(notRankedReason(thin)).toBe("sample below the ranking floor");
+    expect(notRankedHeading([thin])).toBe("Measured, not ranked: sample below the ranking floor");
+  });
+
+  test("is counted apart in a chain headline", () => {
+    const one = chain([row("fast", 1, null), row("ok", 2, 99)]);
+    expect(headlineParts(one).claim).toContain("measured above the 50 % success floor (1 other has no success figure)");
+    const two = chain([row("fast", 1, null), row("a", 2, 99), row("b", 3, 98), row("c", 4, 30)]);
+    expect(headlineParts(two).claim).toContain("above the 50 % success floor (4 listed, 1 without a success figure)");
   });
 });
 
