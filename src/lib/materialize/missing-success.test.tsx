@@ -8,11 +8,13 @@ import { renderTemplate } from "@/lib/bench-template";
 import { rankedCandidates } from "@/lib/citation";
 import { rankingLines } from "@/lib/markdown-views";
 import { loadSpecsUncached, specToBenchmark } from "@/lib/materialize/load";
+import type { Spec } from "@/lib/spec-schema";
 import { stubPrometheus, type PromSample } from "@/test/prometheus-stub";
 import type { Benchmark } from "@/types/benchmark";
 
 const ANSWERING = "abstract-official";
 const SILENT = "drpc";
+const UNDECLARED = "thirdweb";
 
 const sample = (v: number): PromSample[] => [{ metric: {}, value: [Date.now() / 1000, String(v)] }];
 
@@ -26,9 +28,10 @@ stubPrometheus((query) => {
 async function loadBench(): Promise<Benchmark> {
   const spec = (await loadSpecsUncached()).find((s) => s.slug === "abstract-rpc");
   if (!spec) throw new Error("abstract-rpc spec missing");
-  const bench = await specToBenchmark(spec);
-  const results = bench.results.map((r) => (r.slug === SILENT ? { ...r, successRate: null } : r));
-  return { ...bench, results };
+  const providers = spec.providers.map((p) =>
+    p.slug === UNDECLARED && p.queries ? { ...p, queries: { ...p.queries, success: undefined } } : p,
+  );
+  return specToBenchmark({ ...spec, providers } as Spec);
 }
 
 const text = (html: string) => html.replace(/<[^>]*>/g, "").trim();
@@ -48,6 +51,14 @@ function ledgerReliabilityCells(html: string, name: string): [string, string] {
 }
 
 describe("missing success sample", () => {
+  test("loader", async () => {
+    const rate = (slug: string) => bench.results.find((r) => r.slug === slug)?.successRate;
+    const bench = await loadBench();
+    expect(rate(ANSWERING)).toBeCloseTo(98.7, 5);
+    expect(rate(SILENT)).toBeNull();
+    expect(rate(UNDECLARED)).toBe(100);
+  });
+
   test("static ledger", async () => {
     const html = renderToStaticMarkup(<StaticLedger benchmark={await loadBench()} />);
     expect(staticSuccessCell(html, "dRPC")).toBe("—");
