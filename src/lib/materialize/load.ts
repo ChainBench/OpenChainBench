@@ -206,6 +206,7 @@ export function buildEditorial(
     ledgerReliability: spec.ledger_reliability,
     providerNotes: spec.provider_notes,
     providerFootnotes: spec.provider_footnotes,
+    dataCredit: spec.data_credit,
     feesRemovable: spec.fees_removed ? true : undefined,
   };
 }
@@ -1315,6 +1316,13 @@ function escapePromLabelValue(v: string): string {
  *  failure, not a dead endpoint, and must not be badged. */
 const UNRESPONSIVE_MAX_SUCCESS_PCT = 5;
 
+const ratioToPct = (v: number) => (v > 1 ? v : v * 100);
+
+function liveSuccessRate(success: number | null, query: string | undefined): number | null {
+  if (success != null) return ratioToPct(success);
+  return query ? null : 100;
+}
+
 /**
  * Build the unranked "unresponsive" entry for a spec-declared provider
  * whose latency percentiles returned nothing this cycle. Returns null
@@ -1338,12 +1346,7 @@ export function unresponsiveResult(
   // Same ratio-vs-percent normalization as the live path. A missing
   // success sample with live call counters means the ok-rate series is
   // entirely absent (zero successful probes in the window) → 0%.
-  const successPct =
-    probe.success != null
-      ? probe.success > 1
-        ? probe.success
-        : probe.success * 100
-      : 0;
+  const successPct = probe.success != null ? ratioToPct(probe.success) : 0;
   if (successPct >= UNRESPONSIVE_MAX_SUCCESS_PCT) return null;
   return {
     name: p.name,
@@ -1543,7 +1546,7 @@ async function tryLoadLive(
           slotP50 != null && slotP99 != null
             ? { p50: slotP50, p99: slotP99 }
             : undefined,
-        successRate: success != null ? (success > 1 ? success : success * 100) : 100,
+        successRate: liveSuccessRate(success, q.success),
         sampleSize: sampleSize ?? undefined,
         // Published either way (its figures stand); listed as provisional
         // below the ranked rows, never a leader. The three outcomes and why

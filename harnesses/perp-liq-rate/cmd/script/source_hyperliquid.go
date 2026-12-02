@@ -27,7 +27,7 @@ const (
 	oxaPageLimit       = 1000
 )
 
-// Hyperliquid implements Source. It is stateless and shared across assets.
+// Hyperliquid implements Source. It is shared across assets.
 type Hyperliquid struct {
 	infoURL        string // defaults to hyperliquidInfoURL
 	archiveBaseURL string // 0xArchive API base, defaults to oxArchiveBaseURL
@@ -35,6 +35,9 @@ type Hyperliquid struct {
 	// Note: Coinalyze does not cover Hyperliquid: no HL symbols in /future-markets.
 	ironflowBaseURL string
 	ironflowAPIKey  string
+	now             func() time.Time
+	leverages       hlLeverageCache
+	offered         *SeenSet
 }
 
 // NewHyperliquid returns the Hyperliquid source.
@@ -45,6 +48,8 @@ func NewHyperliquid() *Hyperliquid {
 		archiveAPIKey:   os.Getenv("OXARCHIVE_API_KEY"),
 		ironflowBaseURL: ironflowBaseURL,
 		ironflowAPIKey:  os.Getenv("IRONFLOW_API_KEY"),
+		now:             time.Now,
+		offered:         NewSeenSet(),
 	}
 }
 

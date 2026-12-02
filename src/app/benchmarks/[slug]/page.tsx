@@ -21,7 +21,7 @@ import {
   PaymasterCostCalculator,
   PaymasterCostGrid,
 } from "@/components/cost-calculators-lazy";
-import { linkifyParts } from "@/lib/linkify";
+import { LinkifiedText } from "@/components/linkified-text";
 import { splitMethodology } from "@/lib/methodology-split";
 import { Breadcrumb } from "@/components/breadcrumb";
 import { ChainHeadingsSummary } from "@/components/chain-headings-summary";
@@ -265,20 +265,7 @@ function MethodologyBullets({ bullets }: { bullets: string[] }) {
             &middot;
           </span>
           <span>
-            {linkifyParts(bullet).map((part, j) =>
-              part.kind === "link" ? (
-                <OutboundLink
-                  key={j}
-                  href={part.href}
-                  target="_blank"
-                  className="underline decoration-ink/25 underline-offset-2 hover:decoration-ink/60"
-                >
-                  {part.label}
-                </OutboundLink>
-              ) : (
-                <span key={j}>{part.value}</span>
-              ),
-            )}
+            <LinkifiedText text={bullet} />
           </span>
         </li>
       ))}

@@ -699,6 +699,13 @@ export const SpecSchema = z
       .record(slug, z.string().min(1).max(400).refine(noAiDashes, noAiDashesMsg))
       .optional(),
 
+    data_credit: z
+      .string()
+      .min(1)
+      .max(300)
+      .refine(noAiDashes, noAiDashesMsg)
+      .optional(),
+
     /* Optional single PromQL returning one instant sample per
      * (provider[, chain][, region]) — e.g.
      *   avg by (provider, chain, region) (quantile_over_time(0.50, m[24h]))
@@ -799,7 +806,7 @@ export const SpecSchema = z
           metric: z
             .string()
             .min(1)
-            .max(200)
+            .max(400)
             .refine(
               (m) => m.includes("{") || /^[A-Za-z_:][A-Za-z0-9_:]*$/.test(m.trim()),
               "A panel metric without a brace must be a bare metric name: the " +

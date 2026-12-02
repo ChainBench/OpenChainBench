@@ -19,7 +19,8 @@ var (
 
 	liqVolume = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "perp_liq_volume_24h_usd",
-		Help: "Sum of liquidated notional (USD) over the trailing 24h sliding window.",
+		Help: "Sum of liquidated notional (USD) over the trailing 24h sliding window. " +
+			"Absent after a failed read and while a capped read leaves part of the window unread.",
 	}, []string{"venue", "chain"})
 
 	liqCollateral = prometheus.NewGaugeVec(prometheus.GaugeOpts{
@@ -99,7 +100,10 @@ var (
 
 	liqVenueVolume = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "perp_liq_venue_volume_24h_usd",
-		Help: "The venue's own 24h traded notional (USD) for this market, from the same endpoint that reports its open interest. Published only for venues that expose one.",
+		Help: "The venue's own 24h traded notional (USD) for this market, " +
+			"from the same endpoint that reports its open interest. " +
+			"Published only for venues that expose one, " +
+			"and absent on a tick whose read failed or returned zero.",
 	}, []string{"venue", "chain"})
 
 	liqShareOfVolume = prometheus.NewGaugeVec(prometheus.GaugeOpts{
@@ -129,12 +133,17 @@ var (
 
 	liqHealth = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "perp_liq_health",
-		Help: "1 if all fetches for the venue succeeded on the most recent tick, else 0.",
+		Help: "1 if every liquidation read of the venue succeeded " +
+			"on the most recent tick, else 0; for a venue without a liquidation feed, " +
+			"1 if every open-interest read returned a positive value. " +
+			"Other failures count in perp_liq_fetch_errors_total " +
+			"and do not lower it.",
 	}, []string{"venue"})
 
 	liqLastRefresh = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "perp_liq_last_refresh_timestamp_seconds",
-		Help: "Unix timestamp of the last fully successful tick for the venue.",
+		Help: "Unix timestamp of the last tick on which " +
+			"perp_liq_health read 1.",
 	}, []string{"venue"})
 
 	liqFetchErrors = prometheus.NewCounterVec(prometheus.CounterOpts{

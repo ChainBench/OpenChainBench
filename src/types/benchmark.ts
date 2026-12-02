@@ -46,7 +46,7 @@ export type ProviderResult = {
    *  When present, the providers table renders a "Slot delta" column
    *  next to the ms columns. */
   slots?: { p50: number; p99: number };
-  successRate: number;
+  successRate: number | null;
   /** Per-provider sample count over the run window. */
   sampleSize?: number;
   /** RPC-cluster only: which archive depths this provider supports
@@ -406,6 +406,7 @@ export type Benchmark = {
    *  does not declare `provider_notes` — UI renders unchanged. */
   providerNotes?: Record<string, string>;
   providerFootnotes?: Record<string, string>;
+  dataCredit?: string;
   feesRemovable?: boolean;
   findings: string[];
   methodology: string[];

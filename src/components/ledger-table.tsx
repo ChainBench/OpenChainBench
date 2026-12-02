@@ -16,6 +16,7 @@ import type {
 import { ChainCoverageChip } from "@/components/chain-coverage-chip";
 import { EmbedBadgeButton } from "@/components/embed-badge-button";
 import { Hint } from "@/components/hint";
+import { STICKY_HEADING } from "@/components/not-ranked-divider";
 import { Sparkline } from "@/components/sparkline";
 import { ProviderLogo } from "@/components/provider-logo";
 import { FootnoteMark } from "@/components/provider-footnotes";
@@ -23,6 +24,15 @@ import { ProviderTypeBadge } from "@/components/provider-type-badge";
 import { fmtHeadline, fmtUnit } from "@/lib/format";
 import { buildProviderColors } from "@/lib/series-colors";
 import { MIN_DISPLAY_SUCCESS_PCT } from "@/lib/provider-filters";
+import {
+  LEADER_MIN_SUCCESS_PCT,
+  NO_SUCCESS_FIGURE,
+  declaredHeading,
+  notRankedHeading,
+  rankedFirst,
+  rankedSlugs,
+  successFloorReason,
+} from "@/lib/citation";
 import { isRegion } from "@/lib/brand";
 import { isAll } from "@/lib/dimensions";
 
@@ -39,10 +49,10 @@ function isHexAddressSlug(slug: string): boolean {
 
 /** Absolute count of failed probes in the 24h window, derived from the
  *  fields the ledger already has (no new data): sample size × failure
- *  rate. Null when the row has no sampleSize (bench doesn't report it),
+ *  rate. Null when the row has no sampleSize or no success rate,
  *  rendered as "—" and sorted to the bottom. */
 function errorCount(r: ProviderResult): number | null {
-  if (r.sampleSize == null) return null;
+  if (r.sampleSize == null || r.successRate == null) return null;
   return Math.round(r.sampleSize * (1 - r.successRate / 100));
 }
 
@@ -50,9 +60,11 @@ function errorCount(r: ProviderResult): number | null {
  *  See src/lib/sample-precision.ts: this column used to print two decimals
  *  regardless, so four bridges with ~70 executions a week all read 100.00%. */
 function fmtSuccess(r: ProviderResult): string {
+  if (r.successRate == null) return "—";
   return `${r.successRate.toFixed(rateDecimals(r.sampleSize))}%`;
 }
 function successTooltip(r: ProviderResult): string | undefined {
+  if (r.successRate == null) return "No success figure in this window.";
   return successTitle(r.successRate, r.sampleSize);
 }
 
@@ -116,6 +128,10 @@ function embedTierOf(b: Benchmark, r: ProviderResult): string | null {
 // not compete on the same ground (an on-chain feed beside market-data APIs,
 // an RFQ venue beside routers). That tooltip used to say every such row had
 // "no headline value by design", which is false for most of them.
+function joinsWhen(reason: string): string {
+  return reason === NO_SUCCESS_FIGURE ? "is measured" : `reaches ${LEADER_MIN_SUCCESS_PCT} %`;
+}
+
 function unrankedHint(label: string | undefined): string {
   if (label === "Provisional") {
     // No example here on purpose. This used to end with "one chain's few
@@ -130,7 +146,7 @@ function unrankedHint(label: string | undefined): string {
     // Each bench's gate measures something different, and the only place that
     // can say what is the bench's own methodology, so this points there
     // rather than inventing a case.
-    return "Published, not ranked: the figure stands, but it rests on a sample this bench's own gate finds too small to rank. The gate and what it counts are in the methodology. The row takes a rank as soon as the gate opens.";
+    return "Measured, not ranked: the figure stands, but it rests on a sample this bench's own gate finds too small to rank. The gate and what it counts are in the methodology. The row takes a rank as soon as the gate opens.";
   }
   if (label === "Pre-TGE") {
     return "Listed for its measured activity only. This member has no headline value by design (for example a perp DEX with no token yet cannot have a price to fees ratio), so it is never ranked and never named a leader.";
@@ -304,7 +320,7 @@ export function LedgerTable({
     if (k === "p99") return r.ms.p99;
     if (k === "mean") return r.ms.mean;
     if (k === "delta") return deltaForSort(r);
-    if (k === "success") return r.successRate ?? 0;
+    if (k === "success") return r.successRate ?? -Infinity;
     if (k === "errors") return errorCount(r) ?? -Infinity;
     if (k === "slot_p50") return r.slots?.p50 ?? Infinity;
     if (k.startsWith("col_")) {
@@ -338,7 +354,7 @@ export function LedgerTable({
   // and the data-bar scale so they can't distort any claim above.
   const unresponsiveRows = [...results]
     .filter((r) => r.unresponsive)
-    .sort((a, b) => b.successRate - a.successRate);
+    .sort((a, b) => (b.successRate ?? -Infinity) - (a.successRate ?? -Infinity));
 
   // Spec-declared unranked members (provider.unranked, e.g. "Pre-TGE" on
   // a valuation bench): no headline value by design. Listed below the
@@ -359,7 +375,7 @@ export function LedgerTable({
     });
   })();
 
-  const sortedAll = [...results]
+  const shownRows = [...results]
     .filter((r) => {
       // Unresponsive and unranked rows render in their own blocks below.
       if (r.unresponsive || r.unrankedLabel) return false;
@@ -411,7 +427,11 @@ export function LedgerTable({
       const nb = typeof bv === "number" ? bv : 0;
       return (na - nb) * dir;
     });
+  const ranked = rankedSlugs(benchmark);
+  const sortedAll = rankedFirst(shownRows, ranked);
   const sorted = topN == null ? sortedAll : sortedAll.slice(0, topN);
+  const rankedShown = sorted.filter((r) => ranked.has(r.slug));
+  const notRankedShown = sorted.filter((r) => !ranked.has(r.slug));
   const colors = useMemo(() => buildProviderColors(results), [results]);
 
   // Sparkline scale must follow the active source. When a panel tab is
@@ -435,6 +455,89 @@ export function LedgerTable({
   const maxValue = barScale(sorted.map((r) => pickValueOrNull(r)));
   const fieldValue =
     sorted.reduce((s, r) => s + pickValue(r), 0) / Math.max(1, sorted.length);
+  const columnCount =
+    (customCols
+      ? 7 + customCols.length - (dense ? 2 : 0) - (showRel ? 0 : 1)
+      : panelActive || singleValueColumn
+        ? 8
+        : 11) +
+    (hasSlots ? 1 : 0) +
+    (secondary ? 1 : 0);
+  const renderUnranked = (r: ProviderResult) => (
+    <Row
+      key={r.slug}
+      r={r}
+      i={-1}
+      unit={unit}
+      value={pickValueOrNull(r)}
+      fieldValue={fieldValue}
+      maxValue={maxValue}
+      panelActive={panelActive}
+      singleValueColumn={singleValueColumn}
+      hasSecondary={!!secondary}
+      hasSlots={hasSlots}
+      dense={dense}
+      // Headline stays empty (that is the point); the panel-backed
+      // columns carry the row's real numbers (fees, OI, ...).
+      customCells={customCols?.map((c, idx) => ({
+        v: idx === 0 ? null : colValueW(r, c),
+        unit: colUnit(c),
+      }))}
+      series={[]}
+      sparkMin={sparkMin}
+      sparkMax={sparkMax}
+      color={colors.get(r.slug) ?? "var(--color-ink-soft)"}
+      benchmark={benchmark}
+      embedChain={embedChain}
+      embedRegion={embedRegion}
+      embedKind={embedKind}
+    />
+  );
+  const isProvisional = (r: ProviderResult) => r.unrankedLabel === "Provisional";
+  const provisionalRows = unrankedRows.filter(isProvisional);
+  const labelledRows = unrankedRows.filter((r) => !isProvisional(r));
+  const notRankedGroup = notRankedShown.length + provisionalRows.length > 0;
+  const groupHeading = (text: string) => (
+    <tr className="border-b border-rule">
+      <th scope="rowgroup" colSpan={columnCount} className="py-2 text-left font-normal font-sans text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+        <span className={STICKY_HEADING}>{text}</span>
+      </th>
+    </tr>
+  );
+  const renderRow = (r: ProviderResult, i: number) => (
+    <Row
+      key={r.slug}
+      r={r}
+      i={i}
+      notRanked={i < 0 ? successFloorReason(r) : null}
+      unit={unit}
+      value={pickValueOrNull(r)}
+      fieldValue={fieldValue}
+      maxValue={maxValue}
+      panelActive={panelActive}
+      singleValueColumn={singleValueColumn}
+      hasSecondary={!!secondary}
+      hasSlots={hasSlots}
+      dense={dense}
+      showRel={showRel}
+      customCells={customCols?.map((c) => ({
+        v: colValueW(r, c),
+        unit: colUnit(c),
+      }))}
+      series={
+        activePanel
+          ? (activePanel.seriesByProvider?.[r.slug] ?? [])
+          : (extras.series24h[r.slug] ?? [])
+      }
+      sparkMin={sparkMin}
+      sparkMax={sparkMax}
+      color={colors.get(r.slug) ?? "var(--color-ink-soft)"}
+      benchmark={benchmark}
+      embedChain={embedChain}
+      embedRegion={embedRegion}
+      embedKind={embedKind}
+    />
+  );
 
   return (
     <div
@@ -694,53 +797,23 @@ export function LedgerTable({
               empty header spanning every column. */}
           <tr className="border-b border-ink">
             <td
-              colSpan={
-                (customCols
-                  ? 7 + customCols.length - (dense ? 2 : 0) - (showRel ? 0 : 1)
-                  : panelActive || singleValueColumn
-                    ? 8
-                    : 11) +
-                (hasSlots ? 1 : 0) +
-                (secondary ? 1 : 0)
-              }
+              colSpan={columnCount}
               className="h-px p-0"
             />
           </tr>
         </thead>
         <tbody>
-          {sorted.map((r, i) => (
-            <Row
-              key={r.slug}
-              r={r}
-              i={i}
-              unit={unit}
-              value={pickValueOrNull(r)}
-              fieldValue={fieldValue}
-              maxValue={maxValue}
-              panelActive={panelActive}
-              singleValueColumn={singleValueColumn}
-              hasSecondary={!!secondary}
-              hasSlots={hasSlots}
-              dense={dense}
-              showRel={showRel}
-              customCells={customCols?.map((c) => ({
-                v: colValueW(r, c),
-                unit: colUnit(c),
-              }))}
-              series={
-                activePanel
-                  ? (activePanel.seriesByProvider?.[r.slug] ?? [])
-                  : (extras.series24h[r.slug] ?? [])
-              }
-              sparkMin={sparkMin}
-              sparkMax={sparkMax}
-              color={colors.get(r.slug) ?? "var(--color-ink-soft)"}
-              benchmark={benchmark}
-              embedChain={embedChain}
-              embedRegion={embedRegion}
-              embedKind={embedKind}
-            />
-          ))}
+          {rankedShown.map((r, i) => renderRow(r, i))}
+        </tbody>
+        {notRankedGroup && (
+          <tbody>
+            {groupHeading(notRankedHeading([...notRankedShown, ...provisionalRows]))}
+            {notRankedShown.map((r) => renderRow(r, -1))}
+            {provisionalRows.map(renderUnranked)}
+          </tbody>
+        )}
+        <tbody>
+          {labelledRows.length + unresponsiveRows.length > 0 && groupHeading(declaredHeading([...labelledRows.map((r) => r.unrankedLabel ?? ""), ...(unresponsiveRows.length > 0 ? ["Unresponsive"] : [])]))}
           {/* Unranked rows carry their OWN measured value, not zero. Not
               being ranked is a statement about comparability, not about
               whether the number exists: Nova read 0 on perp-active-markets
@@ -749,36 +822,7 @@ export function LedgerTable({
               genuinely has nothing to show asks for it with
               `unranked_hides_value`, and the loader has already zeroed its
               ms by the time it reaches here (load.ts:401). */}
-          {unrankedRows.map((r) => (
-            <Row
-              key={r.slug}
-              r={r}
-              i={-1}
-              unit={unit}
-              value={pickValueOrNull(r)}
-              fieldValue={fieldValue}
-              maxValue={maxValue}
-              panelActive={panelActive}
-              singleValueColumn={singleValueColumn}
-              hasSecondary={!!secondary}
-              hasSlots={hasSlots}
-              dense={dense}
-              // Headline stays empty (that is the point); the panel-backed
-              // columns carry the row's real numbers (fees, OI, ...).
-              customCells={customCols?.map((c, idx) => ({
-                v: idx === 0 ? null : colValueW(r, c),
-                unit: colUnit(c),
-              }))}
-              series={[]}
-              sparkMin={sparkMin}
-              sparkMax={sparkMax}
-              color={colors.get(r.slug) ?? "var(--color-ink-soft)"}
-              benchmark={benchmark}
-              embedChain={embedChain}
-              embedRegion={embedRegion}
-              embedKind={embedKind}
-            />
-          ))}
+          {labelledRows.map(renderUnranked)}
           {unresponsiveRows.map((r) => (
             <Row
               key={r.slug}
@@ -818,6 +862,7 @@ function Row({
   showRel = true,
   r,
   i,
+  notRanked = null,
   unit,
   value,
   fieldValue,
@@ -840,6 +885,7 @@ function Row({
   showRel?: boolean;
   r: ProviderResult;
   i: number;
+  notRanked?: string | null;
   unit: string;
   value: number | null;
   fieldValue: number;
@@ -896,7 +942,14 @@ function Row({
         {/* Unresponsive rows never take a rank number: best/worst SEO
             copy and badge claims are computed from healthy rows only,
             and a numbered dead row would contradict them. */}
-        {isUnresponsive || isUnranked ? "—" : String(i + 1).padStart(2, "0")}
+        {notRanked && !isOffline ? (
+          <span
+            title={`Measured, not ranked: ${notRanked}. The row joins the ranking once its success rate ${joinsWhen(notRanked)}.`}
+          >
+            <span aria-hidden>—</span>
+            <span className="sr-only">{`not ranked: ${notRanked}; joins the ranking once its success rate ${joinsWhen(notRanked)}`}</span>
+          </span>
+        ) : isUnresponsive || isUnranked || i < 0 ? "—" : String(i + 1).padStart(2, "0")}
       </td>
       {/* itemScope/itemType marks each row as a named entity so Google's
           knowledge graph can link the leaderboard back to that provider.
@@ -1019,11 +1072,9 @@ function Row({
             )}
             {!isMuted && !isUnranked && r.dataConfidence === "low" && (
               <Hint
-                label={
-                  r.sampleHealth != null
-                    ? `Sample count is below half of the expected per provider for this bench (${Math.round(r.sampleHealth * 100)}% of expected). The ranking still includes this provider; confidence in the headline number is lower than for healthy rows.`
-                    : "Sample count is below half of the expected per provider for this bench. The ranking still includes this provider; confidence in the headline number is lower than for healthy rows."
-                }
+                label={`Sample count is below half of the expected per provider for this bench${
+                  r.sampleHealth != null ? ` (${Math.round(r.sampleHealth * 100)}% of expected)` : ""
+                }. ${i < 0 ? "Confidence in this row's figure" : "The ranking still includes this provider; confidence in the headline number"} is lower than for healthy rows.`}
               >
                 <span className="inline-flex items-center gap-1 shrink-0 font-sans text-[10px] uppercase tracking-[0.14em] text-ink-muted">
                   <span className="inline-block w-1.5 h-1.5 rounded-full bg-[var(--color-warn,#c08a3c)]" aria-hidden />
@@ -1036,7 +1087,7 @@ function Row({
                 <ProviderTypeBadge type={r.type} />
               </span>
             )}
-            {!isMuted && !isRegion(r.slug) && (
+            {!isMuted && !(i < 0 && !isUnranked) && !isRegion(r.slug) && (
               <span className={`ml-auto pl-2 shrink-0 ${dense ? "hidden 2xl:inline-flex" : ""}`}>
                 <EmbedBadgeButton
                   benchSlug={benchmark.slug}

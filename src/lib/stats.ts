@@ -23,6 +23,7 @@ export function computeFieldStats(
   tailMin: number;
   tailMax: number;
   tailSpread: number;
+  fieldCount: number;
 } {
   // Drop "currently unavailable" providers from every aggregate. Their
   // placeholder values are 0 and would otherwise drag the Best stat to
@@ -69,5 +70,5 @@ export function computeFieldStats(
   const tailMax = p99s.length ? Math.max(...p99s) : 0;
   const tailSpread = tailMin > 0 ? tailMax / tailMin : 0;
 
-  return { fieldMin, fieldMedian, fieldMax, tailMin, tailMax, tailSpread };
+  return { fieldMin, fieldMedian, fieldMax, tailMin, tailMax, tailSpread, fieldCount: live.length };
 }

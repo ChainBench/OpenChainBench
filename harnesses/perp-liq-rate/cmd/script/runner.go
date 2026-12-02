@@ -34,7 +34,8 @@ type pairState struct {
 	// older than it were never read. Zero when the window is whole. The row
 	// does not rank while the edge is inside the window, and the edge clears
 	// once it has aged out.
-	unreadBeforeMs int64
+	unreadBeforeMs       int64
+	liqRestoredThroughMs int64
 	// oiHeadDisagrees is set when the reconstructed curve stopped matching the
 	// book the venue reports now, so the row publishes its figures and does
 	// not rank on a denominator that has drifted.
@@ -60,10 +61,10 @@ func newPairState() *pairState {
 //
 // sinceMs is the caller-managed high-water mark (unix ms) for liquidation
 // fetches; on the first tick it is now-24h so venues with historical
-// endpoints backfill the full window. runTick reports whether every fetch
-// succeeded so the caller can advance sinceMs and aggregate venue health.
-// On a fetch error the previously published gauges are intentionally left
-// untouched.
+// endpoints backfill the full window. runTick reports whether the
+// liquidation read succeeded, or for a venue without a liquidation feed
+// whether open interest read above zero, so the caller can advance sinceMs
+// and aggregate venue health.
 func runTick(va VenueAsset, st *pairState, sinceMs int64, tick time.Duration) bool {
 	now := time.Now()
 	nowMs := now.UnixMilli()
@@ -84,7 +85,8 @@ func runTick(va VenueAsset, st *pairState, sinceMs int64, tick time.Duration) bo
 			// so the high-water mark advances and the next request fits,
 			// and the row is held from ranking until the unread edge has
 			// aged out of the window.
-			if partial.OldestReadMs > st.unreadBeforeMs {
+			readFromMs := max(sinceMs, st.liqRestoredThroughMs)
+			if partial.OldestReadMs > readFromMs && partial.OldestReadMs > st.unreadBeforeMs {
 				st.unreadBeforeMs = partial.OldestReadMs
 			}
 			recordFetchError(va.Venue, va.Asset, "partial_window")
@@ -93,6 +95,7 @@ func runTick(va VenueAsset, st *pairState, sinceMs int64, tick time.Duration) bo
 		}
 		if liqErr != nil {
 			handleFetchError(va, "liquidations", liqErr)
+			liqVolume.DeleteLabelValues(va.Venue, va.Asset)
 			ok = false
 		} else {
 			added, updated := 0, 0
@@ -145,14 +148,8 @@ func runTick(va VenueAsset, st *pairState, sinceMs int64, tick time.Duration) bo
 	oi, oiErr := va.Source.FetchOI(va.Asset)
 	if oiErr != nil {
 		handleFetchError(va, "oi", oiErr)
-		ok = false
 	}
 
-	// The venue's notional feeds the rank gate and nothing else. A failed
-	// read is counted and logged, and the gate refuses the row for the
-	// tick, but it does not fail the tick: the liquidation and OI reads
-	// stand, health stays honest about them, and the high-water mark
-	// keeps advancing.
 	vol, hasVolSource, volErr := venueVolume24h(va.Source, va.Asset)
 	if volErr != nil {
 		handleFetchError(va, "volume", volErr)
@@ -166,8 +163,10 @@ func runTick(va VenueAsset, st *pairState, sinceMs int64, tick time.Duration) bo
 		} else {
 			recordFetchError(va.Venue, va.Asset, "oi_zero")
 			log.Printf("[%s/%s] OI endpoint returned non-positive value %.4f; keeping previous OI gauge", va.Venue, va.Asset, oi)
-			ok = false
 		}
+	}
+	if !hasLiqSource {
+		ok = oiErr == nil && oi > 0
 	}
 	// The denominator and the rate wait for the window to hold enough
 	// readings. One reading is the instantaneous open interest whose swings
@@ -197,8 +196,7 @@ func runTick(va VenueAsset, st *pairState, sinceMs int64, tick time.Duration) bo
 				if _, agrees := checkOIHead(va.Venue, va.Asset, readings, oi); agrees {
 					st.oiHeadDisagrees = false
 				} else if oi > 0 {
-					// Only a real head read can contradict the curve; a
-					// failed open-interest fetch already fails the tick.
+					// Only a real head read can contradict the curve.
 					st.oiHeadDisagrees = true
 				}
 			}
@@ -216,15 +214,13 @@ func runTick(va VenueAsset, st *pairState, sinceMs int64, tick time.Duration) bo
 	oiSpans := st.oiFromHistory || oiSpansWindow(st.oi, nowMs, tick)
 	oiReady := st.oiFromHistory || st.oi.Len() >= minOISamples
 	if oiReady && peakOI > 0 {
-		liqOpenInterestPeak.WithLabelValues(va.Venue, va.Asset).Set(peakOI)
-		liqOpenInterestAvg.WithLabelValues(va.Venue, va.Asset).Set(meanOI)
-		if troughOI > 0 {
-			liqOpenInterestTrough.WithLabelValues(va.Venue, va.Asset).Set(troughOI)
-		}
+		publishOI(va, peakOI, meanOI, troughOI)
+	} else {
+		withdrawOI(va)
 	}
 
-	if hasVolSource && volErr == nil && vol > 0 {
-		liqVenueVolume.WithLabelValues(va.Venue, va.Asset).Set(vol)
+	if hasVolSource {
+		publishVenueVolume(va, vol, volErr)
 	}
 
 	// liq_volume and liq_rate are published only for venues with a
@@ -234,13 +230,13 @@ func runTick(va VenueAsset, st *pairState, sinceMs int64, tick time.Duration) bo
 	largestShare := 0.0
 	if hasLiqSource && liqErr == nil {
 		volume = st.window.Sum()
-		setLiqVolume(va.Venue, va.Asset, volume)
+		publishLiqVolume(va, st, volume)
 		if newest := st.window.NewestMs(); newest > 0 {
 			liqNewestAge.WithLabelValues(va.Venue, va.Asset).Set(float64(nowMs-newest) / 1000)
 		}
 		// The money behind the notional, where the source says. A window
-		// that has emptied keeps its last figure like every other gauge
-		// here; a source that never exposes collateral never publishes one.
+		// that has emptied keeps its last figure; a source that never
+		// exposes collateral never publishes one.
 		if col, ok := st.window.SumCollateral(); ok {
 			liqCollateral.WithLabelValues(va.Venue, va.Asset).Set(col)
 		}
@@ -285,8 +281,8 @@ func runTick(va VenueAsset, st *pairState, sinceMs int64, tick time.Duration) bo
 
 	in := rankInput{
 		hasSource: hasLiqSource,
-		// An OI endpoint that answered zero is a failed read for the gate
-		// as it is for health, not a tick that passes on the trailing peak.
+		// An OI endpoint that answered zero is a failed read for the gate,
+		// not a tick that passes on the trailing peak.
 		fetchOK:         liqErr == nil && oiErr == nil && oi > 0 && volErr == nil,
 		partialWindow:   st.unreadBeforeMs > 0,
 		oiSamples:       st.oi.Len(),
@@ -300,11 +296,10 @@ func runTick(va VenueAsset, st *pairState, sinceMs int64, tick time.Duration) bo
 		oiHeadAgrees:    !st.oiHeadDisagrees,
 	}
 	// The share is republished only when both sides were read this tick. On
-	// a failed fetch it keeps its last good value, the rule every gauge
-	// here follows, so a reader has to take perp_liq_ranked and the logged
-	// reason as the verdict and the share as the last measurement, not as
-	// this tick's. It is never written as a 0 that the panel text would
-	// call "an absence".
+	// a failed fetch it keeps its last good value, so a reader has to take
+	// perp_liq_ranked and the logged reason as the verdict and the share as
+	// the last measurement, not as this tick's. It is never written as a 0
+	// that the panel text would call "an absence".
 	if in.fetchOK && in.hasVolume && vol > 0 {
 		liqShareOfVolume.WithLabelValues(va.Venue, va.Asset).Set(in.shareOfVolumePct())
 	}
@@ -312,8 +307,8 @@ func runTick(va VenueAsset, st *pairState, sinceMs int64, tick time.Duration) bo
 	setRanked(va.Venue, va.Asset, ranked)
 
 	// The ratio is published only when the row's verdict leaves it meaning
-	// something. Every input above publishes either way; this is the one
-	// figure a reader would take at face value without reading the reason.
+	// something: it is the one figure a reader would take at face value
+	// without reading the reason.
 	if hasLiqSource && liqErr == nil && oiReady && peakOI > 0 && rateIsMeaningful(reason) {
 		liqRate.WithLabelValues(va.Venue, va.Asset).Set(volume / peakOI * 100)
 	} else {
@@ -325,6 +320,36 @@ func runTick(va VenueAsset, st *pairState, sinceMs int64, tick time.Duration) bo
 	}
 
 	return ok
+}
+
+func publishOI(va VenueAsset, peak, mean, trough float64) {
+	liqOpenInterestPeak.WithLabelValues(va.Venue, va.Asset).Set(peak)
+	liqOpenInterestAvg.WithLabelValues(va.Venue, va.Asset).Set(mean)
+	if trough > 0 {
+		liqOpenInterestTrough.WithLabelValues(va.Venue, va.Asset).Set(trough)
+	}
+}
+
+func withdrawOI(va VenueAsset) {
+	liqOpenInterestPeak.DeleteLabelValues(va.Venue, va.Asset)
+	liqOpenInterestAvg.DeleteLabelValues(va.Venue, va.Asset)
+	liqOpenInterestTrough.DeleteLabelValues(va.Venue, va.Asset)
+}
+
+func publishVenueVolume(va VenueAsset, vol float64, err error) {
+	if err != nil || vol <= 0 {
+		liqVenueVolume.DeleteLabelValues(va.Venue, va.Asset)
+		return
+	}
+	liqVenueVolume.WithLabelValues(va.Venue, va.Asset).Set(vol)
+}
+
+func publishLiqVolume(va VenueAsset, st *pairState, volume float64) {
+	if st.unreadBeforeMs > 0 {
+		liqVolume.DeleteLabelValues(va.Venue, va.Asset)
+		return
+	}
+	setLiqVolume(va.Venue, va.Asset, volume)
 }
 
 // handleFetchError classifies, counts and logs a fetch error, honoring the

@@ -172,6 +172,7 @@ export function overlayEditorial(stored: Benchmark, spec: Spec): Benchmark {
     // on the materialize worker to rewrite the snapshot.
     providerNotes: spec.provider_notes ?? stored.providerNotes,
     providerFootnotes: spec.provider_footnotes,
+    dataCredit: spec.data_credit,
     feesRemovable: spec.fees_removed ? true : undefined,
     // expected_n is a YAML editorial declaration too: drives the
     // sample-health badge logic on the page + the citable APIs. A
@@ -1091,7 +1092,7 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v212: bench 305 ranks Metastreams and Serialized on the asset tabs they price (ranked_on).
   // v213: bench 030 adds PerpSlap.
   // v214: bench 030 adds Prow.
-  // v215: used on dev only (data_credit).
+  // v215: specs gain data_credit, overlaid inside this cache.
   // v216: bench 001 headline is First to report (pct), GeckoTerminal leaves it.
   ["bench-unfiltered-v216", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
@@ -1486,7 +1487,7 @@ const loadAllBenchmarksCached = unstable_cache(
   // v205: lockstep with bench-unfiltered-v212 (ranked_on on bench 305).
   // v206: lockstep with bench-unfiltered-v213 (bench 030 adds PerpSlap).
   // v207: lockstep with bench-unfiltered-v214 (bench 030 adds Prow).
-  // v208: used on dev only.
+  // v208: lockstep with bench-unfiltered-v215 (specs gain data_credit).
   // v209: lockstep with bench-unfiltered-v216 (bench 001 on First to report).
   ["all-benchmarks-v209", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
