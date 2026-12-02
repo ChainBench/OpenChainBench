@@ -807,7 +807,7 @@ export function LedgerTable({
         </tbody>
         {notRankedGroup && (
           <tbody>
-            {groupHeading(notRankedHeading([...notRankedShown, ...provisionalRows]))}
+            {notRankedShown.length > 0 && groupHeading(notRankedHeading([...notRankedShown, ...provisionalRows]))}
             {notRankedShown.map((r) => renderRow(r, -1))}
             {provisionalRows.map(renderUnranked)}
           </tbody>
