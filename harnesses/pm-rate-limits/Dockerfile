@@ -1,10 +1,10 @@
 FROM golang:1.24-alpine AS builder
 
 WORKDIR /app
-RUN apk add --no-cache git
+RUN unset HTTP_PROXY HTTPS_PROXY http_proxy https_proxy && apk add --no-cache git
 
 COPY go.mod go.sum ./
-RUN go mod download
+RUN unset HTTP_PROXY HTTPS_PROXY http_proxy https_proxy && go mod download
 
 COPY . .
 
