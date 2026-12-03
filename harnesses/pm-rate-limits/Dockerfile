@@ -1,10 +1,10 @@
 FROM golang:1.24-alpine AS builder
 
 WORKDIR /app
-RUN apk add --no-cache git
+RUN unset HTTP_PROXY HTTPS_PROXY http_proxy https_proxy && apk add --no-cache git
 
 COPY go.mod go.sum ./
-RUN go mod download
+RUN unset HTTP_PROXY HTTPS_PROXY http_proxy https_proxy && go mod download
 
 COPY . .
 
@@ -13,7 +13,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -o /app/monitor ./cmd/script
 FROM debian:bookworm-slim
 
 WORKDIR /app
-RUN apt-get update && apt-get install -y ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 
 COPY --from=builder /app/monitor /app/monitor
 
