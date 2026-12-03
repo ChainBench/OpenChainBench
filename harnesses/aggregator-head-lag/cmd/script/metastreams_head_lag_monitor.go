@@ -56,9 +56,9 @@ var metastreamsChains = []struct {
 	ChainName string // metrics label, must match headLagPools
 	Slug      string // Metastreams chain slug
 	Pool      string
-	Channel   string // spot.fastSwaps on EVM; it rejects solana
+	Channel   string
 }{
-	{ChainName: "solana", Slug: "solana", Pool: "7qbRF6YsyGuLUVs6Y1q64bdVrfe4ZcUUz1JRdoVNUJnm", Channel: "spot.trades"},
+	{ChainName: "solana", Slug: "solana", Pool: "7qbRF6YsyGuLUVs6Y1q64bdVrfe4ZcUUz1JRdoVNUJnm", Channel: "spot.fastSwaps"},
 	// "bsc", not "bnb", on their side.
 	{ChainName: "bnb", Slug: "bsc", Pool: "0x172fcd41e0913e95784454622d1c3724f546f849", Channel: "spot.fastSwaps"},
 	{ChainName: "robinhood", Slug: "robinhood", Pool: "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a", Channel: "spot.fastSwaps"},
