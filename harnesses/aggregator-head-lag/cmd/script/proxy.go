@@ -101,3 +101,8 @@ func getOutboundIP() (string, error) {
 
 	return string(body), nil
 }
+
+var directHTTPClient = &http.Client{
+	Timeout:   10 * time.Second,
+	Transport: &http.Transport{Proxy: nil, IdleConnTimeout: 90 * time.Second},
+}
