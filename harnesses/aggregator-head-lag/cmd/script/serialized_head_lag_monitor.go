@@ -80,13 +80,12 @@ type serializedStreamEvent struct {
 // serializedResolveToken asks Serialized which side of the pool it treats
 // as the token. Their /v1/pool is free (0 credits).
 func serializedResolveToken(apiKey string, pool HeadLagPool) string {
-	client := &http.Client{Timeout: 10 * time.Second}
 	req, err := http.NewRequest("GET",
 		fmt.Sprintf("https://api.serialized.xyz/v1/pool?chain=%s&address=%s", pool.Blockchain, pool.Address), nil)
 	if err == nil {
 		req.Header.Set("Authorization", apiKey)
 		req.Header.Set("Accept", "application/json")
-		if resp, err := client.Do(req); err == nil {
+		if resp, err := directHTTPClient.Do(req); err == nil {
 			defer resp.Body.Close()
 			body, _ := io.ReadAll(resp.Body)
 			var out struct {
