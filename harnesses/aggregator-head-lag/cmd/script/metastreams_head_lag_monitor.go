@@ -135,11 +135,6 @@ func runMetastreamsHeadLagMonitor(config *Config, stopChan <-chan struct{}, wg *
 	}
 }
 
-var metastreamsConnectClient = &http.Client{
-	Timeout:   10 * time.Second,
-	Transport: &http.Transport{Proxy: nil, IdleConnTimeout: 90 * time.Second},
-}
-
 type metastreamsRoute struct {
 	URL    string
 	Bearer string
@@ -152,7 +147,7 @@ func metastreamsResolveRoute(connectURL, key string) (metastreamsRoute, error) {
 		return metastreamsRoute{}, fmt.Errorf("connect: %w", err)
 	}
 	req.Header.Set("Authorization", "Bearer "+key)
-	resp, err := metastreamsConnectClient.Do(req)
+	resp, err := directHTTPClient.Do(req)
 	if err != nil {
 		return metastreamsRoute{}, fmt.Errorf("connect: %w", err)
 	}
