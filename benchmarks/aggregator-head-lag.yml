@@ -252,8 +252,8 @@ providers:
   # Tested 3h40 in eu-west on 2026-11-17 next to the other feeds before adding.
   - slug: metastreams
     name: Metastreams
-    tag: WebSocket `spot.fastSwaps` stream (`spot.trades` on Solana)
-    formula: "Share of the last 24 h of bench-pool trades on which Metastreams' WebSocket stream (spot.fastSwaps; spot.trades on Solana) delivered the trade before every other feed. One winner per trade, the earliest arrival."
+    tag: WebSocket `spot.fastSwaps` stream
+    formula: "Share of the last 24 h of bench-pool trades on which Metastreams' WebSocket stream (spot.fastSwaps) delivered the trade before every other feed. One winner per trade, the earliest arrival."
     queries:
       p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="metastreams"})
       success: clamp_max(avg by (aggregator) (count_over_time(head_lag_first_share_pct{aggregator="metastreams"}[24h]) / 2880), 1)
