@@ -9,16 +9,13 @@ import (
 	"time"
 )
 
-// Metastreams has no per-address label endpoint. Identities come back on
-// GET /v1/positions, attached to each position row (`identities`, with a
-// `source` such as codex, axiom, pump or arkham). So a wallet with no
-// position, open or closed, can never carry a label here: most contracts
-// on the anchor list hold none. That is the product today, measured as is.
+// Metastreams names wallets on GET /v1/portfolio: each wallet carries its
+// `identities` per chain, one entry per source (registry, codex, axiom, pump,
+// arkham...), whether or not the wallet holds anything. The read is scoped to
+// the anchor's chain, and the first non-generic name on that chain is the label.
 //
-// One credit per wallet per call. The open read goes first; only when it
-// names no identity is the closed read tried, so an anchor costs one or
-// two credits per 30-minute pass (34 Solana and BNB anchors: at most about
-// 3,300 a day).
+// One credit per wallet per call, so an anchor costs one credit per 30-minute
+// pass (34 Solana and BNB anchors: about 1,600 a day).
 type MetastreamsProvider struct {
 	apiKey string
 }
@@ -29,37 +26,39 @@ func NewMetastreamsProvider(key string) *MetastreamsProvider {
 
 func (p *MetastreamsProvider) Name() string { return "metastreams" }
 
-// Metastreams' spot chains that are on the anchor list. Robinhood Chain is
-// covered by Metastreams but has no anchors.
-var metastreamsChains = map[string]bool{"solana": true, "bnb": true}
+// Metastreams' spot chains that are on the anchor list, keyed by the harness
+// chain id, with the Metastreams chain slug. Robinhood Chain and Elysium are
+// covered by Metastreams but have no anchors.
+var metastreamsChains = map[string]string{
+	"solana": "solana",
+	"bnb":    "bsc",
+}
 
-func (p *MetastreamsProvider) Supports(chain string) bool { return metastreamsChains[chain] }
+func (p *MetastreamsProvider) Supports(chain string) bool {
+	_, ok := metastreamsChains[chain]
+	return ok
+}
 
 func (p *MetastreamsProvider) Lookup(ctx context.Context, chain, address string) LabelResult {
 	res := LabelResult{Provider: p.Name(), Chain: chain, Address: address}
-	if !p.Supports(chain) || p.apiKey == "" {
+	slug, ok := metastreamsChains[chain]
+	if !ok || p.apiKey == "" {
 		return res
 	}
 	start := time.Now()
-	for _, lifecycle := range []string{"open", "closed"} {
-		label, err := p.identity(ctx, address, lifecycle)
-		if err != nil {
-			res.LatencyMs = time.Since(start).Milliseconds()
-			res.Err = err
-			return res
-		}
-		if label != "" {
-			res.HasLabel = true
-			res.Label = label
-			break
-		}
-	}
+	label, err := p.identity(ctx, slug, address)
 	res.LatencyMs = time.Since(start).Milliseconds()
+	if err != nil {
+		res.Err = err
+		return res
+	}
+	res.HasLabel = label != ""
+	res.Label = label
 	return res
 }
 
-func (p *MetastreamsProvider) identity(ctx context.Context, address, lifecycle string) (string, error) {
-	u := "https://api.metastreams.io/v1/positions?limit=1&lifecycle=" + lifecycle + "&wallets=" + url.QueryEscape(address)
+func (p *MetastreamsProvider) identity(ctx context.Context, slug, address string) (string, error) {
+	u := "https://api.metastreams.io/v1/portfolio?chains=" + slug + "&wallets=" + url.QueryEscape(address)
 	req, _ := http.NewRequestWithContext(ctx, "GET", u, nil)
 	req.Header.Set("Authorization", "Bearer "+p.apiKey)
 	req.Header.Set("Accept", "application/json")
@@ -71,31 +70,37 @@ func (p *MetastreamsProvider) identity(ctx context.Context, address, lifecycle s
 	if resp.StatusCode != 200 {
 		return "", fmt.Errorf("status_%d", resp.StatusCode)
 	}
-	var body struct {
-		Positions []struct {
+	var body metastreamsPortfolio
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return "", fmt.Errorf("parse: %w", err)
+	}
+	return body.firstIdentity(slug), nil
+}
+
+type metastreamsPortfolio struct {
+	Wallets []struct {
+		Identities []struct {
+			Chain      string `json:"chain"`
 			Identities []struct {
 				DisplayName *string `json:"displayName"`
 				Handle      *string `json:"handle"`
 			} `json:"identities"`
-		} `json:"positions"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
-		return "", fmt.Errorf("parse: %w", err)
-	}
-	return firstIdentity(body.Positions), nil
+		} `json:"identities"`
+	} `json:"wallets"`
 }
 
-func firstIdentity(rows []struct {
-	Identities []struct {
-		DisplayName *string `json:"displayName"`
-		Handle      *string `json:"handle"`
-	} `json:"identities"`
-}) string {
-	for _, r := range rows {
-		for _, id := range r.Identities {
-			for _, c := range []*string{id.DisplayName, id.Handle} {
-				if c != nil && !genericLabel(*c) {
-					return *c
+// firstIdentity returns the first non-generic name the sources give on slug.
+func (b metastreamsPortfolio) firstIdentity(slug string) string {
+	for _, w := range b.Wallets {
+		for _, c := range w.Identities {
+			if c.Chain != slug {
+				continue
+			}
+			for _, id := range c.Identities {
+				for _, s := range []*string{id.DisplayName, id.Handle} {
+					if s != nil && !genericLabel(*s) {
+						return *s
+					}
 				}
 			}
 		}
