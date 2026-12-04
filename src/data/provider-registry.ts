@@ -2378,7 +2378,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   perpslap: {
     url: "https://perpslap.eth.limo",
     description:
-      "PerpSlap is a Hyperliquid screener and trading frontend served from ENS: it screens public Hyperliquid wallet performance, makes trade cards and bridges Arbitrum USDC; the perp orders it places carry its builder code at 0.05% of notional.",
+      "PerpSlap is a Hyperliquid screener and trading frontend served from ENS: it screens public Hyperliquid wallet performance, makes trade cards and bridges Arbitrum USDC; the updated client requests a 0.01% builder fee on attributed perp fills, previously 0.05%.",
   },
   prow: {
     url: "https://prowdex.com",
