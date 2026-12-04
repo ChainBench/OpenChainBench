@@ -241,8 +241,8 @@ providers:
 
   - slug: metastreams
     name: Metastreams
-    tag: Wallet identities on /v1/portfolio, 4 of this bench's chains, API key required
-    formula: "Share of Solana, BNB, Ethereum and Base anchor addresses for which a Metastreams /v1/portfolio read, scoped to the anchor's chain, carries a non-generic identity name on that chain, success_total ÷ checks_total over 24h."
+    tag: Identities attached to wallet positions, Solana and BNB, API key required
+    formula: "Share of Solana and BNB anchor addresses for which a Metastreams /v1/portfolio read, scoped to the anchor's chain, carries a non-generic identity name on that chain, success_total ÷ checks_total over 24h."
     queries:
       p50: 100 * sum(increase(wallet_labels_success_total{provider="metastreams"}[24h])) / sum(increase(wallet_labels_checks_total{provider="metastreams"}[24h]))
       p90: 100 * sum(increase(wallet_labels_success_total{provider="metastreams"}[24h])) / sum(increase(wallet_labels_checks_total{provider="metastreams"}[24h]))

@@ -15,7 +15,7 @@ import (
 // the anchor's chain, and the first non-generic name on that chain is the label.
 //
 // One credit per wallet per call, so an anchor costs one credit per 30-minute
-// pass (83 anchors: about 4,000 a day).
+// pass (34 Solana and BNB anchors: about 1,600 a day).
 type MetastreamsProvider struct {
 	apiKey string
 }
@@ -27,13 +27,11 @@ func NewMetastreamsProvider(key string) *MetastreamsProvider {
 func (p *MetastreamsProvider) Name() string { return "metastreams" }
 
 // Metastreams' spot chains that are on the anchor list, keyed by the harness
-// chain id, with the Metastreams chain slug. Robinhood Chain is covered by
-// Metastreams but has no anchors.
+// chain id, with the Metastreams chain slug. Robinhood Chain and Elysium are
+// covered by Metastreams but have no anchors.
 var metastreamsChains = map[string]string{
-	"solana":   "solana",
-	"bnb":      "bsc",
-	"ethereum": "ethereum",
-	"base":     "base",
+	"solana": "solana",
+	"bnb":    "bsc",
 }
 
 func (p *MetastreamsProvider) Supports(chain string) bool {
