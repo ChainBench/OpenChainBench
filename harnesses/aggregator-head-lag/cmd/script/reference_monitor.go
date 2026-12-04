@@ -98,9 +98,10 @@ func benchPoolScoped(chainName string) bool {
 }
 
 const (
-	refTTL         = 10 * time.Minute
-	refMaxEntries  = 200000
-	refSweepPeriod = 2 * time.Minute
+	refTTL            = 10 * time.Minute
+	refMaxEntries     = 200000
+	refSweepPeriod    = 2 * time.Minute
+	refSilenceTimeout = 10 * time.Minute
 )
 
 func refKey(chain, hash string) string {
@@ -216,7 +217,7 @@ func refLoop(p HeadLagPool, url string, stopChan <-chan struct{}) {
 			return
 		default:
 		}
-		err := refConnect(p, url, stopChan)
+		err := refConnect(p, url, refSilenceTimeout, stopChan)
 		if err != nil {
 			fmt.Printf("[HEAD-LAG][REF][%s] %v — reconnect in %v\n", p.ChainName, err, backoff)
 		}
@@ -231,7 +232,9 @@ func refLoop(p HeadLagPool, url string, stopChan <-chan struct{}) {
 	}
 }
 
-func refConnect(p HeadLagPool, url string, stopChan <-chan struct{}) error {
+func refConnect(
+	p HeadLagPool, url string, silence time.Duration, stopChan <-chan struct{},
+) error {
 	// Deliberately NOT getProxyDialer: the reference clock must not share
 	// the scraping proxy. A saturated proxy would add its own latency to
 	// the reference and silently flatter every provider.
@@ -285,6 +288,7 @@ func refConnect(p HeadLagPool, url string, stopChan <-chan struct{}) error {
 			return nil
 		default:
 		}
+		_ = conn.SetReadDeadline(time.Now().Add(silence))
 		_, msg, err := conn.ReadMessage()
 		if err != nil {
 			return fmt.Errorf("read: %w", err)
