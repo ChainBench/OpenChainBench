@@ -865,6 +865,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   },
   hyperliquid: {
     url: "https://hyperliquid.xyz",
+    referralUrl: "https://app.hyperliquid.xyz/join/OPENCHAINBENCH",
     description:
       "Onchain perp DEX on the Hyperliquid L1. Fully onchain orderbook with sub-second matching, no off-chain matching engine.",
     twitter: "@HyperliquidX",
