@@ -778,7 +778,7 @@
     "name": "PerpSlap",
     "address": "0xe7cc5aeb5d88913305fccb9ada23b355e5dc882d",
     "valid_from": "2026-11-20",
-    "notes": "PerpSlap (https://perpslap.eth.limo), a Hyperliquid perpetuals frontend. Builder fee: 5 bps (0.05%). First confirmed public builder_fills archive: 2026-11-20; no earlier accessible archive was found in daily probes from 2026-10-01 through 2026-11-19."
+    "notes": "PerpSlap (https://perpslap.eth.limo), a Hyperliquid perpetuals frontend. The updated client requests a 1 bp (0.01%) builder fee per attributed fill; earlier versions requested 5 bps (0.05%). First confirmed public builder_fills archive: 2026-11-20; no earlier accessible archive was found in daily probes from 2026-10-01 through 2026-11-19."
   },
   {
     "slug": "prow",
