@@ -17,11 +17,12 @@ import (
 // One credit per wallet per call, so an anchor costs one credit per 30-minute
 // pass (34 Solana and BNB anchors: about 1,600 a day).
 type MetastreamsProvider struct {
-	apiKey string
+	apiKey  string
+	baseURL string
 }
 
 func NewMetastreamsProvider(key string) *MetastreamsProvider {
-	return &MetastreamsProvider{apiKey: key}
+	return &MetastreamsProvider{apiKey: key, baseURL: "https://api.metastreams.io"}
 }
 
 func (p *MetastreamsProvider) Name() string { return "metastreams" }
@@ -58,7 +59,7 @@ func (p *MetastreamsProvider) Lookup(ctx context.Context, chain, address string)
 }
 
 func (p *MetastreamsProvider) identity(ctx context.Context, slug, address string) (string, error) {
-	u := "https://api.metastreams.io/v1/portfolio?chains=" + slug + "&wallets=" + url.QueryEscape(address)
+	u := p.baseURL + "/v1/portfolio?chains=" + slug + "&wallets=" + url.QueryEscape(address)
 	req, _ := http.NewRequestWithContext(ctx, "GET", u, nil)
 	req.Header.Set("Authorization", "Bearer "+p.apiKey)
 	req.Header.Set("Accept", "application/json")
