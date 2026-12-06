@@ -39,11 +39,7 @@ import type { Benchmark } from "@/types/benchmark";
 import type { Spec } from "@/lib/spec-schema";
 import { CHAIN_BY_SLUG } from "@/lib/chains";
 import { REMOVED_BENCH_SLUGS, REMOVED_PRODUCT_SLUGS } from "@/lib/removed-benches";
-import {
-  draftPlaceholderForSpec,
-  filterSig,
-  type BenchmarkFilters,
-} from "@/lib/materialize/load";
+import { draftPlaceholderForSpec } from "@/lib/materialize/load";
 import { readMaterialized } from "@/lib/materialize/store";
 import { buildProvidersFromBenches } from "@/lib/providers";
 import { toProvidersWire } from "@/lib/bench-blob";
@@ -330,16 +326,8 @@ export async function publishSitemapSlim(
   return { ok: true, bytes };
 }
 
-/**
- * Tier B publish: per-variant blobs (chain / region / kind / venue combos).
- *
- * Called after the tier B materialize loop finishes writing every
- * variant to Redis. Enumerates the same (spec, filters) space, reads
- * each variant back, and writes one file per (slug, sig).
- */
 export async function publishVariants(
-  specs: Spec[],
-  variantsFor: (spec: Spec) => BenchmarkFilters[],
+  variants: { slug: string; sig: string }[],
 ): Promise<VariantsPublishResult> {
   const outputDir = process.env.AGGREGATE_OUTPUT_PATH;
   if (!outputDir) {
@@ -353,39 +341,36 @@ export async function publishVariants(
   let count = 0;
   let bytes = 0;
   let errors = 0;
+  const benchDirsEnsured = new Set<string>();
 
-  for (const spec of specs) {
-    let benchDirEnsured = false;
-    for (const filters of variantsFor(spec)) {
-      const sig = filterSig(filters);
-      if (!sig) continue;
+  for (const { slug, sig } of variants) {
+    if (!sig) continue;
 
-      try {
-        const snap = await readMaterialized(spec.slug, sig);
-        if (!snap?.bench) continue;
+    try {
+      const snap = await readMaterialized(slug, sig);
+      if (!snap?.bench) continue;
 
-        const benchDir = path.join(variantsDir, spec.slug);
-        if (!benchDirEnsured) {
-          await mkdir(benchDir, { recursive: true });
-          benchDirEnsured = true;
-        }
-        const filePath = path.join(benchDir, `${sig}.json`);
-        const body = JSON.stringify({
-          v: 1,
-          builtAt,
-          slug: spec.slug,
-          sig,
-          bench: snap.bench,
-        });
-        bytes += Buffer.byteLength(body);
-        await atomicWrite(filePath, body);
-        count += 1;
-      } catch (err) {
-        errors += 1;
-        console.warn(
-          `[publish-variants] ${spec.slug}/${sig}: ${err instanceof Error ? err.message : err}`,
-        );
+      const benchDir = path.join(variantsDir, slug);
+      if (!benchDirsEnsured.has(slug)) {
+        await mkdir(benchDir, { recursive: true });
+        benchDirsEnsured.add(slug);
       }
+      const filePath = path.join(benchDir, `${sig}.json`);
+      const body = JSON.stringify({
+        v: 1,
+        builtAt,
+        slug,
+        sig,
+        bench: snap.bench,
+      });
+      bytes += Buffer.byteLength(body);
+      await atomicWrite(filePath, body);
+      count += 1;
+    } catch (err) {
+      errors += 1;
+      console.warn(
+        `[publish-variants] ${slug}/${sig}: ${err instanceof Error ? err.message : err}`,
+      );
     }
   }
 

@@ -29,7 +29,7 @@ import {
 } from "@/lib/materialize/load";
 import { readMaterialized } from "@/lib/materialize/store";
 import { loadAggregateFromBlob } from "@/lib/aggregate-blob";
-import { loadBenchFromBlob, loadVariantFromBlob } from "@/lib/bench-blob";
+import { loadBenchViewFromBlob } from "@/lib/bench-blob";
 
 export type { Spec } from "@/lib/spec-schema";
 export type { BenchmarkFilters } from "@/lib/materialize/load";
@@ -314,7 +314,7 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
     // after every tier A sweep. One CDN fetch (~20 ms edge, ~1 s cold)
     // replaces the 2-3 SRH GETs this used to run. See bench-blob.ts
     // and worker/publish-aggregate.ts.
-    const fromBlob = await loadBenchFromBlob(slug);
+    const fromBlob = await loadBenchViewFromBlob(slug, "");
     if (fromBlob) return slimBenchmarkForCache(overlayEditorial(fromBlob, spec));
     // Fallback: Redis-via-SRH. Kept until Phase 3 fully retires SRH.
     const stored = await benchFromStore(slug, "");
@@ -1564,7 +1564,7 @@ const loadBenchmarkFiltered = unstable_cache(
     // sweep. Missing blob → this filter combo hasn't been covered yet
     // (or the tier B has never run since worker start) — fall through
     // to Redis-via-SRH.
-    const fromBlob = await loadVariantFromBlob(slug, sig);
+    const fromBlob = await loadBenchViewFromBlob(slug, sig);
     if (fromBlob) return slimBenchmarkForCache(overlayEditorial(fromBlob, spec));
     const stored = await benchFromStore(slug, sig);
     if (stored) return slimBenchmarkForCache(overlayEditorial(stored, spec));

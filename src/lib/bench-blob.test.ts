@@ -1,6 +1,9 @@
-import { describe, expect, test } from "bun:test";
-import { fromProvidersWire, toProvidersWire } from "./bench-blob";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { fromProvidersWire, loadBenchViewFromBlob, toProvidersWire } from "./bench-blob";
 import type { ProviderProfile } from "./providers";
+import { perpFeesBoard, perpFeesRow } from "@/test/benchmark";
+import type { Benchmark } from "@/types/benchmark";
+import { isolateEnv } from "@/test/env";
 
 const bench = (slug: string) =>
   ({ slug, title: slug, subtitle: "", category: "RPCs", metric: "p50", unit: "ms", higherIsBetter: false, status: "live", lastRunAt: "x", hasDistribution: true }) as ProviderProfile["appearances"][number]["benchmark"];
@@ -27,5 +30,47 @@ describe("providers wire format", () => {
   test("drops an appearance whose bench descriptor is missing instead of throwing", () => {
     const wire = { v: 2 as const, builtAt: 0, benches: {}, providers: [{ slug: "a", name: "A", wins: 0, categories: [], appearances: [{ b: "ghost", result, rank: 1, totalRanked: 1 }] }] };
     expect(fromProvidersWire(wire)[0].appearances).toEqual([]);
+  });
+});
+
+describe("loadBenchViewFromBlob outside production", () => {
+  const publicBoard = perpFeesBoard({ results: [perpFeesRow("hyperliquid", "dex")] });
+  const stagingBoard = perpFeesBoard({
+    results: [perpFeesRow("variational", "dex"), perpFeesRow("hyperliquid", "dex")],
+  });
+  const blobs = new Map<string, unknown>();
+  const variant = (sig: string, b: Benchmark) =>
+    blobs.set(`/variants/perp-fees/${encodeURIComponent(sig)}.json`, { v: 1, builtAt: 1, slug: "perp-fees", sig, bench: b });
+  const rows = (b: Benchmark | null) => b?.results.map((r) => r.slug);
+  let server: ReturnType<typeof Bun.serve>;
+
+  isolateEnv(["AGGREGATE_BLOB_BASE_URL"]);
+
+  beforeAll(() => {
+    server = Bun.serve({
+      port: 0,
+      fetch: (req) => {
+        const body = blobs.get(new URL(req.url).pathname);
+        return body ? Response.json(body) : new Response("not found", { status: 404 });
+      },
+    });
+  });
+
+  beforeEach(() => {
+    process.env.AGGREGATE_BLOB_BASE_URL = `http://127.0.0.1:${server.port}`;
+    blobs.clear();
+    blobs.set("/benches/perp-fees.json", { v: 1, builtAt: 1, slug: "perp-fees", bench: publicBoard });
+    variant("staging", stagingBoard);
+  });
+
+  afterAll(() => server.stop(true));
+
+  test("the board reads the staging blob", async () => {
+    expect(rows(await loadBenchViewFromBlob("perp-fees", ""))).toEqual(["variational", "hyperliquid"]);
+  });
+
+  test("the board falls back to the public blob", async () => {
+    blobs.delete("/variants/perp-fees/staging.json");
+    expect(rows(await loadBenchViewFromBlob("perp-fees", ""))).toEqual(["hyperliquid"]);
   });
 });

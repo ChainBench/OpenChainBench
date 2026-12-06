@@ -15,7 +15,7 @@ import { feesFilter } from "@/lib/fees-filter";
 import type { FeesView } from "@/lib/spec-schema";
 import type { BenchmarkFilters } from "@/lib/materialize/load";
 import { readMaterialized } from "@/lib/materialize/store";
-import { loadSnapshotFromBlob } from "@/lib/bench-blob";
+import { loadSnapshotViewFromBlob } from "@/lib/bench-blob";
 import { buildProviderColors } from "@/lib/series-colors";
 import { logoPath } from "@/lib/logo-manifest";
 import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
@@ -73,7 +73,7 @@ const getSeriesMapCached = unstable_cache(
     if (range === "7d" || range === "30d") {
       const sig = filterSig({ chain, region, kind, venue, tier, fees });
       const stored =
-        (await loadSnapshotFromBlob(slug, sig)) ??
+        (await loadSnapshotViewFromBlob(slug, sig)) ??
         (await readMaterialized(slug, sig));
       if (stored) {
         if (panelId) {
@@ -182,7 +182,7 @@ const getSeriesMapCached = unstable_cache(
   // v10: panel series carry the reader's chain/region. Entries written
   // before this hold one cross-chain average under a per-chain key.
   // v11: entries keyed by the fees view.
-  ["series-by-range-v11"],
+  ["series-by-range-v11", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 

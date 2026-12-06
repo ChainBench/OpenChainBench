@@ -22,6 +22,7 @@ import {
   MAT_SCHEMA_VERSION,
   type MaterializedSnapshot,
 } from "@/lib/materialize/schema";
+import { stagingBlobSig } from "@/lib/removed-benches";
 
 const DEFAULT_BASE_URL = "https://kv.openchainbench.com/aggregate";
 const FETCH_TIMEOUT_MS = 5_000;
@@ -125,6 +126,26 @@ export async function loadSnapshotFromBlob(
     bench: raw.bench,
     state: { providers: {}, rings: {} },
   };
+}
+
+export async function loadSnapshotViewFromBlob(
+  slug: string,
+  sig: string,
+): Promise<MaterializedSnapshot | null> {
+  const staged = stagingBlobSig(slug, sig);
+  if (staged) {
+    const fromStaging = await loadSnapshotFromBlob(slug, staged);
+    if (fromStaging) return fromStaging;
+    console.warn(`[bench-blob] ${slug}/${staged} missing, serving the public view`);
+  }
+  return loadSnapshotFromBlob(slug, sig);
+}
+
+export async function loadBenchViewFromBlob(
+  slug: string,
+  sig: string,
+): Promise<Benchmark | null> {
+  return (await loadSnapshotViewFromBlob(slug, sig))?.bench ?? null;
 }
 
 /**
