@@ -65,9 +65,14 @@ import { CHAINS } from "@/lib/chains";
 import { buildFeaturedLeadersFromStore } from "@/lib/search-featured";
 import type { Benchmark, MetricPanel } from "@/types/benchmark";
 import type { Spec } from "@/lib/spec-schema";
-import { variantCombos } from "./variant-combos";
+import { planSweep, variantCombos, type ViewJob } from "./variant-combos";
 export { variantCombos };
-import { publishAggregate, publishVariants, publishSitemapSlim } from "./publish-aggregate";
+import {
+  publishAggregate,
+  publishVariants,
+  publishSitemapSlim,
+  type VariantsPublishResult,
+} from "./publish-aggregate";
 import { publishCapitalHistory } from "./publish-history";
 
 const SWEEP_SEC = Number(process.env.SWEEP_SEC ?? 60);
@@ -81,8 +86,8 @@ const BENCH_CONCURRENCY = Number(process.env.BENCH_CONCURRENCY ?? 3);
 async function materializeOne(
   spec: Spec,
   filters: BenchmarkFilters,
+  sig: string,
 ): Promise<void> {
-  const sig = filterSig(filters);
   const t0 = Date.now();
   // Read the previous snapshot: it carries both bench and state, and
   // survives worker restarts (one pointer + one blob GET).
@@ -105,15 +110,14 @@ async function materializeOne(
   }
 
   const now = Date.now();
+  const filteredView = filterSig(filters) !== "";
   const { bench, state } = mergeWithPrevious(
     fresh,
     prev,
     now,
     new Set(spec.providers.map((p) => p.slug)),
     spec.prometheus?.expected_freshness_seconds,
-    // A filtered view's load is the answer: sig is empty only for the
-    // unfiltered board, where the carry still protects a brownout.
-    sig !== "",
+    filteredView,
   );
 
   const snap: MaterializedSnapshot = {
@@ -225,7 +229,13 @@ function variantPath(slug: string, f: BenchmarkFilters): string {
 }
 
 async function sweep(iteration: number): Promise<void> {
-  const specs = await loadSpecsUncached();
+  const {
+    publicSpecs: specs,
+    publicBoards,
+    publicSlices,
+    stagingBoards,
+    stagingSlices,
+  } = planSweep(await loadSpecsUncached());
   const t0 = Date.now();
   // Heartbeat at sweep START so a long tier-B run (113+ variants × HL
   // frontends 104 builders, 2-4 min) doesn't make the watchdog scream
@@ -236,14 +246,9 @@ async function sweep(iteration: number): Promise<void> {
     (e) => noteHeartbeat(false, e),
   );
 
-  await inBatches(specs, BENCH_CONCURRENCY, async (spec) => {
-    try {
-      await materializeOne(spec, {});
-    } catch (err) {
-      console.warn(`[worker] tierA ${spec.slug}: ${err instanceof Error ? err.message : err}`);
-    }
-  });
-  console.log(`[worker] tierA done in ${((Date.now() - t0) / 1000).toFixed(1)}s (${specs.length} benches)`);
+  const boards = [...publicBoards, ...stagingBoards];
+  await materializeJobs(boards, "tierA");
+  console.log(`[worker] tierA done in ${((Date.now() - t0) / 1000).toFixed(1)}s (${boards.length} boards)`);
   await heartbeat().then(
     () => noteHeartbeat(true),
     (e) => noteHeartbeat(false, e),
@@ -256,6 +261,7 @@ async function sweep(iteration: number): Promise<void> {
   // AGGREGATE_OUTPUT_PATH is unset (staged rollout).
   let publishedBenches: Benchmark[] = [];
   if (process.env.AGGREGATE_OUTPUT_PATH) {
+    await publishVariantBlobs(stagingBoards, "staging boards");
     const pubStart = Date.now();
     const result = await publishAggregate(specs);
     const elapsedSec = ((Date.now() - pubStart) / 1000).toFixed(1);
@@ -374,42 +380,49 @@ async function sweep(iteration: number): Promise<void> {
 
   if (iteration % VARIANT_EVERY === 0) {
     const tB0 = Date.now();
-    const jobs: { spec: Spec; filters: BenchmarkFilters }[] = [];
-    for (const spec of specs) {
-      for (const filters of variantCombos(spec)) jobs.push({ spec, filters });
-    }
-    await inBatches(jobs, BENCH_CONCURRENCY, async ({ spec, filters }) => {
-      try {
-        await materializeOne(spec, filters);
-      } catch (err) {
-        console.warn(`[worker] tierB ${spec.slug}/${filterSig(filters)}: ${err instanceof Error ? err.message : err}`);
-      }
-    });
-    console.log(`[worker] tierB done in ${((Date.now() - tB0) / 1000).toFixed(1)}s (${jobs.length} variants)`);
+    const slices = [...publicSlices, ...stagingSlices];
+    await materializeJobs(slices, "tierB");
+    console.log(`[worker] tierB done in ${((Date.now() - tB0) / 1000).toFixed(1)}s (${slices.length} variants)`);
 
     // Broadcast per-variant blobs so the site's filter-tab reads
     // (/benchmarks/[slug]/[chain] etc.) go to the CDN edge instead of
     // fanning out through SRH. Mirrors the tier-A per-bench publish
     // in publishAggregate.
     if (process.env.AGGREGATE_OUTPUT_PATH) {
-      const vpStart = Date.now();
-      const result = await publishVariants(specs, variantCombos);
-      const elapsedSec = ((Date.now() - vpStart) / 1000).toFixed(1);
-      if (result.ok) {
-        console.log(
-          `[worker] variants published in ${elapsedSec}s (${result.count} files, ${result.bytes} bytes, ${result.errors ?? 0} errors)`,
-        );
-      } else {
-        console.warn(
-          `[worker] variants publish failed in ${elapsedSec}s: ${result.error}`,
-        );
-      }
+      await publishVariantBlobs(publicSlices, "variants");
+      await publishVariantBlobs(stagingSlices, "staging slices");
     }
 
     await warmUrls(
-      jobs.map(({ spec, filters }) => variantPath(spec.slug, filters)),
+      publicSlices.map(({ spec, filters }) => variantPath(spec.slug, filters)),
       "variants",
     );
+  }
+}
+
+async function materializeJobs(jobs: ViewJob[], tier: "tierA" | "tierB"): Promise<void> {
+  await inBatches(jobs, BENCH_CONCURRENCY, async ({ spec, filters, sig }) => {
+    try {
+      await materializeOne(spec, filters, sig);
+    } catch (err) {
+      console.warn(`[worker] ${tier} ${spec.slug}/${sig || "all"}: ${err instanceof Error ? err.message : err}`);
+    }
+  });
+}
+
+async function publishVariantBlobs(jobs: ViewJob[], label: string): Promise<void> {
+  if (jobs.length === 0) return;
+  const start = Date.now();
+  const result: VariantsPublishResult = await publishVariants(
+    jobs.map(({ spec, sig }) => ({ slug: spec.slug, sig })),
+  ).catch((err: unknown) => ({ ok: false, error: err instanceof Error ? err.message : String(err) }));
+  const elapsedSec = ((Date.now() - start) / 1000).toFixed(1);
+  if (result.ok) {
+    console.log(
+      `[worker] ${label} published in ${elapsedSec}s (${result.count}/${jobs.length} files, ${result.bytes} bytes, ${result.errors ?? 0} errors)`,
+    );
+  } else {
+    console.warn(`[worker] ${label} publish failed in ${elapsedSec}s: ${result.error}`);
   }
 }
 

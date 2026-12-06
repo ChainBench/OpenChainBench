@@ -44,7 +44,7 @@ beforeEach(() => {
   }));
   mock.module("@/lib/bench-blob", () => ({
     ...realBenchBlob,
-    loadSnapshotFromBlob: async (_slug: string, sig: string) => {
+    loadSnapshotViewFromBlob: async (_slug: string, sig: string) => {
       blobReads += 1;
       const series7d = sig.includes("fees=removed") ? SPREAD_7D : ALL_IN_7D;
       return {

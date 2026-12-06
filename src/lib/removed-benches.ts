@@ -1,3 +1,5 @@
+import type { Spec } from "@/lib/spec-schema";
+
 /**
  * Which bench slugs production does not serve, and what a hit on one gets.
  *
@@ -299,6 +301,33 @@ export function isDevOnlyBench(slug: string): boolean {
 /** True when this deployment must not serve the route. */
 export function isDevOnlyRoute(path: string): boolean {
   return IS_PRODUCTION && DEV_ONLY_ROUTES.has(path);
+}
+
+export const DEV_ONLY_PROVIDERS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["perp-fees", new Set(["variational"])],
+]);
+
+const STAGING_SIG = "staging";
+
+export function stagingSig(sig: string): string {
+  return sig ? `${STAGING_SIG}&${sig}` : STAGING_SIG;
+}
+
+export function stagingBlobSig(slug: string, sig: string): string | null {
+  return !IS_PRODUCTION && DEV_ONLY_PROVIDERS.has(slug) ? stagingSig(sig) : null;
+}
+
+export function withoutDevOnlyProviders(spec: Spec): Spec {
+  const hidden = DEV_ONLY_PROVIDERS.get(spec.slug);
+  if (!hidden) return spec;
+  const shown = <V,>(bySlug: Record<string, V> | undefined) =>
+    bySlug && Object.fromEntries(Object.entries(bySlug).filter(([slug]) => !hidden.has(slug)));
+  return {
+    ...spec,
+    providers: spec.providers.filter((p) => !hidden.has(p.slug)),
+    provider_notes: shown(spec.provider_notes),
+    provider_footnotes: shown(spec.provider_footnotes),
+  };
 }
 
 export const REMOVED_BENCH_SLUGS = new Set([
