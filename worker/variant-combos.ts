@@ -1,6 +1,35 @@
-import { defaultTier } from "@/lib/materialize/load";
+import { defaultTier, filterSig } from "@/lib/materialize/load";
 import type { BenchmarkFilters } from "@/lib/materialize/load";
+import { DEV_ONLY_PROVIDERS, stagingSig, withoutDevOnlyProviders } from "@/lib/removed-benches";
 import type { FeesView, Spec } from "@/lib/spec-schema";
+
+export type ViewJob = { spec: Spec; filters: BenchmarkFilters; sig: string };
+
+type SweepPlan = {
+  publicSpecs: Spec[];
+  publicBoards: ViewJob[];
+  publicSlices: ViewJob[];
+  stagingBoards: ViewJob[];
+  stagingSlices: ViewJob[];
+};
+
+export function planSweep(specs: Spec[]): SweepPlan {
+  const publicSpecs = specs.map(withoutDevOnlyProviders);
+  const devOnly = specs.filter((spec) => DEV_ONLY_PROVIDERS.has(spec.slug));
+  const shown = (spec: Spec, filters: BenchmarkFilters): ViewJob => ({ spec, filters, sig: filterSig(filters) });
+  const staged = (spec: Spec, filters: BenchmarkFilters): ViewJob => ({
+    spec,
+    filters,
+    sig: stagingSig(filterSig(filters)),
+  });
+  return {
+    publicSpecs,
+    publicBoards: publicSpecs.map((spec) => shown(spec, {})),
+    publicSlices: publicSpecs.flatMap((spec) => variantCombos(spec).map((filters) => shown(spec, filters))),
+    stagingBoards: devOnly.map((spec) => staged(spec, {})),
+    stagingSlices: devOnly.flatMap((spec) => variantCombos(spec).map((filters) => staged(spec, filters))),
+  };
+}
 
 /**
  * Every dimension combination the worker builds a variant for.

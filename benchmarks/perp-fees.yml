@@ -152,6 +152,7 @@ dimensions:
 
 provider_footnotes:
   lighter: "the 0 bps fee is for Standard accounts, whose taker orders reach the book 300 ms late. Market makers use fee-paying Premium accounts that cancel and post quotes with no added delay, so they can pull a quote before your order lands and you can fill worse than the book showed. This table does not count that cost."
+  variational: "there is no order book: the liquidity provider quotes each size and takes the other side. The quotes are indicative, may be cached up to 600 s, and the firm quote at execution can be better or worse."
 
 # Real metrics emitted by the perp-fees harness:
 #   perp_fees_taker_fee_bps{venue, asset}                 gauge
@@ -318,6 +319,19 @@ providers:
       success: avg_over_time(perp_fees_health{venue="edgex"}[24h])
       sample_size: count_over_time(perp_fees_all_in_bps{venue="edgex"}[24h])
       series: perp_fees_all_in_bps{venue="edgex"}
+  - slug: variational
+    name: Variational
+    venue_type: dex
+    tag: RFQ perp DEX on Arbitrum, no trading fee, priced by its liquidity provider
+    formula: "Average over 24h of (0 bps taker, Variational documents no trading fee, plus the gap between the ask quoted for $1000 of the selected asset and the mid of its smallest quote, both read from the public /metadata/v2/stats endpoint), in bps."
+    queries:
+      p50: avg_over_time(perp_fees_all_in_bps{venue="variational"}[24h])
+      p90: quantile_over_time(0.90, perp_fees_all_in_bps{venue="variational"}[24h])
+      p99: quantile_over_time(0.99, perp_fees_all_in_bps{venue="variational"}[24h])
+      mean: avg_over_time(perp_fees_all_in_bps{venue="variational"}[24h])
+      success: avg_over_time(perp_fees_health{venue="variational"}[24h])
+      sample_size: count_over_time(perp_fees_all_in_bps{venue="variational"}[24h])
+      series: perp_fees_all_in_bps{venue="variational"}
   - slug: binance
     name: Binance
     venue_type: cex

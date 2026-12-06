@@ -35,11 +35,12 @@ describe("perp-fees ledger", () => {
     expect(html).toContain("300 ms late");
   });
 
-  test("the ledger marks the Lighter row", async () => {
+  test("the ledger marks the Lighter and Variational rows", async () => {
     const html = renderToStaticMarkup(<LedgerTable benchmark={await perpFees()} />);
     const marked = html.split("<tr").filter((row) => row.includes("see the footnote"));
-    expect(marked).toHaveLength(1);
-    expect(marked[0]).toContain(">Lighter<");
+    expect(marked).toHaveLength(2);
+    expect(marked.some((row) => row.includes(">Lighter<"))).toBe(true);
+    expect(marked.some((row) => row.includes(">Variational<"))).toBe(true);
   });
 
   test("the static ledger explains Lighter above the table", async () => {

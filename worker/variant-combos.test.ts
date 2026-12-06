@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { variantCombos } from "./variant-combos";
-import { filterSig } from "@/lib/materialize/load";
+import { planSweep, variantCombos } from "./variant-combos";
+import { filterSig, loadSpecsUncached } from "@/lib/materialize/load";
+import { DEV_ONLY_PROVIDERS, stagingBlobSig } from "@/lib/removed-benches";
 import type { Spec } from "@/lib/spec-schema";
 
 // The app never builds a filtered view on demand: loadBenchmarkFiltered
@@ -83,5 +84,30 @@ describe("variantCombos on a bench with a fees-removed view", () => {
       "chain=ETH&fees=removed",
       "fees=removed",
     ]);
+  });
+});
+
+describe("planSweep", () => {
+  test("public specs carry no dev-only provider", async () => {
+    const { publicSpecs } = planSweep(await loadSpecsUncached());
+    const leaked = publicSpecs.flatMap((spec) =>
+      spec.providers.filter((p) => DEV_ONLY_PROVIDERS.get(spec.slug)?.has(p.slug)).map((p) => `${spec.slug}/${p.slug}`),
+    );
+    expect(publicSpecs.length).toBeGreaterThan(0);
+    expect(leaked).toEqual([]);
+  });
+
+  test("staging covers every view staging reads", async () => {
+    const { publicSpecs, stagingBoards, stagingSlices } = planSweep(await loadSpecsUncached());
+    const staging = [...stagingBoards, ...stagingSlices];
+    const perpFees = publicSpecs.find((s) => s.slug === "perp-fees");
+    if (!perpFees) throw new Error("perp-fees spec not found");
+    const written = new Set(staging.map((job) => job.sig));
+
+    const read = [{}, ...variantCombos(perpFees)].map((f) => stagingBlobSig("perp-fees", filterSig(f)));
+
+    expect(read.filter((sig) => !written.has(sig ?? ""))).toEqual([]);
+    expect(written.size).toBe(read.length);
+    expect(staging.every((job) => job.spec.providers.some((p) => p.slug === "variational"))).toBe(true);
   });
 });
