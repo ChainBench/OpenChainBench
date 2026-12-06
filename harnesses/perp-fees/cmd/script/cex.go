@@ -83,6 +83,7 @@ var unreadableData = []error{
 	errMalformedBook,
 	errUnsortedBook,
 	errNotFinite,
+	errStaleQuote,
 }
 
 func cexErrType(err error) string {
@@ -138,20 +139,26 @@ func rateToBps(rate *flexFloat) (float64, error) {
 }
 
 func fetchCEX(v VenueConfig, quote cexQuoteFunc, client *http.Client) PerpSample {
-	s := PerpSample{
-		Venue:             v.Slug,
-		Asset:             v.Asset,
-		At:                time.Now().UTC().Format(time.RFC3339),
-		FundingUnmeasured: true,
-	}
+	return timedFetch(v, time.Now(), func(ctx context.Context, s *PerpSample) error {
+		s.FundingUnmeasured = true
+		q, err := quote(ctx, client, v.Asset)
+		if err != nil {
+			return err
+		}
+		return applyCEXQuote(s, q, v.NotionalUSD)
+	})
+}
+
+func timedFetch(
+	v VenueConfig,
+	now time.Time,
+	fill func(ctx context.Context, s *PerpSample) error,
+) PerpSample {
+	s := PerpSample{Venue: v.Slug, Asset: v.Asset, At: now.UTC().Format(time.RFC3339)}
 	start := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), cexTimeout)
 	defer cancel()
-	q, err := quote(ctx, client, v.Asset)
-	if err == nil {
-		err = applyCEXQuote(&s, q, v.NotionalUSD)
-	}
-	if err != nil {
+	if err := fill(ctx, &s); err != nil {
 		s.Err, s.ErrType = err.Error(), cexErrType(err)
 	}
 	s.FetchLatencyMs = time.Since(start).Milliseconds()

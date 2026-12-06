@@ -242,6 +242,9 @@ describe("the provider set behind the cache keys", () => {
     // A REMOVAL on 2026-11-30: GeckoTerminal leaves bench 001, whose
     // headline became First to report (pct): v216/v209/v128,
     // providers-v83.
+    // An ADDITION on 2026-12-05: Variational joins bench 007 (chain
+    // dimension), and Vectorial Data Terminal joins bench 030 (no
+    // dimensions): v218/v211/v130, providers-v86.
     expect(
       hash,
       [
@@ -260,6 +263,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("f4e3b1a163a234d4");
+    ).toBe("49ad1363e743221a");
   });
 });

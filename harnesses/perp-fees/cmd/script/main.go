@@ -112,6 +112,8 @@ func fetchOne(v VenueConfig, cfg *Config, cexClient *http.Client) PerpSample {
 		return fetchEdgex(v)
 	case "ondo":
 		return fetchOndo(v)
+	case "variational":
+		return fetchVariational(v, variationalStatsURL, cexClient, time.Now())
 	}
 	if quote, ok := cexQuotes[v.Slug]; ok {
 		return fetchCEX(v, quote, cexClient)
