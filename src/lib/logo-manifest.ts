@@ -708,6 +708,8 @@ const RAW: Record<string, string> = {
   metamask: "/logos/metamask.svg",
   dexari: "/logos/dexari.png",
   okto: "/logos/okto.png",
+  // Vectorial Data Terminal's own owl mark (256×256, bench № 030, PR #3720).
+  "vectorial-data-terminal": "/logos/vectorial-data-terminal.png",
 
   // ─── Perp funding venues (bench № 036) ───
   bybit: "/logos/bybit.jpg",
