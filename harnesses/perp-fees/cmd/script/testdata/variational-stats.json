@@ -1,0 +1,117 @@
+{
+  "total_volume_24h": "1496658438.934650",
+  "cumulative_volume": "526624309277.320055",
+  "tvl": "179962353.109631438319",
+  "open_interest": "1036006597.3445635459705192566",
+  "num_markets": 600,
+  "loss_refund": {
+    "pool_size": "0",
+    "refunded_24h": "0"
+  },
+  "listings": [
+    {
+      "ticker": "XAU-SWAP",
+      "contract_type": "swap",
+      "name": "Swap on Gold Spot",
+      "mark_price": "3795.04",
+      "volume_24h": "6078907.566362",
+      "open_interest": {
+        "long_open_interest": "22150629.77741280000000",
+        "short_open_interest": "10592719.44304000000000"
+      },
+      "funding": {
+        "last": {
+          "annualized_long_rate": "0.05788",
+          "annualized_short_rate": "0.02561",
+          "interval_long_rate": "0.0001608",
+          "interval_short_rate": "0.00007113"
+        },
+        "next": null,
+        "interval_seconds": 86400,
+        "next_timestamp": null
+      }
+    },
+    {
+      "ticker": "RED-PERP",
+      "contract_type": "perpetual",
+      "name": "RedStone",
+      "mark_price": "0.0734633132903174",
+      "volume_24h": "710.475935",
+      "open_interest": {
+        "long_open_interest": "8574.181202181425017500000000",
+        "short_open_interest": "1567.7521644459536100000000000"
+      },
+      "funding": {
+        "last": {
+          "annualized_rate": "0.1095",
+          "interval_rate": "0.000050"
+        },
+        "next": {
+          "annualized_rate": "0.1095",
+          "interval_rate": "0.000050"
+        },
+        "interval_seconds": 14400,
+        "next_timestamp": 1796515200
+      },
+      "base_spread_bps": "63.977511896668954852199497000",
+      "quotes": {
+        "updated_at": "2026-12-05T20:22:33.073721029Z",
+        "base": {
+          "bid": "0.07328",
+          "ask": "0.07375"
+        },
+        "size_1k": {
+          "bid": "0.07298",
+          "ask": "0.074"
+        },
+        "size_100k": {
+          "bid": "0.05315",
+          "ask": "0.1139"
+        }
+      }
+    },
+    {
+      "ticker": "ETH-PERP",
+      "contract_type": "perpetual",
+      "name": "Ethereum",
+      "mark_price": "1315.602588945045",
+      "volume_24h": "165707694.519340",
+      "open_interest": {
+        "long_open_interest": "10423787.854693864294454420000",
+        "short_open_interest": "16472992.423721613323105780000"
+      },
+      "funding": {
+        "last": {
+          "annualized_rate": "0.1095",
+          "interval_rate": "0.0001"
+        },
+        "next": {
+          "annualized_rate": "0.1095",
+          "interval_rate": "0.0001"
+        },
+        "interval_seconds": 28800,
+        "next_timestamp": 1796515200
+      },
+      "base_spread_bps": "1.5962267159142240325684450000",
+      "quotes": {
+        "updated_at": "2026-12-05T20:22:20.392438962Z",
+        "base": {
+          "bid": "1316.21",
+          "ask": "1316.42"
+        },
+        "size_1k": {
+          "bid": "1316.21",
+          "ask": "1316.42"
+        },
+        "size_100k": {
+          "bid": "1315.5",
+          "ask": "1316.44"
+        },
+        "size_1m": {
+          "bid": "1313.66",
+          "ask": "1317.9"
+        }
+      }
+    }
+  ]
+}
