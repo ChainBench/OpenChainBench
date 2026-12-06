@@ -1091,7 +1091,9 @@ const buildProvidersCached = unstable_cache(
   // v83: bench 001 changes unit (s to pct) and drops GeckoTerminal.
   //      Lockstep with bench-unfiltered-v216.
   // v84: refresh the PerpSlap builder fee in the provider description.
-  ["providers-v84"],
+  // v85: Variational gains a bench 007 appearance.
+  //      Lockstep with bench-unfiltered-v217.
+  ["providers-v85"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).
