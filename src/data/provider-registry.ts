@@ -1676,6 +1676,12 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
       "Okto is a self-custody multi-chain wallet by Coinswitch with a Hyperliquid perps integration that routes orders through a registered builder code.",
     twitter: "@okto_web3",
   },
+  "vectorial-data-terminal": {
+    url: "https://terminal.vectorialdata.com",
+    description:
+      "Vectorial Data Terminal is a browser-based, self-custodial Hyperliquid terminal, including HIP-3 markets, that attaches its registered builder code to every routed order.",
+    twitter: "@VectorialData",
+  },
 
   // ─── Hyperliquid frontends registry expansion 8 → 60 (DefiLlama sync) ───
   "trust-wallet": {
