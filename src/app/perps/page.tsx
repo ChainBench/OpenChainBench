@@ -344,6 +344,18 @@ export default async function PerpsHubPage() {
             <span className="text-ink">Compare fees for your wallet</span>
           </Link>
           <Link
+            href="/perps/leaderboard"
+            className="inline-flex items-center gap-1.5 rounded-full border border-teal-500/30 bg-teal-500/10 px-3 py-1 hover:bg-teal-500/15"
+          >
+            <span
+              className="label-mono text-ink-faint text-[10px]"
+              style={{ fontFamily: "var(--font-mono, monospace)" }}
+            >
+              Leaderboard
+            </span>
+            <span className="text-ink">Best perp traders</span>
+          </Link>
+          <Link
             href="/hyperliquid"
             className="inline-flex items-center gap-1.5 rounded-full border border-teal-500/30 bg-teal-500/10 px-3 py-1 hover:bg-teal-500/15"
           >
