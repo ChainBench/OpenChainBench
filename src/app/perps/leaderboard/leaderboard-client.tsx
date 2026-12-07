@@ -8,6 +8,13 @@ import {
   type PerpTradersBoard,
   type PerpWindow,
 } from "@/types/perp-traders";
+import { venueExplorerUrl } from "./venue-links";
+
+const BASIS_TAG: Record<string, string | null> = {
+  account: "account value",
+  realized: "realized",
+  mtm: null,
+};
 
 const WINDOW_LABEL: Record<PerpWindow, string> = {
   "24h": "Daily",
@@ -24,7 +31,7 @@ const NAMESPACE_TAG: Record<string, string | null> = {
 const PAGE = 100;
 
 function fmtUsd(v: number | undefined): string {
-  if (v === undefined || !Number.isFinite(v)) return "—";
+  if (v === undefined || !Number.isFinite(v)) return "n/a";
   const neg = v < 0;
   const a = Math.abs(v);
   let s: string;
@@ -36,7 +43,7 @@ function fmtUsd(v: number | undefined): string {
 }
 
 function fmtPct(v: number | undefined): string {
-  if (v === undefined || !Number.isFinite(v)) return "—";
+  if (v === undefined || !Number.isFinite(v)) return "n/a";
   return `${v >= 0 ? "+" : "−"}${(Math.abs(v) * 100).toFixed(1)}%`;
 }
 
@@ -135,7 +142,7 @@ export function LeaderboardClient({ board }: { board: PerpTradersBoard }) {
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left">
-              {["#", "Trader", "From", `PnL ${WINDOW_LABEL[win].toLowerCase()}`, "Volume", "ROI", "Equity"].map(
+              {["#", "Trader", "From", `PnL ${WINDOW_LABEL[win].toLowerCase()}`, "Volume", "Venue ROI", "Equity"].map(
                 (h) => (
                   <th
                     key={h}
@@ -191,28 +198,44 @@ function Row({
       : pnl >= 0
         ? "text-[var(--color-good)]"
         : "text-[var(--color-bad)]";
-  const tag = NAMESPACE_TAG[row.namespace];
+  const nsTag = NAMESPACE_TAG[row.namespace];
+  const basisTag = BASIS_TAG[row.basis];
+  const addrUrl = venueExplorerUrl(row.venue, row.address, row.namespace);
   return (
-    <tr className="border-t border-rule">
+    <tr className="border-t border-rule hover:bg-[var(--color-surface)]">
       <td className="px-4 py-2.5 font-sans tabular text-xs text-ink-faint">{rank}</td>
       <td className="px-4 py-2.5 whitespace-nowrap">
-        <span className="font-mono text-[13px] text-ink">{shortAddr(row.address)}</span>
-        {row.username && (
-          <span className="ml-2 text-xs text-ink-muted">{row.username}</span>
+        {addrUrl ? (
+          <a
+            href={addrUrl}
+            title={row.address}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-mono text-[13px] text-ink underline decoration-dotted underline-offset-2 hover:decoration-solid"
+          >
+            {shortAddr(row.address)}
+          </a>
+        ) : (
+          <span className="font-mono text-[13px] text-ink" title={row.address}>
+            {shortAddr(row.address)}
+          </span>
         )}
+        {row.username ? (
+          <span className="ml-2 text-xs text-ink-muted">{" "}{row.username}</span>
+        ) : null}
       </td>
       <td className="px-4 py-2.5 whitespace-nowrap">
         <span className="inline-flex items-center gap-1.5">
           <ProviderLogo slug={row.venue} name={row.venueName} size={16} />
           <span className="text-ink-soft">{row.venueName}</span>
-          {tag && (
+          {nsTag && (
             <span className="font-sans text-[9px] uppercase tracking-[0.1em] text-ink-faint border border-rule rounded px-1 py-0.5">
-              {tag}
+              {nsTag}
             </span>
           )}
-          {row.basis === "realized" && (
+          {basisTag && (
             <span className="font-sans text-[9px] uppercase tracking-[0.1em] text-ink-faint">
-              realized
+              {basisTag}
             </span>
           )}
         </span>

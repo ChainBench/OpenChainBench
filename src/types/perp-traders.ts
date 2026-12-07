@@ -24,8 +24,13 @@
 export type PerpWindow = "24h" | "7d" | "30d";
 export const PERP_WINDOWS: readonly PerpWindow[] = ["24h", "7d", "30d"] as const;
 
-/** What a venue's PnL number actually measures. */
-export type PnlBasis = "mtm" | "realized";
+/** What a venue's PnL number actually measures.
+ *  - `mtm`: perp PnL marked to market (Extended, Pacifica).
+ *  - `realized`: closed-trade PnL only (subgraph venues).
+ *  - `account`: change in total account value, which also moves with
+ *    spot, vault and staking balances — NOT perp-only (Hyperliquid's
+ *    published leaderboard number; see /hyperliquid/traders). */
+export type PnlBasis = "mtm" | "realized" | "account";
 
 /** Address space a venue's accounts live in. Only `evm` rows are
  *  cross-venue comparable by address; the others rank in their own
