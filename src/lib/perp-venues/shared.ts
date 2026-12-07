@@ -48,13 +48,18 @@ export function hasAnyVolume(r: PerpTraderRow): boolean {
   return PERP_WINDOWS.some((w) => (r.volume[w] ?? 0) > 0);
 }
 
+/** Rows kept per window, per venue. Single source of truth: the default
+ *  for `capRows` and the value the orchestrator reports as
+ *  `board.rowCapPerVenue`. */
+export const PERP_ROW_CAP = 300;
+
 /**
  * Keep only rows that traded, then cap to the union of the top `perWindow`
  * rows by PnL in each window. A trader who tops the 24h board but not the
  * 30d one is kept for 24h; the union keeps every window's leaders without
  * shipping tens of thousands of rows per venue.
  */
-export function capRows(rows: PerpTraderRow[], perWindow = 300): PerpTraderRow[] {
+export function capRows(rows: PerpTraderRow[], perWindow = PERP_ROW_CAP): PerpTraderRow[] {
   const traded = rows.filter(hasAnyVolume);
   const keep = new Set<PerpTraderRow>();
   for (const w of PERP_WINDOWS) {

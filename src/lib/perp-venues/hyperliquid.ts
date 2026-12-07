@@ -15,7 +15,7 @@
  */
 
 import type { PerpTraderRow, VenueFetcher } from "@/types/perp-traders";
-import { capRows, fetchJson, windowMetric } from "./shared";
+import { capRows, fetchJson, num, windowMetric } from "./shared";
 
 const URL = "https://stats-data.hyperliquid.xyz/Mainnet/leaderboard";
 
@@ -35,6 +35,10 @@ export const hyperliquid: VenueFetcher = {
     const board = await fetchJson<Board>(URL, 30_000);
     const rows: PerpTraderRow[] = [];
     for (const r of board.leaderboardRows ?? []) {
+      // Skip a malformed row rather than let one missing address reject the
+      // whole fetch — that would drop the board's biggest venue over a
+      // single bad record among tens of thousands.
+      if (!r?.ethAddress) continue;
       const perf: Record<string, Perf> = {};
       for (const [k, v] of r.windowPerformances ?? []) perf[k] = v;
       const day = perf.day;
@@ -49,7 +53,7 @@ export const hyperliquid: VenueFetcher = {
         pnl: windowMetric({ "24h": day?.pnl, "7d": week?.pnl, "30d": month?.pnl }),
         volume: windowMetric({ "24h": day?.vlm, "7d": week?.vlm, "30d": month?.vlm }),
         roi: windowMetric({ "24h": day?.roi, "7d": week?.roi, "30d": month?.roi }),
-        equity: Number(r.accountValue) || undefined,
+        equity: num(r.accountValue),
         username: r.displayName ?? null,
       });
     }

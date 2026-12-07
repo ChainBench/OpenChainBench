@@ -13,7 +13,7 @@
  */
 
 import type { PerpTraderRow, VenueFetcher } from "@/types/perp-traders";
-import { capRows, fetchJson, windowMetric } from "./shared";
+import { capRows, fetchJson, num, windowMetric } from "./shared";
 
 const URL = "https://api.pacifica.fi/api/v1/leaderboard";
 
@@ -34,18 +34,20 @@ export const pacifica: VenueFetcher = {
   meta: { slug: "pacifica", name: "Pacifica", namespace: "solana", basis: "mtm" },
   async fetchRows(): Promise<PerpTraderRow[]> {
     const resp = await fetchJson<Resp>(URL, 15_000);
-    const rows: PerpTraderRow[] = (resp.data ?? []).map((e) => ({
-      address: e.address,
-      venue: "pacifica",
-      venueName: "Pacifica",
-      namespace: "solana",
-      basis: "mtm",
-      pnl: windowMetric({ "24h": e.pnl_1d, "7d": e.pnl_7d, "30d": e.pnl_30d }),
-      volume: windowMetric({ "24h": e.volume_1d, "7d": e.volume_7d, "30d": e.volume_30d }),
-      roi: {},
-      equity: Number(e.equity_current) || undefined,
-      username: e.username ?? null,
-    }));
+    const rows: PerpTraderRow[] = (resp.data ?? [])
+      .filter((e) => !!e?.address)
+      .map((e) => ({
+        address: e.address,
+        venue: "pacifica",
+        venueName: "Pacifica",
+        namespace: "solana" as const,
+        basis: "mtm" as const,
+        pnl: windowMetric({ "24h": e.pnl_1d, "7d": e.pnl_7d, "30d": e.pnl_30d }),
+        volume: windowMetric({ "24h": e.volume_1d, "7d": e.volume_7d, "30d": e.volume_30d }),
+        roi: {},
+        equity: num(e.equity_current),
+        username: e.username ?? null,
+      }));
     return capRows(rows);
   },
 };

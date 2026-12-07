@@ -36,6 +36,7 @@ export const extended: VenueFetcher = {
     const byWallet = new Map<string, PerpTraderRow>();
     for (const [w, entries] of perWindow) {
       for (const e of entries) {
+        if (!e?.wallet) continue;
         const addr = e.wallet.toLowerCase();
         let row = byWallet.get(addr);
         if (!row) {

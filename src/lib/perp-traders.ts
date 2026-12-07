@@ -23,12 +23,12 @@ import type {
 import { extended } from "./perp-venues/extended";
 import { hyperliquid } from "./perp-venues/hyperliquid";
 import { pacifica } from "./perp-venues/pacifica";
+import { PERP_ROW_CAP } from "./perp-venues/shared";
 
 /** Live venues, in a stable display order. Adding a venue is importing its
  *  adapter and listing it here. */
 const VENUES: VenueFetcher[] = [hyperliquid, extended, pacifica];
 
-const ROW_CAP_PER_VENUE = 300;
 export const REVALIDATE_SECONDS = 600;
 
 async function assembleBoard(): Promise<PerpTradersBoard> {
@@ -51,7 +51,7 @@ async function assembleBoard(): Promise<PerpTradersBoard> {
     updatedAt: new Date().toISOString(),
     venues,
     rows,
-    rowCapPerVenue: ROW_CAP_PER_VENUE,
+    rowCapPerVenue: PERP_ROW_CAP,
   };
 }
 
@@ -70,7 +70,7 @@ export async function getPerpTraderBoard(): Promise<PerpTradersBoard> {
       updatedAt: new Date().toISOString(),
       venues: [],
       rows: [],
-      rowCapPerVenue: ROW_CAP_PER_VENUE,
+      rowCapPerVenue: PERP_ROW_CAP,
     };
   }
 }
