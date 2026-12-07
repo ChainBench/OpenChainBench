@@ -29,6 +29,10 @@ import { PERP_ROW_CAP } from "./perp-venues/shared";
  *  adapter and listing it here. */
 const VENUES: VenueFetcher[] = [hyperliquid, extended, pacifica];
 
+/** Venue display names, for metadata/titles built from the live registry
+ *  rather than hard-coded in copy. */
+export const PERP_VENUE_NAMES = VENUES.map((v) => v.meta.name);
+
 export const REVALIDATE_SECONDS = 600;
 
 async function assembleBoard(): Promise<PerpTradersBoard> {

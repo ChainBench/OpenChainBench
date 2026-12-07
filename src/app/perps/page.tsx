@@ -353,7 +353,7 @@ export default async function PerpsHubPage() {
             >
               Leaderboard
             </span>
-            <span className="text-ink">Best perp traders</span>
+            <span className="text-ink">Perp trader PnL leaderboard</span>
           </Link>
           <Link
             href="/hyperliquid"
