@@ -85,3 +85,5 @@ export const snapshotSchema = z
     markets: z.array(marketSchema),
   })
   .strict();
+
+export type PerpMarketsSnapshot = z.infer<typeof snapshotSchema>;
