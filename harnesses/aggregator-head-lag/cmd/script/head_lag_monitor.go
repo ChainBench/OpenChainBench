@@ -31,6 +31,16 @@ type HeadLagPool struct {
 	NetworkID  int    // For Codex: 1, 1399811149, etc.
 	Address    string // Pool address
 	ChainName  string // Normalized chain name for metrics
+	Venues     []string
+}
+
+func poolVenues(chain string) []string {
+	for _, p := range headLagPools {
+		if p.ChainName == chain {
+			return p.Venues
+		}
+	}
+	return nil
 }
 
 // Pools to monitor - high activity pools for accurate lag measurement
@@ -41,6 +51,7 @@ var headLagPools = []HeadLagPool{
 		NetworkID:  1399811149,
 		Address:    "7qbRF6YsyGuLUVs6Y1q64bdVrfe4ZcUUz1JRdoVNUJnm",
 		ChainName:  "solana",
+		Venues:     []string{"orca", "whirlpool"},
 	},
 	{
 		// Uniswap V3 WETH/USDC 0.05% — high-activity native USDC pool.
@@ -53,6 +64,7 @@ var headLagPools = []HeadLagPool{
 		NetworkID:  8453,
 		Address:    "0xd0b53d9277642d899df5c87a3966a349a798f224",
 		ChainName:  "base",
+		Venues:     []string{"uniswap"},
 	},
 	{
 		// PancakeSwap V3 USDT/WBNB 0.01%, the pool geckoterminal_monitor.go
@@ -75,6 +87,7 @@ var headLagPools = []HeadLagPool{
 		NetworkID:  56,
 		Address:    "0x172fcd41e0913e95784454622d1c3724f546f849",
 		ChainName:  "bnb",
+		Venues:     []string{"pancake"},
 	},
 	{
 		// Highest txn-frequency pool on Robinhood Chain (~40k swaps/24h).
@@ -83,6 +96,7 @@ var headLagPools = []HeadLagPool{
 		NetworkID:  4663,
 		Address:    "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a",
 		ChainName:  "robinhood",
+		Venues:     []string{"uniswap"},
 	},
 }
 
@@ -91,13 +105,21 @@ var headLagPools = []HeadLagPool{
 // ============================================================================
 
 type MobulaTradeEvent struct {
-	Blockchain string  `json:"blockchain"`
-	Date       int64   `json:"date"`      // On-chain timestamp (ms)
-	Timestamp  int64   `json:"timestamp"` // When Mobula processed it (ms)
-	Hash       string  `json:"hash"`
-	Pair       string  `json:"pair"`
-	Type       string  `json:"type"`
-	TokenPrice float64 `json:"tokenPrice"`
+	Blockchain     string    `json:"blockchain"`
+	Date           int64     `json:"date"`      // On-chain timestamp (ms)
+	Timestamp      int64     `json:"timestamp"` // When Mobula processed it (ms)
+	Hash           string    `json:"hash"`
+	Pair           string    `json:"pair"`
+	Type           string    `json:"type"`
+	TokenPrice     float64   `json:"tokenPrice"`
+	TokenPriceVs   flexFloat `json:"tokenPriceVs"`
+	TokenAmountUSD flexFloat `json:"tokenAmountUsd"`
+	Sender         string    `json:"sender"`
+}
+
+func (t MobulaTradeEvent) report() tradeReport {
+	prices := []float64{t.TokenPrice, float64(t.TokenPriceVs)}
+	return newTradeReport(prices, float64(t.TokenAmountUSD), t.Sender, "", t.Type)
 }
 
 func runMobulaHeadLagMonitor(config *Config, stopChan <-chan struct{}, wg *sync.WaitGroup) {
@@ -252,6 +274,7 @@ func connectAndMonitorMobula(config *Config, stopChan <-chan struct{}) error {
 
 			// Record basic metric (deferred reference match, see pending_match.go)
 			emitHeadLag("mobula", chainName, config.MonitorRegion, trade.Hash, receiveTime, totalLagMs, lagSeconds)
+			race.report("mobula", chainName, config.MonitorRegion, trade.Hash, receiveTime, trade.report())
 
 			// Track latest tx per pool so alert annotations can link to it
 			RecordMobulaLastTx(chainName, config.MonitorRegion, trade.Pair, trade.Hash)
@@ -536,6 +559,61 @@ func runCodexSocket(config *Config, stopChan <-chan struct{}, sockets *codexSock
 	}
 }
 
+const (
+	codexRaceEventFields   = "blockNumber timestamp transactionHash eventType"
+	codexReportEventFields = "transactionHash eventType eventDisplayType maker token0SwapValueUsd token1SwapValueUsd" +
+		" data { ... on SwapEventData { priceUsd priceUsdTotal } }"
+	codexReportSubPrefix = "report_"
+)
+
+func codexPoolSubscription(id string, pool HeadLagPool, endpoint, eventFields string) map[string]interface{} {
+	// Solana, Base, BNB and (on the edge node) Robinhood:
+	// commitmentLevel Processed. On Solana that is the pre-confirmation
+	// stage (it replaced onUnconfirmedEventsCreated, deprecated by Codex
+	// on 2026-04-20); on Base it is the flashblock preconfirmation, the
+	// same stage the Base reference clock reads. Verified delivering
+	// with an API key on both endpoints 2026-10-20, Base on the iad
+	// edge node 2026-10-22, Robinhood there 2026-10-27 and BNB there and
+	// on graph.codex.io 2026-11-10.
+	// Do not assume other EVM networks support this level.
+	if codexProcessed(pool.ChainName, endpoint) {
+		return map[string]interface{}{
+			"type": "subscribe",
+			"id":   id,
+			"payload": map[string]interface{}{
+				"query": `subscription OnPoolEvents($id: String!, $cl: [EventCommitmentLevel!]) {
+					onEventsCreated(id: $id, commitmentLevel: $cl) {
+						address
+						networkId
+						events { ` + eventFields + ` }
+					}
+				}`,
+				"variables": map[string]interface{}{
+					"id": fmt.Sprintf("%s:%d", pool.Address, pool.NetworkID),
+					"cl": []string{"Processed"},
+				},
+			},
+		}
+	}
+	return map[string]interface{}{
+		"type": "subscribe",
+		"id":   id,
+		"payload": map[string]interface{}{
+			"query": `subscription OnPoolEvents($address: String!, $networkId: Int!) {
+				onEventsCreated(address: $address, networkId: $networkId) {
+					address
+					networkId
+					events { ` + eventFields + ` }
+				}
+			}`,
+			"variables": map[string]interface{}{
+				"address":   pool.Address,
+				"networkId": pool.NetworkID,
+			},
+		},
+	}
+}
+
 func connectAndMonitorCodex(config *Config, stopChan <-chan struct{}, sockets *codexSockets, tag, name, endpoint string, pools []HeadLagPool) error {
 	dialer := &websocket.Dialer{
 		Subprotocols:     []string{"graphql-transport-ws"},
@@ -579,74 +657,15 @@ func connectAndMonitorCodex(config *Config, stopChan <-chan struct{}, sockets *c
 
 	log.Printf("%s Subscribing to %d pools...", tag, len(pools))
 	for i, pool := range pools {
-		subID := fmt.Sprintf("headlag_%d", i)
-
-		var subMsg map[string]interface{}
-
-		// Solana, Base, BNB and (on the edge node) Robinhood:
-		// commitmentLevel Processed. On Solana that is the pre-confirmation
-		// stage (it replaced onUnconfirmedEventsCreated, deprecated by Codex
-		// on 2026-04-20); on Base it is the flashblock preconfirmation, the
-		// same stage the Base reference clock reads. Verified delivering
-		// with an API key on both endpoints 2026-10-20, Base on the iad
-		// edge node 2026-10-22, Robinhood there 2026-10-27 and BNB there and
-		// on graph.codex.io 2026-11-10.
-		// Do not assume other EVM networks support this level.
-		if codexProcessed(pool.ChainName, endpoint) {
-			poolID := fmt.Sprintf("%s:%d", pool.Address, pool.NetworkID)
-			subMsg = map[string]interface{}{
-				"type": "subscribe",
-				"id":   subID,
-				"payload": map[string]interface{}{
-					"query": `subscription OnPoolEvents($id: String!, $cl: [EventCommitmentLevel!]) {
-						onEventsCreated(id: $id, commitmentLevel: $cl) {
-							address
-							networkId
-							events {
-								blockNumber
-								timestamp
-								transactionHash
-								eventType
-							}
-						}
-					}`,
-					"variables": map[string]interface{}{
-						"id": poolID,
-						"cl": []string{"Processed"},
-					},
-				},
+		for _, sub := range []struct{ id, fields string }{
+			{fmt.Sprintf("headlag_%d", i), codexRaceEventFields},
+			{fmt.Sprintf("%s%d", codexReportSubPrefix, i), codexReportEventFields},
+		} {
+			if err := conn.WriteJSON(codexPoolSubscription(sub.id, pool, endpoint, sub.fields)); err != nil {
+				return fmt.Errorf("subscribe to %s failed: %w", pool.Name, err)
 			}
-		} else {
-			// Other EVM chains: default commitment (confirmed events)
-			subMsg = map[string]interface{}{
-				"type": "subscribe",
-				"id":   subID,
-				"payload": map[string]interface{}{
-					"query": `subscription OnPoolEvents($address: String!, $networkId: Int!) {
-						onEventsCreated(address: $address, networkId: $networkId) {
-							address
-							networkId
-							events {
-								blockNumber
-								timestamp
-								transactionHash
-								eventType
-							}
-						}
-					}`,
-					"variables": map[string]interface{}{
-						"address":   pool.Address,
-						"networkId": pool.NetworkID,
-					},
-				},
-			}
+			time.Sleep(100 * time.Millisecond) // Small delay between subscriptions
 		}
-
-		if err := conn.WriteJSON(subMsg); err != nil {
-			return fmt.Errorf("subscribe to %s failed: %w", pool.Name, err)
-		}
-
-		time.Sleep(100 * time.Millisecond) // Small delay between subscriptions
 	}
 
 	log.Printf("%s ✅ Subscribed to %d pools", tag, len(pools))
@@ -774,6 +793,11 @@ func connectAndMonitorCodex(config *Config, stopChan <-chan struct{}, sockets *c
 
 			// Skip non-data messages
 			if wsMsg.Type != "next" || wsMsg.Payload == nil {
+				continue
+			}
+
+			if strings.HasPrefix(wsMsg.ID, codexReportSubPrefix) {
+				codexHandleReports(config, wsMsg.Payload, time.Now().UTC())
 				continue
 			}
 
@@ -908,6 +932,7 @@ func runHeadLagMonitor(config *Config, stopChan <-chan struct{}) {
 	// Resolves provider emissions against the reference once it catches up,
 	// so a reference that arrives after a fast provider is still matched.
 	go runPendingResolver(stopChan)
+	go race.audit.run(stopChan)
 
 	go runMobulaHeadLagMonitor(config, stopChan, &wg)
 

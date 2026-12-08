@@ -1,0 +1,123 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
+
+func TestMakerAuditorTrust(t *testing.T) {
+	cases := []struct {
+		name     string
+		outcomes []bool
+		want     rejection
+	}{
+		{"no samples", nil, rejectMakerUnverified},
+		{"nine matches", repeat(true, 9), rejectMakerUnverified},
+		{"ten matches", repeat(true, 10), ""},
+		{"nine of ten", append(repeat(true, 9), false), ""},
+		{"eight of ten", append(repeat(true, 8), false, false), rejectMakerNotSigner},
+		{"old misses leave the window", append(repeat(false, 10), repeat(true, makerAuditWindow)...), ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := newMakerAuditor(nil)
+			for _, ok := range tc.outcomes {
+				m.record("okx", "bnb", ok)
+			}
+			if got := m.trust("okx", "bnb"); got != tc.want {
+				t.Errorf("trust = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func repeat(v bool, n int) []bool {
+	out := make([]bool, n)
+	for i := range out {
+		out[i] = v
+	}
+	return out
+}
+
+func TestMakerAuditComparesEachFeedWithTheSigner(t *testing.T) {
+	const region = "maker-audit-test"
+	m := newMakerAuditor(func(_ context.Context, chain, hash string) (string, error) {
+		if chain != "bnb" || hash != bnbFixtureHash {
+			t.Errorf("signer asked for %s %s", chain, hash)
+		}
+		return "0xE0dbc2D44D6e2cCc86F47e0b61D7D864AeFf60Bb", nil
+	})
+	m.audit(context.Background(), makerAuditJob{chain: "bnb", region: region, hash: bnbFixtureHash, makers: map[string]string{
+		"birdeye": bnbFixtureSigner,
+		"okx":     bnbFixtureRouter,
+	}})
+	if got := metricValue(t, headLagMakerAudit.WithLabelValues("birdeye", "bnb", region, "match")); got != 1 {
+		t.Errorf("birdeye matches = %v, want 1", got)
+	}
+	if got := metricValue(t, headLagMakerAudit.WithLabelValues("okx", "bnb", region, "mismatch")); got != 1 {
+		t.Errorf("okx mismatches = %v, want 1", got)
+	}
+}
+
+func TestMakerAuditOfferIsOnePerChainPerInterval(t *testing.T) {
+	m := newMakerAuditor(nil)
+	now := time.Now()
+	job := makerAuditJob{chain: "bnb", hash: "a", makers: map[string]string{"okx": router}}
+	m.offer(job, now)
+	m.offer(job, now.Add(makerAuditEvery-time.Second))
+	m.offer(makerAuditJob{chain: "base", hash: "b", makers: map[string]string{"okx": router}}, now)
+	m.offer(job, now.Add(makerAuditEvery))
+	if got := len(m.jobs); got != 3 {
+		t.Errorf("queued %d audits, want 3 (bnb at 0, base at 0, bnb at the interval)", got)
+	}
+	if first := <-m.jobs; !first.due.Equal(now.Add(makerAuditDelay)) {
+		t.Errorf("first audit due %v after the race closed, want %v so the RPC has indexed the transaction", first.due.Sub(now), makerAuditDelay)
+	}
+}
+
+func TestRPCSignerReadsTheSigner(t *testing.T) {
+	cases := []struct {
+		chain, method, result, want string
+	}{
+		{"bnb", "eth_getTransactionByHash", `{"from":"0xe0dbc2d44d6e2ccc86f47e0b61d7d864aeff60bb","to":"0x2fba633d7b9bfe947cfa7d2d86aef05014b41024"}`, "0xe0dbc2d44d6e2ccc86f47e0b61d7d864aeff60bb"},
+		{"solana", "getTransaction", `{"transaction":{"message":{"accountKeys":["8maKjpyc7CaRwxxzjAKmtgBbW7fUPxcqJebJLcXBgJQp","11111111111111111111111111111111"]}}}`, "8maKjpyc7CaRwxxzjAKmtgBbW7fUPxcqJebJLcXBgJQp"},
+		{"bnb", "eth_getTransactionByHash", `null`, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.chain+" "+tc.want, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var req struct {
+					Method string `json:"method"`
+					Params []any  `json:"params"`
+				}
+				if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Method != tc.method || req.Params[0] != "HASH" {
+					t.Errorf("request = %+v (%v), want %s on HASH", req, err, tc.method)
+				}
+				if tc.chain == "solana" && len(req.Params) > 1 {
+					if v, _ := req.Params[1].(map[string]any)["maxSupportedTransactionVersion"].(float64); v < 1 {
+						_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":1,"error":{"code":-32015,"message":"Transaction version (1) is not supported by the requesting client"}}`))
+						return
+					}
+				}
+				_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":1,"result":` + tc.result + `}`))
+			}))
+			defer srv.Close()
+			t.Setenv("SIGNER_RPC_URL_"+map[string]string{"bnb": "BNB", "solana": "SOLANA"}[tc.chain], srv.URL)
+
+			got, err := rpcSigner(srv.Client())(context.Background(), tc.chain, "HASH")
+			if tc.want == "" {
+				if err == nil {
+					t.Errorf("signer = %q, want errTxNotFound", got)
+				}
+				return
+			}
+			if err != nil || got != tc.want {
+				t.Errorf("signer = %q, %v, want %q", got, err, tc.want)
+			}
+		})
+	}
+}

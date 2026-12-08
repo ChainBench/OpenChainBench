@@ -34,25 +34,30 @@ var (
 	metadataAPILatency      *prometheus.HistogramVec
 
 	// Head lag metrics
-	headLagBlocks         *prometheus.GaugeVec
-	headLagSeconds        *prometheus.GaugeVec
-	headLagStaleSwept     *prometheus.CounterVec
-	headLagSweeperLastRun prometheus.Gauge
-	flashblockObserved    prometheus.Counter
-	baseRefFirst          *prometheus.CounterVec
-	blockchainHead        *prometheus.GaugeVec
-	aggregatorHead        *prometheus.GaugeVec
-	headLagErrors         *prometheus.CounterVec
-	headLagRefSeconds     *prometheus.GaugeVec
-	headLagFirst          *prometheus.CounterVec
-	headLagWinMargin      *prometheus.CounterVec
-	headLagRaces          *prometheus.CounterVec
-	headLagFirstShare     *prometheus.GaugeVec
-	headLagRefMatches     *prometheus.CounterVec
-	headLagPoolSeen       *prometheus.CounterVec
-	headLagPoolEntries    *prometheus.GaugeVec
-	headLagRacesVoided    *prometheus.CounterVec
-	refClockEntries       prometheus.Gauge
+	headLagBlocks             *prometheus.GaugeVec
+	headLagSeconds            *prometheus.GaugeVec
+	headLagStaleSwept         *prometheus.CounterVec
+	headLagSweeperLastRun     prometheus.Gauge
+	flashblockObserved        prometheus.Counter
+	baseRefFirst              *prometheus.CounterVec
+	blockchainHead            *prometheus.GaugeVec
+	aggregatorHead            *prometheus.GaugeVec
+	headLagErrors             *prometheus.CounterVec
+	headLagRefSeconds         *prometheus.GaugeVec
+	headLagFirst              *prometheus.CounterVec
+	headLagWinMargin          *prometheus.CounterVec
+	headLagRaces              *prometheus.CounterVec
+	headLagFirstShare         *prometheus.GaugeVec
+	headLagCompleteRaces      *prometheus.CounterVec
+	headLagCompleteFirstShare *prometheus.GaugeVec
+	headLagReportVerdict      *prometheus.CounterVec
+	headLagMakerAudit         *prometheus.CounterVec
+	headLagMakerAuditFailures *prometheus.CounterVec
+	headLagRefMatches         *prometheus.CounterVec
+	headLagPoolSeen           *prometheus.CounterVec
+	headLagPoolEntries        *prometheus.GaugeVec
+	headLagRacesVoided        *prometheus.CounterVec
+	refClockEntries           prometheus.Gauge
 
 	// Fast-trade latency (for comparison with Pulse V2)
 	fastTradeLatency *prometheus.GaugeVec
@@ -363,6 +368,46 @@ func init() {
 		[]string{"aggregator", "chain", "region"},
 	)
 	prometheus.MustRegister(headLagFirstShare)
+	headLagCompleteRaces = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "head_lag_complete_races_total",
+			Help: "Races in which at least one feed delivered a complete, corroborated trade (price USD, value USD, maker, venue, side).",
+		},
+		[]string{"chain", "region"},
+	)
+	prometheus.MustRegister(headLagCompleteRaces)
+	headLagCompleteFirstShare = prometheus.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Name: "head_lag_complete_first_share_pct",
+			Help: "Share of the last 24 h of complete-trade races a feed won with a complete, corroborated trade, in percent.",
+		},
+		[]string{"aggregator", "chain", "region"},
+	)
+	prometheus.MustRegister(headLagCompleteFirstShare)
+	headLagReportVerdict = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "head_lag_report_verdict_total",
+			Help: "Per scored race and feed: complete, or the first reason its earliest trade report failed.",
+		},
+		[]string{"aggregator", "chain", "region", "verdict"},
+	)
+	prometheus.MustRegister(headLagReportVerdict)
+	headLagMakerAudit = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "head_lag_maker_audit_total",
+			Help: "Sampled trades whose reported maker was checked against the transaction signer read from the chain (result: match, mismatch).",
+		},
+		[]string{"aggregator", "chain", "region", "result"},
+	)
+	prometheus.MustRegister(headLagMakerAudit)
+	headLagMakerAuditFailures = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "head_lag_maker_audit_failures_total",
+			Help: "Sampled trades whose signer could not be read from the chain (reason: not_found, rpc_error).",
+		},
+		[]string{"chain", "region", "reason"},
+	)
+	prometheus.MustRegister(headLagMakerAuditFailures)
 
 	refClockEntries = prometheus.NewGauge(
 		prometheus.GaugeOpts{
@@ -719,6 +764,22 @@ func RecordRaceVoided(chain, reason string) {
 }
 
 func RecordRefClockSize(n int) { refClockEntries.Set(float64(n)) }
+
+func RecordMakerAudit(aggregator, chain, region string, match bool) {
+	result := "mismatch"
+	if match {
+		result = "match"
+	}
+	headLagMakerAudit.WithLabelValues(aggregator, chain, region, result).Inc()
+}
+
+func RecordMakerAuditFailure(chain, region, reason string) {
+	headLagMakerAuditFailures.WithLabelValues(chain, region, reason).Inc()
+}
+
+func RecordReportVerdict(aggregator, chain, region, verdict string) {
+	headLagReportVerdict.WithLabelValues(aggregator, chain, region, verdict).Inc()
+}
 
 // RecordBlockchainHead records the current blockchain head block number
 func RecordBlockchainHead(chain string, blockNumber int64, region string) {

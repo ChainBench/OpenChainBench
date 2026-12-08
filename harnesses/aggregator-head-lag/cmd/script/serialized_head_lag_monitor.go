@@ -74,7 +74,21 @@ type serializedStreamEvent struct {
 		Block        int64  `json:"block"`
 		Preconfirmed bool   `json:"preconfirmed"`
 		PoolAddress  string `json:"poolAddress"`
+		serializedTrade
 	} `json:"data,omitempty"`
+}
+
+type serializedTrade struct {
+	Maker         string    `json:"maker"`
+	IsBuy         flexBool  `json:"isBuy"`
+	PriceUSD      flexFloat `json:"priceUsd"`
+	QuotePriceUSD flexFloat `json:"quotePriceUsd"`
+	VolumeUSD     flexFloat `json:"volumeUsd"`
+}
+
+func (t serializedTrade) report() tradeReport {
+	prices := []float64{float64(t.PriceUSD), float64(t.QuotePriceUSD)}
+	return newTradeReport(prices, float64(t.VolumeUSD), t.Maker, "", t.IsBuy.side())
 }
 
 // serializedResolveToken asks Serialized which side of the pool it treats
@@ -381,6 +395,7 @@ func serializedConnectAndStream(config *Config, tokens map[string]string, poolCh
 		// Legacy series: provider's own clock, identical treatment to the
 		// incumbents (RecordHeadLag drops negatives and >120 s itself).
 		emitHeadLag("serialized", chainName, config.MonitorRegion, txHash, receiveTime, 0, lagSeconds)
+		race.report("serialized", chainName, config.MonitorRegion, txHash, receiveTime, d.report())
 
 		// Reference series: our node clock, matched by hash.
 		if d.Preconfirmed {
