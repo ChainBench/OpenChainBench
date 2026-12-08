@@ -1,0 +1,72 @@
+[
+ {
+  "feed_id": "0x3d6c40e9d821c10e442cb3fc6cb1c589ffd8b906e734a1ab3b3f7d213ac395d6",
+  "bid": 160.63914763999998,
+  "mid": 160.655,
+  "ask": 160.66985236,
+  "isMarketOpen": true,
+  "isDayTradingClosed": false,
+  "secondsToToggleIsDayTradingClosed": -1,
+  "from": "USD",
+  "to": "JPY",
+  "timestampSeconds": 1796730959,
+  "timestampMs": 1796730959000,
+  "generatedTsMs": 1796730959086
+ },
+ {
+  "feed_id": "0xe21c86d8b6a127bfef214d88fdb0c279e55d27dd8c443733e46c8d3de3c98cd6",
+  "bid": 3782.78722888,
+  "mid": 3784,
+  "ask": 3785.21277112,
+  "isMarketOpen": true,
+  "isDayTradingClosed": false,
+  "secondsToToggleIsDayTradingClosed": -1,
+  "from": "XAU",
+  "to": "USD",
+  "timestampSeconds": 1796730959,
+  "timestampMs": 1796730959000,
+  "generatedTsMs": 1796730959089
+ },
+ {
+  "feed_id": "0x7404e3d104ea7841c3d9e6fd20adfe99b4ad586bc08d8f3bd3afef894cf184de",
+  "bid": 47796.031303165,
+  "mid": 47815.93434,
+  "ask": 47835.807896835,
+  "isMarketOpen": true,
+  "isDayTradingClosed": false,
+  "secondsToToggleIsDayTradingClosed": -1,
+  "from": "BTC",
+  "to": "USD",
+  "timestampSeconds": 1796730959,
+  "timestampMs": 1796730959000,
+  "generatedTsMs": 1796730959063
+ },
+ {
+  "feed_id": "0x59102b37de83bdda9f38ac8254e596f0d9ac61d2035c07936675e87342817160",
+  "bid": 1456.7046734514624,
+  "mid": 1457.55141,
+  "ask": 1458.4002565485375,
+  "isMarketOpen": true,
+  "isDayTradingClosed": false,
+  "secondsToToggleIsDayTradingClosed": -1,
+  "from": "ETH",
+  "to": "USD",
+  "timestampSeconds": 1796730959,
+  "timestampMs": 1796730959000,
+  "generatedTsMs": 1796730959070
+ },
+ {
+  "feed_id": "0x9c509299f764872e868dab612b2fd6f2e281e62874ae678bcd5e75dbeb21df0c",
+  "bid": 130.92000000000002,
+  "mid": 130.925,
+  "ask": 130.93,
+  "isMarketOpen": false,
+  "isDayTradingClosed": true,
+  "secondsToToggleIsDayTradingClosed": -1,
+  "from": "NVDA",
+  "to": "USD",
+  "timestampSeconds": 1796677139,
+  "timestampMs": 1796677139500,
+  "generatedTsMs": 1796677139551
+ }
+]

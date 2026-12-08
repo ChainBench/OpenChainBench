@@ -83,6 +83,26 @@ func indexBy[T any](rows []T, key func(T) string) map[string]T {
 	return out
 }
 
+const carryPeriod = time.Hour
+
+func hourlyCarry(longRate, shortRate float64) *snapshot.Carry {
+	return &snapshot.Carry{
+		IntervalHours: carryPeriod.Hours(),
+		LongRate:      longRate,
+		ShortRate:     shortRate,
+	}
+}
+
+func openInterestSplit(
+	venueSymbol string,
+	long, short float64,
+) (*snapshot.OpenInterestSplit, error) {
+	if long < 0 || short < 0 {
+		return nil, decodeError("%s: negative open interest %v/%v", venueSymbol, long, short)
+	}
+	return &snapshot.OpenInterestSplit{LongUsd: long, ShortUsd: short}, nil
+}
+
 type numbers struct {
 	venueSymbol string
 	err         error

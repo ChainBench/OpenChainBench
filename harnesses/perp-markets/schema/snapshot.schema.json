@@ -117,6 +117,9 @@
         },
         "funding": {
           "$ref": "#/definitions/Funding"
+        },
+        "carry": {
+          "$ref": "#/definitions/Carry"
         }
       },
       "required": [
@@ -183,6 +186,27 @@
       "required": [
         "rate",
         "intervalHours"
+      ],
+      "additionalProperties": false
+    },
+    "Carry": {
+      "type": "object",
+      "properties": {
+        "intervalHours": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "longRate": {
+          "type": "number"
+        },
+        "shortRate": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "intervalHours",
+        "longRate",
+        "shortRate"
       ],
       "additionalProperties": false
     }

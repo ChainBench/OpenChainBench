@@ -1,0 +1,38 @@
+[
+ {
+  "symbol": "BTC/USD [TBTC-TBTC]",
+  "marketTokenAddress": "0x0000000000000000000000000000000000000001",
+  "isListed": true,
+  "isSpotOnly": false
+ },
+ {
+  "symbol": "kPEPE/USD [PEPE-USDC]",
+  "marketTokenAddress": "0x0000000000000000000000000000000000000002",
+  "isListed": true,
+  "isSpotOnly": false
+ },
+ {
+  "symbol": "ETH/USD [WETH-USDC]",
+  "marketTokenAddress": "0x0000000000000000000000000000000000000003",
+  "isListed": true,
+  "isSpotOnly": false
+ },
+ {
+  "symbol": "SWAP-ONLY [USDE-USDC]",
+  "marketTokenAddress": "0x0000000000000000000000000000000000000004",
+  "isListed": false,
+  "isSpotOnly": true
+ },
+ {
+  "symbol": "BTC/USD [BTC-USDC]",
+  "marketTokenAddress": "0x0000000000000000000000000000000000000005",
+  "isListed": true,
+  "isSpotOnly": false
+ },
+ {
+  "symbol": "SWAP-ONLY [USDC-USDT]",
+  "marketTokenAddress": "0x0000000000000000000000000000000000000006",
+  "isListed": true,
+  "isSpotOnly": true
+ }
+]

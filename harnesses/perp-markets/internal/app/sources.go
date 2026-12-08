@@ -24,5 +24,20 @@ func sources(client *http.Client, upstream Upstream) []collect.Source {
 		venue.NewGate(client, upstream("gate", "https://api.gateio.ws")),
 		venue.NewKuCoin(client, upstream("kucoin", "https://api-futures.kucoin.com")),
 		venue.NewMEXC(client, upstream("mexc", "https://contract.mexc.com")),
+		venue.NewGains(
+			client,
+			upstream("gains", "https://backend-arbitrum.gains.trade"),
+			upstream("gains-pricing", "https://backend-pricing.eu.gains.trade"),
+		),
+		venue.NewGMX(client, upstream("gmx", "https://arbitrum.gmxapi.io/v1")),
+		venue.NewOstium(
+			client,
+			upstream("ostium", "https://builder.prod.bedrock.ostium.io/v1/subgraph/gn"),
+			upstream(
+				"ostium-prices",
+				"https://metadata-backend.prod.bedrock.ostium.io/PricePublish/latest-prices",
+			),
+		),
+		venue.NewJupiter(client, upstream("jupiter", "https://perps-api.jup.ag/v1")),
 	}
 }

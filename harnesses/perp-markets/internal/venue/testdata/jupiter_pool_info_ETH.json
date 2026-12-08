@@ -1,0 +1,11 @@
+{
+ "longAvailableLiquidity": "20000000.00",
+ "longBorrowRatePercent": "0.0013",
+ "longUtilizationPercent": "6.47",
+ "shortAvailableLiquidity": "20000000.00",
+ "shortBorrowRatePercent": "0.0005",
+ "shortUtilizationPercent": "50.43",
+ "openFeePercent": "0.06",
+ "maxRequestExecutionSec": "45",
+ "maxPriceImpactFeePercent": "0.94"
+}

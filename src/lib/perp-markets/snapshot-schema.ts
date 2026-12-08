@@ -24,6 +24,15 @@ const fundingSchema = z
   .strict()
   .meta({ id: "Funding" });
 
+const carrySchema = z
+  .object({
+    intervalHours: z.number().positive(),
+    longRate: z.number(),
+    shortRate: z.number(),
+  })
+  .strict()
+  .meta({ id: "Carry" });
+
 const bookTopSchema = z
   .object({
     bidUsd: positiveUsd,
@@ -52,6 +61,7 @@ const marketSchema = z
     openInterestSplit: openInterestSplitSchema.optional(),
     volume24hUsd: usd.optional(),
     funding: fundingSchema.optional(),
+    carry: carrySchema.optional(),
   })
   .strict()
   .meta({ id: "Market" });
