@@ -1,0 +1,223 @@
+{
+ "version": 1,
+ "generatedAt": "2026-12-08T12:41:03.14655974Z",
+ "venues": [
+  {
+   "asOf": "2026-12-08T12:40:33.408642589Z",
+   "kind": "dex",
+   "stale": false,
+   "venue": "hyperliquid"
+  },
+  {
+   "asOf": "2026-12-08T12:40:34.563788107Z",
+   "kind": "cex",
+   "stale": false,
+   "venue": "binance"
+  },
+  {
+   "asOf": "2026-12-08T12:40:33.822392138Z",
+   "kind": "cex",
+   "stale": false,
+   "venue": "bybit"
+  },
+  {
+   "asOf": "2026-12-08T12:40:34.405767704Z",
+   "kind": "cex",
+   "stale": false,
+   "venue": "okx"
+  },
+  {
+   "asOf": "2026-12-08T12:40:33.237921858Z",
+   "kind": "dex",
+   "stale": false,
+   "venue": "gains"
+  },
+  {
+   "asOf": "2026-12-08T12:40:33.708057436Z",
+   "kind": "dex",
+   "stale": false,
+   "venue": "gmx"
+  },
+  {
+   "asOf": "2026-12-08T12:40:33.329116261Z",
+   "kind": "dex",
+   "stale": false,
+   "venue": "jupiter"
+  }
+ ],
+ "markets": [
+  {
+   "funding": {
+    "intervalHours": 8,
+    "nextFundingAt": "2026-12-08T16:00:00Z",
+    "rate": -1.7e-07
+   },
+   "markUsd": 47747.42148551,
+   "symbol": "BTC",
+   "unitsPerContract": 1,
+   "venue": "binance",
+   "venueSymbol": "BTCUSDT"
+  },
+  {
+   "funding": {
+    "intervalHours": 8,
+    "nextFundingAt": "2026-12-08T16:00:00Z",
+    "rate": 2.821e-05
+   },
+   "markUsd": 1453.74,
+   "symbol": "ETH",
+   "unitsPerContract": 1,
+   "venue": "binance",
+   "venueSymbol": "ETHUSDT"
+  },
+  {
+   "funding": {
+    "intervalHours": 8,
+    "nextFundingAt": "2026-12-08T16:00:00Z",
+    "rate": 5.436e-05
+   },
+   "markUsd": 60.13071659,
+   "symbol": "SOL",
+   "unitsPerContract": 1,
+   "venue": "binance",
+   "venueSymbol": "SOLUSDT"
+  },
+  {
+   "funding": {
+    "intervalHours": 8,
+    "nextFundingAt": "2026-12-08T16:00:00Z",
+    "rate": 2.283e-05
+   },
+   "markUsd": 1453.52,
+   "openInterestUsd": 536313733.89,
+   "symbol": "ETH",
+   "unitsPerContract": 1,
+   "venue": "bybit",
+   "venueSymbol": "ETHUSDT"
+  },
+  {
+   "markUsd": 0.043541269,
+   "openInterestSplit": {
+    "longUsd": 7.99933760000011e-05,
+    "shortUsd": 2.9997515999999994e-06
+   },
+   "symbol": "APE",
+   "unitsPerContract": 1,
+   "venue": "gains",
+   "venueSymbol": "APE/USD"
+  },
+  {
+   "carry": {
+    "intervalHours": 1,
+    "longRate": 1.4784296838905521e-06,
+    "shortRate": 6.280080264828e-06
+   },
+   "markUsd": 1453.6047,
+   "openInterestSplit": {
+    "longUsd": 78399.36556468597,
+    "shortUsd": 29605.074823820127
+   },
+   "symbol": "ETH",
+   "unitsPerContract": 1,
+   "venue": "gains",
+   "venueSymbol": "ETH/USD"
+  },
+  {
+   "carry": {
+    "intervalHours": 1,
+    "longRate": -4.280674608049457e-05,
+    "shortRate": 3.0303251009007017e-05
+   },
+   "markUsd": 47749.46925959238,
+   "openInterestSplit": {
+    "longUsd": 272724.7188158681,
+    "shortUsd": 607764.6752562706
+   },
+   "symbol": "BTC",
+   "unitsPerContract": 1,
+   "venue": "gmx",
+   "venueSymbol": "BTC/USD [BTC-BTC]"
+  },
+  {
+   "carry": {
+    "intervalHours": 1,
+    "longRate": 2.6589470698450868e-05,
+    "shortRate": -3.9913025411616315e-05
+   },
+   "markUsd": 1453.654043100031,
+   "openInterestSplit": {
+    "longUsd": 758653.8262633805,
+    "shortUsd": 328272.53319710435
+   },
+   "symbol": "ETH",
+   "unitsPerContract": 1,
+   "venue": "gmx",
+   "venueSymbol": "ETH/USD [WETH-WETH]"
+  },
+  {
+   "funding": {
+    "intervalHours": 1,
+    "rate": 1.25e-05
+   },
+   "markUsd": 47750,
+   "openInterestUsd": 2199214728.8399997,
+   "symbol": "BTC",
+   "unitsPerContract": 1,
+   "venue": "hyperliquid",
+   "venueSymbol": "BTC"
+  },
+  {
+   "funding": {
+    "intervalHours": 1,
+    "rate": 1.25e-05
+   },
+   "markUsd": 1453.62,
+   "openInterestUsd": 1135533966.213948,
+   "symbol": "ETH",
+   "unitsPerContract": 1,
+   "venue": "hyperliquid",
+   "venueSymbol": "ETH"
+  },
+  {
+   "funding": {
+    "intervalHours": 1,
+    "rate": 1.25e-05
+   },
+   "markUsd": 60.124,
+   "openInterestUsd": 254925721.52064,
+   "symbol": "SOL",
+   "unitsPerContract": 1,
+   "venue": "hyperliquid",
+   "venueSymbol": "SOL"
+  },
+  {
+   "carry": {
+    "intervalHours": 1,
+    "longRate": 1.4e-05,
+    "shortRate": 5e-06
+   },
+   "markUsd": 60.15821767,
+   "openInterestSplit": {
+    "longUsd": 22084638.809908032,
+    "shortUsd": 4834923.163815
+   },
+   "symbol": "SOL",
+   "unitsPerContract": 1,
+   "venue": "jupiter",
+   "venueSymbol": "SOL"
+  },
+  {
+   "funding": {
+    "intervalHours": 8,
+    "nextFundingAt": "2026-12-08T16:00:00Z",
+    "rate": 2.13493513336e-05
+   },
+   "markUsd": 1453.57,
+   "openInterestUsd": 960607217.4616516,
+   "symbol": "ETH",
+   "unitsPerContract": 1,
+   "venue": "okx",
+   "venueSymbol": "ETH-USDT-SWAP"
+  }
+ ]
+}
