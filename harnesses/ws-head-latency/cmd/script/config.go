@@ -41,38 +41,12 @@ func endpoints() []Endpoint {
 		{Provider: "onfinality", Chain: "ethereum", Kind: "evm", URL: envDefault("WS_URL_ONFINALITY_ETHEREUM", "wss://eth.api.onfinality.io/public-ws")},
 		{Provider: "solana", Chain: "solana", Kind: "solana", URL: envDefault("WS_URL_SOLANALABS_SOLANA", "wss://api.mainnet-beta.solana.com")},
 	}
-	// Keyed providers, skipped when the env var is unset. URLs carry the
-	// key inline (e.g. wss://eth-mainnet.g.alchemy.com/v2/<key>) so they
-	// live in the deployment env, never in the repo. The public keyless
-	// cohort is already saturated on every chain (Ankr, Blast, LlamaRPC,
-	// BlockPI, 1RPC, NodeReal, Omniatech all failed a live WSS handshake
-	// as of 2026-07 audit), so any new cohort member comes in via one of
-	// the slots below.
-	for _, opt := range []struct{ env, provider, chain, kind string }{
-		// Ethereum keyed
-		{"WS_URL_ALCHEMY_ETHEREUM", "alchemy", "ethereum", "evm"},
-		{"WS_URL_INFURA_ETHEREUM", "infura", "ethereum", "evm"},
-		{"WS_URL_CHAINSTACK_ETHEREUM", "chainstack", "ethereum", "evm"},
-		{"WS_URL_QUICKNODE_ETHEREUM", "quicknode", "ethereum", "evm"},
-		// Base keyed
-		{"WS_URL_ALCHEMY_BASE", "alchemy", "base", "evm"},
-		{"WS_URL_INFURA_BASE", "infura", "base", "evm"},
-		{"WS_URL_CHAINSTACK_BASE", "chainstack", "base", "evm"},
-		{"WS_URL_QUICKNODE_BASE", "quicknode", "base", "evm"},
-		// Solana keyed
-		{"WS_URL_ALCHEMY_SOLANA", "alchemy", "solana", "solana"},
-		{"WS_URL_CHAINSTACK_SOLANA", "chainstack", "solana", "solana"},
-		{"WS_URL_HELIUS_SOLANA", "helius", "solana", "solana"},
-		{"WS_URL_QUICKNODE_SOLANA", "quicknode", "solana", "solana"},
-		// Robinhood Chain keyed (Arbitrum Orbit L2, EVM-compatible newHeads)
-		{"WS_URL_CHAINSTACK_ROBINHOOD", "chainstack", "robinhood", "evm"},
-		{"WS_URL_ALCHEMY_ROBINHOOD", "alchemy", "robinhood", "evm"},
-		{"WS_URL_QUICKNODE_ROBINHOOD", "quicknode", "robinhood", "evm"},
-	} {
-		if url := strings.TrimSpace(os.Getenv(opt.env)); url != "" {
-			eps = append(eps, Endpoint{Provider: opt.provider, Chain: opt.chain, Kind: opt.kind, URL: url})
-		}
-	}
+	// Keyed providers were removed on 2026-12-08. They were only ever wired
+	// up on Robinhood Chain (Chainstack / Quicknode / Alchemy), where each
+	// newHeads subscription pushed ~35k notifications an hour per provider
+	// per region against a metered key, and no ws-head bench displays them
+	// (benches 081/087/088 rank the public cohort only). The cohort is
+	// keyless again; add a keyed slot back here if a bench ever shows it.
 	return eps
 }
 
