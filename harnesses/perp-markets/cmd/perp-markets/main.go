@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -58,13 +59,14 @@ func configFromEnv() (app.Config, error) {
 			StaleAfter:   durations["STALE_AFTER"],
 			DropAfter:    durations["DROP_AFTER"],
 		},
-		Upstreams: app.Upstreams{
-			Hyperliquid: stringEnv("HYPERLIQUID_URL", "https://api.hyperliquid.xyz"),
-			Binance:     stringEnv("BINANCE_URL", "https://fapi.binance.com"),
-			Bybit:       stringEnv("BYBIT_URL", "https://api.bybit.com"),
-		},
-		Now: time.Now,
+		Upstream: upstreamFromEnv,
+		Now:      time.Now,
 	}, nil
+}
+
+func upstreamFromEnv(venue, defaultURL string) string {
+	key := "UPSTREAM_" + strings.ToUpper(strings.ReplaceAll(venue, "-", "_"))
+	return stringEnv(key, defaultURL)
 }
 
 func stringEnv(key, def string) string {

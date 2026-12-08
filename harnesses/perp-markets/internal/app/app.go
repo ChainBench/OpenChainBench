@@ -15,7 +15,6 @@ import (
 	"github.com/mobula/perp-markets/internal/collect"
 	"github.com/mobula/perp-markets/internal/health"
 	"github.com/mobula/perp-markets/internal/publish"
-	"github.com/mobula/perp-markets/internal/venue"
 )
 
 const (
@@ -23,11 +22,7 @@ const (
 	shutdownTimeout   = 10 * time.Second
 )
 
-type Upstreams struct {
-	Hyperliquid string
-	Binance     string
-	Bybit       string
-}
+type Upstream func(venue, defaultURL string) string
 
 type Config struct {
 	Addr         string
@@ -35,7 +30,7 @@ type Config struct {
 	PollEvery    time.Duration
 	PublishEvery time.Duration
 	Policy       collect.Policy
-	Upstreams    Upstreams
+	Upstream     Upstream
 	Now          func() time.Time
 }
 
@@ -60,11 +55,7 @@ func New(cfg Config, logger *slog.Logger) *App {
 		cfg:    cfg,
 		logger: logger,
 		collector: collect.New(collect.Config{
-			Sources: []collect.Source{
-				venue.NewHyperliquid(client, cfg.Upstreams.Hyperliquid),
-				venue.NewBinance(client, cfg.Upstreams.Binance),
-				venue.NewBybit(client, cfg.Upstreams.Bybit),
-			},
+			Sources:   sources(client, cfg.Upstream),
 			Policy:    cfg.Policy,
 			Now:       cfg.Now,
 			Logger:    logger,

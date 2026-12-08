@@ -59,4 +59,4 @@ The snapshot shape is defined once, in `src/lib/perp-markets/snapshot-schema.ts`
 
 ## Configuration
 
-Every variable is in `.env.example`. Durations use Go syntax (`90s`, `3m`).
+Every variable is in `.env.example`. Durations use Go syntax (`90s`, `3m`). `UPSTREAM_<VENUE>` (for example `UPSTREAM_BINANCE`) points a venue at another base URL.

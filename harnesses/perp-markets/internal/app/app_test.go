@@ -69,8 +69,8 @@ func newTestApp(t *testing.T, upstream string) (*App, string) {
 			StaleAfter:   3 * time.Minute,
 			DropAfter:    10 * time.Minute,
 		},
-		Upstreams: Upstreams{Hyperliquid: upstream, Binance: upstream, Bybit: upstream},
-		Now:       func() time.Time { return at },
+		Upstream: func(string, string) string { return upstream },
+		Now:      func() time.Time { return at },
 	}
 	return New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil))), file
 }
