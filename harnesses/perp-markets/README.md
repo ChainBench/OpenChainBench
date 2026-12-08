@@ -60,3 +60,7 @@ The snapshot shape is defined once, in `src/lib/perp-markets/snapshot-schema.ts`
 ## Configuration
 
 Every variable is in `.env.example`. Durations use Go syntax (`90s`, `3m`). `UPSTREAM_<VENUE>` (for example `UPSTREAM_BINANCE`) points a venue at another base URL.
+
+## Deployment
+
+It runs on the OCB VPS as the `ocb-perp-markets` container, on the `ocb_web` network, with `/data/state/aggregate/perp-markets` mounted as `/data/public` (owned by uid 10001). Caddy serves that directory at `https://kv.openchainbench.com/aggregate/perp-markets/snapshot.json`. The `ocb-prom` job `perp-markets` scrapes `ocb-perp-markets:2112`. Redeploy with the shared `redeploy-harness.sh ocb-perp-markets perp-markets`.
