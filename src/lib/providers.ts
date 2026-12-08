@@ -1093,7 +1093,9 @@ const buildProvidersCached = unstable_cache(
   // v84: refresh the PerpSlap builder fee in the provider description.
   // v85: Variational gains a bench 007 appearance.
   //      Lockstep with bench-unfiltered-v217.
-  ["providers-v85"],
+  // v86: Willow is new to the SITE: a product page plus seven RPC
+  //      appearances. Lockstep with bench-unfiltered-v218.
+  ["providers-v86"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).
