@@ -1304,6 +1304,13 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
     description:
       "RPC gateway with keyless public endpoints (3 requests per second per IP, 1,000-block history window). Listed on the Ink, Unichain, Fraxtal, Katana, Ethereum, Arbitrum, Optimism, Boba and World Chain RPC pages.",
   },
+  willow: {
+    url: "https://willow.tech",
+    description:
+      "Willow operates keyless public RPC at 5 requests a second per IP (bursts of 40), with no paid-provider fallback. Willow verifies every block before serving it, and the keyless path serves blocks, transactions, receipts, logs and their proofs, plus eth_getBalance up to 128 blocks back (a few reads a minute per IP); other state reads, gas and sends need a key.",
+    docs: "https://docs.willow.tech",
+    twitter: "@willow_protocol",
+  },
   au: {
     url: "https://au.cc",
     description:

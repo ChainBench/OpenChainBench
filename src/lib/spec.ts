@@ -1095,7 +1095,11 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v215: specs gain data_credit, overlaid inside this cache.
   // v216: bench 001 headline is First to report (pct), GeckoTerminal leaves it.
   // v217: bench 007 adds Variational.
-  ["bench-unfiltered-v217", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v218: Willow joins seven public RPC benches (Ethereum, Optimism,
+  //       Arbitrum, Base, Unichain, Ink, Robinhood Chain). Keyless
+  //       endpoints at 5 req/s per IP; each answered a current head
+  //       block on 2026-12-08 before the change.
+  ["bench-unfiltered-v218", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1491,7 +1495,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v208: lockstep with bench-unfiltered-v215 (specs gain data_credit).
   // v209: lockstep with bench-unfiltered-v216 (bench 001 on First to report).
   // v210: lockstep with bench-unfiltered-v217 (bench 007 adds Variational).
-  ["all-benchmarks-v210", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v211: lockstep with bench-unfiltered-v218 (Willow on seven RPC benches).
+  ["all-benchmarks-v211", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1784,7 +1789,9 @@ const loadBenchmarkFiltered = unstable_cache(
   // v127: lockstep with bench-unfiltered-v212. Bench 305 asset tabs rank its on-chain feeds.
   // v128: bench 001 headline is First to report on every chain tab.
   // v129: lockstep with bench-unfiltered-v217 (bench 007 Variational).
-  ["bench-filters-v129", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v130: lockstep with bench-unfiltered-v218. The RPC benches declare
+  //       region dimensions, so every region tab gains Willow.
+  ["bench-filters-v130", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 

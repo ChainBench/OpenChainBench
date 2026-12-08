@@ -231,3 +231,27 @@ providers:
           p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="thyme", chain="optimism", region="sgp"})
           series: avg_over_time(rpc_latency_milliseconds{provider="thyme", chain="optimism", region="sgp"}[1h])
 
+  - slug: willow
+    name: Willow
+    endpoint: https://api.willow.tech/v1/rpc/10/public
+    tag: Willow-operated, keyless, 5 req/s per IP (bursts of 40), no paid fallback
+    formula: "50th percentile over 24h of client-side round-trip latency (ms) for a single `eth_getBlockByNumber` POST sent every 60s from 3 regions (us-east + eu-west + sgp) to Willow's no-key Optimism endpoint."
+    queries:
+      p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="willow", chain="optimism"})
+      p90: avg(ocb:rpc_latency_milliseconds:p90_24h{provider="willow", chain="optimism"})
+      p99: avg(ocb:rpc_latency_milliseconds:p99_24h{provider="willow", chain="optimism"})
+      mean: avg(ocb:rpc_latency_milliseconds:mean_24h{provider="willow", chain="optimism"})
+      success: sum(ocb:rpc_call:ok_rate_24h{provider="willow", chain="optimism"}) / sum(ocb:rpc_call:rate_24h{provider="willow", chain="optimism"})
+      sample_size: sum(ocb:rpc_call:increase_24h{provider="willow", chain="optimism"})
+      series: avg(avg_over_time(rpc_latency_milliseconds{provider="willow", chain="optimism"}[1h]))
+      regions:
+        - region: us-east
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="willow", chain="optimism", region="us-east"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="willow", chain="optimism", region="us-east"}[1h])
+        - region: eu-west
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="willow", chain="optimism", region="eu-west"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="willow", chain="optimism", region="eu-west"}[1h])
+        - region: ap-southeast
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="willow", chain="optimism", region="sgp"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="willow", chain="optimism", region="sgp"}[1h])
+
