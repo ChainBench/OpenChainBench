@@ -3,6 +3,7 @@ import { fetchPerpByAssetMatrix, fetchPerpCohort, NOTIONAL_NOT_COMPARABLE, perpV
 import { PerpHubTabs } from "@/components/perp-hub-tabs";
 import { PerpSummaryCard } from "@/components/perp-summary-card";
 import { PerpFundingArbLink } from "@/components/perp-funding-arb-link";
+import { PerpScreenLink } from "@/components/perp-screen-link";
 import { pageMetadata } from "@/lib/page-metadata";
 import { safeJsonLd, buildBreadcrumbJsonLd, buildFaqPageJsonLd } from "@/lib/jsonld";
 import { SITE } from "@/data/site";
@@ -346,6 +347,9 @@ export default async function PerpsHubPage() {
             <span className="text-ink">Compare fees for your wallet</span>
           </Link>
           <PerpFundingArbLink />
+          <PerpScreenLink href="/perps/oi-skew">
+            Open interest skew on pool venues
+          </PerpScreenLink>
           <Link
             href="/perps/leaderboard"
             className="inline-flex items-center gap-1.5 rounded-full border border-teal-500/30 bg-teal-500/10 px-3 py-1 hover:bg-teal-500/15"

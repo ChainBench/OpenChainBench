@@ -193,6 +193,8 @@ function staticHubRoutes(catalogTs: Date): MetadataRoute.Sitemap {
     { url: `${SITE.url}/perps/leaderboard`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.85 },
     { url: `${SITE.url}/perps/funding-arb`, lastModified: catalogTs,
       changeFrequency: "hourly", priority: 0.8 },
+    { url: `${SITE.url}/perps/oi-skew`, lastModified: catalogTs,
+      changeFrequency: "hourly", priority: 0.8 },
     { url: `${SITE.url}/perps/eth`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.8 },
     { url: `${SITE.url}/perps/btc`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.8 },
     { url: `${SITE.url}/perps/sol`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.8 },
