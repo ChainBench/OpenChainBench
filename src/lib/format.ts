@@ -229,6 +229,10 @@ export function unitSuffix(unit: string, value?: number): string {
 
 /** Just the formatted number (no unit). used by BigNumber where the unit
  * is rendered separately for typography. */
+export function fmtSignedPct(value: number): string {
+  return `${value > 0 ? "+" : ""}${fmtUnit(value, "pct")}`;
+}
+
 export function fmtValue(value: number, unit: string): string {
   // Keep K/M/B suffixes and $ prefix — they are part of the number, not a
   // unit. Only strip trailing unit words that the caller renders separately.
