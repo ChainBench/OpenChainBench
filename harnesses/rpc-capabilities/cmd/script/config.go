@@ -259,6 +259,7 @@ func chains() []Chain {
 				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_ROBINHOOD_DRPC", "https://robinhood.drpc.org")},
 				{Slug: "publicnode", Name: "PublicNode", URL: envDefault("RPC_URL_ROBINHOOD_PUBLICNODE", "https://robinhood-rpc.publicnode.com")},
 				{Slug: "bloxroute", Name: "bloXroute", URL: envDefault("RPC_URL_ROBINHOOD_BLOXROUTE", "https://robinhood.rpc.blxrbdn.com")},
+				{Slug: "willow", Name: "Willow", URL: envDefault("RPC_URL_ROBINHOOD_WILLOW", "https://api.willow.tech/v1/rpc/4663/public")},
 			},
 		},
 		// ─── Arc (chain 5042, Circle's USDC-gas L1, ~0.5 s blocks) added
@@ -290,7 +291,7 @@ func chains() []Chain {
 				{Slug: "arc-quicknode", Name: "Quicknode (Arc endpoint)", URL: envDefault("RPC_URL_ARC_QUICKNODE", "https://rpc.quicknode.mainnet.arc.io")},
 			},
 		},
-		// ─── Ethereum mainnet (10 providers) ────────────────────────
+		// ─── Ethereum mainnet (12 providers) ────────────────────────
 		{
 			Slug: "ethereum",
 			Name: "Ethereum",
@@ -311,6 +312,7 @@ func chains() []Chain {
 				{Slug: "nownodes", Name: "NOWNodes", URL: envDefault("RPC_URL_ETHEREUM_NOWNODES", "https://public-eth.nownodes.io")},
 				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_ETHEREUM_BLOCKVECTRA", "https://api.blockvectra.com/v1/eth_mainnet/public")},
 				{Slug: "thyme", Name: "Thyme Gate", URL: envDefault("RPC_URL_ETHEREUM_THYME", "https://ethereum-mainnet.rpc.thyme.sh/public")},
+				{Slug: "willow", Name: "Willow", URL: envDefault("RPC_URL_ETHEREUM_WILLOW", "https://api.willow.tech/v1/rpc/1/public")},
 			},
 		},
 		// ─── Polygon PoS (4 providers) ──────────────────────────────
@@ -344,9 +346,10 @@ func chains() []Chain {
 				{Slug: "nodies", Name: "Nodies (POKT)", URL: envDefault("RPC_URL_ARBITRUM_NODIES", "https://arb-pokt.nodies.app")},
 				{Slug: "arbitrum-official", Name: "Arbitrum Official", URL: envDefault("RPC_URL_ARBITRUM_OFFICIAL", "https://arb1.arbitrum.io/rpc")},
 				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_ARBITRUM_BLOCKVECTRA", "https://api.blockvectra.com/v1/arb_mainnet/public")},
+				{Slug: "willow", Name: "Willow", URL: envDefault("RPC_URL_ARBITRUM_WILLOW", "https://api.willow.tech/v1/rpc/42161/public")},
 			},
 		},
-		// ─── Optimism (7 providers) ─────────────────────────────────
+		// ─── Optimism (8 providers) ─────────────────────────────────
 		{
 			Slug: "optimism",
 			Name: "Optimism",
@@ -358,9 +361,10 @@ func chains() []Chain {
 				{Slug: "optimism-official", Name: "Optimism Official", URL: envDefault("RPC_URL_OPTIMISM_OFFICIAL", "https://mainnet.optimism.io")},
 				{Slug: "thyme", Name: "Thyme Gate", URL: envDefault("RPC_URL_OPTIMISM_THYME", "https://optimism-mainnet.rpc.thyme.sh/public")},
 				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_OPTIMISM_BLOCKVECTRA", "https://api.blockvectra.com/v1/op_mainnet/public")},
+				{Slug: "willow", Name: "Willow", URL: envDefault("RPC_URL_OPTIMISM_WILLOW", "https://api.willow.tech/v1/rpc/10/public")},
 			},
 		},
-		// ─── Base (6 providers) ─────────────────────────────────────
+		// ─── Base (7 providers) ─────────────────────────────────────
 		{
 			Slug: "base",
 			Name: "Base",
@@ -371,6 +375,7 @@ func chains() []Chain {
 				{Slug: "nodies", Name: "Nodies (POKT)", URL: envDefault("RPC_URL_BASE_NODIES", "https://base-pokt.nodies.app")},
 				{Slug: "base-official", Name: "Base Official", URL: envDefault("RPC_URL_BASE_OFFICIAL", "https://mainnet.base.org")},
 				{Slug: "bloxroute", Name: "bloXroute", URL: envDefault("RPC_URL_BASE_BLOXROUTE", "https://base.rpc.blxrbdn.com")},
+				{Slug: "willow", Name: "Willow", URL: envDefault("RPC_URL_BASE_WILLOW", "https://api.willow.tech/v1/rpc/8453/public")},
 			},
 		},
 		// ─── BNB Chain (5 providers) ────────────────────────────────
@@ -517,7 +522,7 @@ func chains() []Chain {
 				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_FRAXTAL_BLOCKVECTRA", "https://api.blockvectra.com/v1/fraxtal_mainnet/public")},
 			},
 		},
-		// ─── Unichain (5 providers) ─────────────────────────────────
+		// ─── Unichain (6 providers) ─────────────────────────────────
 		{
 			Slug: "unichain",
 			Name: "Unichain",
@@ -527,6 +532,7 @@ func chains() []Chain {
 				{Slug: "tenderly", Name: "Tenderly Gateway", URL: envDefault("RPC_URL_UNICHAIN_TENDERLY", "https://gateway.tenderly.co/public/unichain")},
 				{Slug: "unichain-official", Name: "Unichain Official", URL: envDefault("RPC_URL_UNICHAIN_OFFICIAL", "https://mainnet.unichain.org")},
 				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_UNICHAIN_BLOCKVECTRA", "https://api.blockvectra.com/v1/unichain_mainnet/public")},
+				{Slug: "willow", Name: "Willow", URL: envDefault("RPC_URL_UNICHAIN_WILLOW", "https://api.willow.tech/v1/rpc/130/public")},
 			},
 		},
 		// ─── Hyperliquid HyperEVM (chain 999) — added 2026-07-24. Standard
@@ -607,6 +613,7 @@ func chains() []Chain {
 				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_INK_DRPC", "https://ink.drpc.org")},
 				{Slug: "tenderly", Name: "Tenderly Gateway", URL: envDefault("RPC_URL_INK_TENDERLY", "https://ink.gateway.tenderly.co")},
 				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_INK_BLOCKVECTRA", "https://api.blockvectra.com/v1/ink_mainnet/public")},
+				{Slug: "willow", Name: "Willow", URL: envDefault("RPC_URL_INK_WILLOW", "https://api.willow.tech/v1/rpc/57073/public")},
 			},
 		},
 		// ─── opBNB (bench 100) — added 2026-07-24. OP Stack rollup

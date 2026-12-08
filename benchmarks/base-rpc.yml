@@ -369,6 +369,30 @@ providers:
           p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="base-official", chain="base", region="sgp"})
           series: avg_over_time(rpc_latency_milliseconds{provider="base-official", chain="base", region="sgp"}[1h])
 
+  - slug: willow
+    name: Willow
+    endpoint: https://api.willow.tech/v1/rpc/8453/public
+    tag: Willow-operated, keyless, 5 req/s per IP (bursts of 40), no paid fallback
+    formula: "50th percentile over 24h of client-side round-trip latency (ms) for a single `eth_getBlockByNumber` POST sent every 60s from 3 regions (us-east + eu-west + sgp) to Willow's no-key Base endpoint."
+    queries:
+      p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="willow", chain="base"})
+      p90: avg(ocb:rpc_latency_milliseconds:p90_24h{provider="willow", chain="base"})
+      p99: avg(ocb:rpc_latency_milliseconds:p99_24h{provider="willow", chain="base"})
+      mean: avg(ocb:rpc_latency_milliseconds:mean_24h{provider="willow", chain="base"})
+      success: sum(ocb:rpc_call:ok_rate_24h{provider="willow", chain="base"}) / sum(ocb:rpc_call:rate_24h{provider="willow", chain="base"})
+      sample_size: sum(ocb:rpc_call:increase_24h{provider="willow", chain="base"})
+      series: avg(avg_over_time(rpc_latency_milliseconds{provider="willow", chain="base"}[1h]))
+      regions:
+        - region: us-east
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="willow", chain="base", region="us-east"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="willow", chain="base", region="us-east"}[1h])
+        - region: eu-west
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="willow", chain="base", region="eu-west"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="willow", chain="base", region="eu-west"}[1h])
+        - region: ap-southeast
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="willow", chain="base", region="sgp"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="willow", chain="base", region="sgp"}[1h])
+
   # API-key cohort (tier: keyed). Queries pin tier="keyed", the label the
   # rpc-keyed-latency harness emits; the public rows above carry no tier label.
   - slug: alchemy

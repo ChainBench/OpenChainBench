@@ -1096,7 +1096,11 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v216: bench 001 headline is First to report (pct), GeckoTerminal leaves it.
   // v217: bench 208 perp-liq-rate is served on production.
   // v218: bench 007 adds Variational.
-  ["bench-unfiltered-v218", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v219: Willow joins seven public RPC benches (Ethereum, Optimism,
+  //       Arbitrum, Base, Unichain, Ink, Robinhood Chain). Keyless
+  //       endpoints at 5 req/s per IP; each answered a current head
+  //       block on 2026-12-08 before the change.
+  ["bench-unfiltered-v219", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1493,7 +1497,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v209: lockstep with bench-unfiltered-v216 (bench 001 on First to report).
   // v210: lockstep with bench-unfiltered-v217 (bench 208 on production).
   // v211: lockstep with bench-unfiltered-v218 (bench 007 adds Variational).
-  ["all-benchmarks-v211", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v212: lockstep with bench-unfiltered-v219 (Willow on seven RPC benches).
+  ["all-benchmarks-v212", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1787,7 +1792,9 @@ const loadBenchmarkFiltered = unstable_cache(
   // v128: bench 001 headline is First to report on every chain tab.
   // v129: lockstep with bench-unfiltered-v217. Bench 208 declares chain tabs.
   // v130: lockstep with bench-unfiltered-v218 (bench 007 Variational).
-  ["bench-filters-v130", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v131: lockstep with bench-unfiltered-v219. The RPC benches declare
+  //       region dimensions, so every region tab gains Willow.
+  ["bench-filters-v131", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
