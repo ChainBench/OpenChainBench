@@ -1,0 +1,53 @@
+{
+ "symbols": [
+  {
+   "symbol": "BTCUSDT",
+   "baseAsset": "BTC",
+   "quoteAsset": "USDT",
+   "contractType": "PERPETUAL",
+   "status": "TRADING"
+  },
+  {
+   "symbol": "ETHUSDT",
+   "baseAsset": "ETH",
+   "quoteAsset": "USDT",
+   "contractType": "PERPETUAL",
+   "status": "TRADING"
+  },
+  {
+   "symbol": "XTZUSDT",
+   "baseAsset": "XTZ",
+   "quoteAsset": "USDT",
+   "contractType": "PERPETUAL",
+   "status": "TRADING"
+  },
+  {
+   "symbol": "1000PEPEUSDT",
+   "baseAsset": "1000PEPE",
+   "quoteAsset": "USDT",
+   "contractType": "PERPETUAL",
+   "status": "TRADING"
+  },
+  {
+   "symbol": "BTCUSDC",
+   "baseAsset": "BTC",
+   "quoteAsset": "USDC",
+   "contractType": "PERPETUAL",
+   "status": "TRADING"
+  },
+  {
+   "symbol": "XAUUSDT",
+   "baseAsset": "XAU",
+   "quoteAsset": "USDT",
+   "contractType": "TRADIFI_PERPETUAL",
+   "status": "TRADING"
+  },
+  {
+   "symbol": "BTCUSDT_261225",
+   "baseAsset": "BTC",
+   "quoteAsset": "USDT",
+   "contractType": "CURRENT_QUARTER",
+   "status": "TRADING"
+  }
+ ]
+}

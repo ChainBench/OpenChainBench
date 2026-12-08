@@ -107,7 +107,7 @@ A benchmark is a spec, a harness, and the surfaces generated from them. Take `ag
 | In this repository | Count |
 |---|---|
 | Benchmark spec files (`benchmarks/*.yml`) | 251 |
-| Harness directories (`harnesses/*/`, every one a Go module) | 75 |
+| Harness directories (`harnesses/*/`, every one a Go module) | 76 |
 | Answer pages (`answers/*.yml`) | 49 |
 | Alternatives pages (`alternatives/*.yml`) | 21 |
 | Distinct categories (`category:` values across the specs) | 10 |
@@ -115,7 +115,7 @@ A benchmark is a spec, a harness, and the surfaces generated from them. Take `ag
 | Held on staging until a release condition is met (`DEV_ONLY_BENCH_SLUGS`) | 13 |
 | Retired, answering `410 Gone` or redirecting to a successor (`REMOVED_BENCH_SLUGS`) | 38 |
 
-251 specs, minus 13 held on staging, minus 2 retired benches that keep their spec, leaves 236 benchmarks that this commit publishes. Counts derived from the repository at 2026-12-08.
+251 specs, minus 13 held on staging, minus 2 retired benches that keep their spec, leaves 236 benchmarks that this commit publishes. Counts derived from the repository at 2026-12-09.
 
 Published by category: RPCs 158, Trading 43, Aggregators 10, Bridges 9, Blockchains 8, RWA 6, NFT APIs 1, Wallets 1.
 <!-- stats:end -->

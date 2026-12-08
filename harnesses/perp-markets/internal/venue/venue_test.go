@@ -1,0 +1,231 @@
+package venue
+
+import (
+	"context"
+	"errors"
+	"math"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/mobula/perp-markets/internal/snapshot"
+)
+
+func serveFixtures(t *testing.T, route func(r *http.Request) string) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name := route(r)
+		if name == "" {
+			http.NotFound(w, r)
+			return
+		}
+		body, err := os.ReadFile(filepath.Join("testdata", name))
+		if err != nil {
+			t.Errorf("fixture %s: %v", name, err)
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(body)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func bySymbol(t *testing.T, markets []snapshot.Market) map[string]snapshot.Market {
+	t.Helper()
+	out := make(map[string]snapshot.Market, len(markets))
+	for _, m := range markets {
+		if _, dup := out[m.VenueSymbol]; dup {
+			t.Fatalf("venue symbol %s listed twice", m.VenueSymbol)
+		}
+		out[m.VenueSymbol] = m
+	}
+	return out
+}
+
+func near(got, want float64) bool { return math.Abs(got-want) <= 1e-9*math.Max(1, math.Abs(want)) }
+
+func TestHyperliquidMarkets(t *testing.T) {
+	t.Parallel()
+	srv := serveFixtures(t, func(r *http.Request) string {
+		if r.Method == http.MethodPost && r.URL.Path == "/info" {
+			return "hyperliquid_meta_and_asset_ctxs.json"
+		}
+		return ""
+	})
+	markets, err := NewHyperliquid(srv.Client(), srv.URL).Markets(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := bySymbol(t, markets)
+	if len(got) != 3 {
+		t.Fatalf("got %d markets, want BTC, ETH, kPEPE without the delisted asset", len(got))
+	}
+	btc := got["BTC"]
+	if !near(*btc.OpenInterestUsd, 46366.0646000001*47655.0) || btc.Book != nil {
+		t.Fatalf("BTC = %+v, want OI in USD from contracts x mark and no book", btc)
+	}
+	if btc.Funding.IntervalHours != 1 || !near(btc.Funding.Rate, 0.0000125) {
+		t.Fatalf("BTC funding = %+v, want hourly 0.0000125", *btc.Funding)
+	}
+	pepe := got["kPEPE"]
+	if pepe.Symbol != "PEPE" || pepe.UnitsPerContract != 1000 ||
+		!near(pepe.MarkUsd, 0.003672/1000) {
+		t.Fatalf("kPEPE = %+v, want PEPE priced per token", pepe)
+	}
+}
+
+func TestBinanceMarkets(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{
+		"/fapi/v1/exchangeInfo":      "binance_exchange_info.json",
+		"/fapi/v1/premiumIndex":      "binance_premium_index.json",
+		"/fapi/v1/fundingInfo":       "binance_funding_info.json",
+		"/fapi/v1/ticker/24hr":       "binance_ticker_24hr.json",
+		"/fapi/v1/ticker/bookTicker": "binance_book_ticker.json",
+	}
+	srv := serveFixtures(t, func(r *http.Request) string { return files[r.URL.Path] })
+	markets, err := NewBinance(srv.Client(), srv.URL).Markets(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := bySymbol(t, markets)
+	for _, excluded := range []string{"BTCUSDC", "BTCUSDT_261225", "XAUUSDT"} {
+		if _, ok := got[excluded]; ok {
+			t.Errorf("%s published, want USDT perpetuals only", excluded)
+		}
+	}
+	if len(got) != 4 {
+		t.Fatalf("got %d markets, want BTC, ETH, 1000PEPE, XTZ", len(got))
+	}
+	if got["XTZUSDT"].Funding.IntervalHours != 4 || got["BTCUSDT"].Funding.IntervalHours != 8 {
+		t.Fatalf("intervals XTZ=%v BTC=%v, want 4h from fundingInfo and 8h default",
+			got["XTZUSDT"].Funding.IntervalHours, got["BTCUSDT"].Funding.IntervalHours)
+	}
+	pepe := got["1000PEPEUSDT"]
+	if pepe.Symbol != "PEPE" || pepe.Book == nil || pepe.Book.BidUsd >= pepe.Book.AskUsd ||
+		pepe.Book.AskUsd > pepe.MarkUsd*1.01 {
+		t.Fatalf("1000PEPE = %+v, want PEPE with a per-token book", pepe)
+	}
+	if got["BTCUSDT"].OpenInterestUsd != nil || got["BTCUSDT"].Funding.NextFundingAt == nil {
+		t.Fatalf("BTC = %+v, want no OI (no bulk endpoint) and a next funding time", got["BTCUSDT"])
+	}
+}
+
+func TestBybitMarkets(t *testing.T) {
+	t.Parallel()
+	srv := serveFixtures(t, func(r *http.Request) string {
+		switch {
+		case r.URL.Path == "/v5/market/tickers":
+			return "bybit_tickers.json"
+		case r.URL.Path == "/v5/market/instruments-info" && r.URL.Query().Get("cursor") == "page2":
+			return "bybit_instruments_page2.json"
+		case r.URL.Path == "/v5/market/instruments-info":
+			return "bybit_instruments_page1.json"
+		}
+		return ""
+	})
+	markets, err := NewBybit(srv.Client(), srv.URL).Markets(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := bySymbol(t, markets)
+	if len(got) != 4 {
+		t.Fatalf(
+			"got %d markets %v, want the four USDT perpetuals across both instrument pages",
+			len(got),
+			got,
+		)
+	}
+	if !near(*got["BTCUSDT"].OpenInterestUsd, 1661967993.03) {
+		t.Fatalf(
+			"BTC OI = %v, want the one-sided singleOpenInterestValue",
+			*got["BTCUSDT"].OpenInterestUsd,
+		)
+	}
+	shib := got["SHIB1000USDT"]
+	if shib.Symbol != "SHIB" || shib.UnitsPerContract != 1000 {
+		t.Fatalf("SHIB1000 = %+v, want SHIB x1000", shib)
+	}
+}
+
+func TestBybitRetCodeIsUpstreamStatus(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"retCode":10006,"retMsg":"Too many visits","result":{}}`))
+	}))
+	t.Cleanup(srv.Close)
+	_, err := NewBybit(srv.Client(), srv.URL).Markets(context.Background())
+	var fe *FetchError
+	if !errors.As(err, &fe) || fe.Code != snapshot.FetchErrorCodeUpstreamStatus {
+		t.Fatalf("err = %v, want upstream_status", err)
+	}
+}
+
+func TestFetchErrorCodes(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name   string
+		status int
+		body   string
+		slow   bool
+		want   snapshot.FetchErrorCode
+	}{
+		{name: "429", status: http.StatusTooManyRequests, want: snapshot.FetchErrorCodeRateLimited},
+		{name: "418 ban", status: http.StatusTeapot, want: snapshot.FetchErrorCodeRateLimited},
+		{
+			name:   "502 on a /v5/ path",
+			status: http.StatusBadGateway,
+			want:   snapshot.FetchErrorCodeUpstreamStatus,
+		},
+		{
+			name:   "html body",
+			status: http.StatusOK,
+			body:   "<html>",
+			want:   snapshot.FetchErrorCodeDecode,
+		},
+		{name: "slow", slow: true, want: snapshot.FetchErrorCodeTimeout},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			srv := httptest.NewServer(
+				http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if c.slow {
+						<-r.Context().Done()
+						return
+					}
+					w.WriteHeader(c.status)
+					_, _ = w.Write([]byte(c.body))
+				}),
+			)
+			t.Cleanup(srv.Close)
+			ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+			defer cancel()
+			var out any
+			err := getJSON(ctx, srv.Client(), srv.URL+"/v5/market/tickers", &out)
+			var fe *FetchError
+			if !errors.As(err, &fe) || fe.Code != c.want {
+				t.Fatalf("err = %v, want %s", err, c.want)
+			}
+		})
+	}
+}
+
+func TestUnparsableNumberFailsTheVenue(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`[{"universe":[{"name":"BTC"}]},` +
+			`[{"funding":"0.0001","openInterest":"n/a","dayNtlVlm":"1","markPx":"100"}]]`))
+	}))
+	t.Cleanup(srv.Close)
+	_, err := NewHyperliquid(srv.Client(), srv.URL).Markets(context.Background())
+	var fe *FetchError
+	if !errors.As(err, &fe) || fe.Code != snapshot.FetchErrorCodeDecode {
+		t.Fatalf("err = %v, want decode", err)
+	}
+}
