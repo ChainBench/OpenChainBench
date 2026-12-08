@@ -18,15 +18,29 @@ Or `docker build -t perp-markets . && docker run -p 2112:2112 -v $PWD/out:/data/
 | hyperliquid | dex | `POST /info` `metaAndAssetCtxs` | top of book |
 | binance | cex | `exchangeInfo`, `premiumIndex`, `fundingInfo`, `ticker/24hr`, `ticker/bookTicker` | open interest |
 | bybit | cex | `instruments-info` (paged), `tickers` | — |
+| lighter | dex | `orderBookDetails`, `funding-rates` | top of book |
+| dydx | dex | indexer `perpetualMarkets` | top of book |
+| paradex | dex | `markets`, `markets/summary` (both `asset_kind=PERP`) | — |
+| aster | dex | `exchangeInfo`, `premiumIndex`, `fundingInfo`, `ticker/24hr`, `ticker/bookTicker` | open interest |
 
 Only USDT-margined perpetuals in trading status are listed. Dated futures, USDC perpetuals and Binance's stock perpetuals (`TRADIFI_PERPETUAL`) are left out. Hyperliquid's delisted assets are left out.
+
+On the order-book DEXes:
+
+- Lighter: inactive and reduce-only markets are left out, and so are prelaunch and pre-IPO markets (`funding_premium_multiplier` 1, i.e. 1/100). Spot books are not read.
+- dYdX: only `ACTIVE` markets; the `FINAL_SETTLEMENT` ones are delisted.
+- Paradex: USDC-settled perpetuals only; options and spot are not read.
+- Aster: USDT perpetuals in `TRADING` status, without the `pre-launch` ones. The USD1, USDC and U-margined markets are left out.
+
+Lighter, dYdX and Paradex list stock, FX and commodity perpetuals next to crypto, and they are kept.
 
 ## What a row means
 
 - `symbol` is the canonical base shared across venues. `1000PEPE`, `kPEPE` and `SHIB1000` resolve to `PEPE` and `SHIB` with `unitsPerContract` 1000.
 - `markUsd` and `book` are the price of one canonical token, i.e. the venue price divided by `unitsPerContract`.
-- `openInterestUsd` counts one side. Bybit's `openInterestValue` counts both sides, so the harness reads `singleOpenInterestValue`. Hyperliquid's contract count times the mark price gives the same quantity.
-- `funding.rate` is the venue's rate per its own interval (`intervalHours`: 1 on Hyperliquid, 4 or 8 on Binance and Bybit). Normalisation to a common period is the consumer's job.
+- `openInterestUsd` counts one side. Bybit's `openInterestValue` counts both sides, so the harness reads `singleOpenInterestValue`. Hyperliquid's contract count times the mark price gives the same quantity, and so do Lighter's `open_interest` and dYdX's `openInterest` (base units) times the mark. Lighter's `open_interest_usd` and Paradex's `open_interest` count both sides, so the harness halves Paradex and ignores Lighter's USD figure.
+- dYdX publishes no mark price: its oracle price, which it margins on, is the mark.
+- `funding.rate` is the venue's rate per its own interval (`intervalHours`: 1 on Hyperliquid, Lighter and dYdX, 4 or 8 on Binance and Bybit, 8 on Paradex, 1, 2, 4 or 8 on Aster). Lighter's `funding-rates` feed quotes an 8-hour rate for an hourly payment, so the harness divides it by 8. Normalisation to a common period is the consumer's job.
 - A field missing from a row means the venue does not publish it. It never means zero.
 
 ## Failure behaviour

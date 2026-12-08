@@ -1,0 +1,65 @@
+[
+ {
+  "symbol": "BTCUSDT",
+  "bidPrice": "47891.9",
+  "bidQty": "2.155",
+  "askPrice": "47892.0",
+  "askQty": "0.001",
+  "time": 1796730292850,
+  "lastUpdateId": 699065871474
+ },
+ {
+  "symbol": "ETHUSDT",
+  "bidPrice": "1460.69",
+  "bidQty": "20.539",
+  "askPrice": "1460.70",
+  "askQty": "22.548",
+  "time": 1796730292850,
+  "lastUpdateId": 699065871460
+ },
+ {
+  "symbol": "1000PEPEUSDT",
+  "bidPrice": "0.0036922",
+  "bidQty": "317465",
+  "askPrice": "0.0036937",
+  "askQty": "3235251",
+  "time": 1796730292850,
+  "lastUpdateId": 699065871500
+ },
+ {
+  "symbol": "HYPEUSDT",
+  "bidPrice": "59.90800",
+  "bidQty": "280.92",
+  "askPrice": "59.91400",
+  "askQty": "66.92",
+  "time": 1796730292850,
+  "lastUpdateId": 699065871478
+ },
+ {
+  "symbol": "BTCUSD1",
+  "bidPrice": "47910.10",
+  "bidQty": "0.104",
+  "askPrice": "47918.50",
+  "askQty": "0.251",
+  "time": 1796730292750,
+  "lastUpdateId": 699065869925
+ },
+ {
+  "symbol": "BTCUSDC",
+  "bidPrice": "47854.90",
+  "bidQty": "0.080",
+  "askPrice": "47882.60",
+  "askQty": "0.011",
+  "time": 1796730292800,
+  "lastUpdateId": 699065870970
+ },
+ {
+  "symbol": "XTENUSDT",
+  "bidPrice": "0.132540",
+  "bidQty": "100.0",
+  "askPrice": "0.135220",
+  "askQty": "100.0",
+  "time": 1796730273050,
+  "lastUpdateId": 699065521340
+ }
+]

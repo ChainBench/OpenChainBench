@@ -12,5 +12,9 @@ func sources(client *http.Client, upstream Upstream) []collect.Source {
 		venue.NewHyperliquid(client, upstream("hyperliquid", "https://api.hyperliquid.xyz")),
 		venue.NewBinance(client, upstream("binance", "https://fapi.binance.com")),
 		venue.NewBybit(client, upstream("bybit", "https://api.bybit.com")),
+		venue.NewLighter(client, upstream("lighter", "https://mainnet.zklighter.elliot.ai")),
+		venue.NewDydx(client, upstream("dydx", "https://indexer.dydx.trade")),
+		venue.NewParadex(client, upstream("paradex", "https://api.prod.paradex.trade")),
+		venue.NewAster(client, upstream("aster", "https://fapi.asterdex.com")),
 	}
 }
