@@ -248,6 +248,8 @@ describe("the provider set behind the cache keys", () => {
     // An ARRIVAL on 2026-12-08: Willow joins the public cohorts of seven
     // RPC benches (Ethereum, Optimism, Arbitrum, Base, Unichain, Ink,
     // Robinhood Chain), new to the site: v218/v211/v130, providers-v86.
+    // An ARRIVAL on 2026-12-08: benches 315 and 316 (dev-only) carry the
+    // six bench 001 feeds: v219/v212/v131, providers-v87.
     expect(
       hash,
       [
@@ -266,6 +268,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("c5701c441151f986");
+    ).toBe("86625b6d052a4d65");
   });
 });

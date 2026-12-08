@@ -1095,7 +1095,9 @@ const buildProvidersCached = unstable_cache(
   //      Lockstep with bench-unfiltered-v217.
   // v86: Willow is new to the SITE: a product page plus seven RPC
   //      appearances. Lockstep with bench-unfiltered-v218.
-  ["providers-v86"],
+  // v87: the six bench 001 feeds gain appearances on benches 315 and 316.
+  //      Lockstep with bench-unfiltered-v219.
+  ["providers-v87"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).

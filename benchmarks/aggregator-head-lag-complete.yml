@@ -1,0 +1,230 @@
+# OpenChainBench. Bench № 001, staging preview of the complete-report rules
+
+slug: aggregator-head-lag-complete
+number: "316"
+title: Fastest crypto price API, first complete trade report across 6 data providers
+seo_title: "Fastest crypto price API 2026: first complete trade, by chain"
+seo_description: "{{best_name}} sent the first complete, checked report on {{best_p50}} of Base trades (24h): USD price, value, maker, DEX and side. Six feeds raced per trade."
+subtitle: Share of trades on which each data provider sent the first complete report, with the USD price, the USD value, the maker, the DEX and the side, each checked. Raced per trade for Mobula, Codex, Serialized, OKX, Birdeye and Metastreams on Base, BNB Chain, Solana and Robinhood Chain.
+
+per_chain_explainer:
+  - slug: base
+    h2: "Fastest complete Base trade feed"
+    body: |
+      {{best_name:chain:base}} currently sends the first complete report on the most Base trades, {{best_p50:chain:base}} of the last 24 h. A report counts only with the USD price, the USD value, the signer as maker, Uniswap as the DEX and the side, its value and price matching another feed's within 2%.
+  - slug: bnb
+    h2: "Fastest complete BNB Chain trade feed"
+    body: |
+      {{best_name:chain:bnb}} currently sends the first complete report on the most BNB Chain trades, {{best_p50:chain:bnb}} of the last 24 h. A report counts only with the USD price, the USD value, the signer as maker, PancakeSwap as the DEX and the side, its value and price matching another feed's within 2%.
+  - slug: solana
+    h2: "Fastest complete Solana trade feed"
+    body: |
+      {{best_name:chain:solana}} currently sends the first complete report on the most Solana trades, {{best_p50:chain:solana}} of the last 24 h. A report counts only with the USD price, the USD value, the fee payer as maker, Orca as the DEX and the side, its value and price matching another feed's within 2%.
+  - slug: robinhood
+    h2: "Fastest complete Robinhood Chain trade feed"
+    body: |
+      {{best_name:chain:robinhood}} currently sends the first complete report on the most Robinhood Chain trades, {{best_p50:chain:robinhood}} of the last 24 h. A report counts only with the USD price, the USD value, the signer as maker, Uniswap as the DEX and the side, its value and price matching another feed's within 2%.
+
+category: Aggregators
+status: live
+metric: First complete report
+unit: pct
+higher_is_better: true
+zero_is_a_value: true
+
+seo_intro: |
+  This benchmark answers the question a trading interface, a PnL tracker
+  or a copy-trading tool asks before picking a data provider: which feed
+  hands me a trade I can use, first. A trade is usable when it carries
+  the USD price, the USD value, who made it, where it was executed and
+  in which direction. Every swap on the bench pools is raced between the
+  feeds that deliver it, and a feed's report counts only once it carries
+  all five and they check out. On Base the leader is
+  {{best_name:chain:base}} at {{best_p50:chain:base}} of trades; on
+  BNB Chain {{best_name:chain:bnb}} at {{best_p50:chain:bnb}}. A feed at
+  0% delivered the trades, but never complete and first.
+
+abstract: |
+  We race every data feed on the same transaction and keep only complete
+  reports. The harness watches reference pools across Base, BNB Chain,
+  Solana and Robinhood Chain from three regions (us-east, eu-west, sgp),
+  checks each feed's report of a trade against the chain and against the
+  other feeds, and credits the trade to the earliest report that passes.
+
+methodology:
+  - "A complete report carries five fields: a USD price, the USD value of the trade, the maker, the DEX and the side (buy or sell). A report missing any of them does not count, however early it arrives."
+  - "Maker: the account that signed the transaction, `from` on EVM chains, the fee payer on Solana. A router or aggregator contract is not the maker."
+  - "Maker check: one trade per chain every 20 s, the signer read from a public RPC 15 s later and compared with each feed's maker. A feed's maker counts on a chain once it has 10 checks there and at least 90% of its last 50 match. Until then its reports do not count, so a feed starts at 0% for about four minutes after a restart."
+  - "DEX: the name the feed gives must be the DEX of the bench pool: Uniswap on Base and Robinhood Chain, PancakeSwap on BNB Chain, Orca on Solana."
+  - "Values: the report's USD value and one of its USD prices must each be within 2% of another feed's report of the same trade. A trade only one feed reported cannot be corroborated and is not scored."
+  - "Timing: a feed is timed at the arrival of its first complete report, not its first emission. A bare emission followed by the full trade 300 ms later is timed at 300 ms."
+  - "Race: exactly one feed wins each scored trade, the earliest complete report, so the shares add up to 100 per chain. Every feed that delivered the trade is published, so a feed that never sends a complete report reads 0% rather than disappearing."
+  - "The race on first emission, payload ignored, is bench 315."
+  - "Regions: us-east, eu-west, sgp, on Railway (europe-west4, us-east4, asia-southeast1). Cross-region mean in the headline."
+
+findings:
+  - "On Base {{best_name:chain:base}} sent the first complete report on {{best_p50:chain:base}} of trades over the last 24 h; on BNB Chain {{best_name:chain:bnb}} on {{best_p50:chain:bnb}}."
+  - "A feed that trims its payload to win on speed scores 0% here: the first report that counts is the first complete one."
+
+provider_footnotes:
+  mobula: "The fast-trade stream sends no DEX name, so none of its reports is complete. Its maker is also the zero address on part of the trades."
+  codex: "The trade event carries no DEX name, so none of its reports is complete."
+  serialized: "The trades stream carries no DEX name, so none of its reports is complete."
+  okx: "Its maker field names a router contract rather than the signer on part of the trades, which fails the maker check on chains where that share passes 10%."
+  metastreams: "Its maker field names the router contract rather than the signer, which fails the maker check."
+
+source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/aggregator-head-lag
+
+prometheus:
+  window: 24h
+  probe_ok: sum(changes(head_lag_complete_first_share_pct[15m]))
+
+faq:
+  - q: "What does First complete report measure?"
+    a: "For every swap on the bench pools, the harness timestamps each feed's first report of that trade carrying the USD price, the USD value, the maker, the DEX and the side, checks them, and credits the trade to the earliest report that passes. A feed's figure is the share of the last 24 hours of scored trades it won."
+  - q: "Why not count the first emission?"
+    a: "Because a feed can win that race by sending the hash alone, which a trading interface cannot display or act on. The race on first emission is published separately as bench 315."
+  - q: "How is the maker checked?"
+    a: "One trade per chain every 20 seconds, we read the transaction's signer from the chain and compare it with the maker each feed sent. A feed whose maker matches the signer on fewer than 90% of its last 50 checks does not count on that chain."
+
+rank_matrix_query: avg by (provider, chain, region) (label_replace(head_lag_complete_first_share_pct, "provider", "$1", "aggregator", "(.+)"))
+
+aggregate_filters: { chain: base }
+dimensions:
+  chain:
+    - { value: base,      label: Base }
+    - { value: bnb,       label: BNB Chain }
+    - { value: solana,    label: Solana }
+    - { value: robinhood, label: Robinhood }
+  region:
+    - { value: all,     label: All regions }
+    - { value: us-east, label: US-East }
+    - { value: eu-west, label: EU-West }
+    - { value: sgp,     label: Singapore }
+
+providers:
+  - slug: mobula
+    name: Mobula
+    tag: WebSocket feed
+    formula: "Share of the last 24 h of bench-pool trades on which Mobula's WebSocket delivered a complete, corroborated report before every other feed. One winner per trade, the earliest complete report."
+    queries:
+      p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="mobula"})
+      success: clamp_max(avg by (aggregator) (count_over_time(head_lag_complete_first_share_pct{aggregator="mobula"}[24h]) / 2880), 1)
+      sample_size: sum(increase(head_lag_complete_races_total{}[24h]))
+      series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="mobula"}[1h]))
+      live_activity: sum(changes(head_lag_complete_first_share_pct{aggregator="mobula"}[15m]))
+      regions:
+        - region: us-east
+          p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="mobula", region="us-east"})
+          series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="mobula", region="us-east"}[1h]))
+        - region: eu-west
+          p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="mobula", region="eu-west"})
+          series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="mobula", region="eu-west"}[1h]))
+        - region: ap-southeast
+          p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="mobula", region="sgp"})
+          series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="mobula", region="sgp"}[1h]))
+
+  - slug: codex
+    name: Codex
+    tag: GraphQL feed
+    formula: "Share of the last 24 h of bench-pool trades on which Codex's GraphQL subscription delivered a complete, corroborated report before every other feed. One winner per trade, the earliest complete report."
+    queries:
+      p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="codex"})
+      success: clamp_max(avg by (aggregator) (count_over_time(head_lag_complete_first_share_pct{aggregator="codex"}[24h]) / 2880), 1)
+      sample_size: sum(increase(head_lag_complete_races_total{}[24h]))
+      series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="codex"}[1h]))
+      live_activity: sum(changes(head_lag_complete_first_share_pct{aggregator="codex"}[15m]))
+      regions:
+        - region: us-east
+          p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="codex", region="us-east"})
+          series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="codex", region="us-east"}[1h]))
+        - region: eu-west
+          p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="codex", region="eu-west"})
+          series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="codex", region="eu-west"}[1h]))
+        - region: ap-southeast
+          p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="codex", region="sgp"})
+          series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="codex", region="sgp"}[1h]))
+
+  - slug: serialized
+    name: Serialized
+    tag: WebSocket trades stream
+    formula: "Share of the last 24 h of bench-pool trades on which Serialized's WebSocket trades stream delivered a complete, corroborated report before every other feed. One winner per trade, the earliest complete report."
+    queries:
+      p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="serialized"})
+      success: clamp_max(avg by (aggregator) (count_over_time(head_lag_complete_first_share_pct{aggregator="serialized"}[24h]) / 2880), 1)
+      sample_size: sum(increase(head_lag_complete_races_total{}[24h]))
+      series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="serialized"}[1h]))
+      live_activity: sum(changes(head_lag_complete_first_share_pct{aggregator="serialized"}[15m]))
+      regions:
+        - region: us-east
+          p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="serialized", region="us-east"})
+          series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="serialized", region="us-east"}[1h]))
+        - region: eu-west
+          p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="serialized", region="eu-west"})
+          series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="serialized", region="eu-west"}[1h]))
+        - region: ap-southeast
+          p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="serialized", region="sgp"})
+          series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="serialized", region="sgp"}[1h]))
+
+  - slug: metastreams
+    name: Metastreams
+    tag: WebSocket `spot.fastSwaps` stream
+    formula: "Share of the last 24 h of bench-pool trades on which Metastreams' WebSocket stream (spot.fastSwaps) delivered a complete, corroborated report before every other feed. One winner per trade, the earliest complete report."
+    queries:
+      p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="metastreams"})
+      success: clamp_max(avg by (aggregator) (count_over_time(head_lag_complete_first_share_pct{aggregator="metastreams"}[24h]) / 2880), 1)
+      sample_size: sum(increase(head_lag_complete_races_total{}[24h]))
+      series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="metastreams"}[1h]))
+      live_activity: sum(changes(head_lag_complete_first_share_pct{aggregator="metastreams"}[15m]))
+      regions:
+        - region: us-east
+          p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="metastreams", region="us-east"})
+          series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="metastreams", region="us-east"}[1h]))
+        - region: eu-west
+          p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="metastreams", region="eu-west"})
+          series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="metastreams", region="eu-west"}[1h]))
+        - region: ap-southeast
+          p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="metastreams", region="sgp"})
+          series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="metastreams", region="sgp"}[1h]))
+
+  - slug: okx
+    name: OKX
+    tag: WebSocket trades stream
+    formula: "Share of the last 24 h of bench-pool trades on which OKX's DEX WebSocket trades stream (matched by hash) delivered a complete, corroborated report before every other feed. One winner per trade, the earliest complete report."
+    queries:
+      p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="okx"})
+      success: clamp_max(avg by (aggregator) (count_over_time(head_lag_complete_first_share_pct{aggregator="okx"}[24h]) / 2880), 1)
+      sample_size: sum(increase(head_lag_complete_races_total{}[24h]))
+      series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="okx"}[1h]))
+      live_activity: sum(changes(head_lag_complete_first_share_pct{aggregator="okx"}[15m]))
+      regions:
+        - region: us-east
+          p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="okx", region="us-east"})
+          series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="okx", region="us-east"}[1h]))
+        - region: eu-west
+          p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="okx", region="eu-west"})
+          series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="okx", region="eu-west"}[1h]))
+        - region: ap-southeast
+          p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="okx", region="sgp"})
+          series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="okx", region="sgp"}[1h]))
+
+  - slug: birdeye
+    name: Birdeye
+    tag: WebSocket trades stream
+    formula: "Share of the last 24 h of bench-pool trades on which Birdeye's trades WebSocket (matched by hash) delivered a complete, corroborated report before every other feed. One winner per trade, the earliest complete report."
+    queries:
+      p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="birdeye"})
+      success: clamp_max(avg by (aggregator) (count_over_time(head_lag_complete_first_share_pct{aggregator="birdeye"}[24h]) / 2880), 1)
+      sample_size: sum(increase(head_lag_complete_races_total{}[24h]))
+      series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="birdeye"}[1h]))
+      live_activity: sum(changes(head_lag_complete_first_share_pct{aggregator="birdeye"}[15m]))
+      regions:
+        - region: us-east
+          p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="birdeye", region="us-east"})
+          series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="birdeye", region="us-east"}[1h]))
+        - region: eu-west
+          p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="birdeye", region="eu-west"})
+          series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="birdeye", region="eu-west"}[1h]))
+        - region: ap-southeast
+          p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="birdeye", region="sgp"})
+          series: avg by (aggregator) (avg_over_time(head_lag_complete_first_share_pct{aggregator="birdeye", region="sgp"}[1h]))

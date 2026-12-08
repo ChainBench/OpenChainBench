@@ -147,6 +147,8 @@ export const REMOVED_ANSWER_SLUGS = new Set([
  * Moving a bench to production = remove its slug here.
  */
 export const DEV_ONLY_BENCH_SLUGS = new Set([
+  "raw-trade-stream",
+  "aggregator-head-lag-complete",
   // 308 privacy coin books: same gate, and one extra reason. Four of its
   // seven rows had exactly ONE maker when it was written (dash, firo, pivx,
   // part-blind), so the board is one person's decision away from changing
