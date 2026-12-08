@@ -171,3 +171,27 @@ providers:
         - region: ap-southeast
           p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="blockvectra", chain="unichain", region="sgp"})
           series: avg_over_time(rpc_latency_milliseconds{provider="blockvectra", chain="unichain", region="sgp"}[1h])
+
+  - slug: willow
+    name: Willow
+    endpoint: https://api.willow.tech/v1/rpc/130/public
+    tag: Willow-operated, keyless, 5 req/s per IP (bursts of 40), no paid fallback
+    formula: "50th percentile over 24h of client-side round-trip latency (ms) for a single `eth_getBlockByNumber` POST sent every 60s from 3 regions (us-east + eu-west + sgp) to Willow's no-key Unichain endpoint."
+    queries:
+      p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="willow", chain="unichain"})
+      p90: avg(ocb:rpc_latency_milliseconds:p90_24h{provider="willow", chain="unichain"})
+      p99: avg(ocb:rpc_latency_milliseconds:p99_24h{provider="willow", chain="unichain"})
+      mean: avg(ocb:rpc_latency_milliseconds:mean_24h{provider="willow", chain="unichain"})
+      success: sum(ocb:rpc_call:ok_rate_24h{provider="willow", chain="unichain"}) / sum(ocb:rpc_call:rate_24h{provider="willow", chain="unichain"})
+      sample_size: sum(ocb:rpc_call:increase_24h{provider="willow", chain="unichain"})
+      series: avg(avg_over_time(rpc_latency_milliseconds{provider="willow", chain="unichain"}[1h]))
+      regions:
+        - region: us-east
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="willow", chain="unichain", region="us-east"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="willow", chain="unichain", region="us-east"}[1h])
+        - region: eu-west
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="willow", chain="unichain", region="eu-west"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="willow", chain="unichain", region="eu-west"}[1h])
+        - region: ap-southeast
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="willow", chain="unichain", region="sgp"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="willow", chain="unichain", region="sgp"}[1h])
