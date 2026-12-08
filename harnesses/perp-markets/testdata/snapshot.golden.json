@@ -241,6 +241,36 @@
       "lastError": "upstream_status",
       "stale": true,
       "venue": "backpack"
+    },
+    {
+      "kind": "cex",
+      "lastError": "upstream_status",
+      "stale": true,
+      "venue": "okx"
+    },
+    {
+      "kind": "cex",
+      "lastError": "upstream_status",
+      "stale": true,
+      "venue": "bitget"
+    },
+    {
+      "kind": "cex",
+      "lastError": "upstream_status",
+      "stale": true,
+      "venue": "gate"
+    },
+    {
+      "kind": "cex",
+      "lastError": "upstream_status",
+      "stale": true,
+      "venue": "kucoin"
+    },
+    {
+      "kind": "cex",
+      "lastError": "upstream_status",
+      "stale": true,
+      "venue": "mexc"
     }
   ],
   "version": 1
