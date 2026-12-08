@@ -89,6 +89,14 @@ func unixMillis(ms int64) time.Time {
 	return time.UnixMilli(ms)
 }
 
+func usdOf(baseUnits *float64, mark float64) *float64 {
+	if baseUnits == nil {
+		return nil
+	}
+	usd := *baseUnits * mark
+	return nonNegative(&usd)
+}
+
 func nonNegative(v *float64) *float64 {
 	if v == nil || *v < 0 {
 		return nil

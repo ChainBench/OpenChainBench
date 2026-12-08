@@ -1,0 +1,37 @@
+[
+  {
+    "fundingRate": "0.0000744661689916334334362499",
+    "indexPrice": "133.55014313",
+    "markPrice": "133.65",
+    "nextFundingTimestamp": 1796731200000,
+    "symbol": "NVDA.US_USDC_PERP"
+  },
+  {
+    "fundingRate": "0.0000125",
+    "indexPrice": "1458.63263623",
+    "markPrice": "1458.08",
+    "nextFundingTimestamp": 1796731200000,
+    "symbol": "ETH_USDC_PERP"
+  },
+  {
+    "fundingRate": "0.00000625",
+    "indexPrice": "460.20011219",
+    "markPrice": "460.2",
+    "nextFundingTimestamp": 1796731200000,
+    "symbol": "MSFT.US_USDC_PERP"
+  },
+  {
+    "fundingRate": "-0.0000073584529258256471315467",
+    "indexPrice": "47846.275427",
+    "markPrice": "47815.9",
+    "nextFundingTimestamp": 1796731200000,
+    "symbol": "BTC_USDC_PERP"
+  },
+  {
+    "fundingRate": "0.0000125",
+    "indexPrice": "0.00369808",
+    "markPrice": "0.0036978",
+    "nextFundingTimestamp": 1796731200000,
+    "symbol": "kPEPE_USDC_PERP"
+  }
+]
