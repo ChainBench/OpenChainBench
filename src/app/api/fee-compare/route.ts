@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { keccak256 } from "js-sha3";
+import { hip3FeeMultiplier } from "@/lib/hip3-fee-multiplier";
 
 export const runtime = "nodejs";
 export const maxDuration = 50;
@@ -15,6 +16,7 @@ const DYDX_INDEXER = "https://indexer.dydx.trade";
 
 const GAINS_FEE_PRECISION = 1e12;
 const HL_TAKER_FALLBACK = 0.00035;
+const ENTROPY_DEX = "io";
 
 // GMX v2 on Arbitrum
 const ARB_RPC = "https://arb1.arbitrum.io/rpc";
@@ -56,6 +58,7 @@ const VENUE_NAMES: Record<string, string> = {
   "gmx-v2": "GMX",
   paradex: "Paradex",
   edgex: "EdgeX",
+  entropy: "EntropyIO",
 };
 
 const VALID_SLUGS = new Set(Object.keys(VENUE_NAMES));
@@ -495,6 +498,31 @@ async function fetchEdgeXRate(): Promise<{ rate: number; makerRate: number; note
   return entry;
 }
 
+async function fetchEntropyRate(): Promise<{ rate: number; makerRate: number; note: string }> {
+  const cached = rateCache["entropy"];
+  if (cached && Date.now() - cached.ts < RATE_CACHE_TTL_MS) return cached;
+  const [base, res] = await Promise.all([
+    fetchHlRate(),
+    fetch(HL_API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "metaAndAssetCtxs", dex: ENTROPY_DEX }),
+      signal: AbortSignal.timeout(8000),
+    }),
+  ]);
+  const multiplier = hip3FeeMultiplier(await res.json());
+  if (multiplier === null) throw new Error("entropy_fee_scale_unavailable");
+  const rate = base.rate * multiplier;
+  const entry = {
+    rate,
+    makerRate: base.makerRate * multiplier,
+    note: `${(rate * 10000).toFixed(2)} bps taker (live from HL fee schedule and EntropyIO fee scale)`,
+    ts: Date.now(),
+  };
+  rateCache["entropy"] = entry;
+  return entry;
+}
+
 // ── GMX v2 carry rates ─────────────────────────────────────────────────
 
 // Compute keccak256("BORROWING_FACTOR") constant (abi.encode of string)
@@ -753,6 +781,10 @@ async function resolveRate(slug: string): Promise<{ rate: number; makerRate: num
   }
   if (slug === "edgex") {
     const r = await fetchEdgeXRate().catch(() => ({ rate: 0.00038, makerRate: 0.0001, note: "3.80 bps taker (EdgeX)" }));
+    return { ...r, rateIsLive: true };
+  }
+  if (slug === "entropy") {
+    const r = await fetchEntropyRate().catch(() => ({ rate: 0.00009, makerRate: 0.00003, note: "0.90 bps taker (EntropyIO growth mode)" }));
     return { ...r, rateIsLive: true };
   }
   if (slug === "gmx-v2") {

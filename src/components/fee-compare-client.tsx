@@ -22,6 +22,7 @@ const COMPARABLE_VENUES = [
   { slug: "gmx-v2",      name: "GMX",         chain: "Arbitrum" },
   { slug: "paradex",     name: "Paradex",     chain: "Starknet" },
   { slug: "edgex",       name: "EdgeX",       chain: "StarkEx" },
+  { slug: "entropy",     name: "EntropyIO",   chain: "Hyperliquid HIP-3" },
 ] as const;
 
 type VenueSlug = (typeof COMPARABLE_VENUES)[number]["slug"];
@@ -1432,7 +1433,7 @@ function Footnote({ venueA, venueB }: { venueA: VenueResult; venueB: VenueResult
           <code className="font-mono text-[10px]">dydx1...</code> Cosmos format.{" "}
         </>
       )}
-      Paradex and EdgeX: taker rate comparison only, no wallet lookup.{" "}
+      Paradex, EdgeX and EntropyIO: taker rate comparison only, no wallet lookup.{" "}
       Simulated cost on the comparison venue uses the venue taker rate applied to your notional — carry costs (funding, borrowing) on the target venue are not projected as they depend on position duration and market conditions.
     </p>
   );
