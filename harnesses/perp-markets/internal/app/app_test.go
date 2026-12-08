@@ -58,6 +58,17 @@ func fakeVenues(t *testing.T, down string) *httptest.Server {
 	return srv
 }
 
+func fixtureUpstream(url string) Upstream {
+	return func(venue, _ string) string {
+		if fixtureVenues[venue] {
+			return url
+		}
+		return url + "/unserved/" + venue
+	}
+}
+
+var fixtureVenues = map[string]bool{"hyperliquid": true, "binance": true, "bybit": true}
+
 func newTestApp(t *testing.T, upstream string) (*App, string) {
 	t.Helper()
 	file := filepath.Join(t.TempDir(), "snapshot.json")
@@ -69,7 +80,7 @@ func newTestApp(t *testing.T, upstream string) (*App, string) {
 			StaleAfter:   3 * time.Minute,
 			DropAfter:    10 * time.Minute,
 		},
-		Upstream: func(string, string) string { return upstream },
+		Upstream: fixtureUpstream(upstream),
 		Now:      func() time.Time { return at },
 	}
 	return New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil))), file
