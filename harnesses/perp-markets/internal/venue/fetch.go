@@ -32,20 +32,21 @@ type StatusError struct {
 
 func (e *StatusError) Error() string { return fmt.Sprintf("GET %s: HTTP %d", e.URL, e.Status) }
 
-type RejectedError struct {
-	Venue  string
-	Path   string
-	Status string
+type APIError struct {
+	Venue   string
+	Path    string
+	Code    string
+	Message string
 }
 
-func (e *RejectedError) Error() string {
-	return fmt.Sprintf("%s %s: status %q", e.Venue, e.Path, e.Status)
+func (e *APIError) Error() string {
+	return fmt.Sprintf("%s %s: code %s %s", e.Venue, e.Path, e.Code, e.Message)
 }
 
-func rejected(venue, path, status string) error {
+func apiError(venue, path, code, message string) error {
 	return &FetchError{
 		Code: snapshot.FetchErrorCodeUpstreamStatus,
-		Err:  &RejectedError{Venue: venue, Path: path, Status: status},
+		Err:  &APIError{Venue: venue, Path: path, Code: code, Message: message},
 	}
 }
 

@@ -25,6 +25,11 @@ Or `docker build -t perp-markets . && docker run -p 2112:2112 -v $PWD/out:/data/
 | extended | dex | `info/markets` | — |
 | orderly | dex | `public/futures`, `public/info` | top of book |
 | backpack | dex | `markets`, `markPrices`, `tickers`, `openInterest` | top of book |
+| okx | cex | `instruments`, `tickers`, `mark-price`, `open-interest`, `funding-rate?instId=ANY` | — |
+| bitget | cex | `contracts`, `tickers`, `current-fund-rate` | — |
+| gate | cex | `contracts`, `tickers` | — |
+| kucoin | cex | `contracts/active`, `allTickers` | — |
+| mexc | cex | `contract/detail`, `contract/ticker`, `contract/funding_rate` | — |
 
 Only USDT-margined perpetuals in trading status are listed. Dated futures, USDC perpetuals and Binance's stock perpetuals (`TRADIFI_PERPETUAL`) are left out. Hyperliquid's delisted assets are left out.
 
@@ -44,13 +49,16 @@ Extended, Orderly and Backpack settle in USD or USDC, so their USDC perpetuals a
 - Backpack: spot markets, order books not `Open` (closed, post-only) and stock or index perpetuals (`rwaMarketType` set).
 - edgeX is not read: it has no bulk ticker over REST, and its ~150 live contracts would cost one request each per minute.
 
+The five other CEXs also list stocks, indices, metals and commodities. Only crypto perpetuals are kept, by each venue's own flag: OKX `instCategory` 1, Bitget `isRwa` NO, Gate an empty `contract_type`, KuCoin `assetClass` CRYPTO, MEXC `type` 1 without the `STOCK_USDT` suffix. Pre-market contracts are left out (OKX `ruleType` pre_market, Gate `is_pre_market`, KuCoin `marketStage` PRE_MARKET, MEXC `preMarket`), and so are inverse contracts, Gate contracts in delisting, Bitget contracts whose status is not `normal`, and MEXC tickers absent from `contract/detail`.
+
 ## What a row means
 
 - `symbol` is the canonical base shared across venues. `1000PEPE`, `kPEPE` and `SHIB1000` resolve to `PEPE` and `SHIB` with `unitsPerContract` 1000.
 - `markUsd` and `book` are the price of one canonical token, i.e. the venue price divided by `unitsPerContract`.
-- `openInterestUsd` counts one side. Bybit's `openInterestValue` counts both sides, so the harness reads `singleOpenInterestValue`. Hyperliquid's contract count times the mark price gives the same quantity, and so do Lighter's `open_interest`, dYdX's `openInterest`, Orderly's and Backpack's base-unit open interest times the mark; Extended's `openInterest` is already in USD. Lighter's `open_interest_usd` and Paradex's `open_interest` count both sides, so the harness halves Paradex and ignores Lighter's USD figure.
+- `openInterestUsd` counts one side. Bybit's `openInterestValue` counts both sides, so the harness reads `singleOpenInterestValue`. Hyperliquid's contract count times the mark price gives the same quantity, and so do Lighter's `open_interest`, dYdX's `openInterest`, Orderly's and Backpack's base-unit open interest times the mark; Extended's `openInterest` is already in USD. Lighter's `open_interest_usd` and Paradex's `open_interest` count both sides, so the harness halves Paradex and ignores Lighter's USD figure. Gate's ticker `total_size` counts both sides too (it is always even, twice `position_size`), so the harness reads `position_size`, the long side, times `quanto_multiplier` and the mark. OKX `oiUsd`, Bitget `holdingAmount`, KuCoin `openInterest` and MEXC `holdVol` are one side: their counts in lots are often odd, which a long-plus-short total never is.
 - dYdX publishes no mark price: its oracle price, which it margins on, is the mark.
-- `funding.rate` is the venue's rate per its own interval (`intervalHours`: 1 on Hyperliquid, Lighter, dYdX, Extended and Backpack; 4 or 8 on Binance, Bybit and Orderly, where `funding_period` gives it per market; 8 on Paradex; 1, 2, 4 or 8 on Aster). Lighter's `funding-rates` feed quotes an 8-hour rate for an hourly payment, so the harness divides it by 8. Normalisation to a common period is the consumer's job.
+- `volume24hUsd` counts each trade once. KuCoin's `turnoverOf24h` counts maker and taker, twice its own candles, so the harness halves it. OKX publishes base units only (`volCcy24h`), multiplied by the last price.
+- `funding.rate` is the venue's rate per its own interval (`intervalHours`: 1 on Hyperliquid, Lighter, dYdX, Extended and Backpack; 4 or 8 on Binance, Bybit and Orderly, where `funding_period` gives it per market; 8 on Paradex; 1, 2, 4 or 8 on Aster and on the other CEXs, read per contract). Lighter's `funding-rates` feed quotes an 8-hour rate for an hourly payment, so the harness divides it by 8. A row whose venue gives no interval has no funding rather than an assumed 8h, Binance aside, where `fundingInfo` lists only the contracts that differ from 8h. Normalisation to a common period is the consumer's job.
 - A field missing from a row means the venue does not publish it. It never means zero.
 
 ## Failure behaviour
