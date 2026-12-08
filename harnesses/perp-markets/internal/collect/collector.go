@@ -27,18 +27,20 @@ type Policy struct {
 }
 
 type Config struct {
-	Sources   []Source
-	Policy    Policy
-	Now       func() time.Time
-	Logger    *slog.Logger
-	OnFailure func(venue string, code snapshot.FetchErrorCode)
+	Sources         []Source
+	CryptoReference map[string]bool
+	Policy          Policy
+	Now             func() time.Time
+	Logger          *slog.Logger
+	OnFailure       func(venue string, code snapshot.FetchErrorCode)
 }
 
 type Collector struct {
 	cfg Config
 
-	mu     sync.Mutex
-	venues map[string]venueState
+	mu          sync.Mutex
+	venues      map[string]venueState
+	knownCrypto map[string]bool
 }
 
 type venueState struct {
@@ -52,7 +54,11 @@ type codedError interface {
 }
 
 func New(cfg Config) *Collector {
-	return &Collector{cfg: cfg, venues: make(map[string]venueState, len(cfg.Sources))}
+	return &Collector{
+		cfg:         cfg,
+		venues:      make(map[string]venueState, len(cfg.Sources)),
+		knownCrypto: make(map[string]bool),
+	}
 }
 
 func (c *Collector) Run(ctx context.Context, every time.Duration) {
@@ -102,6 +108,11 @@ func (c *Collector) Poll(ctx context.Context, src Source) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.venues[src.Name()] = venueState{markets: markets, asOf: c.cfg.Now()}
+	if c.cfg.CryptoReference[src.Name()] {
+		for _, m := range markets {
+			c.knownCrypto[m.Symbol] = true
+		}
+	}
 }
 
 func (c *Collector) recordFailure(venue string, err error) {
@@ -136,7 +147,7 @@ func (c *Collector) Snapshot() snapshot.Snapshot {
 		st := c.venues[src.Name()]
 		venues = append(venues, c.status(src, st, now))
 		if !st.asOf.IsZero() && now.Sub(st.asOf) <= c.cfg.Policy.DropAfter {
-			markets = append(markets, st.markets...)
+			markets = append(markets, c.listed(src.Name(), st.markets)...)
 		}
 	}
 	slices.SortStableFunc(markets, func(a, b snapshot.Market) int {
@@ -152,6 +163,19 @@ func (c *Collector) Snapshot() snapshot.Snapshot {
 		Venues:      venues,
 		Markets:     markets,
 	}
+}
+
+func (c *Collector) listed(venue string, markets []snapshot.Market) []snapshot.Market {
+	if c.cfg.CryptoReference[venue] {
+		return markets
+	}
+	kept := make([]snapshot.Market, 0, len(markets))
+	for _, m := range markets {
+		if c.knownCrypto[m.Symbol] {
+			kept = append(kept, m)
+		}
+	}
+	return kept
 }
 
 func (c *Collector) status(src Source, st venueState, now time.Time) snapshot.VenueStatus {

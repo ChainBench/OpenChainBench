@@ -9,21 +9,32 @@
     "baseCoin": "BTC",
     "quoteCoin": "USDT",
     "contractType": "LinearFutures",
-    "status": "Trading"
+    "status": "Trading",
+    "symbolType": ""
    },
    {
     "symbol": "ETHUSDT",
     "baseCoin": "ETH",
     "quoteCoin": "USDT",
     "contractType": "LinearPerpetual",
-    "status": "Trading"
+    "status": "Trading",
+    "symbolType": ""
    },
    {
     "symbol": "SHIB1000USDT",
     "baseCoin": "SHIB1000",
     "quoteCoin": "USDT",
     "contractType": "LinearPerpetual",
-    "status": "Trading"
+    "status": "Trading",
+    "symbolType": ""
+   },
+   {
+    "symbol": "AAPLUSDT",
+    "baseCoin": "AAPL",
+    "quoteCoin": "USDT",
+    "contractType": "LinearPerpetual",
+    "status": "Trading",
+    "symbolType": "stock"
    }
   ],
   "nextPageCursor": ""

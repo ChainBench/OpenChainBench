@@ -7,6 +7,20 @@ import (
 	"github.com/mobula/perp-markets/internal/venue"
 )
 
+func cryptoReference() map[string]bool {
+	return map[string]bool{
+		"hyperliquid": true,
+		"binance":     true,
+		"bybit":       true,
+		"okx":         true,
+		"bitget":      true,
+		"gate":        true,
+		"kucoin":      true,
+		"extended":    true,
+		"backpack":    true,
+	}
+}
+
 func sources(client *http.Client, upstream Upstream) []collect.Source {
 	return []collect.Source{
 		venue.NewHyperliquid(client, upstream("hyperliquid", "https://api.hyperliquid.xyz")),

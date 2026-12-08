@@ -41,7 +41,8 @@ func newTestCollector(
 	sources ...Source,
 ) *Collector {
 	return New(Config{
-		Sources: sources,
+		Sources:         sources,
+		CryptoReference: map[string]bool{"bybit": true, "binance": true, "hyperliquid": true},
 		Policy: Policy{
 			FetchTimeout: time.Second,
 			StaleAfter:   3 * time.Minute,
@@ -145,5 +146,37 @@ func TestShutdownIsNotAFailure(t *testing.T) {
 
 	if len(failures) != 0 || c.Snapshot().Venues[0].LastError != nil {
 		t.Fatalf("failures = %v, want none recorded on shutdown", failures)
+	}
+}
+
+func TestUnclassifiedVenueKeepsKnownCryptoOnly(t *testing.T) {
+	t.Parallel()
+	clk := &clock{now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)}
+	var failures []snapshot.FetchErrorCode
+	reference := &scriptedSource{
+		name:    "bybit",
+		markets: []snapshot.Market{{Venue: "bybit", Symbol: "BTC", MarkUsd: 1}},
+	}
+	unflagged := &scriptedSource{name: "lighter", markets: []snapshot.Market{
+		{Venue: "lighter", Symbol: "BTC", MarkUsd: 1},
+		{Venue: "lighter", Symbol: "TSLA", MarkUsd: 1},
+	}}
+	c := newTestCollector(clk, &failures, reference, unflagged)
+	ctx := context.Background()
+
+	c.Poll(ctx, unflagged)
+	if n := len(c.Snapshot().Markets); n != 0 {
+		t.Fatalf("before any reference read: %d markets, want none", n)
+	}
+
+	c.Poll(ctx, reference)
+	reference.markets, reference.err = nil, codeErr(snapshot.FetchErrorCodeTimeout)
+	clk.advance(11 * time.Minute)
+	c.Poll(ctx, reference)
+	c.Poll(ctx, unflagged)
+
+	got := c.Snapshot().Markets
+	if len(got) != 1 || got[0].Venue != "lighter" || got[0].Symbol != "BTC" {
+		t.Fatalf("markets = %+v, want lighter BTC only, kept after the reference went down", got)
 	}
 }

@@ -12,6 +12,15 @@ import (
 
 const bybitInstrumentPageLimit = "1000"
 
+func bybitCrypto(symbolType string) bool {
+	switch symbolType {
+	case "", "innovation":
+		return true
+	default:
+		return false
+	}
+}
+
 type Bybit struct {
 	client  *http.Client
 	baseURL string
@@ -38,6 +47,7 @@ type bybitInstrumentPage struct {
 		QuoteCoin    string `json:"quoteCoin"`
 		ContractType string `json:"contractType"`
 		Status       string `json:"status"`
+		SymbolType   string `json:"symbolType"`
 	} `json:"list"`
 	NextPageCursor string `json:"nextPageCursor"`
 }
@@ -126,7 +136,7 @@ func (b *Bybit) perpetualBases(ctx context.Context) (map[string]string, error) {
 		}
 		for _, s := range page.List {
 			if s.ContractType == "LinearPerpetual" && s.QuoteCoin == "USDT" &&
-				s.Status == "Trading" {
+				s.Status == "Trading" && bybitCrypto(s.SymbolType) {
 				bases[s.Symbol] = s.BaseCoin
 			}
 		}

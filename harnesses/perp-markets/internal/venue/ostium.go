@@ -12,7 +12,8 @@ const (
 	ostiumQuote           = "USD"
 	ostiumScale           = 1e18
 	ostiumBlocksPerSecond = 4
-	ostiumPairsQuery      = `{ pairs(first: 1000) { from to longOI shortOI ` +
+	ostiumCryptoGroup     = "crypto"
+	ostiumPairsQuery      = `{ pairs(first: 1000) { from to group { name } longOI shortOI ` +
 		`lastRolloverLongPure brokerPremium isNegativeRolloverAllowed } }`
 )
 
@@ -31,8 +32,11 @@ func (*Ostium) Name() string { return "ostium" }
 func (*Ostium) Kind() snapshot.VenueKind { return snapshot.VenueKindDex }
 
 type ostiumPair struct {
-	From                      string `json:"from"`
-	To                        string `json:"to"`
+	From  string `json:"from"`
+	To    string `json:"to"`
+	Group struct {
+		Name string `json:"name"`
+	} `json:"group"`
 	LongOI                    string `json:"longOI"`
 	ShortOI                   string `json:"shortOI"`
 	LastRolloverLongPure      string `json:"lastRolloverLongPure"`
@@ -90,7 +94,7 @@ func (o *Ostium) Markets(ctx context.Context) ([]snapshot.Market, error) {
 	markets := make([]snapshot.Market, 0, len(resp.Data.Pairs))
 	for _, p := range resp.Data.Pairs {
 		price, priced := byPair[p.From+"/"+p.To]
-		if p.To != ostiumQuote || !priced {
+		if p.To != ostiumQuote || p.Group.Name != ostiumCryptoGroup || !priced {
 			continue
 		}
 		m, ok, err := o.market(p, price)

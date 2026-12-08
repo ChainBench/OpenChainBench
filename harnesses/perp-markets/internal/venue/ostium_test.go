@@ -27,8 +27,8 @@ func TestOstiumMarkets(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := bySymbol(t, markets)
-	if len(got) != 4 {
-		t.Fatalf("got %d markets %v, want BTC, ETH, XAU, NVDA without USD/JPY and unpriced MSFT",
+	if len(got) != 2 {
+		t.Fatalf("got %d markets %v, want BTC and ETH: XAU and NVDA are not in the crypto group",
 			len(got), got)
 	}
 	btc := got["BTC/USD"]

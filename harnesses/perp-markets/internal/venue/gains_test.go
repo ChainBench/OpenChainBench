@@ -19,9 +19,9 @@ func TestGainsMarkets(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := bySymbol(t, markets)
-	for _, excluded := range []string{"MATIC/USD", "USD/JPY"} {
+	for _, excluded := range []string{"MATIC/USD", "USD/JPY", "XAU/USD"} {
 		if _, ok := got[excluded]; ok {
-			t.Errorf("%s published, want delisted and non-USD pairs left out", excluded)
+			t.Errorf("%s published, want delisted, non-USD and non-crypto pairs left out", excluded)
 		}
 	}
 	if len(got) != 4 {
