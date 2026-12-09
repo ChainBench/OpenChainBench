@@ -147,3 +147,29 @@ func TestShutdownIsNotAFailure(t *testing.T) {
 		t.Fatalf("failures = %v, want none recorded on shutdown", failures)
 	}
 }
+
+func TestPoll_EmptyBoard(t *testing.T) {
+	t.Parallel()
+	clk := &clock{now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)}
+	var failures []snapshot.FetchErrorCode
+	src := &scriptedSource{
+		name:    "gate",
+		markets: []snapshot.Market{{Venue: "gate", Symbol: "BTC", MarkUsd: 1}},
+	}
+	c := newTestCollector(clk, &failures, src)
+	c.Poll(context.Background(), src)
+
+	src.markets = []snapshot.Market{}
+	clk.advance(time.Minute)
+	c.Poll(context.Background(), src)
+
+	snap := c.Snapshot()
+	v := snap.Venues[0]
+	if len(snap.Markets) != 1 || v.LastError == nil ||
+		*v.LastError != snapshot.FetchErrorCodeDecode {
+		t.Fatalf("markets=%d venue=%+v, want the last row kept with decode", len(snap.Markets), v)
+	}
+	if len(failures) != 1 || failures[0] != snapshot.FetchErrorCodeDecode {
+		t.Fatalf("failures = %v, want one decode", failures)
+	}
+}

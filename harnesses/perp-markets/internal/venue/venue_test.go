@@ -3,6 +3,7 @@ package venue
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -153,16 +154,47 @@ func TestBybitMarkets(t *testing.T) {
 	}
 }
 
-func TestBybitRetCodeIsUpstreamStatus(t *testing.T) {
+func TestBybit_RetCode(t *testing.T) {
 	t.Parallel()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"retCode":10006,"retMsg":"Too many visits","result":{}}`))
+	cases := []struct {
+		body string
+		want snapshot.FetchErrorCode
+	}{
+		{`{"retCode":10006,"retMsg":"Too many visits"}`, snapshot.FetchErrorCodeRateLimited},
+		{`{"retCode":10001,"retMsg":"params error"}`, snapshot.FetchErrorCodeUpstreamStatus},
+	}
+	for _, c := range cases {
+		t.Run(c.body, func(t *testing.T) {
+			t.Parallel()
+			srv := httptest.NewServer(
+				http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					_, _ = w.Write([]byte(c.body))
+				}),
+			)
+			t.Cleanup(srv.Close)
+			_, err := NewBybit(srv.Client(), srv.URL).Markets(context.Background())
+			var fe *FetchError
+			if !errors.As(err, &fe) || fe.Code != c.want {
+				t.Fatalf("err = %v, want %s", err, c.want)
+			}
+		})
+	}
+}
+
+func TestBybit_CursorCycle(t *testing.T) {
+	t.Parallel()
+	next := map[string]string{"": "A", "A": "B", "B": "A"}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cursor := next[r.URL.Query().Get("cursor")]
+		_, _ = fmt.Fprintf(w, `{"retCode":0,"result":{"list":[],"nextPageCursor":%q}}`, cursor)
 	}))
 	t.Cleanup(srv.Close)
-	_, err := NewBybit(srv.Client(), srv.URL).Markets(context.Background())
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, err := NewBybit(srv.Client(), srv.URL).Markets(ctx)
 	var fe *FetchError
-	if !errors.As(err, &fe) || fe.Code != snapshot.FetchErrorCodeUpstreamStatus {
-		t.Fatalf("err = %v, want upstream_status", err)
+	if !errors.As(err, &fe) || fe.Code != snapshot.FetchErrorCodeDecode {
+		t.Fatalf("err = %v, want decode", err)
 	}
 }
 
@@ -173,6 +205,7 @@ func TestFetchErrorCodes(t *testing.T) {
 		status int
 		body   string
 		slow   bool
+		moved  bool
 		want   snapshot.FetchErrorCode
 	}{
 		{name: "429", status: http.StatusTooManyRequests, want: snapshot.FetchErrorCodeRateLimited},
@@ -189,6 +222,7 @@ func TestFetchErrorCodes(t *testing.T) {
 			want:   snapshot.FetchErrorCodeDecode,
 		},
 		{name: "slow", slow: true, want: snapshot.FetchErrorCodeTimeout},
+		{name: "redirect", moved: true, want: snapshot.FetchErrorCodeUpstreamStatus},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -199,6 +233,14 @@ func TestFetchErrorCodes(t *testing.T) {
 						<-r.Context().Done()
 						return
 					}
+					if c.moved && r.URL.Path != "/moved" {
+						http.Redirect(w, r, "/moved", http.StatusFound)
+						return
+					}
+					if c.moved {
+						_, _ = w.Write([]byte(`{}`))
+						return
+					}
 					w.WriteHeader(c.status)
 					_, _ = w.Write([]byte(c.body))
 				}),
@@ -207,7 +249,7 @@ func TestFetchErrorCodes(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 			defer cancel()
 			var out any
-			err := getJSON(ctx, srv.Client(), srv.URL+"/v5/market/tickers", &out)
+			err := getJSON(ctx, NewClient(), srv.URL+"/v5/market/tickers", &out)
 			var fe *FetchError
 			if !errors.As(err, &fe) || fe.Code != c.want {
 				t.Fatalf("err = %v, want %s", err, c.want)
@@ -216,16 +258,41 @@ func TestFetchErrorCodes(t *testing.T) {
 	}
 }
 
-func TestUnparsableNumberFailsTheVenue(t *testing.T) {
+func TestHyperliquid_UnparsableNumber(t *testing.T) {
+	t.Parallel()
+	for _, raw := range []string{"n/a", "NaN", "Infinity", "-Inf"} {
+		t.Run(raw, func(t *testing.T) {
+			t.Parallel()
+			srv := httptest.NewServer(
+				http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					_, _ = fmt.Fprintf(w, `[{"universe":[{"name":"BTC"}]},`+
+						`[{"funding":"0.0001","openInterest":%q,"dayNtlVlm":"1","markPx":"100"}]]`,
+						raw)
+				}),
+			)
+			t.Cleanup(srv.Close)
+			_, err := NewHyperliquid(srv.Client(), srv.URL).Markets(context.Background())
+			var fe *FetchError
+			if !errors.As(err, &fe) || fe.Code != snapshot.FetchErrorCodeDecode {
+				t.Fatalf("err = %v, want decode", err)
+			}
+		})
+	}
+}
+
+func TestHyperliquid_UnpublishableRow(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`[{"universe":[{"name":"BTC"}]},` +
-			`[{"funding":"0.0001","openInterest":"n/a","dayNtlVlm":"1","markPx":"100"}]]`))
+		_, _ = w.Write([]byte(`[{"universe":[{"name":""},{"name":"BTC"}]},[` +
+			`{"funding":"0.0001","openInterest":"5","dayNtlVlm":"1","markPx":"100"},` +
+			`{"funding":"0.0001","openInterest":"-5","dayNtlVlm":"1","markPx":"100"}]]`))
 	}))
 	t.Cleanup(srv.Close)
-	_, err := NewHyperliquid(srv.Client(), srv.URL).Markets(context.Background())
-	var fe *FetchError
-	if !errors.As(err, &fe) || fe.Code != snapshot.FetchErrorCodeDecode {
-		t.Fatalf("err = %v, want decode", err)
+	markets, err := NewHyperliquid(srv.Client(), srv.URL).Markets(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(markets) != 1 || markets[0].Symbol != "BTC" || markets[0].OpenInterestUsd != nil {
+		t.Fatalf("markets = %+v, want BTC alone without open interest", markets)
 	}
 }
