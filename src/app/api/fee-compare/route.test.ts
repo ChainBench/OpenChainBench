@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { isolateEnv } from "@/test/env";
 import { quietConsole } from "@/test/quiet-console";
-import type { MarketRate } from "@/lib/fee-compare";
+import type { Execution, MarketRate } from "@/lib/fee-compare";
 import { GET } from "./route";
 
 const muted = quietConsole();
@@ -22,6 +22,11 @@ let paradexDown: boolean;
 let paradexRequests: number;
 let edgexContracts: unknown[];
 let entropyBuilderBps: string | null;
+let hlBook: unknown;
+let dydxBook: unknown;
+
+const level = (px: string, sz: string) => ({ px, sz });
+const dydxLevel = (price: string, size: string) => ({ price, size });
 
 const PROMETHEUS = "http://localhost:9090";
 const ENTROPY_BUILDER_FEE = 'hl_frontend_effective_fee_bps_v2{builder="entropy"}';
@@ -57,6 +62,8 @@ function hyperliquidInfo(body: { type: string; dex?: string }) {
         null,
         ...Object.keys(hlDexes).filter((d) => d !== NATIVE).map((name) => ({ name })),
       ]);
+    case "l2Book":
+      return Response.json(hlBook);
     case "userFills":
     case "userFunding":
       return Response.json([]);
@@ -72,6 +79,11 @@ function fakeVenues() {
   entropyBuilderBps = "1.5";
   paradexRequests = 0;
   edgexContracts = [];
+  hlBook = { levels: [[level("99.9", "1000")], [level("100.1", "1000")]] };
+  dydxBook = {
+    bids: [dydxLevel("99.99", "1000")],
+    asks: [dydxLevel("100.01", "1000")],
+  };
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     if (url === "https://api.hyperliquid.xyz/info") {
@@ -79,6 +91,9 @@ function fakeVenues() {
     }
     if (url.includes("gains.trade/trading-variables")) {
       return Response.json({ pairs: [GAINS_BTC_PAIR], fees: [GAINS_BTC_FEE], collaterals: [] });
+    }
+    if (url === "https://indexer.dydx.trade/v4/orderbooks/perpetualMarket/BTC-USD") {
+      return Response.json(dydxBook);
     }
     if (url === "https://indexer.dydx.trade/v4/perpetualMarkets") {
       return Response.json({ markets: { "BTC-USD": { status: "ACTIVE" } } });
@@ -106,7 +121,12 @@ async function compare(params: Record<string, string>) {
     venueA: { wallet: unknown; market: MarketRate };
     venueB: { rateBps: number; rateIsLive: boolean; market: MarketRate };
     comparison: { aToBSim: unknown };
-    simulated: { cheaperSlug: string | null } | null;
+    simulated: {
+      cheaperSlug: string | null;
+      includesSlippage: boolean;
+      aExecution: Execution;
+      bExecution: Execution;
+    } | null;
   };
 }
 
@@ -266,5 +286,95 @@ describe("EntropyIO on one market", () => {
     const body = await compare({ venueA: "hyperliquid", venueB: "entropy", market: "NVDA" });
     expect(body.venueA.market).toMatchObject({ symbol: "xyz:NVDA" });
     expect(body.venueB.market).toMatchObject({ status: "listed", symbol: "io:NVDA" });
+  });
+});
+
+describe("slippage on a trade of the chosen size", () => {
+  test("BTC buy: dYdX's tighter book beats Hyperliquid's lower fee", async () => {
+    const body = await compare({
+      venueA: "hyperliquid",
+      venueB: "dydx",
+      market: "BTC",
+      notional: "10000",
+    });
+    expect(body.simulated?.includesSlippage).toBe(true);
+    expect(body.simulated?.aExecution).toMatchObject({ status: "filled" });
+    expect(body.simulated?.cheaperSlug).toBe("dydx");
+  });
+
+  test("a sell walks the bids", async () => {
+    hlBook = {
+      levels: [
+        [level("99.9", "1000")],
+        [level("100.1", "1"), level("101", "1000")],
+      ],
+    };
+    const body = await compare({
+      venueA: "hyperliquid",
+      venueB: "dydx",
+      market: "BTC",
+      notional: "10000",
+      side: "sell",
+    });
+    const execution = body.simulated?.aExecution;
+    expect(execution?.status).toBe("filled");
+    if (execution?.status === "filled") {
+      expect(execution.slippageBps).toBeCloseTo(10, 6);
+    }
+  });
+
+  test("a book thinner than the order is not priced", async () => {
+    hlBook = { levels: [[level("99.9", "10")], [level("100.1", "10")]] };
+    const body = await compare({
+      venueA: "hyperliquid",
+      venueB: "dydx",
+      market: "BTC",
+      notional: "10000",
+    });
+    expect(body.simulated?.aExecution).toEqual({
+      status: "too_thin",
+      fillableUsd: 1001,
+    });
+    expect(body.simulated?.includesSlippage).toBe(false);
+    expect(body.simulated?.cheaperSlug).toBe("hyperliquid");
+  });
+
+  test("against Gains the verdict is on fees only", async () => {
+    const body = await compare({
+      venueA: "hyperliquid",
+      venueB: "gains",
+      market: "BTC",
+      notional: "10000",
+    });
+    expect(body.simulated?.bExecution).toEqual({
+      status: "unavailable",
+      reason: "not_measured",
+    });
+    expect(body.simulated?.includesSlippage).toBe(false);
+    expect(body.simulated?.cheaperSlug).toBe("gains");
+  });
+
+  test("an order book that fails to load is not a zero slippage", async () => {
+    dydxBook = { error: "down" };
+    const body = await compare({
+      venueA: "hyperliquid",
+      venueB: "dydx",
+      market: "BTC",
+      notional: "10000",
+    });
+    expect(body.simulated?.bExecution).toEqual({
+      status: "unavailable",
+      reason: "venue_unreachable",
+    });
+    expect(body.simulated?.includesSlippage).toBe(false);
+  });
+
+  test("rejects a side other than buy or sell", async () => {
+    ip += 1;
+    const res = await GET(new Request("http://localhost/api/fee-compare?side=long", {
+      headers: { "x-vercel-forwarded-for": `198.51.100.${ip}` },
+    }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_side" });
   });
 });

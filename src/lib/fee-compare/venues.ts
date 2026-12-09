@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { decimal, getJson, VenueHttpError } from "./http";
 import { BPS, type Market, type MarketRate, UNLISTED } from "./markets";
+import type { BookLevel, OrderBook } from "./orderbook";
 
 export const GAINS_VARS_URL =
   "https://backend-arbitrum.gains.trade/trading-variables";
@@ -12,6 +13,12 @@ const PARADEX_MARKETS_URL = "https://api.prod.paradex.trade/v1/markets";
 const EDGEX_META_URL =
   "https://edgex-prod-v2.edgex.exchange/api/v2/public/meta/getMetaData";
 const HTTP_NOT_FOUND = 404;
+const DYDX_BOOK_URL = "https://indexer.dydx.trade/v4/orderbooks/perpetualMarket";
+const PARADEX_BOOK_URL = "https://api.prod.paradex.trade/v1/orderbook";
+const PARADEX_BOOK_DEPTH = 100;
+const EDGEX_DEPTH_URL =
+  "https://edgex-prod-v2.edgex.exchange/api/v2/public/quote/getDepth";
+const EDGEX_DEPTH_LEVEL = 200;
 
 const gainsVars = z.object({
   pairs: z.array(
@@ -99,6 +106,7 @@ const edgexMeta = z.object({
   data: z.object({
     contractList: z.array(
       z.object({
+        contractId: z.string(),
         contractName: z.string(),
         defaultTakerFeeRate: decimal,
         defaultMakerFeeRate: decimal,
@@ -123,4 +131,48 @@ export async function edgexRate(market: Market): Promise<MarketRate> {
     live: true,
     source: "EdgeX contract list",
   };
+}
+
+const priceSize = z.object({ price: decimal, size: decimal });
+const priceSizeBook = z.object({
+  bids: z.array(priceSize),
+  asks: z.array(priceSize),
+});
+
+export function dydxBook(symbol: string): Promise<OrderBook> {
+  const url = `${DYDX_BOOK_URL}/${encodeURIComponent(symbol)}`;
+  return getJson(url, priceSizeBook);
+}
+
+const paradexLevel = z
+  .tuple([decimal, decimal])
+  .transform(([price, size]): BookLevel => ({ price, size }));
+const paradexBookSchema = z.object({
+  bids: z.array(paradexLevel),
+  asks: z.array(paradexLevel),
+});
+
+export function paradexBook(symbol: string): Promise<OrderBook> {
+  const url =
+    `${PARADEX_BOOK_URL}/${encodeURIComponent(symbol)}/interactive` +
+    `?depth=${PARADEX_BOOK_DEPTH}`;
+  return getJson(url, paradexBookSchema);
+}
+
+const edgexDepth = z.object({ data: z.array(priceSizeBook).min(1) });
+
+export async function edgexBook(symbol: string): Promise<OrderBook> {
+  const meta = await getJson(EDGEX_META_URL, edgexMeta);
+  const contract = meta.data.contractList.find(
+    (c) => c.contractName === symbol,
+  );
+  if (!contract) throw new Error(`EdgeX contract ${symbol} missing`);
+  const params = new URLSearchParams({
+    contractId: contract.contractId,
+    level: String(EDGEX_DEPTH_LEVEL),
+  });
+  const { data } = await getJson(`${EDGEX_DEPTH_URL}?${params}`, edgexDepth);
+  const [book] = data;
+  if (!book) throw new Error(`EdgeX depth for ${symbol} missing`);
+  return book;
 }

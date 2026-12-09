@@ -15,6 +15,11 @@ import {
   MARKETS,
   type MarketRate,
 } from "@/lib/fee-compare/markets";
+import {
+  type Execution,
+  TRADE_SIDES,
+  type TradeSide,
+} from "@/lib/fee-compare/orderbook";
 
 const COMPARABLE_VENUES = [
   { slug: "hyperliquid", name: "Hyperliquid", chain: "Hyperliquid L1" },
@@ -39,6 +44,7 @@ const VENUE_LOGOS: Partial<Record<VenueSlug, string>> = {
 
 const DEFAULT_SIZE_USD = "10000";
 const MAX_SIZE_USD = 1_000_000_000;
+const MIN_SAVING_USD = 0.01;
 
 const LABEL_CLASS =
   "block font-sans text-[10px] uppercase tracking-[0.16em] " +
@@ -56,8 +62,14 @@ type VenueResult = {
 
 type SimulatedTrade = {
   notional: number;
+  side: TradeSide;
   aFees: number;
   bFees: number;
+  aExecution: Execution;
+  bExecution: Execution;
+  includesSlippage: boolean;
+  saved: number;
+  cheaperSlug: string | null;
 };
 
 type FeeCompareResult = {
@@ -211,6 +223,42 @@ function VenueDropdown({
   );
 }
 
+const SIDE_LABELS: Readonly<Record<TradeSide, string>> = {
+  buy: "Long",
+  sell: "Short",
+};
+
+function SideToggle({
+  value,
+  onChange,
+}: {
+  value: TradeSide;
+  onChange: (side: TradeSide) => void;
+}) {
+  return (
+    <fieldset className="shrink-0">
+      <legend className={LABEL_CLASS}>Side</legend>
+      <div className="flex gap-1">
+        {TRADE_SIDES.map((side) => (
+          <button
+            key={side}
+            type="button"
+            aria-pressed={value === side}
+            onClick={() => onChange(side)}
+            className={`flex-1 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors ${
+              value === side
+                ? "border-ink bg-ink text-paper"
+                : "border-ink/15 bg-paper text-ink hover:border-ink/40"
+            }`}
+          >
+            {SIDE_LABELS[side]}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 function SizeField({
   value,
   onChange,
@@ -292,16 +340,72 @@ function sideRate(v: VenueResult, market: Market): SideRate {
   }
 }
 
+type SideTrade = {
+  feeUsd: number;
+  execution: Execution;
+  countsSlippage: boolean;
+};
+
+function tradeTotalUsd(trade: SideTrade): number {
+  const { execution } = trade;
+  return trade.countsSlippage && execution.status === "filled"
+    ? trade.feeUsd + execution.slippageUsd
+    : trade.feeUsd;
+}
+
+function slippageGap(execution: Execution): string | null {
+  switch (execution.status) {
+    case "filled":
+      return null;
+    case "too_thin":
+      return `Visible book fills only ${fmtUsd(execution.fillableUsd)} of this order`;
+    case "unlisted":
+      return "Market not listed";
+    case "unavailable":
+      return slippageUnavailableNote(execution.reason);
+  }
+}
+
+function slippageUnavailableNote(
+  reason: Extract<Execution, { status: "unavailable" }>["reason"],
+): string {
+  switch (reason) {
+    case "not_measured":
+      return "Oracle-priced: price impact not measured yet";
+    case "empty_book":
+      return "Order book empty on one side";
+    case "venue_unreachable":
+      return "Order book did not load";
+  }
+}
+
+function SlippageLine({ trade }: { trade: SideTrade }) {
+  const { execution } = trade;
+  if (execution.status !== "filled") {
+    return (
+      <p className="font-sans text-[11px] text-ink-faint">
+        Slippage not counted. {slippageGap(execution)}
+      </p>
+    );
+  }
+  const amount = `${fmtUsd(execution.slippageUsd)} (${fmt(execution.slippageBps, 2)} bps)`;
+  return trade.countsSlippage ? (
+    <p>Slippage {amount}</p>
+  ) : (
+    <p className="text-ink-faint">Slippage {amount}, not in the total</p>
+  );
+}
+
 function RateSide({
   venue,
   rate,
-  costUsd,
+  trade,
   wins,
   showBadge,
 }: {
   venue: VenueResult;
   rate: SideRate;
-  costUsd: number | null;
+  trade: SideTrade | null;
   wins: boolean;
   showBadge: boolean;
 }) {
@@ -319,15 +423,18 @@ function RateSide({
               wins ? "text-emerald-500" : "text-ink"
             }`}
           >
-            {costUsd === null ? fmt(rate.bps, 2) : fmtUsd(costUsd)}
-            {costUsd === null && (
+            {trade === null ? fmt(rate.bps, 2) : fmtUsd(tradeTotalUsd(trade))}
+            {trade === null && (
               <span className="text-lg font-semibold text-ink-faint ml-1">bps</span>
             )}
           </p>
-          {costUsd !== null && (
-            <p className="font-mono text-xs text-ink-soft mt-1.5">
-              {fmt(rate.bps, 2)} bps taker fee
-            </p>
+          {trade !== null && (
+            <div className="font-mono text-xs text-ink-soft mt-1.5 space-y-0.5">
+              <p>
+                Fee {fmtUsd(trade.feeUsd)} ({fmt(rate.bps, 2)} bps)
+              </p>
+              <SlippageLine trade={trade} />
+            </div>
           )}
           <div className="flex flex-wrap items-center gap-1.5 mt-2">
             {rate.live ? <LiveBadge /> : <ProtocolBadge />}
@@ -340,6 +447,48 @@ function RateSide({
         </p>
       )}
     </div>
+  );
+}
+
+function orderLabel(simulated: SimulatedTrade, market: Market): string {
+  const side = simulated.side === "buy" ? "buy" : "sell";
+  return `${fmtUsd(simulated.notional)} ${market} ${side}`;
+}
+
+function TradeVerdict({
+  a,
+  b,
+  simulated,
+  market,
+}: {
+  a: VenueResult;
+  b: VenueResult;
+  simulated: SimulatedTrade;
+  market: Market;
+}) {
+  const unpriced = [
+    { venue: a, execution: simulated.aExecution },
+    { venue: b, execution: simulated.bExecution },
+  ].flatMap((s) => (s.execution.status === "filled" ? [] : [s.venue.name]));
+  const scope = simulated.includesSlippage
+    ? "taker fee and slippage"
+    : `taker fee only: no slippage figure for ${unpriced.join(" or ")}`;
+  const cheap = [a, b].find((v) => v.slug === simulated.cheaperSlug);
+  if (!cheap) {
+    return (
+      <p className="text-xs text-ink-faint">
+        Same cost on both venues for a {orderLabel(simulated, market)} ({scope}).
+      </p>
+    );
+  }
+  return (
+    <p className="text-xs text-ink-soft">
+      <span className="font-semibold text-emerald-500">{cheap.name}</span> is
+      cheaper by{" "}
+      <span className="font-mono font-bold">{fmtUsd(simulated.saved)}</span> on
+      a {orderLabel(simulated, market)}
+      <span className="text-ink-faint"> ({scope})</span>
+    </p>
   );
 }
 
@@ -364,6 +513,9 @@ function RateVerdict({
     );
     return <p className="text-xs text-ink-faint">{reasons.join(" ")}</p>;
   }
+  if (simulated) {
+    return <TradeVerdict a={a} b={b} simulated={simulated} market={market} />;
+  }
   const diff = Math.abs(aRate.bps - bRate.bps);
   if (diff <= 0.01) {
     return <p className="text-xs text-ink-faint">Rates are approximately equal</p>;
@@ -377,35 +529,53 @@ function RateVerdict({
       <span className="text-ink-faint ml-1">
         ({fmt((diff / dearBps) * 100, 0)}% less)
       </span>
-      {simulated && (
-        <>
-          : you save{" "}
-          <span className="font-mono font-bold">
-            {fmtUsd(Math.abs(simulated.aFees - simulated.bFees))}
-          </span>{" "}
-          on a {fmtUsd(simulated.notional)} {market} order
-        </>
-      )}
     </p>
   );
+}
+
+function winners(
+  aRate: SideRate,
+  bRate: SideRate,
+  result: FeeCompareResult,
+): { aWins: boolean; bWins: boolean; showBadge: boolean } {
+  const { simulated, venueA, venueB } = result;
+  if (simulated) {
+    return {
+      aWins: simulated.cheaperSlug === venueA.slug,
+      bWins: simulated.cheaperSlug === venueB.slug,
+      showBadge: simulated.saved >= MIN_SAVING_USD,
+    };
+  }
+  if (aRate.kind !== "rate" || bRate.kind !== "rate") {
+    return { aWins: false, bWins: false, showBadge: false };
+  }
+  return {
+    aWins: aRate.bps < bRate.bps,
+    bWins: bRate.bps < aRate.bps,
+    showBadge: Math.abs(aRate.bps - bRate.bps) > 0.1,
+  };
 }
 
 function RateComparisonCard({ result }: { result: FeeCompareResult }) {
   const { venueA, venueB, market, simulated } = result;
   const aRate = sideRate(venueA, market);
   const bRate = sideRate(venueB, market);
-  const comparable = aRate.kind === "rate" && bRate.kind === "rate";
-  const aWins = comparable && aRate.bps < bRate.bps;
-  const bWins = comparable && bRate.bps < aRate.bps;
-  const showBadge = comparable && Math.abs(aRate.bps - bRate.bps) > 0.1;
+  const { aWins, bWins, showBadge } = winners(aRate, bRate, result);
+  const countsSlippage = simulated?.includesSlippage ?? false;
+  const aTrade = simulated
+    ? { feeUsd: simulated.aFees, execution: simulated.aExecution, countsSlippage }
+    : null;
+  const bTrade = simulated
+    ? { feeUsd: simulated.bFees, execution: simulated.bExecution, countsSlippage }
+    : null;
 
   return (
     <div className="card-soft rounded-2xl overflow-hidden">
       <div className="px-5 py-4 border-b border-ink/8">
-        <p className="font-bold text-sm text-ink">Trading fees</p>
+        <p className="font-bold text-sm text-ink">Trading cost</p>
         <p className="text-xs text-ink-faint mt-0.5">
           {simulated
-            ? `Taker fee on a ${fmtUsd(simulated.notional)} ${market} order`
+            ? `${simulated.includesSlippage ? "Taker fee plus slippage" : "Taker fee"} on a ${orderLabel(simulated, market)}`
             : `Taker rate on ${market}`}
         </p>
       </div>
@@ -413,7 +583,7 @@ function RateComparisonCard({ result }: { result: FeeCompareResult }) {
         <RateSide
           venue={venueA}
           rate={aRate}
-          costUsd={simulated?.aFees ?? null}
+          trade={aTrade}
           wins={aWins}
           showBadge={showBadge}
         />
@@ -427,7 +597,7 @@ function RateComparisonCard({ result }: { result: FeeCompareResult }) {
         <RateSide
           venue={venueB}
           rate={bRate}
-          costUsd={simulated?.bFees ?? null}
+          trade={bTrade}
           wins={bWins}
           showBadge={showBadge}
         />
@@ -451,9 +621,10 @@ function Results({ result }: { result: FeeCompareResult }) {
     <div className="space-y-4">
       <RateComparisonCard result={result} />
       <p className="text-[11px] text-ink-faint px-1 leading-relaxed">
-        Fee for one market order of that size, to open or to close. Funding
-        and borrowing are not included: they depend on how long the position
-        stays open.
+        Cost of one market order of that size: the taker fee plus the
+        slippage of walking each venue&apos;s live order book at the moment you
+        compare, measured from the mid price. Funding and borrowing are not
+        included: they depend on how long the position stays open.
       </p>
     </div>
   );
@@ -474,6 +645,7 @@ export function FeeCompareClient({
   const [venueB, setVenueB] = useState<VenueSlug>(initialVenueB);
   const [market, setMarket] = useState<Market>(initialMarket);
   const [size, setSize] = useState(DEFAULT_SIZE_USD);
+  const [side, setSide] = useState<TradeSide>("buy");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<FeeCompareResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -507,6 +679,11 @@ export function FeeCompareClient({
     clearResult();
   }
 
+  function handleSideChange(next: TradeSide) {
+    setSide(next);
+    clearResult();
+  }
+
   async function compare() {
     const sizeUsd = parseSizeUsd(size);
     if (sizeUsd === null) {
@@ -525,6 +702,7 @@ export function FeeCompareClient({
         venueB,
         market,
         notional: String(sizeUsd),
+        side,
       });
       const res = await fetch(`/api/fee-compare?${params}`);
       if (seq !== requestSeq.current) return;
@@ -580,6 +758,7 @@ export function FeeCompareClient({
             onChange={handleSizeChange}
             onSubmit={() => !loading && compare()}
           />
+          <SideToggle value={side} onChange={handleSideChange} />
           <button
             type="button"
             onClick={() => compare()}
