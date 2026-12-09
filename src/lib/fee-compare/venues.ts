@@ -1,9 +1,8 @@
 import { z } from "zod";
-import { getJson, VenueHttpError } from "./http";
-import { type Market, type MarketRate, UNLISTED } from "./markets";
+import { decimal, getJson, VenueHttpError } from "./http";
+import { BPS, type Market, type MarketRate, UNLISTED } from "./markets";
 
-const BPS = 10_000;
-const GAINS_VARS_URL =
+export const GAINS_VARS_URL =
   "https://backend-arbitrum.gains.trade/trading-variables";
 const GAINS_FEE_PRECISION = 1e12;
 const DYDX_MARKETS_URL = "https://indexer.dydx.trade/v4/perpetualMarkets";
@@ -19,10 +18,10 @@ const gainsVars = z.object({
     z.object({
       from: z.string(),
       to: z.string(),
-      feeIndex: z.coerce.number().int(),
+      feeIndex: decimal.pipe(z.number().int().nonnegative()),
     }),
   ),
-  fees: z.array(z.object({ totalPositionSizeFeeP: z.coerce.number() })),
+  fees: z.array(z.object({ totalPositionSizeFeeP: decimal })),
 });
 
 export async function gainsRate(market: Market): Promise<MarketRate> {
@@ -60,7 +59,7 @@ export async function dydxRate(market: Market): Promise<MarketRate> {
   };
 }
 
-const paradexFee = z.object({ fee: z.coerce.number() });
+const paradexFee = z.object({ fee: decimal });
 const paradexMarkets = z.object({
   results: z.array(
     z.object({
@@ -101,8 +100,8 @@ const edgexMeta = z.object({
     contractList: z.array(
       z.object({
         contractName: z.string(),
-        defaultTakerFeeRate: z.coerce.number(),
-        defaultMakerFeeRate: z.coerce.number(),
+        defaultTakerFeeRate: decimal,
+        defaultMakerFeeRate: decimal,
         enableTrade: z.boolean(),
       }),
     ),

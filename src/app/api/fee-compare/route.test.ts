@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
+import { isolateEnv } from "@/test/env";
 import { quietConsole } from "@/test/quiet-console";
 import type { MarketRate } from "@/lib/fee-compare";
 import { GET } from "./route";
@@ -18,10 +19,13 @@ const GAINS_BTC_FEE = { totalPositionSizeFeeP: "350000000" };
 let hlDexes: Record<string, unknown>;
 let hlRequests: string[];
 let paradexDown: boolean;
+let paradexRequests: number;
+let edgexContracts: unknown[];
 let entropyBuilderBps: string | null;
 
 const PROMETHEUS = "http://localhost:9090";
-const realPrometheusUrl = process.env.PROMETHEUS_URL;
+const ENTROPY_BUILDER_FEE = 'hl_frontend_effective_fee_bps_v2{builder="entropy"}';
+isolateEnv(["PROMETHEUS_URL"]);
 
 function prometheusVector(value: string | null) {
   const result = value === null ? [] : [{ metric: {}, value: [0, value] }];
@@ -66,6 +70,8 @@ function fakeVenues() {
   hlDexes = { [NATIVE]: NATIVE_BTC };
   paradexDown = false;
   entropyBuilderBps = "1.5";
+  paradexRequests = 0;
+  edgexContracts = [];
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     if (url === "https://api.hyperliquid.xyz/info") {
@@ -77,8 +83,15 @@ function fakeVenues() {
     if (url === "https://indexer.dydx.trade/v4/perpetualMarkets") {
       return Response.json({ markets: { "BTC-USD": { status: "ACTIVE" } } });
     }
+    if (url.endsWith("/v1/markets?market=SOL-USD-PERP")) paradexRequests += 1;
     if (paradexDown && url.includes("paradex.trade")) return new Response("", { status: 500 });
-    if (url.startsWith(`${PROMETHEUS}/api/v1/query`)) return prometheusVector(entropyBuilderBps);
+    if (url.startsWith(`${PROMETHEUS}/api/v1/query`)) {
+      const query = new URL(url).searchParams.get("query");
+      return prometheusVector(query === ENTROPY_BUILDER_FEE ? entropyBuilderBps : null);
+    }
+    if (url.includes("edgex.exchange/api/v2/public/meta/getMetaData")) {
+      return Response.json({ data: { contractList: edgexContracts } });
+    }
     return Response.json({});
   }) as typeof fetch;
 }
@@ -106,7 +119,6 @@ beforeEach(() => {
 
 afterEach(() => {
   globalThis.fetch = realFetch;
-  process.env.PROMETHEUS_URL = realPrometheusUrl;
 });
 
 afterAll(() => {
@@ -175,6 +187,46 @@ describe("fee compare on one market", () => {
       headers: { "x-vercel-forwarded-for": `198.51.100.${ip}` },
     }));
     expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_market" });
+  });
+
+  test("Hyperliquid's markets are read once for every market", async () => {
+    hlDexes.xyz = hip3Dex("xyz", [["NVDA", 5_000]]);
+    await compare({ venueA: "hyperliquid", venueB: "gains", market: "BTC" });
+    await compare({ venueA: "hyperliquid", venueB: "gains", market: "NVDA" });
+    expect(hlRequests.filter((t) => t === "metaAndAssetCtxs")).toHaveLength(2);
+  });
+
+  test("an unreadable dex leaves the native market priced", async () => {
+    hlDexes.km = { error: "unknown dex" };
+    const body = await compare({ venueA: "hyperliquid", venueB: "gains", market: "BTC" });
+    expect(body.venueA.market).toMatchObject({ status: "listed", symbol: "BTC" });
+  });
+
+  test("an unreadable dex leaves a HIP-3 market unpriced", async () => {
+    hlDexes.xyz = hip3Dex("xyz", [["NVDA", 5_000]]);
+    hlDexes.km = { error: "unknown dex" };
+    const body = await compare({ venueA: "hyperliquid", venueB: "gains", market: "NVDA" });
+    expect(body.venueA.market).toEqual({ status: "unavailable", reason: "venue_unreachable" });
+  });
+
+  test("a failed venue is asked again after a minute, not on every request", async () => {
+    paradexDown = true;
+    await compare({ venueA: "hyperliquid", venueB: "paradex", market: "SOL" });
+    await compare({ venueA: "hyperliquid", venueB: "paradex", market: "SOL" });
+    expect(paradexRequests).toBe(1);
+    clock += 61_000;
+    setSystemTime(new Date(clock));
+    await compare({ venueA: "hyperliquid", venueB: "paradex", market: "SOL" });
+    expect(paradexRequests).toBe(2);
+  });
+
+  test("a missing fee is no rate, not a zero rate", async () => {
+    edgexContracts = [
+      { contractName: "BTCUSDC", defaultTakerFeeRate: null, defaultMakerFeeRate: "0.0002", enableTrade: true },
+    ];
+    const body = await compare({ venueA: "hyperliquid", venueB: "edgex", market: "BTC" });
+    expect(body.venueB.market).toEqual({ status: "unavailable", reason: "venue_unreachable" });
   });
 });
 
@@ -192,5 +244,27 @@ describe("EntropyIO on one market", () => {
     entropyBuilderBps = null;
     const body = await compare({ venueA: "hyperliquid", venueB: "entropy", market: "BTC" });
     expect(body.venueB.market).toEqual({ status: "unavailable", reason: "builder_fee_unavailable" });
+  });
+
+  test("a builder fee of zero is no measurement", async () => {
+    entropyBuilderBps = "0";
+    const body = await compare({ venueA: "hyperliquid", venueB: "entropy", market: "BTC" });
+    expect(body.venueB.market).toEqual({ status: "unavailable", reason: "builder_fee_unavailable" });
+  });
+
+  test("EntropyIO trades its own io listing before the native one", async () => {
+    hlDexes.io = hip3Dex("io", [["BTC", 10]]);
+    const body = await compare({ venueA: "hyperliquid", venueB: "entropy", market: "BTC" });
+    expect(body.venueA.market).toMatchObject({ status: "listed", symbol: "BTC" });
+    expect(body.venueB.market).toMatchObject({ status: "listed", symbol: "io:BTC", live: false });
+    expect(body.venueB.market.status === "listed" && body.venueB.market.takerBps).toBeCloseTo(2.4);
+  });
+
+  test("EntropyIO trades io:NVDA even when xyz:NVDA is busier", async () => {
+    hlDexes.xyz = hip3Dex("xyz", [["NVDA", 5_000]]);
+    hlDexes.io = hip3Dex("io", [["NVDA", 300]]);
+    const body = await compare({ venueA: "hyperliquid", venueB: "entropy", market: "NVDA" });
+    expect(body.venueA.market).toMatchObject({ symbol: "xyz:NVDA" });
+    expect(body.venueB.market).toMatchObject({ status: "listed", symbol: "io:NVDA" });
   });
 });
