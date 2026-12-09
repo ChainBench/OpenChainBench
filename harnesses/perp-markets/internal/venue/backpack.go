@@ -62,7 +62,7 @@ type backpackBoard struct {
 
 func (b *Backpack) Markets(ctx context.Context) ([]snapshot.Market, error) {
 	var board backpackBoard
-	err := getEach(ctx, b.client, b.baseURL, []read{
+	err := getEach(ctx, plainGet(b.client, b.baseURL), []read{
 		{"/api/v1/markets?marketType=PERP", &board.markets},
 		{"/api/v1/markPrices", &board.marks},
 		{"/api/v1/tickers?marketType=PERP", &board.tickers},

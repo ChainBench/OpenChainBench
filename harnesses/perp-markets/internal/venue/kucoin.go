@@ -13,23 +13,22 @@ import (
 const kucoinSidesPerTrade = 2
 
 type KuCoin struct {
-	client  *http.Client
-	baseURL string
+	api codedAPI
 }
 
 func NewKuCoin(client *http.Client, baseURL string) *KuCoin {
-	return &KuCoin{client: client, baseURL: baseURL}
+	return &KuCoin{api: codedAPI{
+		venue:         "kucoin",
+		client:        client,
+		baseURL:       baseURL,
+		okCode:        "200000",
+		rateLimitCode: "429000",
+	}}
 }
 
-func (*KuCoin) Name() string { return "kucoin" }
+func (k *KuCoin) Name() string { return k.api.venue }
 
 func (*KuCoin) Kind() snapshot.VenueKind { return snapshot.VenueKindCex }
-
-type kucoinEnvelope struct {
-	Code string `json:"code"`
-	Msg  string `json:"msg"`
-	Data any    `json:"data"`
-}
 
 type kucoinContract struct {
 	Symbol                        string      `json:"symbol"`
@@ -59,11 +58,11 @@ type kucoinTicker struct {
 
 func (k *KuCoin) Markets(ctx context.Context) ([]snapshot.Market, error) {
 	var contracts []kucoinContract
-	if err := k.get(ctx, "/api/v1/contracts/active", &contracts); err != nil {
+	if err := k.api.get(ctx, "/api/v1/contracts/active", &contracts); err != nil {
 		return nil, err
 	}
 	var tickers []kucoinTicker
-	if err := k.get(ctx, "/api/v1/allTickers", &tickers); err != nil {
+	if err := k.api.get(ctx, "/api/v1/allTickers", &tickers); err != nil {
 		return nil, err
 	}
 	books := indexBy(tickers, func(t kucoinTicker) string { return t.Symbol })
@@ -124,15 +123,4 @@ func (c kucoinContract) listed() bool {
 	return c.Type == "FFWCSX" && c.Status == "Open" && !c.IsInverse &&
 		c.QuoteCurrency == "USDT" && c.SettleCurrency == "USDT" &&
 		c.MarketStage == "NORMAL" && c.AssetClass == "CRYPTO"
-}
-
-func (k *KuCoin) get(ctx context.Context, path string, data any) error {
-	env := kucoinEnvelope{Data: data}
-	if err := getJSON(ctx, k.client, k.baseURL+path, &env); err != nil {
-		return err
-	}
-	if env.Code != "200000" {
-		return apiError(k.Name(), path, env.Code, env.Msg)
-	}
-	return nil
 }

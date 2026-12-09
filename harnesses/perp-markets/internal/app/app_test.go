@@ -31,6 +31,9 @@ var venueFixtures = map[string]string{
 	"/fapi/v1/ticker/24hr":       "binance_ticker_24hr.json",
 	"/fapi/v1/ticker/bookTicker": "binance_book_ticker.json",
 	"/v5/market/tickers":         "bybit_tickers.json",
+	"/markets":                   "gmx_markets.json",
+	"/markets/tickers":           "gmx_tickers.json",
+	"/pairs":                     "gmx_pairs.json",
 }
 
 func fakeVenues(t *testing.T, down string) *httptest.Server {
@@ -67,7 +70,12 @@ func fixtureUpstream(url string) Upstream {
 	}
 }
 
-var fixtureVenues = map[string]bool{"hyperliquid": true, "binance": true, "bybit": true}
+var fixtureVenues = map[string]bool{
+	"hyperliquid": true,
+	"binance":     true,
+	"bybit":       true,
+	"gmx":         true,
+}
 
 func newTestApp(t *testing.T, upstream string) (*App, string) {
 	t.Helper()
@@ -96,7 +104,7 @@ func get(t *testing.T, h http.Handler, path string) string {
 	return rec.Body.String()
 }
 
-func TestRefreshPublishesEveryVenue(t *testing.T) {
+func TestRefresh_AllVenues(t *testing.T) {
 	t.Parallel()
 	a, file := newTestApp(t, fakeVenues(t, "").URL)
 
@@ -133,14 +141,19 @@ func TestRefreshPublishesEveryVenue(t *testing.T) {
 		`perp_markets_venue_markets{venue="hyperliquid"} 3`,
 		`perp_markets_venue_markets{venue="binance"} 4`,
 		`perp_markets_venue_markets{venue="bybit"} 4`,
+		`perp_markets_venue_markets{venue="gmx"} 4`,
+		`perp_markets_venue_filtered_markets{venue="gmx"} 0`,
 	} {
 		if !strings.Contains(metrics, want) {
 			t.Errorf("/metrics lacks %s", want)
 		}
 	}
+	if strings.Contains(metrics, `perp_markets_venue_filtered_markets{venue="bybit"}`) {
+		t.Error("/metrics filters bybit, want a reference venue published whole")
+	}
 }
 
-func TestVenueDownKeepsTheOthers(t *testing.T) {
+func TestRefresh_VenueDown(t *testing.T) {
 	t.Parallel()
 	a, file := newTestApp(t, fakeVenues(t, "/fapi/").URL)
 
@@ -174,5 +187,28 @@ func TestVenueDownKeepsTheOthers(t *testing.T) {
 	want := `perp_markets_fetch_errors_total{code="upstream_status",venue="binance"} 1`
 	if !strings.Contains(get(t, a.handler, "/metrics"), want) {
 		t.Fatalf("/metrics lacks %s", want)
+	}
+}
+
+func TestRefresh_Interrupted(t *testing.T) {
+	t.Parallel()
+	a, file := newTestApp(t, fakeVenues(t, "").URL)
+	previous := []byte(`{"version":1}`)
+	if err := os.WriteFile(file, previous, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	if err := a.Refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	written, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(written, previous) {
+		t.Fatalf("snapshot file = %s, want the previous file kept", written)
 	}
 }

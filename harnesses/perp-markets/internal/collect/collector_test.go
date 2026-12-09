@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -35,14 +36,9 @@ type clock struct{ now time.Time }
 
 func (c *clock) advance(d time.Duration) { c.now = c.now.Add(d) }
 
-func newTestCollector(
-	clk *clock,
-	failures *[]snapshot.FetchErrorCode,
-	sources ...Source,
-) *Collector {
-	return New(Config{
-		Sources:         sources,
-		CryptoReference: map[string]bool{"bybit": true, "binance": true, "hyperliquid": true},
+func testConfig(clk *clock, failures *[]snapshot.FetchErrorCode, sources ...Source) Config {
+	return Config{
+		Sources: sources,
 		Policy: Policy{
 			FetchTimeout: time.Second,
 			StaleAfter:   3 * time.Minute,
@@ -53,7 +49,16 @@ func newTestCollector(
 		OnFailure: func(_ string, code snapshot.FetchErrorCode) {
 			*failures = append(*failures, code)
 		},
-	})
+		OnFiltered: func(string, int) {},
+	}
+}
+
+func newTestCollector(
+	clk *clock,
+	failures *[]snapshot.FetchErrorCode,
+	sources ...Source,
+) *Collector {
+	return New(testConfig(clk, failures, sources...))
 }
 
 func TestVenueLifecycle(t *testing.T) {
@@ -64,7 +69,7 @@ func TestVenueLifecycle(t *testing.T) {
 		name:    "bybit",
 		markets: []snapshot.Market{{Venue: "bybit", Symbol: "BTC", MarkUsd: 1}},
 	}
-	c := newTestCollector(clk, &failures, src)
+	c := newTestCollector(clk, &failures, Reference(src))
 	ctx := context.Background()
 	fetchedAt := clk.now
 
@@ -113,12 +118,12 @@ func TestVenueLifecycle(t *testing.T) {
 	}
 }
 
-func TestNeverFetchedVenueIsListedWithoutRows(t *testing.T) {
+func TestSnapshot_NeverFetched(t *testing.T) {
 	t.Parallel()
 	clk := &clock{now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)}
 	var failures []snapshot.FetchErrorCode
 	src := &scriptedSource{name: "binance", err: errors.New("dial tcp: connection refused")}
-	c := newTestCollector(clk, &failures, src)
+	c := newTestCollector(clk, &failures, Reference(src))
 
 	c.Poll(context.Background(), src)
 
@@ -133,12 +138,12 @@ func TestNeverFetchedVenueIsListedWithoutRows(t *testing.T) {
 	}
 }
 
-func TestShutdownIsNotAFailure(t *testing.T) {
+func TestPoll_Shutdown(t *testing.T) {
 	t.Parallel()
 	clk := &clock{now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)}
 	var failures []snapshot.FetchErrorCode
 	src := &scriptedSource{name: "hyperliquid", err: context.Canceled}
-	c := newTestCollector(clk, &failures, src)
+	c := newTestCollector(clk, &failures, Reference(src))
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
@@ -149,34 +154,84 @@ func TestShutdownIsNotAFailure(t *testing.T) {
 	}
 }
 
-func TestUnclassifiedVenueKeepsKnownCryptoOnly(t *testing.T) {
+func TestSnapshot_UnreferencedVenue(t *testing.T) {
 	t.Parallel()
 	clk := &clock{now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)}
 	var failures []snapshot.FetchErrorCode
-	reference := &scriptedSource{
+	bybit := &scriptedSource{name: "bybit", markets: []snapshot.Market{
+		{Venue: "bybit", Symbol: "BTC", MarkUsd: 1},
+		{Venue: "bybit", Symbol: "PEPE", MarkUsd: 1},
+	}}
+	okx := &scriptedSource{
+		name:    "okx",
+		markets: []snapshot.Market{{Venue: "okx", Symbol: "BTC", MarkUsd: 1}},
+	}
+	lighter := &scriptedSource{name: "lighter", markets: []snapshot.Market{
+		{Venue: "lighter", Symbol: "BTC", MarkUsd: 1},
+		{Venue: "lighter", Symbol: "PEPE", MarkUsd: 1},
+		{Venue: "lighter", Symbol: "TSLA", MarkUsd: 1},
+	}}
+	cfg := testConfig(clk, &failures, Reference(bybit), Reference(okx), lighter)
+	filtered := map[string]int{}
+	cfg.OnFiltered = func(venue string, n int) { filtered[venue] = n }
+	c := New(cfg)
+	ctx := context.Background()
+
+	c.Poll(ctx, lighter)
+	if n := len(c.Snapshot().Markets); n != 0 || filtered["lighter"] != 3 {
+		t.Fatalf("before any reference read: %d markets, %d filtered, want 0 and 3",
+			n, filtered["lighter"])
+	}
+
+	c.Poll(ctx, bybit)
+	c.Poll(ctx, okx)
+	if got := lighterSymbols(c.Snapshot()); got != "BTC,PEPE" || filtered["lighter"] != 1 {
+		t.Fatalf("lighter = %s, %d filtered, want BTC,PEPE and TSLA filtered",
+			got, filtered["lighter"])
+	}
+
+	bybit.markets, bybit.err = nil, codeErr(snapshot.FetchErrorCodeTimeout)
+	clk.advance(11 * time.Minute)
+	c.Poll(ctx, bybit)
+	c.Poll(ctx, okx)
+	c.Poll(ctx, lighter)
+	if got := lighterSymbols(c.Snapshot()); got != "BTC" {
+		t.Fatalf("lighter = %s, want BTC only once bybit's rows are past the drop window", got)
+	}
+}
+
+func lighterSymbols(s snapshot.Snapshot) string {
+	var symbols []string
+	for _, m := range s.Markets {
+		if m.Venue == "lighter" {
+			symbols = append(symbols, m.Symbol)
+		}
+	}
+	return strings.Join(symbols, ",")
+}
+
+func TestPoll_EmptyBoard(t *testing.T) {
+	t.Parallel()
+	clk := &clock{now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)}
+	var failures []snapshot.FetchErrorCode
+	src := &scriptedSource{
 		name:    "bybit",
 		markets: []snapshot.Market{{Venue: "bybit", Symbol: "BTC", MarkUsd: 1}},
 	}
-	unflagged := &scriptedSource{name: "lighter", markets: []snapshot.Market{
-		{Venue: "lighter", Symbol: "BTC", MarkUsd: 1},
-		{Venue: "lighter", Symbol: "TSLA", MarkUsd: 1},
-	}}
-	c := newTestCollector(clk, &failures, reference, unflagged)
-	ctx := context.Background()
+	c := newTestCollector(clk, &failures, Reference(src))
+	c.Poll(context.Background(), src)
 
-	c.Poll(ctx, unflagged)
-	if n := len(c.Snapshot().Markets); n != 0 {
-		t.Fatalf("before any reference read: %d markets, want none", n)
+	src.markets = []snapshot.Market{}
+	clk.advance(time.Minute)
+	c.Poll(context.Background(), src)
+
+	snap := c.Snapshot()
+	v := snap.Venues[0]
+	if len(snap.Markets) != 1 || v.LastError == nil ||
+		*v.LastError != snapshot.FetchErrorCodeDecode {
+		t.Fatalf("markets=%d venue=%+v, want the last row kept with decode", len(snap.Markets), v)
 	}
-
-	c.Poll(ctx, reference)
-	reference.markets, reference.err = nil, codeErr(snapshot.FetchErrorCodeTimeout)
-	clk.advance(11 * time.Minute)
-	c.Poll(ctx, reference)
-	c.Poll(ctx, unflagged)
-
-	got := c.Snapshot().Markets
-	if len(got) != 1 || got[0].Venue != "lighter" || got[0].Symbol != "BTC" {
-		t.Fatalf("markets = %+v, want lighter BTC only, kept after the reference went down", got)
+	if len(failures) != 1 || failures[0] != snapshot.FetchErrorCodeDecode {
+		t.Fatalf("failures = %v, want one decode", failures)
 	}
 }

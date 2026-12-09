@@ -49,7 +49,7 @@ func TestOrderlyMarkets(t *testing.T) {
 	}
 }
 
-func TestOrderlyUnsuccessfulIsUpstreamStatus(t *testing.T) {
+func TestOrderly_Unsuccessful(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"success":false,"code":-1000,"message":"busy"}`))
