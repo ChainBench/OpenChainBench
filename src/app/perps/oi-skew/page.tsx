@@ -9,7 +9,7 @@ import {
   DATASET_LICENSE,
 } from "@/lib/dataset-jsonld";
 import { fmtAsOfUtc, fmtUnit } from "@/lib/format";
-import { perpVenueDisplayName } from "@/lib/perp-venue-name";
+import { perpVenueDisplayName, perpVenueNames } from "@/lib/perp-venue-name";
 import { fetchPerpOiSkew, type OiSkewRead } from "@/lib/perp-oi-skew";
 import { POOL_MIN_SIDE_OI_USD } from "@/lib/perp-screens/funding-arb";
 import type { OiSkewScreen } from "@/lib/perp-screens/oi-skew";
@@ -142,9 +142,7 @@ function OiSkewKpis({ screen }: { screen: OiSkewScreen }) {
 
 function ReadyBody({ screen }: { screen: OiSkewScreen }) {
   const stale = screen.venues.filter((v) => v.stale);
-  const venueNames = Object.fromEntries(
-    screen.venues.map((v) => [v.venue, perpVenueDisplayName(v.venue)]),
-  );
+  const venueNames = perpVenueNames(screen.venues);
   return (
     <>
       <OiSkewKpis screen={screen} />
