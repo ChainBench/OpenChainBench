@@ -14,6 +14,11 @@ import (
 
 const maxResponseBytes = 32 << 20
 
+func NewClient() *http.Client {
+	refuse := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &http.Client{CheckRedirect: refuse}
+}
+
 type FetchError struct {
 	Code snapshot.FetchErrorCode
 	Err  error
