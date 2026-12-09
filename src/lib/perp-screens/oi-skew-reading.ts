@@ -11,12 +11,14 @@ function aprText(aprPct: number): string {
   return fmtUnit(Math.abs(aprPct), "pct");
 }
 
+const EVEN = "50%";
+
 function holders(row: OiSkewRow, venueName: string): string {
   const where = `of ${row.symbol} open interest on ${venueName}`;
-  if (row.skew > 0) return `Longs hold ${fmtSideShare(row.longShare)} ${where}`;
-  if (row.skew < 0)
-    return `Shorts hold ${fmtSideShare(1 - row.longShare)} ${where}`;
-  return `Longs and shorts hold an equal share ${where}`;
+  const longs = fmtSideShare(row.longShare);
+  if (longs === EVEN) return `Longs and shorts hold an equal share ${where}`;
+  if (row.skew > 0) return `Longs hold ${longs} ${where}`;
+  return `Shorts hold ${fmtSideShare(1 - row.longShare)} ${where}`;
 }
 
 function holdingClause(row: OiSkewRow): string {

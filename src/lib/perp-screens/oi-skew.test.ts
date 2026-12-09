@@ -68,6 +68,22 @@ describe("open interest skew on a live frame", () => {
   });
 });
 
+test("a split that rounds to 50% reads as even", () => {
+  const gmxBtc = {
+    symbol: "BTC",
+    venue: "gmx",
+    venueSymbol: "BTC/USD [BTC-USDC]",
+    longUsd: 5_690_130,
+    shortUsd: 5_646_425,
+    longShare: 0.501928,
+    skew: 0.003855,
+  };
+  expect(oiSkewReading(gmxBtc, "GMX")).toBe(
+    "Longs and shorts hold an equal share of BTC open interest on GMX; " +
+      "no holding rate is available for this market.",
+  );
+});
+
 describe("venue freshness", () => {
   test("a stale pool venue drops out of the rows", () => {
     const venues = snapshot.venues.map((v) =>
