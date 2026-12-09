@@ -85,7 +85,7 @@ func get(t *testing.T, h http.Handler, path string) string {
 	return rec.Body.String()
 }
 
-func TestRefreshPublishesEveryVenue(t *testing.T) {
+func TestRefresh_AllVenues(t *testing.T) {
 	t.Parallel()
 	a, file := newTestApp(t, fakeVenues(t, "").URL)
 
@@ -129,7 +129,7 @@ func TestRefreshPublishesEveryVenue(t *testing.T) {
 	}
 }
 
-func TestVenueDownKeepsTheOthers(t *testing.T) {
+func TestRefresh_VenueDown(t *testing.T) {
 	t.Parallel()
 	a, file := newTestApp(t, fakeVenues(t, "/fapi/").URL)
 
