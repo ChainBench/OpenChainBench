@@ -1572,11 +1572,30 @@ function simulateNotional(
   };
 }
 
+const RATE_LIMIT_WINDOW_S = 60;
+const WALLET_LIMIT = 5;
+const RATES_ONLY_LIMIT = 20;
+
+function limitRequest(req: Request, url: URL) {
+  const params = url.searchParams;
+  return params.has("wallet") || params.has("dydxAddress")
+    ? rateLimit(
+        clientKey(req, "fee-compare"),
+        WALLET_LIMIT,
+        RATE_LIMIT_WINDOW_S,
+      )
+    : rateLimit(
+        clientKey(req, "fee-compare-rates"),
+        RATES_ONLY_LIMIT,
+        RATE_LIMIT_WINDOW_S,
+      );
+}
+
 export async function GET(req: Request) {
-  const rl = rateLimit(clientKey(req, "fee-compare"), 5, 60);
+  const url = new URL(req.url);
+  const rl = limitRequest(req, url);
   if (!rl.ok) return tooManyRequests(rl.retryAfterSec);
 
-  const url = new URL(req.url);
   const wallet = url.searchParams.get("wallet")?.trim() ?? "";
   const dydxAddress = url.searchParams.get("dydxAddress")?.trim() ?? "";
   const rawNotional = parseFloat(url.searchParams.get("notional") ?? "0");

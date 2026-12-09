@@ -39,8 +39,8 @@ const TOOLS: Array<{
   {
     href: "/fee-compare",
     name: "Perp fee comparison",
-    what: "Taker rates between any two perp venues, and, with a wallet address, what a real trade history would have cost on the other one.",
-    input: "Two venues, optionally a wallet",
+    what: "What one trade of a given size costs in taker fees on any two perp venues, for one asset.",
+    input: "Two venues, asset, trade size",
   },
   {
     href: "/speedtest-rpc",

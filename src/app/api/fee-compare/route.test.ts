@@ -268,3 +268,33 @@ describe("EntropyIO on one market", () => {
     expect(body.venueB.market).toMatchObject({ status: "listed", symbol: "io:NVDA" });
   });
 });
+
+describe("requests per minute", () => {
+  async function statuses(params: Record<string, string>, ipAddr: string) {
+    const query = new URLSearchParams(params);
+    const codes: number[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      const res = await GET(new Request(`http://localhost/api/fee-compare?${query}`, {
+        headers: { "x-vercel-forwarded-for": ipAddr },
+      }));
+      codes.push(res.status);
+    }
+    return codes;
+  }
+
+  test("six size comparisons in a minute are all answered", async () => {
+    const codes = await statuses(
+      { venueA: "hyperliquid", venueB: "gains", market: "BTC", notional: "10000" },
+      "203.0.113.1",
+    );
+    expect(codes).toEqual([200, 200, 200, 200, 200, 200]);
+  });
+
+  test("a wallet analysis stays at five a minute", async () => {
+    const codes = await statuses(
+      { venueA: "hyperliquid", venueB: "gains", wallet: WALLET },
+      "203.0.113.2",
+    );
+    expect(codes).toEqual([200, 200, 200, 200, 200, 429]);
+  });
+});
