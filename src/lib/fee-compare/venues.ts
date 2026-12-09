@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { decimal, getJson, VenueHttpError } from "./http";
-import { BPS, type Market, type MarketRate, UNLISTED } from "./markets";
+import {
+  BPS,
+  isoTicker,
+  type Market,
+  type MarketRate,
+  UNLISTED,
+} from "./markets";
 import type { BookLevel, OrderBook } from "./orderbook";
 
 export const GAINS_VARS_URL =
@@ -34,7 +40,8 @@ const gainsVars = z.object({
 
 export async function gainsRate(market: Market): Promise<MarketRate> {
   const vars = await getJson(GAINS_VARS_URL, gainsVars);
-  const pair = vars.pairs.find((p) => p.from === market && p.to === "USD");
+  const ticker = isoTicker(market);
+  const pair = vars.pairs.find((p) => p.from === ticker && p.to === "USD");
   if (!pair) return UNLISTED;
   const fee = vars.fees[pair.feeIndex];
   if (!fee) throw new Error(`Gains fee tier ${pair.feeIndex} missing`);
@@ -87,7 +94,7 @@ function isNotFound(err: unknown): boolean {
 }
 
 export async function paradexRate(market: Market): Promise<MarketRate> {
-  const symbol = `${market}-USD-PERP`;
+  const symbol = `${isoTicker(market)}-USD-PERP`;
   const url = `${PARADEX_MARKETS_URL}?market=${symbol}`;
   const body = await getJson(url, paradexMarkets).catch((err: unknown) => {
     if (isNotFound(err)) return null;
@@ -139,7 +146,7 @@ async function edgexContracts(): Promise<ReadonlyArray<EdgexContract>> {
 
 export async function edgexRate(market: Market): Promise<MarketRate> {
   const contracts = await edgexContracts();
-  const name = `${market}USDC`;
+  const name = `${isoTicker(market)}USDC`;
   const contract = contracts.find(
     (c) => c.contractName === name && c.enableTrade,
   );
