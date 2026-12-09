@@ -28,6 +28,7 @@ func main() {
 	fmt.Printf("Odos key set:     %v\n", cfg.OdosAPIKey != "")
 	fmt.Printf("Enso key set:     %v\n", cfg.EnsoAPIKey != "")
 	fmt.Printf("Route key set:    %v\n", cfg.RouteAPIKey != "")
+	fmt.Printf("LCX key set:      %v\n", cfg.LCXAPIKey != "")
 	fmt.Println("Metrics on :2112/metrics, logs on :2112/logs (LOGS_TOKEN gated)")
 	fmt.Println()
 
