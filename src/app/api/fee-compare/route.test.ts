@@ -15,6 +15,7 @@ const NATIVE = "";
 const NATIVE_BTC = [{ universe: [{ name: "BTC" }] }, [{ dayNtlVlm: "900" }]];
 const GAINS_BTC_PAIR = { from: "BTC", to: "USD", feeIndex: "0" };
 const GAINS_BTC_FEE = { totalPositionSizeFeeP: "350000000" };
+const GAINS_XAU_PAIR = { from: "XAU", to: "USD", feeIndex: "0" };
 
 let hlDexes: Record<string, unknown>;
 let hlRequests: string[];
@@ -78,7 +79,7 @@ function fakeVenues() {
       return hyperliquidInfo(JSON.parse(String(init?.body)) as { type: string; dex?: string });
     }
     if (url.includes("gains.trade/trading-variables")) {
-      return Response.json({ pairs: [GAINS_BTC_PAIR], fees: [GAINS_BTC_FEE], collaterals: [] });
+      return Response.json({ pairs: [GAINS_BTC_PAIR, GAINS_XAU_PAIR], fees: [GAINS_BTC_FEE], collaterals: [] });
     }
     if (url === "https://indexer.dydx.trade/v4/perpetualMarkets") {
       return Response.json({ markets: { "BTC-USD": { status: "ACTIVE" } } });
@@ -172,6 +173,21 @@ describe("fee compare on one market", () => {
     expect(body.venueA.market.status === "listed" && body.venueA.market.takerBps).toBeCloseTo(0.9);
     expect(body.venueB.market).toEqual({ status: "unlisted" });
     expect(body.simulated).toBeNull();
+  });
+
+  test("GOLD: Gains quotes it as XAU/USD", async () => {
+    hlDexes.xyz = hip3Dex("xyz", [["GOLD", 900]]);
+    const body = await compare({ venueA: "hyperliquid", venueB: "gains", market: "GOLD" });
+    expect(body.venueA.market).toMatchObject({ status: "listed", symbol: "xyz:GOLD" });
+    expect(body.venueB.market).toMatchObject({ status: "listed", symbol: "XAU/USD", takerBps: 3.5 });
+  });
+
+  test("GOLD: EdgeX quotes it as XAUUSDC", async () => {
+    edgexContracts = [
+      { contractName: "XAUUSDC", defaultTakerFeeRate: "0.00045", defaultMakerFeeRate: "0.0002", enableTrade: true },
+    ];
+    const body = await compare({ venueA: "hyperliquid", venueB: "edgex", market: "GOLD" });
+    expect(body.venueB.market).toMatchObject({ status: "listed", symbol: "XAUUSDC" });
   });
 
   test("a venue that does not answer shows no rate", async () => {
