@@ -1,10 +1,9 @@
 import { z } from "zod";
 import { postJson } from "./http";
-import { type Market, type MarketRate, UNLISTED } from "./markets";
+import { BPS, type Market, type MarketRate, UNLISTED } from "./markets";
 
-const GMX_SUBSQUID =
+export const GMX_SUBSQUID =
   "https://gmx.squids.live/gmx-synthetics-arbitrum:prod/api/graphql";
-const BPS = 10_000;
 const USD_DECIMALS = BigInt("1000000000000000000000000");
 const USDC_DECIMALS = 1e6;
 const MAX_PLAUSIBLE_RATE = 0.01;
@@ -24,7 +23,7 @@ export const GMX_MARKETS: Readonly<Record<string, string>> = {
   "0xD9535bB5f58A1a75032416F2dFe7880C30575a41": "XRP",
 };
 
-export type GmxTrade = { sizeDeltaUsd: string; positionFeeAmount: string };
+type GmxTrade = { sizeDeltaUsd: string; positionFeeAmount: string };
 
 const tradeActions = z.object({
   data: z.object({
@@ -53,12 +52,13 @@ function marketAddress(market: Market): string | null {
   return entry?.[0] ?? null;
 }
 
-function recentTradesQuery(address: string): string {
+export function recentTradesQuery(address: string | null): string {
   const collaterals = USDC_COLLATERALS.map((c) => `"${c}"`).join(", ");
+  const marketFilter = address === null ? "" : `marketAddress_eq: "${address}"`;
   return `{
     tradeActions(
       where: {
-        marketAddress_eq: "${address}"
+        ${marketFilter}
         positionFeeAmount_isNull: false
         sizeDeltaUsd_gt: "0"
         orderType_in: [2, 3, 4]

@@ -449,7 +449,10 @@ function sideRate(v: VenueResult, market: Market): SideRate {
       return {
         kind: "missing",
         label: "Rate unavailable",
-        reason: `${v.name} did not return a rate for ${market}. Try again in a minute.`,
+        reason:
+          v.market.reason === "unsupported"
+            ? `${v.name} has no per-market rate here yet.`
+            : `${v.name} did not return a rate for ${market}. Try again in a minute.`,
       };
     default: {
       const unknown: never = v.market;
@@ -1634,6 +1637,7 @@ export function FeeCompareClient({
   const [result, setResult] = useState<FeeCompareResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const didAutoSubmit = useRef(false);
+  const requestSeq = useRef(0);
 
   useEffect(() => {
     if (!didAutoSubmit.current && initialWallet) {
@@ -1648,21 +1652,27 @@ export function FeeCompareClient({
     (EVM_WALLET_VENUES.includes(venueA) || EVM_WALLET_VENUES.includes(venueB));
   const needsDydxAddr = !rateOnlyPair && (venueA === "dydx" || venueB === "dydx");
 
+  function clearResult() {
+    requestSeq.current += 1;
+    setLoading(false);
+    setResult(null);
+  }
+
   function handleVenueAChange(v: VenueSlug) {
     setVenueA(v);
     if (v === venueB) setVenueB(venueA);
-    setResult(null);
+    clearResult();
   }
 
   function handleMarketChange(m: Market) {
     setMarket(m);
-    setResult(null);
+    clearResult();
   }
 
   function handleVenueBChange(v: VenueSlug) {
     setVenueB(v);
     if (v === venueA) setVenueA(venueB);
-    setResult(null);
+    clearResult();
   }
 
   async function analyze(overrideVenueA?: VenueSlug, overrideVenueB?: VenueSlug, overrideWallet?: string, overrideDays?: number) {
@@ -1681,6 +1691,7 @@ export function FeeCompareClient({
       return;
     }
 
+    const seq = ++requestSeq.current;
     setLoading(true);
     setError(null);
     setResult(null);
@@ -1696,6 +1707,7 @@ export function FeeCompareClient({
       if (dydxTrimmed) params.set("dydxAddress", dydxTrimmed);
 
       const res = await fetch(`/api/fee-compare?${params}`);
+      if (seq !== requestSeq.current) return;
       if (!res.ok) {
         const d = (await res.json().catch(() => ({}))) as { error?: string };
         setError(
@@ -1706,6 +1718,7 @@ export function FeeCompareClient({
         return;
       }
       const data = (await res.json()) as FeeCompareResult;
+      if (seq !== requestSeq.current) return;
       setResult(data);
       if (trimmed) {
         const qs = new URLSearchParams({
@@ -1718,9 +1731,9 @@ export function FeeCompareClient({
         window.history.pushState({}, "", `/fee-compare?${qs}`);
       }
     } catch {
-      setError("Network error — check your connection.");
+      if (seq === requestSeq.current) setError("Network error — check your connection.");
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
   }
 

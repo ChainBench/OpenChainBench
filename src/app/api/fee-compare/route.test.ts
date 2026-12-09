@@ -18,6 +18,8 @@ const GAINS_BTC_FEE = { totalPositionSizeFeeP: "350000000" };
 let hlDexes: Record<string, unknown>;
 let hlRequests: string[];
 let paradexDown: boolean;
+let paradexRequests: number;
+let edgexContracts: unknown[];
 
 function hip3Dex(dex: string, markets: ReadonlyArray<[string, number]>) {
   return [
@@ -56,6 +58,8 @@ function fakeVenues() {
   hlRequests = [];
   hlDexes = { [NATIVE]: NATIVE_BTC };
   paradexDown = false;
+  paradexRequests = 0;
+  edgexContracts = [];
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     if (url === "https://api.hyperliquid.xyz/info") {
@@ -67,7 +71,11 @@ function fakeVenues() {
     if (url === "https://indexer.dydx.trade/v4/perpetualMarkets") {
       return Response.json({ markets: { "BTC-USD": { status: "ACTIVE" } } });
     }
+    if (url.endsWith("/v1/markets?market=SOL-USD-PERP")) paradexRequests += 1;
     if (paradexDown && url.includes("paradex.trade")) return new Response("", { status: 500 });
+    if (url.includes("edgex.exchange/api/v2/public/meta/getMetaData")) {
+      return Response.json({ data: { contractList: edgexContracts } });
+    }
     return Response.json({});
   }) as typeof fetch;
 }
@@ -162,5 +170,45 @@ describe("fee compare on one market", () => {
       headers: { "x-vercel-forwarded-for": `198.51.100.${ip}` },
     }));
     expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_market" });
+  });
+
+  test("Hyperliquid's markets are read once for every market", async () => {
+    hlDexes.xyz = hip3Dex("xyz", [["NVDA", 5_000]]);
+    await compare({ venueA: "hyperliquid", venueB: "gains", market: "BTC" });
+    await compare({ venueA: "hyperliquid", venueB: "gains", market: "NVDA" });
+    expect(hlRequests.filter((t) => t === "metaAndAssetCtxs")).toHaveLength(2);
+  });
+
+  test("an unreadable dex leaves the native market priced", async () => {
+    hlDexes.km = { error: "unknown dex" };
+    const body = await compare({ venueA: "hyperliquid", venueB: "gains", market: "BTC" });
+    expect(body.venueA.market).toMatchObject({ status: "listed", symbol: "BTC" });
+  });
+
+  test("an unreadable dex leaves a HIP-3 market unpriced", async () => {
+    hlDexes.xyz = hip3Dex("xyz", [["NVDA", 5_000]]);
+    hlDexes.km = { error: "unknown dex" };
+    const body = await compare({ venueA: "hyperliquid", venueB: "gains", market: "NVDA" });
+    expect(body.venueA.market).toEqual({ status: "unavailable", reason: "venue_unreachable" });
+  });
+
+  test("a failed venue is asked again after a minute, not on every request", async () => {
+    paradexDown = true;
+    await compare({ venueA: "hyperliquid", venueB: "paradex", market: "SOL" });
+    await compare({ venueA: "hyperliquid", venueB: "paradex", market: "SOL" });
+    expect(paradexRequests).toBe(1);
+    clock += 61_000;
+    setSystemTime(new Date(clock));
+    await compare({ venueA: "hyperliquid", venueB: "paradex", market: "SOL" });
+    expect(paradexRequests).toBe(2);
+  });
+
+  test("a missing fee is no rate, not a zero rate", async () => {
+    edgexContracts = [
+      { contractName: "BTCUSDC", defaultTakerFeeRate: null, defaultMakerFeeRate: "0.0002", enableTrade: true },
+    ];
+    const body = await compare({ venueA: "hyperliquid", venueB: "edgex", market: "BTC" });
+    expect(body.venueB.market).toEqual({ status: "unavailable", reason: "venue_unreachable" });
   });
 });

@@ -1,6 +1,11 @@
-import type { z } from "zod";
+import { z } from "zod";
 
 const TIMEOUT_MS = 8_000;
+
+export const decimal = z
+  .union([z.number(), z.string().trim().min(1)])
+  .transform(Number)
+  .pipe(z.number().finite());
 
 export class VenueHttpError extends Error {
   readonly code = "venue_http_error";

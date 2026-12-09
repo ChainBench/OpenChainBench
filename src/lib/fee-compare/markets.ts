@@ -4,6 +4,8 @@ export type Market = (typeof MARKETS)[number];
 
 export const DEFAULT_MARKET: Market = "BTC";
 
+export const BPS = 10_000;
+
 export function parseMarket(raw: string | null): Market | null {
   const ticker = (raw ?? DEFAULT_MARKET).trim().toUpperCase();
   return MARKETS.find((m) => m === ticker) ?? null;

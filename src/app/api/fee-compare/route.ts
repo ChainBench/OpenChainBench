@@ -3,11 +3,15 @@ import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { keccak256 } from "js-sha3";
 import { HIP3_GROWTH_MODE_MULTIPLIER, hip3FeeMultiplier } from "@/lib/hip3-fee-multiplier";
 import {
+  GAINS_VARS_URL,
   GMX_MARKETS,
+  GMX_SUBSQUID,
   gmxAverageRate,
+  HL_API,
   type MarketRate,
   marketRate,
   parseMarket,
+  recentTradesQuery,
 } from "@/lib/fee-compare";
 
 export const runtime = "nodejs";
@@ -15,10 +19,7 @@ export const maxDuration = 50;
 // dYdX indexer geoblocks US IPs — force function to run in EU
 export const preferredRegion = ["cdg1", "fra1", "ams1"];
 
-const HL_API = "https://api.hyperliquid.xyz/info";
-const GAINS_VARS_URL = "https://backend-arbitrum.gains.trade/trading-variables";
 const GAINS_HISTORY_API = "https://backend-global.gains.trade";
-const GMX_SUBSQUID = "https://gmx.squids.live/gmx-synthetics-arbitrum:prod/api/graphql";
 const DYDX_INDEXER = "https://indexer.dydx.trade";
 
 const GAINS_FEE_PRECISION = 1e12;
@@ -723,23 +724,7 @@ async function fetchGmxCarryRates(): Promise<CarryRates> {
 async function fetchGmxLiveRate(): Promise<{ rate: number; makerRate: number; note: string }> {
   const cached = rateCache["gmx-v2"];
   if (cached && Date.now() - cached.ts < RATE_CACHE_TTL_MS) return cached;
-  // Filter to USDC-collateral only: other tokens have different decimals,
-  // making positionFeeAmount/1e6 astronomically wrong.
-  const query = `{
-    tradeActions(
-      where: {
-        positionFeeAmount_isNull: false
-        sizeDeltaUsd_gt: "0"
-        orderType_in: [2, 3, 4]
-        initialCollateralTokenAddress_in: [
-          "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
-          "0xFF970A61A04b1cA14834A43f5dE4533eBDDB5CC8"
-        ]
-      }
-      orderBy: timestamp_DESC
-      limit: 50
-    ) { sizeDeltaUsd positionFeeAmount }
-  }`;
+  const query = recentTradesQuery(null);
   const res = await fetch(GMX_SUBSQUID, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
