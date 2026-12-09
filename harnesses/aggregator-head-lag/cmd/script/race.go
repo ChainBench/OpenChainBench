@@ -5,6 +5,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
 )
 
 // Per-transaction race between every feed that reports a trade.
@@ -63,6 +65,7 @@ const (
 	offPoolRetention = 30 * time.Second
 	raceShareSpan    = 24 * time.Hour
 	raceMaxOpen      = 50000
+	raceMaxReports   = 64
 )
 
 // Chains whose headline is the lag behind the first feed to report, not
@@ -89,6 +92,7 @@ type raceEntry struct {
 	opened        time.Time // first arrival, wall clock of this probe
 	t0            time.Time // earliest observation, reference included once closed
 	obs           []raceObs
+	reports       []reportObs
 	closed        bool
 	void          bool // closed with a single participant: nothing recorded
 	offPool       bool // void because the bench pool never saw the trade
@@ -101,20 +105,85 @@ type raceResult struct {
 }
 
 type raceBook struct {
-	mu      sync.Mutex
-	entries map[string]*raceEntry // "chain|region|hash"
-	// Rolling window of closed races per (chain, region) for the share
-	// gauge. Bounded by raceShareSpan.
-	history map[string][]raceResult
-	// Every feed that took part in a race per (chain, region), so a feed
-	// that never wins is still published at 0 %.
+	mu       sync.Mutex
+	entries  map[string]*raceEntry // "chain|region|hash"
+	raw      *shareLedger
+	complete *shareLedger
+	audit    *makerAuditor
+}
+
+// shareLedger holds the rolling window of closed races per (chain, region)
+// and every feed that took part, so a feed that never wins is still
+// published at 0 %.
+type shareLedger struct {
+	history      map[string][]raceResult
 	participants map[string]map[string]bool
 }
 
-var race = &raceBook{
-	entries:      map[string]*raceEntry{},
-	history:      map[string][]raceResult{},
-	participants: map[string]map[string]bool{},
+func newShareLedger() *shareLedger {
+	return &shareLedger{
+		history:      map[string][]raceResult{},
+		participants: map[string]map[string]bool{},
+	}
+}
+
+func newRaceBook(audit *makerAuditor) *raceBook {
+	return &raceBook{
+		entries:  map[string]*raceEntry{},
+		raw:      newShareLedger(),
+		complete: newShareLedger(),
+		audit:    audit,
+	}
+}
+
+var race = newRaceBook(newMakerAuditor(rpcSigner(directHTTPClient)))
+
+func (l *shareLedger) note(pk, aggregator string) {
+	if l.participants[pk] == nil {
+		l.participants[pk] = map[string]bool{}
+	}
+	l.participants[pk][aggregator] = true
+}
+
+func (l *shareLedger) add(pk string, r raceResult) map[string]float64 {
+	l.history[pk] = append(l.history[pk], r)
+	return l.shares(pk, r.at)
+}
+
+func (l *shareLedger) shares(pk string, now time.Time) map[string]float64 {
+	hist := l.history[pk]
+	cut := now.Add(-raceShareSpan)
+	i := 0
+	for i < len(hist) && hist[i].at.Before(cut) {
+		i++
+	}
+	hist = hist[i:]
+	l.history[pk] = hist
+	if len(hist) == 0 {
+		return nil
+	}
+	wins := map[string]int{}
+	for _, h := range hist {
+		for _, w := range h.winners {
+			wins[w]++
+		}
+	}
+	shares := make(map[string]float64, len(l.participants[pk]))
+	for a := range l.participants[pk] {
+		shares[a] = float64(wins[a]) / float64(len(hist)) * 100
+	}
+	return shares
+}
+
+func publishShares(g *prometheus.GaugeVec, chain, region string, shares map[string]float64) {
+	names := make([]string, 0, len(shares))
+	for a := range shares {
+		names = append(names, a)
+	}
+	sort.Strings(names)
+	for _, a := range names {
+		g.WithLabelValues(a, chain, region).Set(shares[a])
+	}
 }
 
 // raceLagSeconds floors the published lag at 1 ms. The first feed is 0 by
@@ -122,6 +191,12 @@ var race = &raceBook{
 // (a zero p50 means "no measurement" everywhere else), which hid the
 // leader on the Singapore tab where Mobula won every race. One
 // millisecond reads as "first".
+func unpublishShares(g *prometheus.GaugeVec, chain, region string, participants map[string]bool) {
+	for a := range participants {
+		g.DeleteLabelValues(a, chain, region)
+	}
+}
+
 func raceLagSeconds(d time.Duration) float64 {
 	return math.Max(d.Seconds(), 0.001)
 }
@@ -136,17 +211,11 @@ func (b *raceBook) observe(aggregator, chain, region, hash string, at time.Time,
 	if hash == "" {
 		return
 	}
-	k := raceKey(chain, region, hash)
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	e, ok := b.entries[k]
-	if !ok {
-		if len(b.entries) >= raceMaxOpen {
-			RecordRaceVoided(chain, "book_full")
-			return
-		}
-		e = &raceEntry{chain: chain, region: region, opened: at, t0: at}
-		b.entries[k] = e
+	e := b.openLocked(chain, region, hash, at)
+	if e == nil {
+		return
 	}
 	if e.closed {
 		if e.void {
@@ -170,17 +239,40 @@ func (b *raceBook) observe(aggregator, chain, region, hash string, at time.Time,
 		}
 	}
 	e.obs = append(e.obs, raceObs{aggregator: aggregator, at: at, lagBlocks: lagBlocks})
-	if at.Before(e.t0) {
+	if e.t0.IsZero() || at.Before(e.t0) {
 		e.t0 = at
 	}
 }
 
-func (b *raceBook) note(chain, region, aggregator string) {
-	pk := chain + "|" + region
-	if b.participants[pk] == nil {
-		b.participants[pk] = map[string]bool{}
+func (b *raceBook) openLocked(chain, region, hash string, at time.Time) *raceEntry {
+	k := raceKey(chain, region, hash)
+	if e, ok := b.entries[k]; ok {
+		return e
 	}
-	b.participants[pk][aggregator] = true
+	if len(b.entries) >= raceMaxOpen {
+		RecordRaceVoided(chain, "book_full")
+		return nil
+	}
+	e := &raceEntry{chain: chain, region: region, opened: at}
+	b.entries[k] = e
+	return e
+}
+
+func (b *raceBook) report(aggregator, chain, region, hash string, at time.Time, r tradeReport) {
+	if hash == "" {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	e := b.openLocked(chain, region, hash, at)
+	if e == nil || e.closed || len(e.reports) >= raceMaxReports {
+		return
+	}
+	e.reports = append(e.reports, reportObs{aggregator: aggregator, at: at, report: r})
+}
+
+func (b *raceBook) note(chain, region, aggregator string) {
+	b.raw.note(chain+"|"+region, aggregator)
 }
 
 // resolve closes races older than raceWindow and expires closed ones past
@@ -234,7 +326,7 @@ func (b *raceBook) closeLocked(e *raceEntry, k string) {
 	// that the hash is real; a race nobody but a single provider saw is
 	// still closed, but carries no reference lag.
 	if refAt, ok := reference.lookup(e.chain, hash); ok {
-		if refAt.Before(e.t0) {
+		if e.t0.IsZero() || refAt.Before(e.t0) {
 			e.t0 = refAt
 		}
 		e.obs = append(e.obs, raceObs{aggregator: "reference", at: refAt})
@@ -319,30 +411,67 @@ func (b *raceBook) closeLocked(e *raceEntry, k string) {
 		headLagWinMargin.WithLabelValues(winner, runnerUp, marginBand(margin), e.chain, e.region).Inc()
 	}
 
-	// Rolling 24 h share.
 	pk := e.chain + "|" + e.region
-	hist := append(b.history[pk], raceResult{at: e.closedAt, winners: winners})
-	cut := e.closedAt.Add(-raceShareSpan)
-	i := 0
-	for i < len(hist) && hist[i].at.Before(cut) {
-		i++
+	shares := b.raw.add(pk, raceResult{at: e.closedAt, winners: winners})
+	publishShares(headLagFirstShare, e.chain, e.region, shares)
+	b.scoreComplete(e, hash)
+}
+
+func (b *raceBook) scoreComplete(e *raceEntry, hash string) {
+	feeds := e.feeds()
+	verdict := tradeVerdict{venues: poolVenues(e.chain), makerTrust: map[string]rejection{}, all: e.reports}
+	for _, a := range feeds {
+		verdict.makerTrust[a] = b.audit.trust(a, e.chain)
 	}
-	hist = hist[i:]
-	b.history[pk] = hist
-	wins := map[string]int{}
-	for _, r := range hist {
-		for _, w := range r.winners {
-			wins[w]++
+	b.audit.offer(makerAuditJob{chain: e.chain, region: e.region, hash: hash, makers: firstMakers(e.reports)}, e.closedAt)
+	pk := e.chain + "|" + e.region
+	winner := ""
+	var winnerAt time.Time
+	for _, a := range feeds {
+		b.complete.note(pk, a)
+		at, outcome := verdict.firstComplete(a)
+		RecordReportVerdict(a, e.chain, e.region, string(outcome))
+		if outcome != reportComplete {
+			continue
+		}
+		if winner == "" || at.Before(winnerAt) {
+			winner, winnerAt = a, at
 		}
 	}
-	names := make([]string, 0, len(b.participants[pk]))
-	for a := range b.participants[pk] {
-		names = append(names, a)
+	if winner == "" {
+		if shares := b.complete.shares(pk, e.closedAt); shares != nil {
+			publishShares(headLagCompleteFirstShare, e.chain, e.region, shares)
+		} else {
+			unpublishShares(headLagCompleteFirstShare, e.chain, e.region, b.complete.participants[pk])
+		}
+		return
 	}
-	sort.Strings(names)
-	for _, a := range names {
-		headLagFirstShare.WithLabelValues(a, e.chain, e.region).Set(float64(wins[a]) / float64(len(hist)) * 100)
+	headLagCompleteRaces.WithLabelValues(e.chain, e.region).Inc()
+	shares := b.complete.add(pk, raceResult{at: e.closedAt, winners: []string{winner}})
+	publishShares(headLagCompleteFirstShare, e.chain, e.region, shares)
+}
+
+func firstMakers(reports []reportObs) map[string]string {
+	makers := map[string]string{}
+	for _, o := range reports {
+		if _, ok := makers[o.aggregator]; !ok && o.report.maker != "" {
+			makers[o.aggregator] = o.report.maker
+		}
 	}
+	return makers
+}
+
+func (e *raceEntry) feeds() []string {
+	feeds := []string{}
+	seen := map[string]bool{}
+	for _, o := range e.obs {
+		if o.aggregator == "reference" || seen[o.aggregator] {
+			continue
+		}
+		seen[o.aggregator] = true
+		feeds = append(feeds, o.aggregator)
+	}
+	return feeds
 }
 
 // raceMargin returns the runner-up feed and how far behind the winner it
