@@ -133,9 +133,24 @@ const l2Book = z.object({
   levels: z.tuple([z.array(l2Level), z.array(l2Level)]),
 });
 
-export async function hyperliquidBook(symbol: string): Promise<OrderBook> {
-  const body = { type: "l2Book", coin: symbol };
+const AGGREGATED_SIG_FIGS = 4;
+
+async function fetchL2Book(
+  symbol: string,
+  nSigFigs: number | null,
+): Promise<OrderBook> {
+  const body = nSigFigs === null
+    ? { type: "l2Book", coin: symbol }
+    : { type: "l2Book", coin: symbol, nSigFigs };
   const { levels: [bids, asks] } = await postJson(HL_API, body, l2Book);
   const toLevel = (l: z.infer<typeof l2Level>) => ({ price: l.px, size: l.sz });
   return { bids: bids.map(toLevel), asks: asks.map(toLevel) };
+}
+
+export function hyperliquidBook(symbol: string): Promise<OrderBook> {
+  return fetchL2Book(symbol, null);
+}
+
+export function hyperliquidAggregatedBook(symbol: string): Promise<OrderBook> {
+  return fetchL2Book(symbol, AGGREGATED_SIG_FIGS);
 }

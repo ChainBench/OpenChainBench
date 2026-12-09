@@ -1,6 +1,10 @@
 import { entropyRate } from "./entropy";
 import { gmxRate } from "./gmx";
-import { hyperliquidBook, hyperliquidRate } from "./hyperliquid";
+import {
+  hyperliquidAggregatedBook,
+  hyperliquidBook,
+  hyperliquidRate,
+} from "./hyperliquid";
 import type { ListedRate, Market, MarketRate } from "./markets";
 import {
   type Execution,
@@ -66,24 +70,38 @@ export async function marketRate(
 }
 
 type BookSource = (symbol: string) => Promise<OrderBook>;
+type BookDepths = readonly [BookSource, ...BookSource[]];
 
-const BOOK_SOURCES: Readonly<Partial<Record<string, BookSource>>> = {
-  hyperliquid: hyperliquidBook,
-  entropy: hyperliquidBook,
-  dydx: dydxBook,
-  paradex: paradexBook,
-  edgex: edgexBook,
+const HYPERLIQUID_BOOKS: BookDepths = [hyperliquidBook, hyperliquidAggregatedBook];
+
+const BOOK_SOURCES: Readonly<Partial<Record<string, BookDepths>>> = {
+  hyperliquid: HYPERLIQUID_BOOKS,
+  entropy: HYPERLIQUID_BOOKS,
+  dydx: [dydxBook],
+  paradex: [paradexBook],
+  edgex: [edgexBook],
 };
+
+async function walkDeepening(
+  [source, ...deeper]: BookDepths,
+  symbol: string,
+  trade: { side: TradeSide; sizeUsd: number },
+): Promise<Execution> {
+  const execution = walkBook(await source(symbol), trade.side, trade.sizeUsd);
+  const [next, ...rest] = deeper;
+  if (execution.status !== "too_thin" || next === undefined) return execution;
+  return walkDeepening([next, ...rest], symbol, trade);
+}
 
 export async function marketExecution(
   venue: string,
   rate: ListedRate,
   trade: { side: TradeSide; sizeUsd: number },
 ): Promise<Execution> {
-  const source = BOOK_SOURCES[venue];
-  if (!source) return { status: "unavailable", reason: "not_measured" };
+  const sources = BOOK_SOURCES[venue];
+  if (!sources) return { status: "unavailable", reason: "not_measured" };
   try {
-    return walkBook(await source(rate.symbol), trade.side, trade.sizeUsd);
+    return await walkDeepening(sources, rate.symbol, trade);
   } catch (err) {
     console.error("[fee-compare] order book", venue, rate.symbol, err);
     return { status: "unavailable", reason: "venue_unreachable" };
