@@ -44,7 +44,7 @@ On the order-book DEXes:
 - Paradex: USDC-settled perpetuals only; options and spot are not read.
 - Aster: USDT perpetuals in `TRADING` status, without the `pre-launch` ones. The USD1, USDC and U-margined markets are left out.
 
-Only crypto perpetuals are published. Venues that flag their non-crypto markets filter them themselves (see each venue below). Hyperliquid, Binance, Bybit, OKX, Bitget, Gate, KuCoin, Extended and Backpack are the reference: every symbol they list is crypto. The other venues (Lighter, dYdX, Paradex, Aster, Orderly, MEXC and the pool venues) keep only the symbols a reference venue has listed since the harness started, so Lighter's `TSLA` or `XAU` leave the snapshot. Until a reference venue has answered once, those venues publish no rows.
+Only crypto perpetuals are published. Venues that flag their non-crypto markets filter them themselves (see each venue below). Hyperliquid, Binance, Bybit, OKX, Bitget, Gate, KuCoin, Extended and Backpack are the reference: every symbol they list is crypto. The other venues (Lighter, dYdX, Paradex, Aster, Orderly, MEXC and the pool venues) keep only the symbols a reference venue lists in its current rows (read within `DROP_AFTER`), so Lighter's `TSLA` or `XAU` leave the snapshot. Until a reference venue has answered, those venues publish no rows. `perp_markets_venue_filtered_markets{venue}` counts the rows each of them leaves out.
 
 Extended, Orderly and Backpack settle in USD or USDC, so their USDC perpetuals are listed. Left out:
 
@@ -92,6 +92,7 @@ An unparsable number fails the whole venue read, so a format change upstream sho
   - `perp_markets_venue_markets{venue}`
   - `perp_markets_venue_last_success_unix{venue}`
   - `perp_markets_venue_stale{venue}`
+  - `perp_markets_venue_filtered_markets{venue}`
   - `perp_markets_fetch_errors_total{venue,code}`
 
 ## Contract
