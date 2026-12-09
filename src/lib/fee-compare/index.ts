@@ -1,6 +1,10 @@
 import { entropyRate } from "./entropy";
 import { gmxRate } from "./gmx";
-import { hyperliquidBook, hyperliquidRate } from "./hyperliquid";
+import {
+  hyperliquidAggregatedBook,
+  hyperliquidBook,
+  hyperliquidRate,
+} from "./hyperliquid";
 import type { ListedRate, Market, MarketRate } from "./markets";
 import {
   type Execution,
@@ -66,24 +70,51 @@ export async function marketRate(
 }
 
 type BookSource = (symbol: string) => Promise<OrderBook>;
+type BookSources = { full: BookSource; deeper?: BookSource };
+type Trade = { side: TradeSide; sizeUsd: number };
 
-const BOOK_SOURCES: Readonly<Partial<Record<string, BookSource>>> = {
-  hyperliquid: hyperliquidBook,
-  entropy: hyperliquidBook,
-  dydx: dydxBook,
-  paradex: paradexBook,
-  edgex: edgexBook,
+const HYPERLIQUID_BOOKS: BookSources = {
+  full: hyperliquidBook,
+  deeper: hyperliquidAggregatedBook,
 };
+
+const BOOK_SOURCES: Readonly<Partial<Record<string, BookSources>>> = {
+  hyperliquid: HYPERLIQUID_BOOKS,
+  entropy: HYPERLIQUID_BOOKS,
+  dydx: { full: dydxBook },
+  paradex: { full: paradexBook },
+  edgex: { full: edgexBook },
+};
+
+async function walkDeeper(
+  venue: string,
+  { full, deeper }: BookSources,
+  symbol: string,
+  trade: Trade,
+): Promise<Execution> {
+  const fullBook = await full(symbol);
+  const execution = walkBook(fullBook, trade.side, trade.sizeUsd);
+  if (execution.status !== "too_thin" || deeper === undefined) {
+    return execution;
+  }
+  try {
+    const deeperBook = await deeper(symbol);
+    return walkBook(deeperBook, trade.side, trade.sizeUsd, fullBook);
+  } catch (err) {
+    console.error("[fee-compare] deeper order book", venue, symbol, err);
+    return execution;
+  }
+}
 
 export async function marketExecution(
   venue: string,
   rate: ListedRate,
-  trade: { side: TradeSide; sizeUsd: number },
+  trade: Trade,
 ): Promise<Execution> {
-  const source = BOOK_SOURCES[venue];
-  if (!source) return { status: "unavailable", reason: "not_measured" };
+  const sources = BOOK_SOURCES[venue];
+  if (!sources) return { status: "unavailable", reason: "not_measured" };
   try {
-    return walkBook(await source(rate.symbol), trade.side, trade.sizeUsd);
+    return await walkDeeper(venue, sources, rate.symbol, trade);
   } catch (err) {
     console.error("[fee-compare] order book", venue, rate.symbol, err);
     return { status: "unavailable", reason: "venue_unreachable" };

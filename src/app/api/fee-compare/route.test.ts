@@ -31,6 +31,7 @@ let paradexRequests: number;
 let edgexContracts: unknown[];
 let entropyBuilderBps: string | null;
 let hlBook: unknown;
+let hlBookBySigFigs: Record<number, unknown>;
 let dydxBook: unknown;
 let paradexBook: unknown;
 let edgexBook: unknown;
@@ -80,7 +81,15 @@ function hip3Dex(dex: string, markets: ReadonlyArray<[string, number]>) {
   ];
 }
 
-function hyperliquidInfo(body: { type: string; dex?: string }) {
+function l2Book(nSigFigs: number | undefined) {
+  if (nSigFigs === undefined) return Response.json(hlBook);
+  const aggregated = hlBookBySigFigs[nSigFigs];
+  return aggregated === undefined
+    ? new Response(null, { status: 500 })
+    : Response.json(aggregated);
+}
+
+function hyperliquidInfo(body: { type: string; dex?: string; nSigFigs?: number }) {
   hlRequests.push(body.type);
   switch (body.type) {
     case "userFees":
@@ -93,7 +102,7 @@ function hyperliquidInfo(body: { type: string; dex?: string }) {
         ...Object.keys(hlDexes).filter((d) => d !== NATIVE).map((name) => ({ name })),
       ]);
     case "l2Book":
-      return Response.json(hlBook);
+      return l2Book(body.nSigFigs);
     case "userFills":
     case "userFunding":
       return Response.json([]);
@@ -110,6 +119,7 @@ function fakeVenues() {
   paradexRequests = 0;
   edgexContracts = [];
   hlBook = { levels: [[level("99.9", "1000")], [level("100.1", "1000")]] };
+  hlBookBySigFigs = {};
   dydxBook = {
     bids: [dydxLevel("99.99", "1000")],
     asks: [dydxLevel("100.01", "1000")],
@@ -121,7 +131,9 @@ function fakeVenues() {
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     if (url === "https://api.hyperliquid.xyz/info") {
-      return hyperliquidInfo(JSON.parse(String(init?.body)) as { type: string; dex?: string });
+      return hyperliquidInfo(
+        JSON.parse(String(init?.body)) as { type: string; dex?: string; nSigFigs?: number },
+      );
     }
     if (url.includes("gains.trade/trading-variables")) {
       return Response.json({ pairs: [GAINS_BTC_PAIR, GAINS_XAU_PAIR], fees: [GAINS_BTC_FEE], collaterals: [] });
@@ -386,6 +398,26 @@ describe("slippage on a trade of the chosen size", () => {
 
   test("a book thinner than the order is not priced", async () => {
     hlBook = { levels: [[level("99.9", "10")], [level("100.1", "10")]] };
+    hlBookBySigFigs = {
+      4: { levels: [[level("99.9", "10")], [level("100.1", "40")]] },
+    };
+    const body = await compare({
+      venueA: "hyperliquid",
+      venueB: "dydx",
+      market: "BTC",
+      notional: "10000",
+    });
+    expect(body.simulated?.aExecution).toEqual({
+      status: "too_thin",
+      fillableUsd: 4004,
+    });
+    expect(body.simulated?.includesSlippage).toBe(false);
+    expect(body.simulated?.cheaperSlug).toBe("hyperliquid");
+    expect(body.simulated?.saved).toBeCloseTo(0.5, 6);
+  });
+
+  test("a deeper book that fails keeps the visible fillable size", async () => {
+    hlBook = { levels: [[level("99.9", "10")], [level("100.1", "10")]] };
     const body = await compare({
       venueA: "hyperliquid",
       venueB: "dydx",
@@ -396,10 +428,29 @@ describe("slippage on a trade of the chosen size", () => {
       status: "too_thin",
       fillableUsd: 1001,
     });
-    expect(body.simulated?.includesSlippage).toBe(false);
-    expect(body.simulated?.cheaperSlug).toBe("hyperliquid");
-    expect(body.simulated?.saved).toBeCloseTo(0.5, 6);
   });
+
+  test.each(["hyperliquid", "entropy"])(
+    "%s past 20 levels walks the 4-digit book from the full-book mid",
+    async (venue) => {
+      hlBook = { levels: [[level("99.9", "10")], [level("100.1", "10")]] };
+      hlBookBySigFigs = {
+        4: { levels: [[level("99", "1000")], [level("100.2", "1000")]] },
+      };
+      const body = await compare({
+        venueA: venue,
+        venueB: "dydx",
+        market: "BTC",
+        notional: "10000",
+      });
+      const execution = body.simulated?.aExecution;
+      expect(execution?.status).toBe("filled");
+      if (execution?.status === "filled") {
+        expect(execution.slippageBps).toBeCloseTo(20, 6);
+      }
+      expect(body.simulated?.includesSlippage).toBe(true);
+    },
+  );
 
   test("against Gains the verdict is on fees only", async () => {
     const body = await compare({

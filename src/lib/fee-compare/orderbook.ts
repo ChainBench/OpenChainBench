@@ -37,11 +37,11 @@ function usable(levels: ReadonlyArray<BookLevel>): BookLevel[] {
   );
 }
 
-export function walkBook(
-  book: OrderBook,
-  side: TradeSide,
-  sizeUsd: number,
-): Execution {
+type Unavailable = Extract<Execution, { status: "unavailable" }>;
+
+type Touch = { bids: BookLevel[]; asks: BookLevel[]; mid: number };
+
+function touch(book: OrderBook): Touch | Unavailable {
   const bids = usable(book.bids).sort((a, b) => b.price - a.price);
   const asks = usable(book.asks).sort((a, b) => a.price - b.price);
   const bestBid = bids[0];
@@ -52,7 +52,21 @@ export function walkBook(
   if (bestBid.price > bestAsk.price) {
     return { status: "unavailable", reason: "crossed_book" };
   }
-  const mid = (bestBid.price + bestAsk.price) / 2;
+  return { bids, asks, mid: (bestBid.price + bestAsk.price) / 2 };
+}
+
+export function walkBook(
+  book: OrderBook,
+  side: TradeSide,
+  sizeUsd: number,
+  midFrom?: OrderBook,
+): Execution {
+  const walked = touch(book);
+  if ("status" in walked) return walked;
+  const priced = midFrom === undefined ? walked : touch(midFrom);
+  if ("status" in priced) return priced;
+  const { bids, asks } = walked;
+  const { mid } = priced;
   let filledUsd = 0;
   let baseQty = 0;
   for (const level of side === "buy" ? asks : bids) {
