@@ -52,7 +52,7 @@ func TestJupiterMarkets(t *testing.T) {
 	}
 }
 
-func TestJupiterMissingCustodyIsDecode(t *testing.T) {
+func TestJupiter_MissingCustody(t *testing.T) {
 	t.Parallel()
 	srv := serveFixtures(t, jupiterFixtures("jupiter_market_stats_BTC.json"))
 	_, err := NewJupiter(srv.Client(), srv.URL).Markets(context.Background())

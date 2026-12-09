@@ -48,7 +48,7 @@ func TestOstiumMarkets(t *testing.T) {
 	}
 }
 
-func TestOstiumThrottledSubgraphIsRateLimited(t *testing.T) {
+func TestOstium_Throttled(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusTooManyRequests)
