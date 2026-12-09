@@ -11,23 +11,22 @@ import (
 const bitgetProductQuery = "?productType=USDT-FUTURES"
 
 type Bitget struct {
-	client  *http.Client
-	baseURL string
+	api codedAPI
 }
 
 func NewBitget(client *http.Client, baseURL string) *Bitget {
-	return &Bitget{client: client, baseURL: baseURL}
+	return &Bitget{api: codedAPI{
+		venue:         "bitget",
+		client:        client,
+		baseURL:       baseURL,
+		okCode:        "00000",
+		rateLimitCode: "429",
+	}}
 }
 
-func (*Bitget) Name() string { return "bitget" }
+func (b *Bitget) Name() string { return b.api.venue }
 
 func (*Bitget) Kind() snapshot.VenueKind { return snapshot.VenueKindCex }
-
-type bitgetEnvelope struct {
-	Code string `json:"code"`
-	Msg  string `json:"msg"`
-	Data any    `json:"data"`
-}
 
 type bitgetContract struct {
 	Symbol       string `json:"symbol"`
@@ -62,18 +61,12 @@ type bitgetBoard struct {
 
 func (b *Bitget) Markets(ctx context.Context) ([]snapshot.Market, error) {
 	var board bitgetBoard
-	reads := []struct {
-		path string
-		out  any
-	}{
+	if err := getEach(ctx, b.api.get, []read{
 		{"/api/v2/mix/market/contracts" + bitgetProductQuery, &board.contracts},
 		{"/api/v2/mix/market/tickers" + bitgetProductQuery, &board.tickers},
 		{"/api/v2/mix/market/current-fund-rate" + bitgetProductQuery, &board.funding},
-	}
-	for _, r := range reads {
-		if err := b.get(ctx, r.path, r.out); err != nil {
-			return nil, err
-		}
+	}); err != nil {
+		return nil, err
 	}
 	return board.markets(b.Name())
 }
@@ -137,15 +130,4 @@ func (board bitgetBoard) perpetualBases() map[string]string {
 		}
 	}
 	return bases
-}
-
-func (b *Bitget) get(ctx context.Context, path string, data any) error {
-	env := bitgetEnvelope{Data: data}
-	if err := getJSON(ctx, b.client, b.baseURL+path, &env); err != nil {
-		return err
-	}
-	if env.Code != "00000" {
-		return apiError(b.Name(), path, env.Code, env.Msg)
-	}
-	return nil
 }
