@@ -2,6 +2,7 @@ import { z } from "zod";
 import { hip3Listings } from "@/lib/hip3-fee-multiplier";
 import { decimal, postJson } from "./http";
 import { BPS, type Market, type MarketRate, UNLISTED } from "./markets";
+import type { OrderBook } from "./orderbook";
 
 export const HL_API = "https://api.hyperliquid.xyz/info";
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
@@ -125,4 +126,16 @@ export async function hyperliquidRate(
     live: true,
     source: "Hyperliquid fee schedule",
   };
+}
+
+const l2Level = z.object({ px: decimal, sz: decimal });
+const l2Book = z.object({
+  levels: z.tuple([z.array(l2Level), z.array(l2Level)]),
+});
+
+export async function hyperliquidBook(symbol: string): Promise<OrderBook> {
+  const body = { type: "l2Book", coin: symbol };
+  const { levels: [bids, asks] } = await postJson(HL_API, body, l2Book);
+  const toLevel = (l: z.infer<typeof l2Level>) => ({ price: l.px, size: l.sz });
+  return { bids: bids.map(toLevel), asks: asks.map(toLevel) };
 }
