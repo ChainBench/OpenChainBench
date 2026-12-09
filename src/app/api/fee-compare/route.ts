@@ -15,7 +15,6 @@ const GMX_SUBSQUID = "https://gmx.squids.live/gmx-synthetics-arbitrum:prod/api/g
 const DYDX_INDEXER = "https://indexer.dydx.trade";
 
 const GAINS_FEE_PRECISION = 1e12;
-const HL_TAKER_FALLBACK = 0.00035;
 const ENTROPY_DEX = "io";
 const HL_TIER0_TAKER = 0.00045;
 const HL_TIER0_MAKER = 0.00015;
@@ -392,7 +391,7 @@ async function fetchHlRate(): Promise<{ rate: number; makerRate: number; note: s
     signal: AbortSignal.timeout(8000),
   });
   const data = (await res.json()) as { userCrossRate?: string; userAddRate?: string };
-  const rate = parseFloat(data.userCrossRate ?? String(HL_TAKER_FALLBACK));
+  const rate = parseFloat(data.userCrossRate ?? String(HL_TIER0_TAKER));
   // userAddRate = maker (add-liquidity) rate; base tier is ~1.0 bps
   const makerRate = parseFloat(data.userAddRate ?? String(rate));
   const entry = { rate, makerRate, note: `${(rate * 10000).toFixed(2)} bps taker (live from HL fee schedule)`, ts: Date.now() };
@@ -777,7 +776,7 @@ async function resolveRate(slug: string): Promise<{ rate: number; makerRate: num
     return { rate: d.avgPerSide, makerRate: d.avgPerSide, note: "Live per-coin taker rate (avg across pairs)", rateIsLive: true };
   }
   if (slug === "hyperliquid") {
-    const r = await fetchHlRate().catch(() => ({ rate: HL_TAKER_FALLBACK, makerRate: 0.0001, note: "3.50 bps taker (HL base tier)" }));
+    const r = await fetchHlRate().catch(() => ({ rate: HL_TIER0_TAKER, makerRate: 0.0001, note: `${(HL_TIER0_TAKER * 10000).toFixed(2)} bps taker (HL base tier)` }));
     return { ...r, rateIsLive: true };
   }
   if (slug === "paradex") {
