@@ -31,9 +31,6 @@ var venueFixtures = map[string]string{
 	"/fapi/v1/ticker/24hr":       "binance_ticker_24hr.json",
 	"/fapi/v1/ticker/bookTicker": "binance_book_ticker.json",
 	"/v5/market/tickers":         "bybit_tickers.json",
-	"/markets":                   "gmx_markets.json",
-	"/markets/tickers":           "gmx_tickers.json",
-	"/pairs":                     "gmx_pairs.json",
 }
 
 func fakeVenues(t *testing.T, down string) *httptest.Server {
@@ -70,12 +67,7 @@ func fixtureUpstream(url string) Upstream {
 	}
 }
 
-var fixtureVenues = map[string]bool{
-	"hyperliquid": true,
-	"binance":     true,
-	"bybit":       true,
-	"gmx":         true,
-}
+var fixtureVenues = map[string]bool{"hyperliquid": true, "binance": true, "bybit": true}
 
 func newTestApp(t *testing.T, upstream string) (*App, string) {
 	t.Helper()
@@ -141,7 +133,6 @@ func TestRefresh_AllVenues(t *testing.T) {
 		`perp_markets_venue_markets{venue="hyperliquid"} 3`,
 		`perp_markets_venue_markets{venue="binance"} 4`,
 		`perp_markets_venue_markets{venue="bybit"} 4`,
-		`perp_markets_venue_markets{venue="gmx"} 4`,
 		`perp_markets_venue_filtered_markets{venue="gmx"} 0`,
 	} {
 		if !strings.Contains(metrics, want) {
