@@ -4,7 +4,7 @@ import { pageMetadata } from "@/lib/page-metadata";
 import { FeeCompareClient } from "@/components/fee-compare-client";
 import { SITE } from "@/data/site";
 
-const VALID_SLUGS = ["hyperliquid", "gains", "dydx", "gmx-v2", "paradex", "edgex", "entropy"] as const;
+const VALID_SLUGS = ["hyperliquid", "gains", "dydx", "gmx-v2", "paradex", "edgex"] as const;
 type VenueSlug = (typeof VALID_SLUGS)[number];
 
 const VENUE_NAMES: Record<VenueSlug, string> = {
@@ -14,7 +14,6 @@ const VENUE_NAMES: Record<VenueSlug, string> = {
   "gmx-v2": "GMX",
   paradex: "Paradex",
   edgex: "EdgeX",
-  entropy: "EntropyIO",
 };
 
 function short(addr: string) {
@@ -36,8 +35,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: `${a} vs ${b} fees for ${short(wallet)}`,
       description: `Fee comparison for wallet ${wallet} on ${a} vs ${b}. Live on-chain data, no API key.`,
     }),
-    // Never indexable. The route accepts any 40-hex address, so with seven
-    // venues and forty-two ordered pairs the indexable set is unbounded and
+    // Never indexable. The route accepts any 40-hex address, so with six
+    // venues and thirty ordered pairs the indexable set is unbounded and
     // every member is a near-duplicate of /fee-compare naming one wallet.
     // Two reasons, and the second is the one that matters: these pages are
     // crawl waste, and /privacy says this site "measures infrastructure, not
