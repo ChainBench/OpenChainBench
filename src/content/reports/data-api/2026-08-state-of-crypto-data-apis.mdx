@@ -126,7 +126,7 @@ KyberSwap at 92.9% covers EVM chains competently. Mobula at 76.4% trails both, m
 
 <StatTable bench="dex-network-coverage" caption="Number of blockchains where each DEX indexer actively tracks pools and swap volumes. Higher is better. Updated every 6 hours." />
 
-GeckoTerminal's 253 chains is a market-leading figure by a wide margin. Codex's 122 chains is the next closest at roughly half. Sim by Dune at 64 covers EVM mainnets only. DexPaprika at 36 is the narrowest in the cohort.
+GeckoTerminal's 253 chains is a market-leading figure by a wide margin. Codex's 122 chains is the next closest at roughly half. DexPaprika at 36 is the narrowest in the cohort. Dune is not in this table: the API we measured, Sim by Dune, was sunset on 1 August 2026, and the [Dune Data API](https://docs.dune.com/api-reference/overview/introduction) is now the way to access Dune programmatically.
 
 The juxtaposition with the head-lag bench is the clearest illustration of the breadth-freshness trade-off in the entire dataset. GeckoTerminal leads DEX coverage by 2x and trails on price freshness by 17x. These are not separate failures. They are the same architecture decision viewed from two angles. <Mark>Indexing 253 chains with a streaming price pipeline is not technically feasible on a data API provider's infrastructure budget in 2026.</Mark> The choice to cover more chains is the choice to accept a longer synchronization cycle.
 
@@ -236,3 +236,5 @@ All data in this report is derived from OpenChainBench's live benchmarks. Figure
 **License:** All data and figures in this report are published under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). You may reproduce them with attribution to OpenChainBench and a link to the canonical URL.
 
 **Corrections:** File a [GitHub issue](https://github.com/ChainBench/OpenChainBench/issues/new). Material corrections are applied in place with a dated note.
+
+**Correction, December 9, 2026:** an earlier version listed Sim by Dune in the DEX coverage section. Dune [sunset Sim](https://dune.com/blog/sunsetting-sim) on August 1, 2026; the entry now points to the Dune Data API, Dune's current programmatic access.

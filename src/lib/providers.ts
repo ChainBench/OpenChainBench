@@ -1097,9 +1097,11 @@ const buildProvidersCached = unstable_cache(
   //      appearances. Lockstep with bench-unfiltered-v218.
   // v87: the six bench 001 feeds gain appearances on benches 315 and 316.
   //      Lockstep with bench-unfiltered-v219.
-  // v88: EntropyIO is new to the SITE: a product page plus a bench 030
-  //      appearance. Lockstep with bench-unfiltered-v220.
-  ["providers-v88"],
+  // v88: Sim by Dune loses its bench 090 appearance. Lockstep with
+  //      bench-unfiltered-v220.
+  // v89: EntropyIO is new to the SITE: a product page plus a bench 030
+  //      appearance. Lockstep with bench-unfiltered-v221.
+  ["providers-v89"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).
