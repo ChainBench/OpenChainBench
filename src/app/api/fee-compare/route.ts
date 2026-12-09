@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { keccak256 } from "js-sha3";
+import { HIP3_GROWTH_MODE_MULTIPLIER, hip3FeeMultiplier } from "@/lib/hip3-fee-multiplier";
 
 export const runtime = "nodejs";
 export const maxDuration = 50;
@@ -15,6 +16,11 @@ const DYDX_INDEXER = "https://indexer.dydx.trade";
 
 const GAINS_FEE_PRECISION = 1e12;
 const HL_TAKER_FALLBACK = 0.00035;
+const ENTROPY_DEX = "io";
+const HL_TIER0_TAKER = 0.00045;
+const HL_TIER0_MAKER = 0.00015;
+const ENTROPY_FALLBACK_TAKER = HL_TIER0_TAKER * HIP3_GROWTH_MODE_MULTIPLIER;
+const ENTROPY_FALLBACK_MAKER = HL_TIER0_MAKER * HIP3_GROWTH_MODE_MULTIPLIER;
 
 // GMX v2 on Arbitrum
 const ARB_RPC = "https://arb1.arbitrum.io/rpc";
@@ -56,10 +62,12 @@ const VENUE_NAMES: Record<string, string> = {
   "gmx-v2": "GMX",
   paradex: "Paradex",
   edgex: "EdgeX",
+  entropy: "EntropyIO",
 };
 
 const VALID_SLUGS = new Set(Object.keys(VENUE_NAMES));
 const EVM_WALLET_VENUES = new Set(["hyperliquid", "gains", "gmx-v2"]);
+const RATE_ONLY_PAIR_VENUES = new Set(["entropy"]);
 
 // ──────────────────────────────────────────────────────────────────────
 // Rate caches
@@ -495,6 +503,31 @@ async function fetchEdgeXRate(): Promise<{ rate: number; makerRate: number; note
   return entry;
 }
 
+async function fetchEntropyRate(): Promise<{ rate: number; makerRate: number; note: string }> {
+  const cached = rateCache["entropy"];
+  if (cached && Date.now() - cached.ts < RATE_CACHE_TTL_MS) return cached;
+  const [base, res] = await Promise.all([
+    fetchHlRate(),
+    fetch(HL_API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "metaAndAssetCtxs", dex: ENTROPY_DEX }),
+      signal: AbortSignal.timeout(8000),
+    }),
+  ]);
+  const multiplier = hip3FeeMultiplier(await res.json());
+  if (multiplier === null) throw new Error("entropy_fee_scale_unavailable");
+  const rate = base.rate * multiplier;
+  const entry = {
+    rate,
+    makerRate: base.makerRate * multiplier,
+    note: `${(rate * 10000).toFixed(2)} bps taker (live from HL fee schedule and EntropyIO fee scale)`,
+    ts: Date.now(),
+  };
+  rateCache["entropy"] = entry;
+  return entry;
+}
+
 // ── GMX v2 carry rates ─────────────────────────────────────────────────
 
 // Compute keccak256("BORROWING_FACTOR") constant (abi.encode of string)
@@ -754,6 +787,19 @@ async function resolveRate(slug: string): Promise<{ rate: number; makerRate: num
   if (slug === "edgex") {
     const r = await fetchEdgeXRate().catch(() => ({ rate: 0.00038, makerRate: 0.0001, note: "3.80 bps taker (EdgeX)" }));
     return { ...r, rateIsLive: true };
+  }
+  if (slug === "entropy") {
+    try {
+      return { ...(await fetchEntropyRate()), rateIsLive: true };
+    } catch (err) {
+      console.error("[fee-compare] entropy rate", err);
+      return {
+        rate: ENTROPY_FALLBACK_TAKER,
+        makerRate: ENTROPY_FALLBACK_MAKER,
+        note: `${(ENTROPY_FALLBACK_TAKER * 10000).toFixed(2)} bps taker (EntropyIO growth mode, documented)`,
+        rateIsLive: false,
+      };
+    }
   }
   if (slug === "gmx-v2") {
     const r = await fetchGmxLiveRate().catch(() => ({ rate: 0.0005, makerRate: 0.0005, note: "5.00 bps taker (GMX v2 fallback)" }));
@@ -1565,8 +1611,9 @@ export async function GET(req: Request) {
   const dydxProvided = DYDX_ADDRESS_RE.test(dydxAddress);
   const needsEvmWallet = EVM_WALLET_VENUES.has(venueA) || EVM_WALLET_VENUES.has(venueB);
   const needsDydx = venueA === "dydx" || venueB === "dydx";
-  const fetchEvmWallet = walletProvided && needsEvmWallet;
-  const fetchDydxWallet = dydxProvided && needsDydx;
+  const walletPair = !RATE_ONLY_PAIR_VENUES.has(venueA) && !RATE_ONLY_PAIR_VENUES.has(venueB);
+  const fetchEvmWallet = walletPair && walletProvided && needsEvmWallet;
+  const fetchDydxWallet = walletPair && dydxProvided && needsDydx;
 
   const cutoffMs = Date.now() - days * 86400 * 1000;
 

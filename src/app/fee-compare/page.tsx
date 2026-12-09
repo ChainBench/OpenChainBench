@@ -12,7 +12,7 @@ export const metadata: Metadata = pageMetadata({
     "Taker fees between any two perp DEXs; paste a wallet to see what Hyperliquid or Gains trades cost and what they would have cost elsewhere.",
 });
 
-const VALID_VENUES = new Set(["hyperliquid", "gains", "dydx", "gmx-v2", "paradex", "edgex"]);
+const VALID_VENUES = new Set(["hyperliquid", "gains", "dydx", "gmx-v2", "paradex", "edgex", "entropy"]);
 
 export default async function FeeComparePage({
   searchParams,

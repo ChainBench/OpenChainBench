@@ -22,12 +22,18 @@ const COMPARABLE_VENUES = [
   { slug: "gmx-v2",      name: "GMX",         chain: "Arbitrum" },
   { slug: "paradex",     name: "Paradex",     chain: "Starknet" },
   { slug: "edgex",       name: "EdgeX",       chain: "StarkEx" },
+  { slug: "entropy",     name: "EntropyIO",   chain: "Hyperliquid HIP-3" },
 ] as const;
 
 type VenueSlug = (typeof COMPARABLE_VENUES)[number]["slug"];
 
 // Venues that accept an EVM 0x wallet address
 const EVM_WALLET_VENUES: VenueSlug[] = ["hyperliquid", "gains", "gmx-v2"];
+const RATE_ONLY_PAIR_VENUES: VenueSlug[] = ["entropy"];
+
+function isRateOnlyPair(a: VenueSlug, b: VenueSlug): boolean {
+  return RATE_ONLY_PAIR_VENUES.includes(a) || RATE_ONLY_PAIR_VENUES.includes(b);
+}
 
 const VENUE_LOGOS: Partial<Record<VenueSlug, string>> = {
   hyperliquid: "/logos/hyperliquid.png",
@@ -1432,7 +1438,7 @@ function Footnote({ venueA, venueB }: { venueA: VenueResult; venueB: VenueResult
           <code className="font-mono text-[10px]">dydx1...</code> Cosmos format.{" "}
         </>
       )}
-      Paradex and EdgeX: taker rate comparison only, no wallet lookup.{" "}
+      Paradex, EdgeX and EntropyIO: taker rate comparison only, no wallet lookup.{" "}
       Simulated cost on the comparison venue uses the venue taker rate applied to your notional — carry costs (funding, borrowing) on the target venue are not projected as they depend on position duration and market conditions.
     </p>
   );
@@ -1540,9 +1546,10 @@ export function FeeCompareClient({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const needsEvmWallet =
-    EVM_WALLET_VENUES.includes(venueA) || EVM_WALLET_VENUES.includes(venueB);
-  const needsDydxAddr = venueA === "dydx" || venueB === "dydx";
+  const rateOnlyPair = isRateOnlyPair(venueA, venueB);
+  const needsEvmWallet = !rateOnlyPair &&
+    (EVM_WALLET_VENUES.includes(venueA) || EVM_WALLET_VENUES.includes(venueB));
+  const needsDydxAddr = !rateOnlyPair && (venueA === "dydx" || venueB === "dydx");
 
   function handleVenueAChange(v: VenueSlug) {
     setVenueA(v);
@@ -1559,8 +1566,9 @@ export function FeeCompareClient({
   async function analyze(overrideVenueA?: VenueSlug, overrideVenueB?: VenueSlug, overrideWallet?: string, overrideDays?: number) {
     const va = overrideVenueA ?? venueA;
     const vb = overrideVenueB ?? venueB;
-    const trimmed = (overrideWallet ?? wallet).trim();
-    const dydxTrimmed = dydxAddress.trim();
+    const takesWallet = !isRateOnlyPair(va, vb);
+    const trimmed = takesWallet ? (overrideWallet ?? wallet).trim() : "";
+    const dydxTrimmed = takesWallet ? dydxAddress.trim() : "";
 
     if ((EVM_WALLET_VENUES.includes(va) || EVM_WALLET_VENUES.includes(vb)) && trimmed && !/^0x[0-9a-fA-F]{40}$/.test(trimmed)) {
       setError("Enter a valid Ethereum address (0x...)");
@@ -1633,7 +1641,9 @@ export function FeeCompareClient({
             <span className="ml-2 normal-case font-normal text-ink-faint/60">
               {needsEvmWallet
                 ? "optional, for per-trade analysis"
-                : "select Hyperliquid, Gains, or GMX v2 to enable trade history"}
+                : rateOnlyPair
+                  ? "rate comparison only: EntropyIO lists stocks"
+                  : "select Hyperliquid, Gains, or GMX v2 to enable trade history"}
             </span>
           </label>
           <input
