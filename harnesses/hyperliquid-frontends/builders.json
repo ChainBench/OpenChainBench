@@ -793,5 +793,12 @@
     "address": "0xea8e8fedb3103af32c991cbd81c759af10c3f5be",
     "valid_from": "2026-09-01",
     "notes": "Vectorial Data Terminal (https://terminal.vectorialdata.com), a browser-based, self-custodial Hyperliquid terminal that attaches its builder code to every order it routes, including HIP-3 markets. The builder address is served to the browser on every market page, and the info API (type \"referral\") reports builder rewards for it. valid_from is the first day our probes confirmed a public builder_fills file for this address (2026-09-01); files also checked on 2026-09-15, 2026-10-01 and 2026-11-16. Checked 2026-12-05."
+  },
+  {
+    "slug": "entropy",
+    "name": "EntropyIO",
+    "address": "0xcd254d2a328f7f67c7c6fef930a4757516f7b601",
+    "valid_from": "2026-08-11",
+    "notes": "EntropyIO (https://entropy.io, trading app at https://pro.entropy.io), a Hyperliquid frontend that also deploys the io HIP-3 dex. Builder address found in the pro.entropy.io bundle (entropy.builder-terms). valid_from is the first day the public builder_fills bucket returns a file (2026-08-10 answers 403); a file exists for every day from 2026-08-11 to 2026-12-07. Checked 2026-12-09: on 2026-12-07, 43,271 fills, 1,550 wallets, $23.5M notional, 2.72 bps builder fee on average (2.41 bps on io:, 2.80 on xyz:, 3.41 on native markets)."
   }
 ]

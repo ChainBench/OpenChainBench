@@ -1689,6 +1689,11 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
       "Vectorial Data Terminal is a browser-based, self-custodial Hyperliquid terminal, including HIP-3 markets, that attaches its registered builder code to every routed order.",
     twitter: "@VectorialData",
   },
+  entropy: {
+    url: "https://entropy.io",
+    description:
+      "EntropyIO is a Hyperliquid frontend that attaches its registered builder code to every routed order, on native markets and on HIP-3 markets including its own io dex.",
+  },
 
   // ─── Hyperliquid frontends registry expansion 8 → 60 (DefiLlama sync) ───
   "trust-wallet": {
