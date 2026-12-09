@@ -14,10 +14,6 @@ import (
 )
 
 var (
-	// Pool discovery latency metric
-	poolDiscoveryLatency *prometheus.GaugeVec
-	poolDiscoveryErrors  *prometheus.CounterVec
-
 	// REST API latency metrics
 	restAPILatency     *prometheus.HistogramVec
 	restAPIErrors      *prometheus.CounterVec
@@ -40,7 +36,6 @@ var (
 	headLagSweeperLastRun     prometheus.Gauge
 	flashblockObserved        prometheus.Counter
 	baseRefFirst              *prometheus.CounterVec
-	blockchainHead            *prometheus.GaugeVec
 	aggregatorHead            *prometheus.GaugeVec
 	headLagErrors             *prometheus.CounterVec
 	headLagRefSeconds         *prometheus.GaugeVec
@@ -80,24 +75,6 @@ var (
 )
 
 func init() {
-	poolDiscoveryLatency = prometheus.NewGaugeVec(
-		prometheus.GaugeOpts{
-			Name: "pool_discovery_latency_milliseconds",
-			Help: "Time from pool creation on-chain to first trade detection (pool discovery latency)",
-		},
-		[]string{"aggregator", "chain", "region"},
-	)
-	prometheus.MustRegister(poolDiscoveryLatency)
-
-	poolDiscoveryErrors = prometheus.NewCounterVec(
-		prometheus.CounterOpts{
-			Name: "pool_discovery_errors_total",
-			Help: "Total number of errors when fetching pool discovery data",
-		},
-		[]string{"aggregator", "error_type", "region"},
-	)
-	prometheus.MustRegister(poolDiscoveryErrors)
-
 	// REST API latency histogram with buckets optimized for API response times
 	restAPILatency = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
@@ -417,16 +394,6 @@ func init() {
 	)
 	prometheus.MustRegister(refClockEntries)
 
-	// Blockchain head block number (source of truth)
-	blockchainHead = prometheus.NewGaugeVec(
-		prometheus.GaugeOpts{
-			Name: "blockchain_head_block",
-			Help: "Latest block number on the blockchain (source of truth)",
-		},
-		[]string{"chain", "region"},
-	)
-	prometheus.MustRegister(blockchainHead)
-
 	// Aggregator head block number (what they have indexed)
 	aggregatorHead = prometheus.NewGaugeVec(
 		prometheus.GaugeOpts{
@@ -554,20 +521,6 @@ func RecordMobulaLastTx(chain, region, poolAddress, txHash string) {
 	}
 	mobulaLastTxHash.WithLabelValues("mobula", chain, region, poolAddress, txHash).Set(1)
 	mobulaLastTxSeen[key] = txHash
-}
-
-func RecordPoolDiscoveryLatency(aggregator string, chain string, latencyMs float64, region string) {
-	// Filter out invalid values: negative or > 2 minutes (120000ms)
-	if latencyMs < 0 || latencyMs > 120000 {
-		return
-	}
-
-	poolDiscoveryLatency.WithLabelValues(aggregator, chain, region).Set(latencyMs)
-}
-
-// RecordPoolDiscoveryError records an error when fetching pool discovery data
-func RecordPoolDiscoveryError(aggregator string, errorType string, region string) {
-	poolDiscoveryErrors.WithLabelValues(aggregator, errorType, region).Inc()
 }
 
 // RecordRESTLatency records the latency of a REST API call
@@ -779,16 +732,6 @@ func RecordMakerAuditFailure(chain, region, reason string) {
 
 func RecordReportVerdict(aggregator, chain, region, verdict string) {
 	headLagReportVerdict.WithLabelValues(aggregator, chain, region, verdict).Inc()
-}
-
-// RecordBlockchainHead records the current blockchain head block number
-func RecordBlockchainHead(chain string, blockNumber int64, region string) {
-	blockchainHead.WithLabelValues(chain, region).Set(float64(blockNumber))
-}
-
-// RecordAggregatorHead records the aggregator's indexed head block number
-func RecordAggregatorHead(aggregator string, chain string, blockNumber int64, region string) {
-	aggregatorHead.WithLabelValues(aggregator, chain, region).Set(float64(blockNumber))
 }
 
 // RecordHeadLagError records an error when fetching head lag data
