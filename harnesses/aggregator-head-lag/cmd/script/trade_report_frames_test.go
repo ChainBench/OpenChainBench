@@ -1,0 +1,152 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+const (
+	bnbFixtureHash    = "0xe1967493267effb53cd9bb234d0ef1a9a7433e93f8d3147eb5831f617b3f70aa"
+	bnbFixtureSigner  = "0xe0dbc2d44d6e2ccc86f47e0b61d7d864aeff60bb"
+	bnbFixtureRouter  = "0x2fba633d7b9bfe947cfa7d2d86aef05014b41024"
+	bnbFixtureWBNBUSD = 450.0
+)
+
+func readFrame(t *testing.T, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("testdata", "bnb_trade", name+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func decodeFrame(t *testing.T, feed string) tradeReport {
+	t.Helper()
+	raw := readFrame(t, feed)
+	switch feed {
+	case "birdeye":
+		var f birdeyeFrame
+		mustDecode(t, raw, &f)
+		return f.Data[0].report()
+	case "okx":
+		var f struct {
+			Data json.RawMessage `json:"data"`
+		}
+		mustDecode(t, raw, &f)
+		return okxFrameTrades(f.Data)[0].report()
+	case "metastreams":
+		var f metastreamsFrame
+		mustDecode(t, raw, &f)
+		return f.Data.report()
+	case "serialized":
+		var ev serializedStreamEvent
+		mustDecode(t, raw, &ev)
+		return ev.Data.report()
+	case "mobula":
+		var ev MobulaTradeEvent
+		mustDecode(t, raw, &ev)
+		return ev.report()
+	case "codex":
+		var p struct {
+			Payload codexReportPayload `json:"payload"`
+		}
+		mustDecode(t, raw, &p)
+		return p.Payload.Data.OnEventsCreated.Events[0].report()
+	}
+	t.Fatalf("no decoder for %s", feed)
+	return tradeReport{}
+}
+
+func mustDecode(t *testing.T, raw []byte, v any) {
+	t.Helper()
+	if err := json.Unmarshal(raw, v); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLiveFramesDecodeToTradeReports(t *testing.T) {
+	cases := []struct {
+		feed     string
+		maker    string
+		venue    string
+		side     string
+		valueUSD float64
+	}{
+		{"birdeye", bnbFixtureSigner, "PancakeSwap", "sell", 36.27969920058555},
+		{"okx", bnbFixtureRouter, "PancakeSwap V3", "sell", 36.2630088699202},
+		{"metastreams", bnbFixtureRouter, "pancake_v3", "sell", 36.26210282087928},
+		{"serialized", bnbFixtureSigner, "", "buy", 36.2798835891954},
+		{"mobula", "", "", "sell", 36.281096815862185},
+		{"codex", "0xc3fff65a32cc106c82295be83ad7dfd310045f02", "", "sell", 51.068406535},
+	}
+	for _, tc := range cases {
+		t.Run(tc.feed, func(t *testing.T) {
+			r := decodeFrame(t, tc.feed)
+			if r.maker != tc.maker || r.venue != tc.venue || r.side != tc.side {
+				t.Errorf("maker/venue/side = %q/%q/%q, want %q/%q/%q", r.maker, r.venue, r.side, tc.maker, tc.venue, tc.side)
+			}
+			if !withinTolerance(r.valueUSD, tc.valueUSD) {
+				t.Errorf("valueUSD = %v, want %v", r.valueUSD, tc.valueUSD)
+			}
+			if !withinTolerance(r.priceUSD, bnbFixtureWBNBUSD) {
+				t.Errorf("priceUSD = %v, want the WBNB leg near %v", r.priceUSD, bnbFixtureWBNBUSD)
+			}
+		})
+	}
+}
+
+func TestLiveBNBTradeVerdicts(t *testing.T) {
+	const region = "live-frame-test"
+	withPoolTrades(t, func(p *refClock) { p.observe("bnb", bnbFixtureHash, time.Now()) })
+	b := newTestBook()
+	trustMakers(b, "bnb", "birdeye", "serialized")
+	for range makerAuditMinSamples {
+		b.audit.record("okx", "bnb", false)
+		b.audit.record("metastreams", "bnb", false)
+	}
+	t0 := time.Now()
+	order := []string{"metastreams", "okx", "mobula", "serialized", "birdeye"}
+	for i, feed := range order {
+		at := t0.Add(time.Duration(i) * 10 * time.Millisecond)
+		b.observe(feed, "bnb", region, bnbFixtureHash, at, 0)
+		b.report(feed, "bnb", region, bnbFixtureHash, at, decodeFrame(t, feed))
+	}
+	b.resolve(t0.Add(raceWindow + time.Second))
+
+	want := map[string]rejection{
+		"metastreams": rejectMakerNotSigner,
+		"okx":         rejectMakerNotSigner,
+		"mobula":      rejectMissingMaker,
+		"serialized":  rejectMissingVenue,
+		"birdeye":     reportComplete,
+	}
+	for feed, verdict := range want {
+		if got := metricValue(t, headLagReportVerdict.WithLabelValues(feed, "bnb", region, string(verdict))); got != 1 {
+			t.Errorf("%s: %s verdicts = %v, want 1", feed, verdict, got)
+		}
+	}
+	complete := winnersOf(b.complete.history["bnb|"+region])
+	if len(complete) != 1 || complete[0][0] != "birdeye" {
+		t.Errorf("complete winners = %v, want [[birdeye]]", complete)
+	}
+	raw := winnersOf(b.raw.history["bnb|"+region])
+	if len(raw) != 1 || raw[0][0] != "metastreams" {
+		t.Errorf("raw winners = %v, want [[metastreams]]", raw)
+	}
+}
+
+func TestMetastreamsFrameKeepsHashWhenTradeShapeChanges(t *testing.T) {
+	raw := []byte(`{"type":"update","channel":"spot.fastSwaps","data":{"txHash":"` + bnbFixtureHash + `","dex":"pancake_v3","trade":{"price":"449.7","value":["36.2"]}}}`)
+	var f metastreamsFrame
+	mustDecode(t, raw, &f)
+	if f.Data.TxHash != bnbFixtureHash {
+		t.Errorf("txHash = %q, want %q", f.Data.TxHash, bnbFixtureHash)
+	}
+	if got := f.Data.report().missing(); got != rejectMissingPrice {
+		t.Errorf("report verdict = %q, want %q", got, rejectMissingPrice)
+	}
+}

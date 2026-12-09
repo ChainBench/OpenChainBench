@@ -65,11 +65,35 @@ var metastreamsChains = []struct {
 }
 
 type metastreamsTrade struct {
-	Chain           string `json:"chain"`
-	TransactionHash string `json:"transactionHash"`
-	Timestamp       int64  `json:"timestamp"` // spot.trades: ms, block time rounded to the second
-	TxHash          string `json:"txHash"`    // spot.fastSwaps' name for transactionHash
-	Removed         bool   `json:"removed"`   // spot.fastSwaps re-sends a reorged-out swap with this set
+	Chain           string          `json:"chain"`
+	TransactionHash string          `json:"transactionHash"`
+	Timestamp       int64           `json:"timestamp"` // spot.trades: ms, block time rounded to the second
+	TxHash          string          `json:"txHash"`    // spot.fastSwaps' name for transactionHash
+	Removed         bool            `json:"removed"`   // spot.fastSwaps re-sends a reorged-out swap with this set
+	Dex             string          `json:"dex"`
+	Sender          string          `json:"sender"`
+	Trade           json.RawMessage `json:"trade"`
+}
+
+type metastreamsTradeFields struct {
+	Side        string           `json:"side"`
+	Price       metastreamsPrice `json:"price"`
+	Token0Price metastreamsPrice `json:"token0Price"`
+	Token1Price metastreamsPrice `json:"token1Price"`
+	Value       metastreamsPrice `json:"value"`
+}
+
+type metastreamsPrice struct {
+	USD flexFloat `json:"usd"`
+}
+
+func (t metastreamsTrade) report() tradeReport {
+	var f metastreamsTradeFields
+	if json.Unmarshal(t.Trade, &f) != nil {
+		return newTradeReport(nil, 0, t.Sender, t.Dex, "")
+	}
+	prices := []float64{float64(f.Price.USD), float64(f.Token0Price.USD), float64(f.Token1Price.USD)}
+	return newTradeReport(prices, float64(f.Value.USD), t.Sender, t.Dex, f.Side)
 }
 
 type metastreamsFrame struct {
@@ -315,4 +339,5 @@ func metastreamsHandleTrade(config *Config, chain string, t metastreamsTrade, re
 		providerLag = receiveTime.Sub(time.UnixMilli(t.Timestamp)).Seconds()
 	}
 	emitHeadLag("metastreams", chain, config.MonitorRegion, hash, receiveTime, 0, providerLag)
+	race.report("metastreams", chain, config.MonitorRegion, hash, receiveTime, t.report())
 }
