@@ -15,6 +15,7 @@ import (
 	"github.com/mobula/perp-markets/internal/collect"
 	"github.com/mobula/perp-markets/internal/health"
 	"github.com/mobula/perp-markets/internal/publish"
+	"github.com/mobula/perp-markets/internal/venue"
 )
 
 const (
@@ -46,7 +47,7 @@ type App struct {
 func New(cfg Config, logger *slog.Logger) *App {
 	reg := prometheus.NewRegistry()
 	metrics := health.NewMetrics(reg)
-	client := &http.Client{}
+	client := venue.NewClient()
 	publisher := publish.NewPublisher(cfg.SnapshotFile)
 	mux := http.NewServeMux()
 	mux.Handle("GET /metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
@@ -69,6 +70,9 @@ func New(cfg Config, logger *slog.Logger) *App {
 
 func (a *App) Refresh(ctx context.Context) error {
 	a.collector.PollAll(ctx)
+	if ctx.Err() != nil {
+		return nil
+	}
 	return a.publish()
 }
 

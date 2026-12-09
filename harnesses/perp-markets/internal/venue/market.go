@@ -1,6 +1,7 @@
 package venue
 
 import (
+	"math"
 	"strconv"
 	"time"
 
@@ -21,10 +22,10 @@ type contractPrices struct {
 }
 
 func newMarket(l listing, prices contractPrices) (snapshot.Market, bool) {
-	if prices.mark <= 0 {
+	c := symbol.Resolve(l.base)
+	if prices.mark <= 0 || c.Symbol == "" {
 		return snapshot.Market{}, false
 	}
-	c := symbol.Resolve(l.base)
 	m := snapshot.Market{
 		Venue:            l.venue,
 		Symbol:           c.Symbol,
@@ -69,7 +70,7 @@ func (n *numbers) optional(field, raw string) *float64 {
 		return nil
 	}
 	v, err := strconv.ParseFloat(raw, 64)
-	if err != nil {
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
 		n.fail(field, raw)
 		return nil
 	}
@@ -78,7 +79,7 @@ func (n *numbers) optional(field, raw string) *float64 {
 
 func (n *numbers) fail(field, raw string) {
 	if n.err == nil {
-		n.err = decodeError("%s %s: not a number: %q", n.venueSymbol, field, raw)
+		n.err = decodeError("%s %s: not a finite number: %q", n.venueSymbol, field, raw)
 	}
 }
 
