@@ -14,6 +14,11 @@ import (
 
 const maxResponseBytes = 32 << 20
 
+func NewClient() *http.Client {
+	refuse := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &http.Client{CheckRedirect: refuse}
+}
+
 type FetchError struct {
 	Code snapshot.FetchErrorCode
 	Err  error
@@ -46,6 +51,13 @@ func (e *APIError) Error() string {
 func apiError(venue, path, code, message string) error {
 	return &FetchError{
 		Code: snapshot.FetchErrorCodeUpstreamStatus,
+		Err:  &APIError{Venue: venue, Path: path, Code: code, Message: message},
+	}
+}
+
+func rateLimitError(venue, path, code, message string) error {
+	return &FetchError{
+		Code: snapshot.FetchErrorCodeRateLimited,
 		Err:  &APIError{Venue: venue, Path: path, Code: code, Message: message},
 	}
 }
