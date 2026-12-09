@@ -429,7 +429,7 @@ describe("slippage on a trade of the chosen size", () => {
     }
   });
 
-  test("a book thinner than the order is not priced", async () => {
+  test("a thin book is not priced, the other venue keeps its slippage", async () => {
     hlBook = { levels: [[level("99.9", "10")], [level("100.1", "10")]] };
     hlBookBySigFigs = {
       4: { levels: [[level("99.9", "10")], [level("100.1", "40")]] },
@@ -446,7 +446,8 @@ describe("slippage on a trade of the chosen size", () => {
     });
     expect(body.simulated?.includesSlippage).toBe(false);
     expect(body.simulated?.cheaperSlug).toBe("hyperliquid");
-    expect(body.simulated?.saved).toBeCloseTo(0.5, 6);
+    const dydxSlippage = 10_000 - (10_000 / 100.01) * 100;
+    expect(body.simulated?.saved).toBeCloseTo(5 + dydxSlippage - 4.5, 6);
   });
 
   test("a deeper book that fails keeps the visible fillable size", async () => {
