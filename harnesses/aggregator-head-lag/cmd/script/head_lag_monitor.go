@@ -559,61 +559,6 @@ func runCodexSocket(config *Config, stopChan <-chan struct{}, sockets *codexSock
 	}
 }
 
-const (
-	codexRaceEventFields   = "blockNumber timestamp transactionHash eventType"
-	codexReportEventFields = "transactionHash eventType eventDisplayType maker token0SwapValueUsd token1SwapValueUsd" +
-		" data { ... on SwapEventData { priceUsd priceUsdTotal } }"
-	codexReportSubPrefix = "report_"
-)
-
-func codexPoolSubscription(id string, pool HeadLagPool, endpoint, eventFields string) map[string]interface{} {
-	// Solana, Base, BNB and (on the edge node) Robinhood:
-	// commitmentLevel Processed. On Solana that is the pre-confirmation
-	// stage (it replaced onUnconfirmedEventsCreated, deprecated by Codex
-	// on 2026-04-20); on Base it is the flashblock preconfirmation, the
-	// same stage the Base reference clock reads. Verified delivering
-	// with an API key on both endpoints 2026-10-20, Base on the iad
-	// edge node 2026-10-22, Robinhood there 2026-10-27 and BNB there and
-	// on graph.codex.io 2026-11-10.
-	// Do not assume other EVM networks support this level.
-	if codexProcessed(pool.ChainName, endpoint) {
-		return map[string]interface{}{
-			"type": "subscribe",
-			"id":   id,
-			"payload": map[string]interface{}{
-				"query": `subscription OnPoolEvents($id: String!, $cl: [EventCommitmentLevel!]) {
-					onEventsCreated(id: $id, commitmentLevel: $cl) {
-						address
-						networkId
-						events { ` + eventFields + ` }
-					}
-				}`,
-				"variables": map[string]interface{}{
-					"id": fmt.Sprintf("%s:%d", pool.Address, pool.NetworkID),
-					"cl": []string{"Processed"},
-				},
-			},
-		}
-	}
-	return map[string]interface{}{
-		"type": "subscribe",
-		"id":   id,
-		"payload": map[string]interface{}{
-			"query": `subscription OnPoolEvents($address: String!, $networkId: Int!) {
-				onEventsCreated(address: $address, networkId: $networkId) {
-					address
-					networkId
-					events { ` + eventFields + ` }
-				}
-			}`,
-			"variables": map[string]interface{}{
-				"address":   pool.Address,
-				"networkId": pool.NetworkID,
-			},
-		},
-	}
-}
-
 func connectAndMonitorCodex(config *Config, stopChan <-chan struct{}, sockets *codexSockets, tag, name, endpoint string, pools []HeadLagPool) error {
 	dialer := &websocket.Dialer{
 		Subprotocols:     []string{"graphql-transport-ws"},
@@ -773,6 +718,11 @@ func connectAndMonitorCodex(config *Config, stopChan <-chan struct{}, sockets *c
 				continue
 			}
 
+			if strings.HasPrefix(wsMsg.ID, codexReportSubPrefix) {
+				codexHandleReportMessage(config, tag, wsMsg, time.Now().UTC())
+				continue
+			}
+
 			// graphql-transport-ws: the server terminates ONE subscription
 			// with {"type":"complete","id":...} or {"type":"error",...}.
 			// Swallowing these (the pre-2026-07-09 behaviour) leaves a dead
@@ -793,11 +743,6 @@ func connectAndMonitorCodex(config *Config, stopChan <-chan struct{}, sockets *c
 
 			// Skip non-data messages
 			if wsMsg.Type != "next" || wsMsg.Payload == nil {
-				continue
-			}
-
-			if strings.HasPrefix(wsMsg.ID, codexReportSubPrefix) {
-				codexHandleReports(config, wsMsg.Payload, time.Now().UTC())
 				continue
 			}
 

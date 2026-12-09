@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -156,8 +157,8 @@ func signerRPCURL(chain string) string {
 
 func rpcSigner(client *http.Client) signerLookup {
 	return func(ctx context.Context, chain, hash string) (string, error) {
-		url := signerRPCURL(chain)
-		if url == "" {
+		endpoint := signerRPCURL(chain)
+		if endpoint == "" {
 			return "", fmt.Errorf("no signer endpoint for %s", chain)
 		}
 		if chain == "solana" {
@@ -169,7 +170,7 @@ func rpcSigner(client *http.Client) signerLookup {
 				} `json:"transaction"`
 			}
 			params := []any{hash, map[string]any{"encoding": "json", "commitment": "confirmed", "maxSupportedTransactionVersion": 1}}
-			if err := rpcCall(ctx, client, url, "getTransaction", params, &tx); err != nil {
+			if err := rpcCall(ctx, client, endpoint, "getTransaction", params, &tx); err != nil {
 				return "", err
 			}
 			if len(tx.Transaction.Message.AccountKeys) == 0 {
@@ -180,7 +181,7 @@ func rpcSigner(client *http.Client) signerLookup {
 		var tx struct {
 			From string `json:"from"`
 		}
-		if err := rpcCall(ctx, client, url, "eth_getTransactionByHash", []any{hash}, &tx); err != nil {
+		if err := rpcCall(ctx, client, endpoint, "eth_getTransactionByHash", []any{hash}, &tx); err != nil {
 			return "", err
 		}
 		if tx.From == "" {
@@ -190,19 +191,27 @@ func rpcSigner(client *http.Client) signerLookup {
 	}
 }
 
-func rpcCall(ctx context.Context, client *http.Client, url, method string, params []any, out any) error {
+func withoutURL(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return ue.Err
+	}
+	return err
+}
+
+func rpcCall(ctx context.Context, client *http.Client, endpoint, method string, params []any, out any) error {
 	body, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
-		return err
+		return fmt.Errorf("%s: %w", method, withoutURL(err))
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("%s: %w", method, err)
+		return fmt.Errorf("%s: %w", method, withoutURL(err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {

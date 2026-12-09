@@ -27,7 +27,9 @@ func TestTradeVerdictJudge(t *testing.T) {
 		want   rejection
 	}{
 		{"complete", newTradeReport([]float64{450}, 100.2, signer, "PancakeSwap V3", "sell"), "", reportComplete},
-		{"stable leg corroborates", newTradeReport([]float64{1.0001}, 100.2, signer, "PancakeSwap", "buy"), "", reportComplete},
+		{"stable leg only", newTradeReport([]float64{1.0001}, 100.2, signer, "PancakeSwap", "buy"), "", rejectPriceUncorroborated},
+		{"volatile leg off by 10%", newTradeReport([]float64{495, 1.0001}, 100.2, signer, "PancakeSwap", "buy"), "", rejectPriceUncorroborated},
+		{"price 5% low", newTradeReport([]float64{427}, 100.2, signer, "PancakeSwap", "buy"), "", rejectPriceUncorroborated},
 		{"no price", newTradeReport([]float64{0}, 100.2, signer, "PancakeSwap", "buy"), "", rejectMissingPrice},
 		{"no value", newTradeReport([]float64{450}, 0, signer, "PancakeSwap", "buy"), "", rejectMissingValue},
 		{"zero address maker", newTradeReport([]float64{450}, 100.2, zeroEVMAddress, "PancakeSwap", "buy"), "", rejectMissingMaker},

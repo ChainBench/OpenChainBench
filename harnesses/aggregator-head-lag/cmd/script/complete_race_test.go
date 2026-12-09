@@ -129,3 +129,33 @@ func TestCompleteRaceKeepsNonCompliantFeedsAtZero(t *testing.T) {
 		t.Errorf("codex missing_venue verdicts = %v, want 1", got)
 	}
 }
+
+func TestCompleteShareExpiresWithoutWinners(t *testing.T) {
+	const region = "complete-expiry-test"
+	const won, bare = "0x01", "0x02"
+	withPoolTrades(t, func(p *refClock) {
+		p.observe("bnb", won, time.Now())
+		p.observe("bnb", bare, time.Now())
+	})
+	b := newTestBook()
+	trustMakers(b, "bnb", "codex", "okx")
+	stub := newTradeReport([]float64{449.7}, 100, signer, "", "buy")
+	play := func(hash string, okx tradeReport) {
+		t0 := time.Now()
+		b.observe("codex", "bnb", region, hash, t0, 0)
+		b.report("codex", "bnb", region, hash, t0, stub)
+		b.observe("okx", "bnb", region, hash, t0.Add(40*time.Millisecond), 0)
+		b.report("okx", "bnb", region, hash, t0.Add(40*time.Millisecond), okx)
+		b.resolve(t0.Add(raceWindow + time.Second))
+	}
+
+	play(won, completeBNBReport())
+	b.complete.history["bnb|"+region][0].at = time.Now().Add(-raceShareSpan - time.Hour)
+	play(bare, stub)
+
+	for _, a := range []string{"okx", "codex"} {
+		if headLagCompleteFirstShare.DeleteLabelValues(a, "bnb", region) {
+			t.Errorf("%s share still published after a day without a complete race", a)
+		}
+	}
+}

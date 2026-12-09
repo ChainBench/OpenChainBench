@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -30,11 +31,11 @@ const (
 )
 
 type tradeReport struct {
-	pricesUSD []float64
-	valueUSD  float64
-	maker     string
-	venue     string
-	side      string
+	priceUSD float64
+	valueUSD float64
+	maker    string
+	venue    string
+	side     string
 }
 
 type reportObs struct {
@@ -44,19 +45,21 @@ type reportObs struct {
 }
 
 func newTradeReport(pricesUSD []float64, valueUSD float64, maker, venue, side string) tradeReport {
-	prices := make([]float64, 0, len(pricesUSD))
-	for _, p := range pricesUSD {
-		if p > 0 {
-			prices = append(prices, p)
-		}
-	}
 	return tradeReport{
-		pricesUSD: prices,
-		valueUSD:  valueUSD,
-		maker:     normalizeMaker(maker),
-		venue:     strings.TrimSpace(venue),
-		side:      strings.ToLower(strings.TrimSpace(side)),
+		priceUSD: volatileLegPrice(pricesUSD),
+		valueUSD: valueUSD,
+		maker:    normalizeMaker(maker),
+		venue:    strings.TrimSpace(venue),
+		side:     strings.ToLower(strings.TrimSpace(side)),
 	}
+}
+
+func volatileLegPrice(pricesUSD []float64) float64 {
+	highest := 0.0
+	for _, p := range pricesUSD {
+		highest = math.Max(highest, p)
+	}
+	return highest
 }
 
 func normalizeMaker(m string) string {
@@ -83,7 +86,7 @@ func venueKey(s string) string {
 
 func (r tradeReport) missing() rejection {
 	switch {
-	case len(r.pricesUSD) == 0:
+	case r.priceUSD <= 0:
 		return rejectMissingPrice
 	case r.valueUSD <= 0:
 		return rejectMissingValue
@@ -120,7 +123,7 @@ func (v tradeVerdict) judge(aggregator string, r tradeReport) rejection {
 	if !v.corroborated(aggregator, func(o tradeReport) bool { return withinTolerance(r.valueUSD, o.valueUSD) }) {
 		return rejectValueUncorroborated
 	}
-	if !v.corroborated(aggregator, func(o tradeReport) bool { return pricesOverlap(r.pricesUSD, o.pricesUSD) }) {
+	if !v.corroborated(aggregator, func(o tradeReport) bool { return withinTolerance(r.priceUSD, o.priceUSD) }) {
 		return rejectPriceUncorroborated
 	}
 	return reportComplete
@@ -143,17 +146,6 @@ func (v tradeVerdict) corroborated(aggregator string, agrees func(tradeReport) b
 	for _, o := range v.all {
 		if o.aggregator != aggregator && agrees(o.report) {
 			return true
-		}
-	}
-	return false
-}
-
-func pricesOverlap(a, b []float64) bool {
-	for _, x := range a {
-		for _, y := range b {
-			if withinTolerance(x, y) {
-				return true
-			}
 		}
 	}
 	return false

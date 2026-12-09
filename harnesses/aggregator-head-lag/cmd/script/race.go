@@ -146,14 +146,22 @@ func (l *shareLedger) note(pk, aggregator string) {
 }
 
 func (l *shareLedger) add(pk string, r raceResult) map[string]float64 {
-	hist := append(l.history[pk], r)
-	cut := r.at.Add(-raceShareSpan)
+	l.history[pk] = append(l.history[pk], r)
+	return l.shares(pk, r.at)
+}
+
+func (l *shareLedger) shares(pk string, now time.Time) map[string]float64 {
+	hist := l.history[pk]
+	cut := now.Add(-raceShareSpan)
 	i := 0
 	for i < len(hist) && hist[i].at.Before(cut) {
 		i++
 	}
 	hist = hist[i:]
 	l.history[pk] = hist
+	if len(hist) == 0 {
+		return nil
+	}
 	wins := map[string]int{}
 	for _, h := range hist {
 		for _, w := range h.winners {
@@ -183,6 +191,12 @@ func publishShares(g *prometheus.GaugeVec, chain, region string, shares map[stri
 // (a zero p50 means "no measurement" everywhere else), which hid the
 // leader on the Singapore tab where Mobula won every race. One
 // millisecond reads as "first".
+func unpublishShares(g *prometheus.GaugeVec, chain, region string, participants map[string]bool) {
+	for a := range participants {
+		g.DeleteLabelValues(a, chain, region)
+	}
+}
+
 func raceLagSeconds(d time.Duration) float64 {
 	return math.Max(d.Seconds(), 0.001)
 }
@@ -425,6 +439,11 @@ func (b *raceBook) scoreComplete(e *raceEntry, hash string) {
 		}
 	}
 	if winner == "" {
+		if shares := b.complete.shares(pk, e.closedAt); shares != nil {
+			publishShares(headLagCompleteFirstShare, e.chain, e.region, shares)
+		} else {
+			unpublishShares(headLagCompleteFirstShare, e.chain, e.region, b.complete.participants[pk])
+		}
 		return
 	}
 	headLagCompleteRaces.WithLabelValues(e.chain, e.region).Inc()

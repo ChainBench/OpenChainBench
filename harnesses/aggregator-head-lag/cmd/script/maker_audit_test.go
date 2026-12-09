@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -16,11 +18,11 @@ func TestMakerAuditorTrust(t *testing.T) {
 		want     rejection
 	}{
 		{"no samples", nil, rejectMakerUnverified},
-		{"nine matches", repeat(true, 9), rejectMakerUnverified},
-		{"ten matches", repeat(true, 10), ""},
-		{"nine of ten", append(repeat(true, 9), false), ""},
-		{"eight of ten", append(repeat(true, 8), false, false), rejectMakerNotSigner},
-		{"old misses leave the window", append(repeat(false, 10), repeat(true, makerAuditWindow)...), ""},
+		{"nine matches", slices.Repeat([]bool{true}, makerAuditMinSamples-1), rejectMakerUnverified},
+		{"ten matches", slices.Repeat([]bool{true}, makerAuditMinSamples), ""},
+		{"nine of ten", append(slices.Repeat([]bool{true}, 9), false), ""},
+		{"eight of ten", append(slices.Repeat([]bool{true}, 8), false, false), rejectMakerNotSigner},
+		{"old misses leave the window", append(slices.Repeat([]bool{false}, 10), slices.Repeat([]bool{true}, makerAuditWindow)...), ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -33,14 +35,6 @@ func TestMakerAuditorTrust(t *testing.T) {
 			}
 		})
 	}
-}
-
-func repeat(v bool, n int) []bool {
-	out := make([]bool, n)
-	for i := range out {
-		out[i] = v
-	}
-	return out
 }
 
 func TestMakerAuditComparesEachFeedWithTheSigner(t *testing.T) {
@@ -119,5 +113,54 @@ func TestRPCSignerReadsTheSigner(t *testing.T) {
 				t.Errorf("signer = %q, %v, want %q", got, err, tc.want)
 			}
 		})
+	}
+}
+
+func TestRPCSignerErrorHidesEndpoint(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	endpoint := srv.URL + "/?api-key=SECRET"
+	srv.Close()
+	t.Setenv("SIGNER_RPC_URL_BNB", endpoint)
+
+	_, err := rpcSigner(http.DefaultClient)(context.Background(), "bnb", "HASH")
+
+	if err == nil || strings.Contains(err.Error(), "SECRET") {
+		t.Errorf("err = %v, want a failure that does not quote the endpoint", err)
+	}
+}
+
+func TestMakerAuditFeedsTheCompleteRace(t *testing.T) {
+	const region = "maker-audit-race-test"
+	const first, second = "0x0a", "0x0b"
+	withPoolTrades(t, func(p *refClock) {
+		p.observe("bnb", first, time.Now())
+		p.observe("bnb", second, time.Now())
+	})
+	b := newRaceBook(newMakerAuditor(func(context.Context, string, string) (string, error) { return signer, nil }))
+	trustMakers(b, "bnb", "okx")
+	for range makerAuditMinSamples - 1 {
+		b.audit.record("birdeye", "bnb", true)
+	}
+	play := func(hash string) {
+		t0 := time.Now()
+		b.observe("birdeye", "bnb", region, hash, t0, 0)
+		b.report("birdeye", "bnb", region, hash, t0, completeBNBReport())
+		b.observe("okx", "bnb", region, hash, t0.Add(40*time.Millisecond), 0)
+		b.report("okx", "bnb", region, hash, t0.Add(40*time.Millisecond), completeBNBReport())
+		b.resolve(t0.Add(raceWindow + time.Second))
+	}
+
+	play(first)
+	select {
+	case job := <-b.audit.jobs:
+		b.audit.audit(context.Background(), job)
+	default:
+		t.Fatal("the closed race queued no maker audit")
+	}
+	play(second)
+
+	got := winnersOf(b.complete.history["bnb|"+region])
+	if len(got) != 2 || got[0][0] != "okx" || got[1][0] != "birdeye" {
+		t.Errorf("complete winners = %v, want [[okx] [birdeye]]: birdeye trusted once its tenth check matched", got)
 	}
 }

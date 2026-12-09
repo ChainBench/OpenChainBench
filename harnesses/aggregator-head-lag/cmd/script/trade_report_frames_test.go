@@ -9,9 +9,10 @@ import (
 )
 
 const (
-	bnbFixtureHash   = "0xe1967493267effb53cd9bb234d0ef1a9a7433e93f8d3147eb5831f617b3f70aa"
-	bnbFixtureSigner = "0xe0dbc2d44d6e2ccc86f47e0b61d7d864aeff60bb"
-	bnbFixtureRouter = "0x2fba633d7b9bfe947cfa7d2d86aef05014b41024"
+	bnbFixtureHash    = "0xe1967493267effb53cd9bb234d0ef1a9a7433e93f8d3147eb5831f617b3f70aa"
+	bnbFixtureSigner  = "0xe0dbc2d44d6e2ccc86f47e0b61d7d864aeff60bb"
+	bnbFixtureRouter  = "0x2fba633d7b9bfe947cfa7d2d86aef05014b41024"
+	bnbFixtureWBNBUSD = 450.0
 )
 
 func readFrame(t *testing.T, name string) []byte {
@@ -91,8 +92,8 @@ func TestLiveFramesDecodeToTradeReports(t *testing.T) {
 			if !withinTolerance(r.valueUSD, tc.valueUSD) {
 				t.Errorf("valueUSD = %v, want %v", r.valueUSD, tc.valueUSD)
 			}
-			if len(r.pricesUSD) == 0 {
-				t.Error("no USD price decoded")
+			if !withinTolerance(r.priceUSD, bnbFixtureWBNBUSD) {
+				t.Errorf("priceUSD = %v, want the WBNB leg near %v", r.priceUSD, bnbFixtureWBNBUSD)
 			}
 		})
 	}
@@ -135,5 +136,17 @@ func TestLiveBNBTradeVerdicts(t *testing.T) {
 	raw := winnersOf(b.raw.history["bnb|"+region])
 	if len(raw) != 1 || raw[0][0] != "metastreams" {
 		t.Errorf("raw winners = %v, want [[metastreams]]", raw)
+	}
+}
+
+func TestMetastreamsFrameKeepsHashWhenTradeShapeChanges(t *testing.T) {
+	raw := []byte(`{"type":"update","channel":"spot.fastSwaps","data":{"txHash":"` + bnbFixtureHash + `","dex":"pancake_v3","trade":{"price":"449.7","value":["36.2"]}}}`)
+	var f metastreamsFrame
+	mustDecode(t, raw, &f)
+	if f.Data.TxHash != bnbFixtureHash {
+		t.Errorf("txHash = %q, want %q", f.Data.TxHash, bnbFixtureHash)
+	}
+	if got := f.Data.report().missing(); got != rejectMissingPrice {
+		t.Errorf("report verdict = %q, want %q", got, rejectMissingPrice)
 	}
 }

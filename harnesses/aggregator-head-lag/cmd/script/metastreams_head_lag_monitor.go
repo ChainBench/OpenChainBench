@@ -65,20 +65,22 @@ var metastreamsChains = []struct {
 }
 
 type metastreamsTrade struct {
-	Chain           string `json:"chain"`
-	TransactionHash string `json:"transactionHash"`
-	Timestamp       int64  `json:"timestamp"` // spot.trades: ms, block time rounded to the second
-	TxHash          string `json:"txHash"`    // spot.fastSwaps' name for transactionHash
-	Removed         bool   `json:"removed"`   // spot.fastSwaps re-sends a reorged-out swap with this set
-	Dex             string `json:"dex"`
-	Sender          string `json:"sender"`
-	Trade           struct {
-		Side        string           `json:"side"`
-		Price       metastreamsPrice `json:"price"`
-		Token0Price metastreamsPrice `json:"token0Price"`
-		Token1Price metastreamsPrice `json:"token1Price"`
-		Value       metastreamsPrice `json:"value"`
-	} `json:"trade"`
+	Chain           string          `json:"chain"`
+	TransactionHash string          `json:"transactionHash"`
+	Timestamp       int64           `json:"timestamp"` // spot.trades: ms, block time rounded to the second
+	TxHash          string          `json:"txHash"`    // spot.fastSwaps' name for transactionHash
+	Removed         bool            `json:"removed"`   // spot.fastSwaps re-sends a reorged-out swap with this set
+	Dex             string          `json:"dex"`
+	Sender          string          `json:"sender"`
+	Trade           json.RawMessage `json:"trade"`
+}
+
+type metastreamsTradeFields struct {
+	Side        string           `json:"side"`
+	Price       metastreamsPrice `json:"price"`
+	Token0Price metastreamsPrice `json:"token0Price"`
+	Token1Price metastreamsPrice `json:"token1Price"`
+	Value       metastreamsPrice `json:"value"`
 }
 
 type metastreamsPrice struct {
@@ -86,8 +88,12 @@ type metastreamsPrice struct {
 }
 
 func (t metastreamsTrade) report() tradeReport {
-	prices := []float64{float64(t.Trade.Price.USD), float64(t.Trade.Token0Price.USD), float64(t.Trade.Token1Price.USD)}
-	return newTradeReport(prices, float64(t.Trade.Value.USD), t.Sender, t.Dex, t.Trade.Side)
+	var f metastreamsTradeFields
+	if json.Unmarshal(t.Trade, &f) != nil {
+		return newTradeReport(nil, 0, t.Sender, t.Dex, "")
+	}
+	prices := []float64{float64(f.Price.USD), float64(f.Token0Price.USD), float64(f.Token1Price.USD)}
+	return newTradeReport(prices, float64(f.Value.USD), t.Sender, t.Dex, f.Side)
 }
 
 type metastreamsFrame struct {
