@@ -42,15 +42,44 @@ function volumeMedian(markets: ReadonlyArray<Market>): number {
   return sorted[sorted.length - 1].multiplier;
 }
 
+function listedMarkets<A extends Hip3Asset>(
+  universe: ReadonlyArray<A>,
+  ctxs: ReadonlyArray<{ dayNtlVlm: number }>,
+): Array<Market & { asset: A }> {
+  return universe.flatMap((asset, i) =>
+    asset.isDelisted
+      ? []
+      : [{
+          asset,
+          multiplier: assetMultiplier(asset),
+          volume: ctxs[i]?.dayNtlVlm ?? 0,
+        }],
+  );
+}
+
 export function hip3FeeMultiplier(response: unknown): number | null {
   const parsed = metaAndAssetCtxs.safeParse(response);
   if (!parsed.success) return null;
   const [{ universe }, ctxs] = parsed.data;
-  const listed = universe.flatMap((asset, i) =>
-    asset.isDelisted
-      ? []
-      : [{ multiplier: assetMultiplier(asset), volume: ctxs[i]?.dayNtlVlm ?? 0 }],
-  );
+  const listed = listedMarkets(universe, ctxs);
   if (listed.length === 0) return null;
   return volumeMedian(listed);
+}
+
+const namedMetaAndAssetCtxs = z.tuple([
+  z.object({ universe: z.array(hip3Asset.extend({ name: z.string() })) }),
+  z.array(assetCtx),
+]);
+
+export type Hip3Listing = { name: string; multiplier: number; volume: number };
+
+export function hip3Listings(response: unknown): Hip3Listing[] | null {
+  const parsed = namedMetaAndAssetCtxs.safeParse(response);
+  if (!parsed.success) return null;
+  const [{ universe }, ctxs] = parsed.data;
+  return listedMarkets(universe, ctxs).map((m) => ({
+    name: m.asset.name,
+    multiplier: m.multiplier,
+    volume: m.volume,
+  }));
 }

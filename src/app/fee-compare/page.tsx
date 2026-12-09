@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { pageMetadata } from "@/lib/page-metadata";
 import { FeeCompareClient } from "@/components/fee-compare-client";
+import { DEFAULT_MARKET, parseMarket } from "@/lib/fee-compare/markets";
 import { buildBreadcrumbJsonLd, safeJsonLd } from "@/lib/jsonld";
 import { SITE } from "@/data/site";
 
@@ -28,6 +29,7 @@ export default async function FeeComparePage({
   const initialWallet = /^0x[0-9a-fA-F]{40}$/.test(params.wallet ?? "") ? params.wallet! : "";
   const rawDays = parseInt(params.days ?? "90", 10);
   const initialDays = isFinite(rawDays) ? Math.min(180, Math.max(7, rawDays)) : 90;
+  const initialMarket = parseMarket(params.market ?? null) ?? DEFAULT_MARKET;
 
   // Only page on the site without JSON-LD until 2026-09: emit the same
   // BreadcrumbList shape every hub page ships, plus a WebApplication
@@ -89,6 +91,7 @@ export default async function FeeComparePage({
           initialVenueB={initialVenueB as "gains"}
           initialWallet={initialWallet}
           initialDays={initialDays}
+          initialMarket={initialMarket}
         />
       </div>
     </article>

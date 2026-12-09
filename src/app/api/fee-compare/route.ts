@@ -2,6 +2,13 @@ import { NextResponse } from "next/server";
 import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { keccak256 } from "js-sha3";
 import { HIP3_GROWTH_MODE_MULTIPLIER, hip3FeeMultiplier } from "@/lib/hip3-fee-multiplier";
+import {
+  GMX_MARKETS,
+  gmxAverageRate,
+  type MarketRate,
+  marketRate,
+  parseMarket,
+} from "@/lib/fee-compare";
 
 export const runtime = "nodejs";
 export const maxDuration = 50;
@@ -24,15 +31,6 @@ const ENTROPY_FALLBACK_MAKER = HL_TIER0_MAKER * HIP3_GROWTH_MODE_MULTIPLIER;
 // GMX v2 on Arbitrum
 const ARB_RPC = "https://arb1.arbitrum.io/rpc";
 const GMX_DATASTORE = "0xFD70de6b91282D8017aA4E741e9Ae325CAb992d8";
-const GMX_MARKETS: Record<string, string> = {
-  "0x47c031236e19d024b42f8AE6780E44A573170703": "BTC",
-  "0x70d95587d40A2caf56bd97485aB3Eec10Bee6336": "ETH",
-  "0x09400D9DB990D5ed3f35D7be61DfAEB900Af03C9": "SOL",
-  "0xC25cEf6061Cf5dE5eb761b50E4743c1F5D7E5407": "ARB",
-  "0x7f1fa204bb700853D36994DA19F830b6Ad18d232": "LINK",
-  "0x6853EA96FF216fAb11D2d930CE3C508556A4bdc4": "DOGE",
-  "0xD9535bB5f58A1a75032416F2dFe7880C30575a41": "XRP",
-};
 // GMX typical utilization assumption for base borrowing factor
 const GMX_AVG_UTILIZATION = 0.4;
 
@@ -265,6 +263,7 @@ type VenueResult = {
   rateBps: number;
   rateNote: string;
   rateIsLive: boolean;
+  market: MarketRate;
   wallet: AnyWallet | null;
   effectiveRateBps?: number;
   effectiveRateNote?: string;
@@ -750,18 +749,7 @@ async function fetchGmxLiveRate(): Promise<{ rate: number; makerRate: number; no
   const body = (await res.json()) as {
     data?: { tradeActions: Array<{ sizeDeltaUsd: string; positionFeeAmount: string }> };
   };
-  const trades = body.data?.tradeActions ?? [];
-  let totalFees = 0;
-  let totalNotional = 0;
-  for (const t of trades) {
-    const fee = Number(BigInt(t.positionFeeAmount)) / 1e6;
-    const notional = Number(BigInt(t.sizeDeltaUsd) / BigInt("1000000000000000000000000")) / 1e6;
-    // Skip corrupted subsquid rows (fee > 1% of notional is impossible at GMX)
-    if (notional <= 0 || fee / notional > 0.01) continue;
-    totalFees += fee;
-    totalNotional += notional;
-  }
-  const rate = totalNotional > 0 ? totalFees / totalNotional : 0.0005;
+  const rate = gmxAverageRate(body.data?.tradeActions ?? []) ?? 0.0005;
   // GMX v2 is an AMM-style venue: the position fee is charged regardless of
   // whether the order added or removed liquidity, so maker == taker.
   const entry = { rate, makerRate: rate, note: `${(rate * 10000).toFixed(2)} bps (live avg from recent GMX v2 trades)`, ts: Date.now() };
@@ -1580,6 +1568,25 @@ function computeHlGainsSim(
 // Route
 // ──────────────────────────────────────────────────────────────────────
 
+type SimulatedSide = { slug: string; rate: MarketRate };
+
+function simulateNotional(
+  notional: number,
+  [a, b]: [SimulatedSide, SimulatedSide],
+) {
+  if (notional <= 0) return null;
+  if (a.rate.status !== "listed" || b.rate.status !== "listed") return null;
+  const aFees = (notional * a.rate.takerBps) / 10000;
+  const bFees = (notional * b.rate.takerBps) / 10000;
+  return {
+    notional,
+    aFees,
+    bFees,
+    saved: Math.abs(aFees - bFees),
+    cheaperSlug: aFees < bFees ? a.slug : bFees < aFees ? b.slug : null,
+  };
+}
+
 export async function GET(req: Request) {
   const rl = rateLimit(clientKey(req, "fee-compare"), 5, 60);
   if (!rl.ok) return tooManyRequests(rl.retryAfterSec);
@@ -1595,12 +1602,16 @@ export async function GET(req: Request) {
   );
   const venueA = (url.searchParams.get("venueA") ?? "hyperliquid").toLowerCase();
   const venueB = (url.searchParams.get("venueB") ?? "gains").toLowerCase();
+  const market = parseMarket(url.searchParams.get("market"));
 
   if (!VALID_SLUGS.has(venueA) || !VALID_SLUGS.has(venueB)) {
     return NextResponse.json({ error: "invalid_venue" }, { status: 400 });
   }
   if (venueA === venueB) {
     return NextResponse.json({ error: "same_venue" }, { status: 400 });
+  }
+  if (market === null) {
+    return NextResponse.json({ error: "invalid_market" }, { status: 400 });
   }
   if (dydxAddress && !DYDX_ADDRESS_RE.test(dydxAddress)) {
     return NextResponse.json({ error: "invalid_dydx_address" }, { status: 400 });
@@ -1624,6 +1635,8 @@ export async function GET(req: Request) {
       dydxCarryData,
       paradexCarryData,
       gmxCarryData,
+      marketA,
+      marketB,
     ] = await Promise.all([
       resolveRate(venueA),
       resolveRate(venueB),
@@ -1631,6 +1644,8 @@ export async function GET(req: Request) {
       fetchDydxCarryRates().catch(() => ({ fundingPerSecPerCoin: {}, borrowPerSecPerCoin: {}, ts: 0 } as CarryRates)),
       fetchParadexCarryRates().catch(() => ({ fundingPerSecPerCoin: {}, borrowPerSecPerCoin: {}, ts: 0 } as CarryRates)),
       fetchGmxCarryRates().catch(() => GMX_CARRY_FALLBACK),
+      marketRate(venueA, market),
+      marketRate(venueB, market),
     ]);
 
     function getVenueCarryRates(slug: string): CarryRates {
@@ -1739,7 +1754,13 @@ export async function GET(req: Request) {
       gainsPositionData = extendedTrades;
     }
 
-    function buildVenueResult(slug: string, rate: number, note: string, rateIsLive: boolean): VenueResult {
+    function buildVenueResult(
+      slug: string,
+      rate: number,
+      note: string,
+      rateIsLive: boolean,
+      marketResult: MarketRate,
+    ): VenueResult {
       let walletData: AnyWallet | null = null;
 
       if (fetchEvmWallet && slug === "hyperliquid") {
@@ -1850,12 +1871,13 @@ export async function GET(req: Request) {
         rateBps: rate * 10000,
         rateNote: note,
         rateIsLive,
+        market: marketResult,
         wallet: walletData,
       };
     }
 
-    const venueAResult = buildVenueResult(venueA, rateA, noteA, rateIsLiveA);
-    const venueBResult = buildVenueResult(venueB, rateB, noteB, rateIsLiveB);
+    const venueAResult = buildVenueResult(venueA, rateA, noteA, rateIsLiveA, marketA);
+    const venueBResult = buildVenueResult(venueB, rateB, noteB, rateIsLiveB, marketB);
 
     const comparison: ComparisonResult = { aToBSim: null, bToASim: null };
     // An effective rate derived from the wallet's OWN fills on a venue must not be
@@ -2094,18 +2116,16 @@ export async function GET(req: Request) {
       }
     }
 
-    const simulated = simNotional > 0 ? {
-      notional: simNotional,
-      aFees: simNotional * rateA,
-      bFees: simNotional * rateB,
-      saved: Math.abs(simNotional * rateA - simNotional * rateB),
-      cheaperSlug: rateA < rateB ? venueA : rateB < rateA ? venueB : null,
-    } : null;
+    const simulated = simulateNotional(simNotional, [
+      { slug: venueA, rate: marketA },
+      { slug: venueB, rate: marketB },
+    ]);
 
     return NextResponse.json({
       wallet: walletProvided ? wallet.toLowerCase() : null,
       dydxAddress: dydxProvided ? dydxAddress : null,
       days,
+      market,
       generatedAt: Date.now(),
       venueA: venueAResult,
       venueB: venueBResult,

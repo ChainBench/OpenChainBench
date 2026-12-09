@@ -10,6 +10,12 @@ import {
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
+import {
+  DEFAULT_MARKET,
+  type Market,
+  MARKETS,
+  type MarketRate,
+} from "@/lib/fee-compare/markets";
 
 // ──────────────────────────────────────────────────────────────────────
 // Venue list
@@ -140,6 +146,7 @@ type VenueResult = {
   rateBps: number;
   rateNote: string;
   rateIsLive: boolean;
+  market: MarketRate;
   wallet: AnyWallet | null;
   effectiveRateBps?: number;
   effectiveRateNote?: string;
@@ -170,6 +177,7 @@ type FeeCompareResult = {
   wallet: string | null;
   dydxAddress: string | null;
   days: number;
+  market: Market;
   generatedAt: number;
   venueA: VenueResult;
   venueB: VenueResult;
@@ -370,58 +378,198 @@ function VenueDropdown({
   );
 }
 
+function MarketPicker({
+  value,
+  onChange,
+}: {
+  value: Market;
+  onChange: (m: Market) => void;
+}) {
+  return (
+    <fieldset className="flex items-center gap-1 flex-wrap">
+      <legend className="sr-only">Market</legend>
+      <span
+        aria-hidden="true"
+        className="font-sans text-[10px] uppercase tracking-[0.16em] text-ink-faint mr-1"
+      >
+        Market
+      </span>
+      {MARKETS.map((m) => (
+        <button
+          key={m}
+          type="button"
+          aria-pressed={value === m}
+          onClick={() => onChange(m)}
+          className={`rounded-lg border px-3 py-1.5 font-mono text-[11px] font-semibold transition-all ${
+            value === m
+              ? "border-ink bg-ink text-paper"
+              : "border-ink/15 bg-paper text-ink hover:border-ink/40"
+          }`}
+        >
+          {m}
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+
 // ──────────────────────────────────────────────────────────────────────
 // RateCard
 // ──────────────────────────────────────────────────────────────────────
 
+type SideRate =
+  | { kind: "rate"; bps: number; note: string; detail?: string; live: boolean }
+  | { kind: "missing"; label: string; reason: string };
+
+function sideRate(v: VenueResult, market: Market): SideRate {
+  if (v.effectiveRateBps !== undefined) {
+    return {
+      kind: "rate",
+      bps: v.effectiveRateBps,
+      note: v.rateNote,
+      detail: v.effectiveRateNote,
+      live: v.rateIsLive,
+    };
+  }
+  switch (v.market.status) {
+    case "listed":
+      return {
+        kind: "rate",
+        bps: v.market.takerBps,
+        note: `Taker on ${v.market.symbol}, from ${v.market.source}`,
+        live: v.market.live,
+      };
+    case "unlisted":
+      return {
+        kind: "missing",
+        label: "Not listed",
+        reason: `${v.name} does not list ${market}.`,
+      };
+    case "unavailable":
+      return {
+        kind: "missing",
+        label: "Rate unavailable",
+        reason: `${v.name} did not return a rate for ${market}. Try again in a minute.`,
+      };
+    default: {
+      const unknown: never = v.market;
+      return unknown;
+    }
+  }
+}
+
+function RateSide({
+  venue,
+  rate,
+  wins,
+  showBadge,
+}: {
+  venue: VenueResult;
+  rate: SideRate;
+  wins: boolean;
+  showBadge: boolean;
+}) {
+  return (
+    <div className={`p-5 sm:p-6 ${wins ? "bg-emerald-500/4" : ""}`}>
+      <div className="flex items-center gap-2 mb-3">
+        <VenueLogo slug={venue.slug} size={20} />
+        <p className="font-bold text-sm text-ink">{venue.name}</p>
+        {wins && showBadge && <span className="ml-auto"><CheaperBadge /></span>}
+      </div>
+      {rate.kind === "rate" ? (
+        <>
+          <p
+            className={`font-mono text-3xl font-extrabold leading-none tracking-tight ${
+              wins ? "text-emerald-500" : "text-ink"
+            }`}
+          >
+            {fmt(rate.bps, 2)}
+            <span className="text-lg font-semibold text-ink-faint ml-1">bps</span>
+          </p>
+          <div className="flex items-center gap-1.5 mt-2">
+            {rate.live ? <LiveBadge /> : <ProtocolBadge />}
+            <p className="text-[11px] text-ink-faint">{rate.note}</p>
+          </div>
+          {rate.detail && (
+            <p className="text-[10px] text-ink-faint/70 mt-0.5 italic">{rate.detail}</p>
+          )}
+        </>
+      ) : (
+        <p className="font-mono text-xl font-bold leading-none text-ink-faint">
+          {rate.label}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function RateVerdict({
+  a,
+  b,
+  aRate,
+  bRate,
+  usingEffective,
+}: {
+  a: VenueResult;
+  b: VenueResult;
+  aRate: SideRate;
+  bRate: SideRate;
+  usingEffective: boolean;
+}) {
+  if (aRate.kind === "missing" || bRate.kind === "missing") {
+    const reasons = [aRate, bRate].flatMap((r) =>
+      r.kind === "missing" ? [r.reason] : [],
+    );
+    return <p className="text-xs text-ink-faint">{reasons.join(" ")}</p>;
+  }
+  const diff = Math.abs(aRate.bps - bRate.bps);
+  if (diff <= 0.01) {
+    return <p className="text-xs text-ink-faint">Rates are approximately equal</p>;
+  }
+  const [cheap, dear] = aRate.bps < bRate.bps ? [a, bRate] : [b, aRate];
+  const cheapBps = Math.min(aRate.bps, bRate.bps);
+  return (
+    <p className="text-xs text-ink-soft">
+      <span className="font-semibold text-emerald-500">{cheap.name}</span> is{" "}
+      <span className="font-mono font-bold">{fmt(diff, 2)} bps</span> cheaper
+      {usingEffective ? " (for your coins)" : " per action"}
+      {dear.bps > 0 && (
+        <span className="text-ink-faint ml-1">
+          ({fmt(((dear.bps - cheapBps) / dear.bps) * 100, 0)}% less)
+        </span>
+      )}
+    </p>
+  );
+}
+
 function RateComparisonCard({
   venueA,
   venueB,
+  market,
 }: {
   venueA: VenueResult;
   venueB: VenueResult;
+  market: Market;
 }) {
-  const aBps = venueA.effectiveRateBps ?? venueA.rateBps;
-  const bBps = venueB.effectiveRateBps ?? venueB.rateBps;
-  const aRate = venueA.effectiveRateBps !== undefined ? venueA.effectiveRateBps / 10000 : venueA.ratePerAction;
-  const bRate = venueB.effectiveRateBps !== undefined ? venueB.effectiveRateBps / 10000 : venueB.ratePerAction;
-  const aWins = aRate < bRate;
-  const bWins = bRate < aRate;
-  const diff = Math.abs(aBps - bBps);
-  const usingEffective = venueA.effectiveRateBps !== undefined || venueB.effectiveRateBps !== undefined;
+  const aRate = sideRate(venueA, market);
+  const bRate = sideRate(venueB, market);
+  const comparable = aRate.kind === "rate" && bRate.kind === "rate";
+  const aWins = comparable && aRate.bps < bRate.bps;
+  const bWins = comparable && bRate.bps < aRate.bps;
+  const showBadge = comparable && Math.abs(aRate.bps - bRate.bps) > 0.1;
+  const usingEffective =
+    venueA.effectiveRateBps !== undefined || venueB.effectiveRateBps !== undefined;
 
   return (
     <div className="card-soft rounded-2xl overflow-hidden">
       <div className="px-5 py-4 border-b border-ink/8">
         <p className="font-bold text-sm text-ink">Fee rates</p>
         <p className="text-xs text-ink-faint mt-0.5">
-          {usingEffective ? "Effective rate based on your fills" : "Per-action taker rate comparison"}
+          {usingEffective ? "Effective rate based on your fills" : `Taker rate on ${market}`}
         </p>
       </div>
       <div className="grid grid-cols-[1fr_auto_1fr]">
-        <div className={`p-5 sm:p-6 ${aWins ? "bg-emerald-500/4" : ""}`}>
-          <div className="flex items-center gap-2 mb-3">
-            <VenueLogo slug={venueA.slug} size={20} />
-            <p className="font-bold text-sm text-ink">{venueA.name}</p>
-            {aWins && diff > 0.1 && <span className="ml-auto"><CheaperBadge /></span>}
-          </div>
-          <p
-            className={`font-mono text-3xl font-extrabold leading-none tracking-tight ${
-              aWins ? "text-emerald-500" : "text-ink"
-            }`}
-          >
-            {fmt(aBps, 2)}
-            <span className="text-lg font-semibold text-ink-faint ml-1">bps</span>
-          </p>
-          <div className="flex items-center gap-1.5 mt-2">
-            {venueA.rateIsLive ? <LiveBadge /> : <ProtocolBadge />}
-            <p className="text-[11px] text-ink-faint">{venueA.rateNote}</p>
-          </div>
-          {venueA.effectiveRateNote && (
-            <p className="text-[10px] text-ink-faint/70 mt-0.5 italic">{venueA.effectiveRateNote}</p>
-          )}
-        </div>
-
+        <RateSide venue={venueA} rate={aRate} wins={aWins} showBadge={showBadge} />
         <div className="flex flex-col items-center justify-center px-3">
           <div className="w-px flex-1 bg-ink/10" />
           <div className="rounded-full border border-ink/15 bg-paper px-2.5 py-1 my-2">
@@ -429,71 +577,17 @@ function RateComparisonCard({
           </div>
           <div className="w-px flex-1 bg-ink/10" />
         </div>
-
-        <div className={`p-5 sm:p-6 ${bWins ? "bg-emerald-500/4" : ""}`}>
-          <div className="flex items-center gap-2 mb-3">
-            <VenueLogo slug={venueB.slug} size={20} />
-            <p className="font-bold text-sm text-ink">{venueB.name}</p>
-            {bWins && diff > 0.1 && <span className="ml-auto"><CheaperBadge /></span>}
-          </div>
-          <p
-            className={`font-mono text-3xl font-extrabold leading-none tracking-tight ${
-              bWins ? "text-emerald-500" : "text-ink"
-            }`}
-          >
-            {fmt(bBps, 2)}
-            <span className="text-lg font-semibold text-ink-faint ml-1">bps</span>
-          </p>
-          <div className="flex items-center gap-1.5 mt-2">
-            {venueB.rateIsLive ? <LiveBadge /> : <ProtocolBadge />}
-            <p className="text-[11px] text-ink-faint">{venueB.rateNote}</p>
-          </div>
-          {venueB.effectiveRateNote && (
-            <p className="text-[10px] text-ink-faint/70 mt-0.5 italic">{venueB.effectiveRateNote}</p>
-          )}
-        </div>
+        <RateSide venue={venueB} rate={bRate} wins={bWins} showBadge={showBadge} />
       </div>
-      {diff > 0.01 ? (
-        <div className="border-t border-ink/8 px-5 py-3">
-          {aWins ? (
-            <p className="text-xs text-ink-soft">
-              <span className="font-semibold text-emerald-500">{venueA.name}</span> is{" "}
-              <span className="font-mono font-bold">{fmt(diff, 2)} bps</span> cheaper
-              {usingEffective ? " (for your coins)" : " per action"}
-              {bBps > 0 && (
-                <span className="text-ink-faint ml-1">
-                  (
-                  {fmt(
-                    ((bRate - aRate) / bRate) * 100,
-                    0
-                  )}
-                  % less)
-                </span>
-              )}
-            </p>
-          ) : (
-            <p className="text-xs text-ink-soft">
-              <span className="font-semibold text-emerald-500">{venueB.name}</span> is{" "}
-              <span className="font-mono font-bold">{fmt(diff, 2)} bps</span> cheaper
-              {usingEffective ? " (for your coins)" : " per action"}
-              {aBps > 0 && (
-                <span className="text-ink-faint ml-1">
-                  (
-                  {fmt(
-                    ((aRate - bRate) / aRate) * 100,
-                    0
-                  )}
-                  % less)
-                </span>
-              )}
-            </p>
-          )}
-        </div>
-      ) : (
-        <div className="border-t border-ink/8 px-5 py-3">
-          <p className="text-xs text-ink-faint">Rates are approximately equal</p>
-        </div>
-      )}
+      <div className="border-t border-ink/8 px-5 py-3">
+        <RateVerdict
+          a={venueA}
+          b={venueB}
+          aRate={aRate}
+          bRate={bRate}
+          usingEffective={usingEffective}
+        />
+      </div>
     </div>
   );
 }
@@ -1470,7 +1564,7 @@ function Results({ result }: { result: FeeCompareResult }) {
 
   return (
     <div className="space-y-4">
-      <RateComparisonCard venueA={venueA} venueB={venueB} />
+      <RateComparisonCard venueA={venueA} venueB={venueB} market={result.market} />
       {hasWalletData && <WalletSummaryCard result={result} />}
       {hlVenueA && hlVenueA.topCoins.length > 0 && (
         <HlTopCoinsCard topCoins={hlVenueA.topCoins} venueName={venueA.name} />
@@ -1520,6 +1614,7 @@ type InitialProps = {
   initialVenueB?: VenueSlug;
   initialWallet?: string;
   initialDays?: number;
+  initialMarket?: Market;
 };
 
 export function FeeCompareClient({
@@ -1527,12 +1622,14 @@ export function FeeCompareClient({
   initialVenueB = "gains",
   initialWallet = "",
   initialDays = 90,
+  initialMarket = DEFAULT_MARKET,
 }: InitialProps = {}) {
   const [venueA, setVenueA] = useState<VenueSlug>(initialVenueA);
   const [venueB, setVenueB] = useState<VenueSlug>(initialVenueB);
   const [wallet, setWallet] = useState(initialWallet);
   const [dydxAddress, setDydxAddress] = useState("");
   const [days, setDays] = useState(initialDays);
+  const [market, setMarket] = useState<Market>(initialMarket);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<FeeCompareResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -1554,6 +1651,11 @@ export function FeeCompareClient({
   function handleVenueAChange(v: VenueSlug) {
     setVenueA(v);
     if (v === venueB) setVenueB(venueA);
+    setResult(null);
+  }
+
+  function handleMarketChange(m: Market) {
+    setMarket(m);
     setResult(null);
   }
 
@@ -1584,7 +1686,12 @@ export function FeeCompareClient({
     setResult(null);
 
     try {
-      const params = new URLSearchParams({ venueA: va, venueB: vb, days: String(overrideDays ?? days) });
+      const params = new URLSearchParams({
+        venueA: va,
+        venueB: vb,
+        market,
+        days: String(overrideDays ?? days),
+      });
       if (trimmed) params.set("wallet", trimmed);
       if (dydxTrimmed) params.set("dydxAddress", dydxTrimmed);
 
@@ -1601,7 +1708,13 @@ export function FeeCompareClient({
       const data = (await res.json()) as FeeCompareResult;
       setResult(data);
       if (trimmed) {
-        const qs = new URLSearchParams({ venueA: va, venueB: vb, wallet: trimmed, days: String(overrideDays ?? days) });
+        const qs = new URLSearchParams({
+          venueA: va,
+          venueB: vb,
+          market,
+          wallet: trimmed,
+          days: String(overrideDays ?? days),
+        });
         window.history.pushState({}, "", `/fee-compare?${qs}`);
       }
     } catch {
@@ -1630,6 +1743,8 @@ export function FeeCompareClient({
             onChange={handleVenueBChange}
           />
         </div>
+
+        <MarketPicker value={market} onChange={handleMarketChange} />
 
         {/* EVM wallet — shown when HL, Gains, or GMX v2 selected */}
         <div>
