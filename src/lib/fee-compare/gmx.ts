@@ -47,7 +47,7 @@ export function gmxAverageRate(trades: ReadonlyArray<GmxTrade>): number | null {
   return notional > 0 ? fees / notional : null;
 }
 
-function marketAddress(market: Market): string | null {
+export function marketAddress(market: string): string | null {
   const entry = Object.entries(GMX_MARKETS).find(([, t]) => t === market);
   return entry?.[0] ?? null;
 }

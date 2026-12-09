@@ -663,9 +663,10 @@ function Results({ result }: { result: FeeCompareResult }) {
         <p className="text-[11px] text-ink-faint px-1 leading-relaxed">
           Cost of one market order of that size: the taker fee plus the
           slippage of walking each venue&apos;s live order book at the moment
-          you compare, measured from the mid price. Gains has no order book:
-          its slippage is the spread and price impact its contract adds to
-          the oracle price. Funding and borrowing are
+          you compare, measured from the mid price. Gains and GMX have no
+          order book: their slippage is the spread and price impact their
+          contracts add to the oracle price, which GMX settles when the
+          position closes. Funding and borrowing are
           not included: they depend on how long the position stays open.
         </p>
       )}

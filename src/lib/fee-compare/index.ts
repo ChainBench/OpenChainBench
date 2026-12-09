@@ -1,5 +1,6 @@
 import { entropyRate } from "./entropy";
 import { gainsExecution } from "./gains-execution";
+import { gmxExecution } from "./gmx-execution";
 import { gmxRate } from "./gmx";
 import {
   hyperliquidAggregatedBook,
@@ -91,6 +92,7 @@ type OracleExecution = (symbol: string, trade: Trade) => Promise<Execution>;
 
 const ORACLE_EXECUTIONS: Readonly<Partial<Record<string, OracleExecution>>> = {
   gains: gainsExecution,
+  "gmx-v2": gmxExecution,
 };
 
 async function walkDeeper(
