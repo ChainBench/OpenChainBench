@@ -250,6 +250,8 @@ describe("the provider set behind the cache keys", () => {
     // Robinhood Chain), new to the site: v218/v211/v130, providers-v86.
     // An ARRIVAL on 2026-12-08: benches 315 and 316 (dev-only) carry the
     // six bench 001 feeds: v219/v212/v131, providers-v87.
+    // An ADDITION on 2026-12-09: EntropyIO joins bench 030 (no
+    // dimensions): v221/v214, providers-v89.
     expect(
       hash,
       [
@@ -268,6 +270,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("6111690e1e247cab");
+    ).toBe("829b7b313286cb85");
   });
 });
