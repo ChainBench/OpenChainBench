@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="LCX Liberty DEX">
+  <title>LCX Liberty DEX</title>
+  <defs>
+    <radialGradient id="lcxRed" gradientUnits="userSpaceOnUse" cx="471.04" cy="40.96" r="666.15">
+      <stop offset="0" stop-color="#e23b57"></stop><stop offset="0.22" stop-color="#b31942"></stop><stop offset="0.55" stop-color="#b31942" stop-opacity="0"></stop>
+    </radialGradient>
+    <radialGradient id="lcxGloss" gradientUnits="userSpaceOnUse" cx="435.2" cy="76.8" r="615.47">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.6"></stop><stop offset="0.20" stop-color="#ffffff" stop-opacity="0"></stop>
+    </radialGradient>
+    <clipPath id="lcxMark"><path d="M150.25 58.00L149.00 119.75L257.25 226.25L362.50 120.75L362.00 58.25L255.50 164.50L150.75 58.00Z M72.25 150.00L57.25 151.50L163.25 256.00L56.75 362.25L106.00 363.75L118.75 363.50L225.00 255.75L119.50 150.00Z M393.25 150.00L286.75 257.75L392.25 363.75L454.75 362.75L348.25 257.75L455.00 151.50L414.00 150.00Z M254.00 288.50L149.00 394.00L149.25 456.50L255.25 350.00L361.75 456.50L362.50 394.75L254.75 288.50Z"></path></clipPath>
+  </defs>
+  <g clip-path="url(#lcxMark)">
+    <rect width="512" height="512" fill="#2b6bff"></rect><rect width="512" height="512" fill="url(#lcxRed)"></rect><rect width="512" height="512" fill="url(#lcxGloss)"></rect>
+  </g>
+</svg>
