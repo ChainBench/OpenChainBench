@@ -51,7 +51,7 @@ func TestExtendedMarkets(t *testing.T) {
 	}
 }
 
-func TestExtendedErrorStatusIsUpstreamStatus(t *testing.T) {
+func TestExtended_ErrorStatus(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"status":"ERROR","error":{"code":500,"message":"Internal"}}`))
