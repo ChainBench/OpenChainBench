@@ -421,7 +421,7 @@ type SideRate =
   | { kind: "rate"; bps: number; note: string; detail?: string; live: boolean }
   | { kind: "missing"; label: string; reason: string };
 
-function unavailableReason(
+function missingRateReason(
   name: string,
   market: Market,
   reason: Extract<MarketRate, { status: "unavailable" }>["reason"],
@@ -464,7 +464,7 @@ function sideRate(v: VenueResult, market: Market): SideRate {
       return {
         kind: "missing",
         label: "Rate unavailable",
-        reason: unavailableReason(v.name, market, v.market.reason),
+        reason: missingRateReason(v.name, market, v.market.reason),
       };
     default: {
       const unknown: never = v.market;
