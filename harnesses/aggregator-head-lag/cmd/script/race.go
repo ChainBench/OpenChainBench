@@ -3,6 +3,7 @@ package main
 import (
 	"math"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -186,17 +187,17 @@ func publishShares(g *prometheus.GaugeVec, chain, region string, shares map[stri
 	}
 }
 
-// raceLagSeconds floors the published lag at 1 ms. The first feed is 0 by
-// definition, but the site drops rows whose headline reads exactly zero
-// (a zero p50 means "no measurement" everywhere else), which hid the
-// leader on the Singapore tab where Mobula won every race. One
-// millisecond reads as "first".
 func unpublishShares(g *prometheus.GaugeVec, chain, region string, participants map[string]bool) {
 	for a := range participants {
 		g.DeleteLabelValues(a, chain, region)
 	}
 }
 
+// raceLagSeconds floors the published lag at 1 ms. The first feed is 0 by
+// definition, but the site drops rows whose headline reads exactly zero
+// (a zero p50 means "no measurement" everywhere else), which hid the
+// leader on the Singapore tab where Mobula won every race. One
+// millisecond reads as "first".
 func raceLagSeconds(d time.Duration) float64 {
 	return math.Max(d.Seconds(), 0.001)
 }
@@ -215,6 +216,7 @@ func (b *raceBook) observe(aggregator, chain, region, hash string, at time.Time,
 	defer b.mu.Unlock()
 	e := b.openLocked(chain, region, hash, at)
 	if e == nil {
+		RecordRaceVoided(chain, "book_full")
 		return
 	}
 	if e.closed {
@@ -250,7 +252,6 @@ func (b *raceBook) openLocked(chain, region, hash string, at time.Time) *raceEnt
 		return e
 	}
 	if len(b.entries) >= raceMaxOpen {
-		RecordRaceVoided(chain, "book_full")
 		return nil
 	}
 	e := &raceEntry{chain: chain, region: region, opened: at}
@@ -296,6 +297,26 @@ func (b *raceBook) resolve(now time.Time) {
 		}
 		b.closeLocked(e, k)
 	}
+	b.expireCompleteShares(now)
+}
+
+func (b *raceBook) expireCompleteShares(now time.Time) {
+	cut := now.Add(-raceShareSpan)
+	for pk, hist := range b.complete.history {
+		if len(hist) > 0 && hist[0].at.Before(cut) {
+			chain, region, _ := strings.Cut(pk, "|")
+			b.republishComplete(chain, region, now)
+		}
+	}
+}
+
+func (b *raceBook) republishComplete(chain, region string, now time.Time) {
+	pk := chain + "|" + region
+	if shares := b.complete.shares(pk, now); shares != nil {
+		publishShares(headLagCompleteFirstShare, chain, region, shares)
+		return
+	}
+	unpublishShares(headLagCompleteFirstShare, chain, region, b.complete.participants[pk])
 }
 
 func (b *raceBook) closeLocked(e *raceEntry, k string) {
@@ -439,11 +460,7 @@ func (b *raceBook) scoreComplete(e *raceEntry, hash string) {
 		}
 	}
 	if winner == "" {
-		if shares := b.complete.shares(pk, e.closedAt); shares != nil {
-			publishShares(headLagCompleteFirstShare, e.chain, e.region, shares)
-		} else {
-			unpublishShares(headLagCompleteFirstShare, e.chain, e.region, b.complete.participants[pk])
-		}
+		b.republishComplete(e.chain, e.region, e.closedAt)
 		return
 	}
 	headLagCompleteRaces.WithLabelValues(e.chain, e.region).Inc()

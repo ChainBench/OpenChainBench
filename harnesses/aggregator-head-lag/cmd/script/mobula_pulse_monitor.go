@@ -9,8 +9,8 @@ package main
 // goes blank.
 //
 // This file restores ONLY the data flow into the metadata queue. It does NOT
-// emit any pulse-specific Prometheus metrics (no RecordPoolDiscoveryLatency,
-// no head_lag_seconds{aggregator="pulse"}). Pulse therefore never re-appears
+// emit any pulse-specific Prometheus metrics (no
+// head_lag_seconds{aggregator="pulse"}). Pulse therefore never re-appears
 // in the head_lag dashboard.
 
 import (

@@ -36,7 +36,6 @@ mobula_head_lag_detailed_seconds{aggregator, chain, region, pool} gauge
 mobula_processing_lag_seconds{...}                                gauge
 mobula_network_lag_seconds{...}                                   gauge
 aggregator_head_block{aggregator, chain, region}                  gauge
-blockchain_head_block{chain, region}                              gauge
 rest_api_latency_milliseconds_{bucket,sum,count}{...}             histogram
 quote_api_latency_milliseconds_{bucket,sum,count}{...}            histogram
 metadata_coverage_total / metadata_coverage_success{...}          counter

@@ -1,12 +1,15 @@
 package main
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 )
 
 func TestCodexReportSubscriptionEndKeepsSocket(t *testing.T) {
@@ -46,9 +49,21 @@ func TestCodexReportSubscriptionEndKeepsSocket(t *testing.T) {
 			pool := HeadLagPool{Name: "bnb pool", NetworkID: 56, Address: "0x172fcd41e0913e95784454622d1c3724f546f849", ChainName: "bnb"}
 			err := connectAndMonitorCodex(config, make(chan struct{}), newCodexSockets(region, "bnb"), "[test]", "bnb", endpoint, []HeadLagPool{pool})
 
-			if err == nil || !strings.Contains(err.Error(), `"headlag_0"`) {
+			var ended codexSubscriptionEnded
+			if !errors.As(err, &ended) || ended.id != "headlag_0" {
 				t.Fatalf("err = %v, want the socket to outlive report_0 and end on headlag_0", err)
 			}
 		})
+	}
+}
+
+func TestCodexReports_DecodeError(t *testing.T) {
+	const region = "codex-report-decode-test"
+	payload := map[string]interface{}{"data": map[string]interface{}{"onEventsCreated": "changed"}}
+
+	codexHandleReports(&Config{MonitorRegion: region}, "bnb", payload, time.Now())
+
+	if got := testutil.ToFloat64(headLagErrors.WithLabelValues("codex", "bnb", "report_decode", region)); got != 1 {
+		t.Errorf("codex report_decode errors = %v, want 1", got)
 	}
 }

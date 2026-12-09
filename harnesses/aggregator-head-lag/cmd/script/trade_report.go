@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"math"
 	"strconv"
 	"strings"
@@ -18,6 +19,7 @@ type rejection string
 const (
 	reportComplete            rejection = "complete"
 	rejectNoReport            rejection = "no_report"
+	rejectDecodeError         rejection = "decode_error"
 	rejectMissingPrice        rejection = "missing_price"
 	rejectMissingValue        rejection = "missing_value"
 	rejectMissingMaker        rejection = "missing_maker"
@@ -31,11 +33,12 @@ const (
 )
 
 type tradeReport struct {
-	priceUSD float64
-	valueUSD float64
-	maker    string
-	venue    string
-	side     string
+	priceUSD    float64
+	valueUSD    float64
+	maker       string
+	venue       string
+	side        string
+	undecodable bool
 }
 
 type reportObs struct {
@@ -44,20 +47,23 @@ type reportObs struct {
 	report     tradeReport
 }
 
-func newTradeReport(pricesUSD []float64, valueUSD float64, maker, venue, side string) tradeReport {
-	return tradeReport{
+func newTradeReport(pricesUSD []flexFloat, valueUSD flexFloat, maker, venue, side flexString) tradeReport {
+	r := tradeReport{
 		priceUSD: volatileLegPrice(pricesUSD),
-		valueUSD: valueUSD,
-		maker:    normalizeMaker(maker),
-		venue:    strings.TrimSpace(venue),
-		side:     strings.ToLower(strings.TrimSpace(side)),
+		valueUSD: float64(valueUSD),
+		maker:    normalizeMaker(maker.text),
+		venue:    strings.TrimSpace(venue.text),
+		side:     strings.ToLower(strings.TrimSpace(side.text)),
 	}
+	r.undecodable = maker.undecoded || venue.undecoded || side.undecoded ||
+		math.IsNaN(r.priceUSD) || math.IsNaN(r.valueUSD)
+	return r
 }
 
-func volatileLegPrice(pricesUSD []float64) float64 {
+func volatileLegPrice(pricesUSD []flexFloat) float64 {
 	highest := 0.0
 	for _, p := range pricesUSD {
-		highest = math.Max(highest, p)
+		highest = math.Max(highest, float64(p))
 	}
 	return highest
 }
@@ -86,6 +92,8 @@ func venueKey(s string) string {
 
 func (r tradeReport) missing() rejection {
 	switch {
+	case r.undecodable:
+		return rejectDecodeError
 	case r.priceUSD <= 0:
 		return rejectMissingPrice
 	case r.valueUSD <= 0:
@@ -168,37 +176,70 @@ func (v tradeVerdict) firstComplete(aggregator string) (time.Time, rejection) {
 	return time.Time{}, first
 }
 
+func absentJSON(s string) bool {
+	return s == "" || s == "null"
+}
+
 type flexFloat float64
 
 func (f *flexFloat) UnmarshalJSON(b []byte) error {
 	s := string(bytes.Trim(b, `"`))
-	if v, err := strconv.ParseFloat(s, 64); err == nil {
-		*f = flexFloat(v)
+	if absentJSON(s) {
+		return nil
 	}
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		v = math.NaN()
+	}
+	*f = flexFloat(v)
+	return nil
+}
+
+type flexString struct {
+	text      string
+	undecoded bool
+}
+
+func (f *flexString) UnmarshalJSON(b []byte) error {
+	if string(b) == "null" {
+		return nil
+	}
+	var s string
+	if json.Unmarshal(b, &s) != nil {
+		*f = flexString{undecoded: true}
+		return nil
+	}
+	*f = flexString{text: s}
 	return nil
 }
 
 type flexBool struct {
-	set   bool
-	value bool
+	set       bool
+	value     bool
+	undecoded bool
 }
 
 func (f *flexBool) UnmarshalJSON(b []byte) error {
-	switch strings.ToLower(string(bytes.Trim(b, `"`))) {
-	case "true", "1":
+	s := strings.ToLower(string(bytes.Trim(b, `"`)))
+	switch {
+	case s == "true" || s == "1":
 		*f = flexBool{set: true, value: true}
-	case "false", "0":
+	case s == "false" || s == "0":
 		*f = flexBool{set: true, value: false}
+	case !absentJSON(s):
+		*f = flexBool{undecoded: true}
 	}
 	return nil
 }
 
-func (f flexBool) side() string {
+func (f flexBool) side() flexString {
 	switch {
+	case f.undecoded:
+		return flexString{undecoded: true}
 	case !f.set:
-		return ""
+		return flexString{}
 	case f.value:
-		return "buy"
+		return flexString{text: "buy"}
 	}
-	return "sell"
+	return flexString{text: "sell"}
 }
