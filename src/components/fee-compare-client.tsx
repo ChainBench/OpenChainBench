@@ -10,6 +10,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import {
+  BPS,
   DEFAULT_MARKET,
   type Market,
   MARKETS,
@@ -23,7 +24,7 @@ import {
 
 const COMPARABLE_VENUES = [
   { slug: "hyperliquid", name: "Hyperliquid", chain: "Hyperliquid L1" },
-  { slug: "gains",       name: "Gains",       chain: "Arbitrum / Base" },
+  { slug: "gains",       name: "Gains",       chain: "Arbitrum" },
   { slug: "dydx",        name: "dYdX v4",     chain: "Cosmos" },
   { slug: "gmx-v2",      name: "GMX",         chain: "Arbitrum" },
   { slug: "paradex",     name: "Paradex",     chain: "Starknet" },
@@ -46,6 +47,7 @@ const DEFAULT_SIZE_USD = "10000";
 const MAX_SIZE_USD = 1_000_000_000;
 const MIN_SAVING_USD = 0.01;
 const SMALLEST_SHOWN_USD = 0.01;
+const SMALLEST_SHOWN_BPS = 0.01;
 const THOUSANDS_GROUPED = /^\d{1,3}(,\d{3})+(\.\d+)?$/;
 
 const LABEL_CLASS =
@@ -94,6 +96,15 @@ function fmtUsd(n: number) {
   if (abs > 0 && abs < SMALLEST_SHOWN_USD) return "<$0.01";
   if (abs >= 1000) return sign + "$" + fmt(abs, 0);
   return sign + "$" + fmt(abs, 2);
+}
+
+function fmtBps(n: number) {
+  if (n > 0 && n < SMALLEST_SHOWN_BPS) return "<0.01";
+  return fmt(n, 2);
+}
+
+function usdToBps(usd: number, notional: number) {
+  return (usd / notional) * BPS;
 }
 
 function parseSizeUsd(raw: string): number | null {
@@ -346,6 +357,7 @@ function sideRate(v: VenueResult, market: Market): SideRate {
 }
 
 type SideTrade = {
+  notional: number;
   feeUsd: number;
   execution: Execution;
   countsSlippage: boolean;
@@ -393,7 +405,8 @@ function SlippageLine({ trade }: { trade: SideTrade }) {
       </p>
     );
   }
-  const amount = `${fmtUsd(execution.slippageUsd)} (${fmt(execution.slippageBps, 2)} bps)`;
+  const bps = usdToBps(execution.slippageUsd, trade.notional);
+  const amount = `${fmtBps(bps)} bps (${fmtUsd(execution.slippageUsd)})`;
   return trade.countsSlippage ? (
     <p>Slippage {amount}</p>
   ) : (
@@ -428,15 +441,18 @@ function RateSide({
               wins ? "text-emerald-500" : "text-ink"
             }`}
           >
-            {trade === null ? fmt(rate.bps, 2) : fmtUsd(tradeTotalUsd(trade))}
-            {trade === null && (
-              <span className="text-lg font-semibold text-ink-faint ml-1">bps</span>
-            )}
+            {trade === null
+              ? fmt(rate.bps, 2)
+              : fmtBps(usdToBps(tradeTotalUsd(trade), trade.notional))}
+            <span className="text-lg font-semibold text-ink-faint ml-1">
+              bps
+            </span>
           </p>
           {trade !== null && (
             <div className="font-mono text-xs text-ink-soft mt-1.5 space-y-0.5">
+              <p className="text-sm">{fmtUsd(tradeTotalUsd(trade))}</p>
               <p>
-                Fee {fmtUsd(trade.feeUsd)} ({fmt(rate.bps, 2)} bps)
+                Fee {fmt(rate.bps, 2)} bps ({fmtUsd(trade.feeUsd)})
               </p>
               <SlippageLine trade={trade} />
             </div>
@@ -497,8 +513,11 @@ function TradeVerdict({
     <p className="text-xs text-ink-soft">
       <span className="font-semibold text-emerald-500">{cheap.name}</span> is
       cheaper by{" "}
-      <span className="font-mono font-bold">{fmtUsd(simulated.saved)}</span> on
-      a {orderLabel(simulated, market)}
+      <span className="font-mono font-bold">
+        {fmtBps(usdToBps(simulated.saved, simulated.notional))} bps
+      </span>{" "}
+      <span className="font-mono">({fmtUsd(simulated.saved)})</span> on a{" "}
+      {orderLabel(simulated, market)}
       <span className="text-ink-faint"> ({scope})</span>
     </p>
   );
@@ -569,17 +588,27 @@ function winners(
   };
 }
 
-function RateComparisonCard({ result }: { result: FeeCompareResult }) {
+export function RateComparisonCard({ result }: { result: FeeCompareResult }) {
   const { venueA, venueB, market, simulated } = result;
   const aRate = sideRate(venueA, market);
   const bRate = sideRate(venueB, market);
   const { aWins, bWins, showBadge } = winners(aRate, bRate, result);
   const countsSlippage = simulated?.includesSlippage ?? false;
   const aTrade = simulated
-    ? { feeUsd: simulated.aFees, execution: simulated.aExecution, countsSlippage }
+    ? {
+        notional: simulated.notional,
+        feeUsd: simulated.aFees,
+        execution: simulated.aExecution,
+        countsSlippage,
+      }
     : null;
   const bTrade = simulated
-    ? { feeUsd: simulated.bFees, execution: simulated.bExecution, countsSlippage }
+    ? {
+        notional: simulated.notional,
+        feeUsd: simulated.bFees,
+        execution: simulated.bExecution,
+        countsSlippage,
+      }
     : null;
 
   return (
