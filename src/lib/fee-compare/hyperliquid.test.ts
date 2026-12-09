@@ -35,4 +35,16 @@ describe("resolveHlMarket", () => {
   test("an unread dex refuses to name the busiest HIP-3 market", () => {
     expect(() => resolveHlMarket("NVDA", kmUnread)).toThrow(HlDexUnreadableError);
   });
+
+  test.each([
+    ["NVDA", "io:NVDA"],
+    ["BTC", "BTC"],
+  ] as const)("with io first, %s resolves to %s", (market, symbol) => {
+    expect(resolveHlMarket(market, allRead, "io")?.symbol).toBe(symbol);
+  });
+
+  test("with io unread, no market is named", () => {
+    const ioUnread = { listings, failedDexes: ["io"] };
+    expect(() => resolveHlMarket("BTC", ioUnread, "io")).toThrow(HlDexUnreadableError);
+  });
 });

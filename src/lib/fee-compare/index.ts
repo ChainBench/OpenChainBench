@@ -1,9 +1,11 @@
+import { entropyRate } from "./entropy";
 import { gmxRate } from "./gmx";
 import { hyperliquidRate } from "./hyperliquid";
 import type { Market, MarketRate } from "./markets";
 import { dydxRate, edgexRate, gainsRate, paradexRate } from "./venues";
 
 export { GMX_MARKETS, GMX_SUBSQUID, gmxAverageRate, recentTradesQuery } from "./gmx";
+export { ENTROPY_DEX } from "./entropy";
 export { HL_API } from "./hyperliquid";
 export { GAINS_VARS_URL } from "./venues";
 export { parseMarket } from "./markets";
@@ -21,6 +23,7 @@ const ADAPTERS: Readonly<Partial<Record<string, Adapter>>> = {
   "gmx-v2": gmxRate,
   paradex: paradexRate,
   edgex: edgexRate,
+  entropy: entropyRate,
 };
 
 const cache = new Map<string, { rate: MarketRate; at: number }>();

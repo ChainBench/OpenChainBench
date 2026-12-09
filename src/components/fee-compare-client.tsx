@@ -421,6 +421,21 @@ type SideRate =
   | { kind: "rate"; bps: number; note: string; detail?: string; live: boolean }
   | { kind: "missing"; label: string; reason: string };
 
+function missingRateReason(
+  name: string,
+  market: Market,
+  reason: Extract<MarketRate, { status: "unavailable" }>["reason"],
+): string {
+  switch (reason) {
+    case "builder_fee_unavailable":
+      return `${name}'s builder fee is not measured right now, so its rate on ${market} is not shown.`;
+    case "unsupported":
+      return `${name} has no per-market rate here yet.`;
+    case "venue_unreachable":
+      return `${name} did not return a rate for ${market}. Try again in a minute.`;
+  }
+}
+
 function sideRate(v: VenueResult, market: Market): SideRate {
   if (v.effectiveRateBps !== undefined) {
     return {
@@ -449,10 +464,7 @@ function sideRate(v: VenueResult, market: Market): SideRate {
       return {
         kind: "missing",
         label: "Rate unavailable",
-        reason:
-          v.market.reason === "unsupported"
-            ? `${v.name} has no per-market rate here yet.`
-            : `${v.name} did not return a rate for ${market}. Try again in a minute.`,
+        reason: missingRateReason(v.name, market, v.market.reason),
       };
     default: {
       const unknown: never = v.market;

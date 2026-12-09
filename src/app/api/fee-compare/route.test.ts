@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
+import { isolateEnv } from "@/test/env";
 import { quietConsole } from "@/test/quiet-console";
 import type { MarketRate } from "@/lib/fee-compare";
 import { GET } from "./route";
@@ -20,6 +21,16 @@ let hlRequests: string[];
 let paradexDown: boolean;
 let paradexRequests: number;
 let edgexContracts: unknown[];
+let entropyBuilderBps: string | null;
+
+const PROMETHEUS = "http://localhost:9090";
+const ENTROPY_BUILDER_FEE = 'hl_frontend_effective_fee_bps_v2{builder="entropy"}';
+isolateEnv(["PROMETHEUS_URL"]);
+
+function prometheusVector(value: string | null) {
+  const result = value === null ? [] : [{ metric: {}, value: [0, value] }];
+  return Response.json({ status: "success", data: { resultType: "vector", result } });
+}
 
 function hip3Dex(dex: string, markets: ReadonlyArray<[string, number]>) {
   return [
@@ -58,6 +69,7 @@ function fakeVenues() {
   hlRequests = [];
   hlDexes = { [NATIVE]: NATIVE_BTC };
   paradexDown = false;
+  entropyBuilderBps = "1.5";
   paradexRequests = 0;
   edgexContracts = [];
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -73,6 +85,10 @@ function fakeVenues() {
     }
     if (url.endsWith("/v1/markets?market=SOL-USD-PERP")) paradexRequests += 1;
     if (paradexDown && url.includes("paradex.trade")) return new Response("", { status: 500 });
+    if (url.startsWith(`${PROMETHEUS}/api/v1/query`)) {
+      const query = new URL(url).searchParams.get("query");
+      return prometheusVector(query === ENTROPY_BUILDER_FEE ? entropyBuilderBps : null);
+    }
     if (url.includes("edgex.exchange/api/v2/public/meta/getMetaData")) {
       return Response.json({ data: { contractList: edgexContracts } });
     }
@@ -95,6 +111,7 @@ async function compare(params: Record<string, string>) {
 }
 
 beforeEach(() => {
+  process.env.PROMETHEUS_URL = PROMETHEUS;
   clock += 2 * HOUR_MS;
   setSystemTime(new Date(clock));
   fakeVenues();
@@ -210,5 +227,44 @@ describe("fee compare on one market", () => {
     ];
     const body = await compare({ venueA: "hyperliquid", venueB: "edgex", market: "BTC" });
     expect(body.venueB.market).toEqual({ status: "unavailable", reason: "venue_unreachable" });
+  });
+});
+
+describe("EntropyIO on one market", () => {
+  test("BTC is Hyperliquid's 4.5 bps plus a 1.5 bps builder fee", async () => {
+    hlDexes.io = hip3Dex("io", [["NVDA", 300]]);
+    const body = await compare({ venueA: "hyperliquid", venueB: "entropy", market: "BTC" });
+    expect(body.venueA.market.status === "listed" && body.venueA.market.takerBps).toBeCloseTo(4.5);
+    expect(body.venueB.market).toMatchObject({ status: "listed", symbol: "BTC" });
+    expect(body.venueB.market.status === "listed" && body.venueB.market.takerBps).toBeCloseTo(6);
+  });
+
+  test("without the builder fee gauge EntropyIO shows no rate", async () => {
+    hlDexes.io = hip3Dex("io", [["NVDA", 300]]);
+    entropyBuilderBps = null;
+    const body = await compare({ venueA: "hyperliquid", venueB: "entropy", market: "BTC" });
+    expect(body.venueB.market).toEqual({ status: "unavailable", reason: "builder_fee_unavailable" });
+  });
+
+  test("a builder fee of zero is no measurement", async () => {
+    entropyBuilderBps = "0";
+    const body = await compare({ venueA: "hyperliquid", venueB: "entropy", market: "BTC" });
+    expect(body.venueB.market).toEqual({ status: "unavailable", reason: "builder_fee_unavailable" });
+  });
+
+  test("EntropyIO trades its own io listing before the native one", async () => {
+    hlDexes.io = hip3Dex("io", [["BTC", 10]]);
+    const body = await compare({ venueA: "hyperliquid", venueB: "entropy", market: "BTC" });
+    expect(body.venueA.market).toMatchObject({ status: "listed", symbol: "BTC" });
+    expect(body.venueB.market).toMatchObject({ status: "listed", symbol: "io:BTC", live: false });
+    expect(body.venueB.market.status === "listed" && body.venueB.market.takerBps).toBeCloseTo(2.4);
+  });
+
+  test("EntropyIO trades io:NVDA even when xyz:NVDA is busier", async () => {
+    hlDexes.xyz = hip3Dex("xyz", [["NVDA", 5_000]]);
+    hlDexes.io = hip3Dex("io", [["NVDA", 300]]);
+    const body = await compare({ venueA: "hyperliquid", venueB: "entropy", market: "NVDA" });
+    expect(body.venueA.market).toMatchObject({ symbol: "xyz:NVDA" });
+    expect(body.venueB.market).toMatchObject({ status: "listed", symbol: "io:NVDA" });
   });
 });

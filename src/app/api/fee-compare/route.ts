@@ -3,6 +3,7 @@ import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { keccak256 } from "js-sha3";
 import { HIP3_GROWTH_MODE_MULTIPLIER, hip3FeeMultiplier } from "@/lib/hip3-fee-multiplier";
 import {
+  ENTROPY_DEX,
   GAINS_VARS_URL,
   GMX_MARKETS,
   GMX_SUBSQUID,
@@ -23,7 +24,6 @@ const GAINS_HISTORY_API = "https://backend-global.gains.trade";
 const DYDX_INDEXER = "https://indexer.dydx.trade";
 
 const GAINS_FEE_PRECISION = 1e12;
-const ENTROPY_DEX = "io";
 const HL_TIER0_TAKER = 0.00045;
 const HL_TIER0_MAKER = 0.00015;
 const ENTROPY_FALLBACK_TAKER = HL_TIER0_TAKER * HIP3_GROWTH_MODE_MULTIPLIER;
