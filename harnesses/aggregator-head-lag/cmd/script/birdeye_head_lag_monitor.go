@@ -100,10 +100,17 @@ var birdeyeChains = []struct {
 }
 
 type birdeyeTrade struct {
-	TxHash        string  `json:"txHash"`
-	BlockUnixTime float64 `json:"blockUnixTime"`
-	Source        string  `json:"source"`
-	Side          string  `json:"side"`
+	TxHash        string    `json:"txHash"`
+	BlockUnixTime float64   `json:"blockUnixTime"`
+	Source        string    `json:"source"`
+	Side          string    `json:"side"`
+	Owner         string    `json:"owner"`
+	TokenPrice    flexFloat `json:"tokenPrice"`
+	VolumeUSD     flexFloat `json:"volumeUSD"`
+}
+
+func (t birdeyeTrade) report() tradeReport {
+	return newTradeReport([]float64{float64(t.TokenPrice)}, float64(t.VolumeUSD), t.Owner, t.Source, t.Side)
 }
 
 type birdeyeFrame struct {
@@ -386,4 +393,5 @@ func birdeyeHandleTrade(config *Config, chainName string, t birdeyeTrade, receiv
 		providerLag = receiveTime.Sub(time.Unix(int64(t.BlockUnixTime), 0)).Seconds()
 	}
 	emitHeadLag("birdeye", chainName, config.MonitorRegion, hash, receiveTime, 0, providerLag)
+	race.report("birdeye", chainName, config.MonitorRegion, hash, receiveTime, t.report())
 }

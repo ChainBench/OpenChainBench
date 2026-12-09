@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"testing"
 	"time"
 )
@@ -10,10 +11,16 @@ import (
 // have failed on that code.
 
 func newTestBook() *raceBook {
-	return &raceBook{
-		entries:      map[string]*raceEntry{},
-		history:      map[string][]raceResult{},
-		participants: map[string]map[string]bool{},
+	return newRaceBook(newMakerAuditor(func(context.Context, string, string) (string, error) {
+		return "", errTxNotFound
+	}))
+}
+
+func trustMakers(b *raceBook, chain string, aggregators ...string) {
+	for _, a := range aggregators {
+		for range makerAuditMinSamples {
+			b.audit.record(a, chain, true)
+		}
 	}
 }
 
@@ -54,7 +61,7 @@ func TestRaceVoidsTradesOutsideTheBenchPool(t *testing.T) {
 		t.Fatal("a trade outside the bench pool was scored as a race; that is " +
 			"what gave OKX 75,151 firsts an hour on 1,210 pool trades")
 	}
-	if len(b.history[("solana|eu-west")]) != 0 {
+	if len(b.raw.history[("solana|eu-west")]) != 0 {
 		t.Error("an off-pool race entered the share history, so it sits in " +
 			"every pool-scoped feed's denominator")
 	}
@@ -82,7 +89,7 @@ func TestRaceScoresTradesInsideTheBenchPool(t *testing.T) {
 	if e.void {
 		t.Fatal("a bench-pool trade was voided; the panel would publish nothing")
 	}
-	hist := b.history["solana|eu-west"]
+	hist := b.raw.history["solana|eu-west"]
 	if len(hist) != 1 {
 		t.Fatalf("history has %d races, want 1", len(hist))
 	}
@@ -198,7 +205,7 @@ func TestSingleProviderRaceAwardsNoFirst(t *testing.T) {
 	if e == nil || !e.closed {
 		t.Fatal("race did not close")
 	}
-	if len(b.history["solana|eu-west"]) != 0 {
+	if len(b.raw.history["solana|eu-west"]) != 0 {
 		t.Error("a single-provider race entered the share history, so it would " +
 			"sit in every other feed's denominator")
 	}
@@ -217,7 +224,7 @@ func TestRaceSingleWinnerOnNearTie(t *testing.T) {
 	b.observe("mobula", "solana", "sgp", "NEARTIE", now.Add(4*time.Millisecond), 0)
 	b.resolve(now.Add(raceWindow + time.Second))
 
-	h := b.history["solana|sgp"]
+	h := b.raw.history["solana|sgp"]
 	if len(h) != 1 || len(h[0].winners) != 1 || h[0].winners[0] != "codex" {
 		t.Fatalf("want exactly one winner, codex; got %+v", h)
 	}
