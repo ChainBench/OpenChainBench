@@ -49,25 +49,24 @@ func TestGainsMarkets(t *testing.T) {
 func TestGainsFundingProjection(t *testing.T) {
 	t.Parallel()
 	lastUpdate := time.Unix(1_700_000_000, 0)
+	year := 365 * 24 * time.Hour
 	cases := []struct {
-		name     string
-		elapsed  time.Duration
-		theta    string
-		wantLong float64
+		name      string
+		elapsed   time.Duration
+		theta     string
+		long      float64
+		short     float64
+		apr       bool
+		wantLong  float64
+		wantShort float64
 	}{
-		{
-			name:     "below theta keeps the stored rate",
-			elapsed:  24 * time.Hour,
-			theta:    "1000",
-			wantLong: 0,
-		},
-		{
-			name:     "drifts with the skew",
-			elapsed:  365 * 24 * time.Hour / 4,
-			theta:    "0",
-			wantLong: 0.005,
-		},
-		{name: "stops at the cap", elapsed: 365 * 24 * time.Hour, theta: "0", wantLong: 0.01},
+		{"below theta keeps the stored rate", 24 * time.Hour, "1000", 6, 4, false, 0, 0},
+		{"drifts with the skew", year / 4, "0", 6, 4, false, 0.005, -0.005},
+		{"stops at the cap", year, "0", 6, 4, false, 0.01, -0.01},
+		{"shorts heavier pay longs", year / 4, "0", 4, 6, false, -0.005, 0.005},
+		{"shorts heavier stop at the cap", year, "0", 4, 6, false, -0.01, 0.01},
+		{"longs paid times S/L", year / 4, "0", 4, 6, true, -0.0075, 0.005},
+		{"S/L multiplier capped at 100", year / 4, "0", 0.01, 6, true, -1, 0.01},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -79,23 +78,19 @@ func TestGainsFundingProjection(t *testing.T) {
 					AbsoluteRatePerSecondCap:   "10000000000",
 					ThetaThresholdUsd:          c.theta,
 					FundingFeesEnabled:         true,
+					AprMultiplierEnabled:       c.apr,
 				},
 				data: gainsFundingData{
 					LastFundingRatePerSecondP: "0",
 					LastFundingUpdateTs:       "1700000000",
 				},
-				longTokens: 6, shortTokens: 4, price: 100,
+				longTokens: c.long, shortTokens: c.short, price: 100,
 			}
 			n := numbers{venueSymbol: "X/USD"}
 			long, short := f.perSecond(&n, lastUpdate.Add(c.elapsed))
-			if n.err != nil || !near(long, c.wantLong) || !near(short, -c.wantLong) {
-				t.Fatalf(
-					"per second = %v/%v (%v), want %v paid by longs",
-					long,
-					short,
-					n.err,
-					c.wantLong,
-				)
+			if n.err != nil || !near(long, c.wantLong) || !near(short, c.wantShort) {
+				t.Fatalf("per second = %v/%v (%v), want %v/%v",
+					long, short, n.err, c.wantLong, c.wantShort)
 			}
 		})
 	}

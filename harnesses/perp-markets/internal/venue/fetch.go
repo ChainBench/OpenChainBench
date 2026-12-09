@@ -14,6 +14,11 @@ import (
 
 const maxResponseBytes = 32 << 20
 
+func NewClient() *http.Client {
+	refuse := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &http.Client{CheckRedirect: refuse}
+}
+
 type FetchError struct {
 	Code snapshot.FetchErrorCode
 	Err  error
@@ -50,6 +55,13 @@ func apiError(venue, path, code, message string) error {
 	}
 }
 
+func rateLimitError(venue, path, code, message string) error {
+	return &FetchError{
+		Code: snapshot.FetchErrorCodeRateLimited,
+		Err:  &APIError{Venue: venue, Path: path, Code: code, Message: message},
+	}
+}
+
 func decodeError(format string, args ...any) error {
 	return &FetchError{Code: snapshot.FetchErrorCodeDecode, Err: fmt.Errorf(format, args...)}
 }
@@ -59,13 +71,50 @@ type read struct {
 	out  any
 }
 
-func getEach(ctx context.Context, client *http.Client, baseURL string, reads []read) error {
+type getter func(ctx context.Context, path string, out any) error
+
+func plainGet(client *http.Client, baseURL string) getter {
+	return func(ctx context.Context, path string, out any) error {
+		return getJSON(ctx, client, baseURL+path, out)
+	}
+}
+
+func getEach(ctx context.Context, get getter, reads []read) error {
 	for _, r := range reads {
-		if err := getJSON(ctx, client, baseURL+r.path, r.out); err != nil {
+		if err := get(ctx, r.path, r.out); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+type codedEnvelope struct {
+	Code string `json:"code"`
+	Msg  string `json:"msg"`
+	Data any    `json:"data"`
+}
+
+type codedAPI struct {
+	venue         string
+	client        *http.Client
+	baseURL       string
+	okCode        string
+	rateLimitCode string
+}
+
+func (a codedAPI) get(ctx context.Context, path string, data any) error {
+	env := codedEnvelope{Data: data}
+	if err := getJSON(ctx, a.client, a.baseURL+path, &env); err != nil {
+		return err
+	}
+	switch env.Code {
+	case a.okCode:
+		return nil
+	case a.rateLimitCode:
+		return rateLimitError(a.venue, path, env.Code, env.Msg)
+	default:
+		return apiError(a.venue, path, env.Code, env.Msg)
+	}
 }
 
 func getJSON(ctx context.Context, client *http.Client, url string, out any) error {

@@ -3,8 +3,11 @@ package venue
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/mobula/perp-markets/internal/snapshot"
@@ -45,7 +48,7 @@ func TestOstiumMarkets(t *testing.T) {
 	}
 }
 
-func TestOstiumThrottledSubgraphIsRateLimited(t *testing.T) {
+func TestOstium_Throttled(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusTooManyRequests)
@@ -56,5 +59,40 @@ func TestOstiumThrottledSubgraphIsRateLimited(t *testing.T) {
 	var fe *FetchError
 	if !errors.As(err, &fe) || fe.Code != snapshot.FetchErrorCodeRateLimited {
 		t.Fatalf("err = %v, want rate_limited", err)
+	}
+}
+
+func TestOstium_RolloverClamp(t *testing.T) {
+	t.Parallel()
+	pair := func(from string, negativeAllowed bool) string {
+		return fmt.Sprintf(`{"from":%q,"to":"USD","group":{"name":"crypto"},`+
+			`"brokerPremium":"1000000000","isNegativeRolloverAllowed":%t,`+
+			`"lastRolloverLongPure":"3000000000","longOI":"1","shortOI":"1"}`,
+			from, negativeAllowed)
+	}
+	pairs := `{"data":{"pairs":[` + pair("BTC", false) + "," + pair("ETH", true) + `]}}`
+	prices, err := os.ReadFile(filepath.Join("testdata", "ostium_prices.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/prices" {
+			_, _ = w.Write(prices)
+			return
+		}
+		_, _ = w.Write([]byte(pairs))
+	}))
+	t.Cleanup(srv.Close)
+	markets, err := NewOstium(srv.Client(), srv.URL+"/subgraph", srv.URL+"/prices").
+		Markets(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := bySymbol(t, markets)
+	if btc := got["BTC/USD"].Carry; btc == nil || btc.ShortRate != 0 {
+		t.Fatalf("BTC carry = %+v, want shorts receiving nothing", btc)
+	}
+	if eth := got["ETH/USD"].Carry; eth == nil || !near(eth.ShortRate, -2e9/1e18*14400) {
+		t.Fatalf("ETH carry = %+v, want shorts receiving the negative rollover", eth)
 	}
 }
