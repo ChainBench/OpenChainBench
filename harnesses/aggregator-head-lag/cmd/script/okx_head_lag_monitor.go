@@ -113,18 +113,18 @@ type okxTrade struct {
 	// REST endpoint of the same product sends the same field quoted. Declaring
 	// it string made every WS frame fail to decode on this one field, with the
 	// hash already parsed correctly just above it: 136 of 136 frames rejected.
-	Timestamp      okxMillis `json:"timestamp"`
-	DexName        string    `json:"dexName"`
-	UserAddress    string    `json:"userAddress"`
-	IsBuy          flexBool  `json:"isBuy"`
-	Price          flexFloat `json:"price"`
-	BaseTokenPrice flexFloat `json:"baseTokenPrice"`
-	Volume         flexFloat `json:"volume"`
+	Timestamp      okxMillis  `json:"timestamp"`
+	DexName        string     `json:"dexName"`
+	UserAddress    flexString `json:"userAddress"`
+	IsBuy          flexBool   `json:"isBuy"`
+	Price          flexFloat  `json:"price"`
+	BaseTokenPrice flexFloat  `json:"baseTokenPrice"`
+	Volume         flexFloat  `json:"volume"`
 }
 
 func (t okxTrade) report() tradeReport {
-	prices := []float64{float64(t.Price), float64(t.BaseTokenPrice)}
-	return newTradeReport(prices, float64(t.Volume), t.UserAddress, t.DexName, t.IsBuy.side())
+	prices := []flexFloat{t.Price, t.BaseTokenPrice}
+	return newTradeReport(prices, t.Volume, t.UserAddress, flexString{text: t.DexName}, t.IsBuy.side())
 }
 
 // okxMillis accepts the timestamp in either shape, quoted or bare.
