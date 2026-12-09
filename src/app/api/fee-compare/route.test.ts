@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, setSystemTime, test 
 import { isolateEnv } from "@/test/env";
 import { quietConsole } from "@/test/quiet-console";
 import type { Execution, MarketRate } from "@/lib/fee-compare";
+import gainsSnapshot from "./fixtures/gains-snapshot.json";
 import { GET } from "./route";
 
 const muted = quietConsole();
@@ -16,6 +17,25 @@ const NATIVE_BTC = [{ universe: [{ name: "BTC" }] }, [{ dayNtlVlm: "900" }]];
 const GAINS_BTC_PAIR = { from: "BTC", to: "USD", feeIndex: "0" };
 const GAINS_BTC_FEE = { totalPositionSizeFeeP: "350000000" };
 const GAINS_XAU_PAIR = { from: "XAU", to: "USD", feeIndex: "0" };
+const GAINS_PRICES_URL = "https://backend-pricing.eu.gains.trade/charts";
+const GAINS_SNAPSHOT_WINDOW = 1027310;
+const SOL_AND_BTC = [
+  { universe: [{ name: "BTC" }, { name: "SOL" }] },
+  [{ dayNtlVlm: "900" }, { dayNtlVlm: "900" }],
+];
+
+function gainsSnapshotNow() {
+  const { variables } = gainsSnapshot;
+  const { startTs, windowsDuration } = variables.oiWindowsSettings;
+  const nowWindow = Math.floor((Date.now() / 1000 - startTs) / windowsDuration);
+  const shift = nowWindow - GAINS_SNAPSHOT_WINDOW;
+  const oiWindows = variables.oiWindows.map((windows) =>
+    Object.fromEntries(
+      Object.entries(windows).map(([id, w]) => [String(Number(id) + shift), w]),
+    ),
+  );
+  return { ...variables, oiWindows };
+}
 const PARADEX_XAU = {
   symbol: "XAU-USD-PERP",
   fee_config: {
@@ -30,6 +50,8 @@ let paradexDown: boolean;
 let paradexRequests: number;
 let edgexContracts: unknown[];
 let entropyBuilderBps: string | null;
+let gainsVariables: unknown;
+let gainsPricesDown: boolean;
 let hlBook: unknown;
 let hlBookBySigFigs: Record<number, unknown>;
 let dydxBook: unknown;
@@ -118,7 +140,13 @@ function fakeVenues() {
   entropyBuilderBps = "1.5";
   paradexRequests = 0;
   edgexContracts = [];
-  hlBook = { levels: [[level("99.9", "1000")], [level("100.1", "1000")]] };
+  gainsVariables = {
+    pairs: [GAINS_BTC_PAIR, GAINS_XAU_PAIR],
+    fees: [GAINS_BTC_FEE],
+    collaterals: [],
+  };
+  gainsPricesDown = false;
+  hlBook ={ levels: [[level("99.9", "1000")], [level("100.1", "1000")]] };
   hlBookBySigFigs = {};
   dydxBook = {
     bids: [dydxLevel("99.99", "1000")],
@@ -136,7 +164,12 @@ function fakeVenues() {
       );
     }
     if (url.includes("gains.trade/trading-variables")) {
-      return Response.json({ pairs: [GAINS_BTC_PAIR, GAINS_XAU_PAIR], fees: [GAINS_BTC_FEE], collaterals: [] });
+      return Response.json(gainsVariables);
+    }
+    if (url === GAINS_PRICES_URL) {
+      return gainsPricesDown
+        ? new Response("", { status: 502 })
+        : Response.json(gainsSnapshot.prices);
     }
     if (url === "https://indexer.dydx.trade/v4/orderbooks/perpetualMarket/BTC-USD") {
       return Response.json(dydxBook);
@@ -452,7 +485,54 @@ describe("slippage on a trade of the chosen size", () => {
     },
   );
 
-  test("against Gains the verdict is on fees only", async () => {
+  test("against Gains the verdict counts both venues' slippage", async () => {
+    gainsVariables = gainsSnapshotNow();
+    const body = await compare({
+      venueA: "hyperliquid",
+      venueB: "gains",
+      market: "BTC",
+      notional: "10000",
+    });
+    expect(body.simulated?.includesSlippage).toBe(true);
+    expect(body.simulated?.cheaperSlug).toBe("gains");
+    const hyperliquidCost = 4.5 + (10_000 - (10_000 / 100.1) * 100);
+    const gainsCost = 3.5 + 0.485728;
+    expect(body.simulated?.saved).toBeCloseTo(hyperliquidCost - gainsCost, 4);
+  });
+
+  test.each([
+    ["BTC", "buy", "10000", 0.485728],
+    ["BTC", "sell", "10000", 0.539166],
+    ["SOL", "buy", "1000000", 15.946895],
+    ["NVDA", "sell", "1000000", 8.082401],
+  ] as const)(
+    "Gains %s %s of $%s pays its contract's opening impact",
+    async (market, side, notional, bps) => {
+      gainsVariables = gainsSnapshotNow();
+      hlDexes[NATIVE] = SOL_AND_BTC;
+      hlDexes.xyz = hip3Dex("xyz", [["NVDA", 5_000]]);
+      const body = await compare({
+        venueA: "hyperliquid",
+        venueB: "gains",
+        market,
+        side,
+        notional,
+      });
+      const execution = body.simulated?.bExecution;
+      expect(execution?.status).toBe("filled");
+      if (execution?.status === "filled") {
+        expect(execution.slippageBps).toBeCloseTo(bps, 4);
+        expect(execution.slippageUsd).toBeCloseTo(
+          (Number(notional) * bps) / 10_000,
+          4,
+        );
+      }
+    },
+  );
+
+  test("a Gains price feed that fails is not a zero slippage", async () => {
+    gainsVariables = gainsSnapshotNow();
+    gainsPricesDown = true;
     const body = await compare({
       venueA: "hyperliquid",
       venueB: "gains",
@@ -461,11 +541,9 @@ describe("slippage on a trade of the chosen size", () => {
     });
     expect(body.simulated?.bExecution).toEqual({
       status: "unavailable",
-      reason: "not_measured",
+      reason: "venue_unreachable",
     });
     expect(body.simulated?.includesSlippage).toBe(false);
-    expect(body.simulated?.cheaperSlug).toBe("gains");
-    expect(body.simulated?.saved).toBeCloseTo(1, 6);
   });
 
   test("an order book that fails to load is not a zero slippage", async () => {
