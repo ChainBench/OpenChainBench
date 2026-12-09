@@ -2,24 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-/**
- * A page route whose parameter is not checked against a closed set is an
- * unbounded set of indexable URLs.
- *
- * `/fee-compare/[venueA]/[venueB]/[wallet]` validated the venues against six
- * slugs and the wallet against `/^0x[0-9a-fA-F]{40}$/` only. Any address
- * passed, so every address times thirty ordered venue pairs returned 200 with
- * `index, follow` and a self canonical. Checked on production 2026-10-21:
- * `0x0000...dEaD` and `0x1111...1111` both served a 200 and both carried
- * `index, follow`.
- *
- * The crawl waste is the smaller half. /privacy says this site "measures
- * infrastructure, not people", and a wallet page is one person's trade
- * history. Every other page-level dynamic route was probed with unknown input
- * on the same day and all nine answered 404: products, benchmarks, chains,
- * compare, answers, perps/[asset], alternatives, and the two shallower
- * fee-compare segments. This was the only one.
- */
 const APP = join(import.meta.dir, "..", "app");
 
 /** Every page.tsx under a dynamic segment, as a route path. */

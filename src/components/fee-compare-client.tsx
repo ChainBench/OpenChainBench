@@ -45,6 +45,8 @@ const VENUE_LOGOS: Partial<Record<VenueSlug, string>> = {
 const DEFAULT_SIZE_USD = "10000";
 const MAX_SIZE_USD = 1_000_000_000;
 const MIN_SAVING_USD = 0.01;
+const SMALLEST_SHOWN_USD = 0.01;
+const THOUSANDS_GROUPED = /^\d{1,3}(,\d{3})+(\.\d+)?$/;
 
 const LABEL_CLASS =
   "block font-sans text-[10px] uppercase tracking-[0.16em] " +
@@ -89,12 +91,15 @@ function fmt(n: number, decimals = 2) {
 function fmtUsd(n: number) {
   const abs = Math.abs(n);
   const sign = n < 0 ? "-" : "";
+  if (abs > 0 && abs < SMALLEST_SHOWN_USD) return "<$0.01";
   if (abs >= 1000) return sign + "$" + fmt(abs, 0);
   return sign + "$" + fmt(abs, 2);
 }
 
 function parseSizeUsd(raw: string): number | null {
-  const n = Number(raw.replace(/[\s,$]/g, ""));
+  const cleaned = raw.replace(/[\s$]/g, "");
+  if (cleaned.includes(",") && !THOUSANDS_GROUPED.test(cleaned)) return null;
+  const n = Number(cleaned.replaceAll(",", ""));
   return Number.isFinite(n) && n > 0 && n <= MAX_SIZE_USD ? n : null;
 }
 
@@ -620,12 +625,14 @@ function Results({ result }: { result: FeeCompareResult }) {
   return (
     <div className="space-y-4">
       <RateComparisonCard result={result} />
-      <p className="text-[11px] text-ink-faint px-1 leading-relaxed">
-        Cost of one market order of that size: the taker fee plus the
-        slippage of walking each venue&apos;s live order book at the moment you
-        compare, measured from the mid price. Funding and borrowing are not
-        included: they depend on how long the position stays open.
-      </p>
+      {result.simulated && (
+        <p className="text-[11px] text-ink-faint px-1 leading-relaxed">
+          Cost of one market order of that size: the taker fee plus the
+          slippage of walking each venue&apos;s live order book at the moment
+          you compare, measured from the mid price. Funding and borrowing are
+          not included: they depend on how long the position stays open.
+        </p>
+      )}
     </div>
   );
 }
@@ -655,6 +662,7 @@ export function FeeCompareClient({
     requestSeq.current += 1;
     setLoading(false);
     setResult(null);
+    setError(null);
   }
 
   function handleVenueAChange(v: VenueSlug) {
