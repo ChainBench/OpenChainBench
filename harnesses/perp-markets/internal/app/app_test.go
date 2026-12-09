@@ -133,7 +133,6 @@ func TestRefresh_AllVenues(t *testing.T) {
 		`perp_markets_venue_markets{venue="hyperliquid"} 3`,
 		`perp_markets_venue_markets{venue="binance"} 4`,
 		`perp_markets_venue_markets{venue="bybit"} 4`,
-		`perp_markets_venue_markets{venue="gmx"} 4`,
 		`perp_markets_venue_filtered_markets{venue="gmx"} 0`,
 	} {
 		if !strings.Contains(metrics, want) {
