@@ -70,38 +70,51 @@ export async function marketRate(
 }
 
 type BookSource = (symbol: string) => Promise<OrderBook>;
-type BookDepths = readonly [BookSource, ...BookSource[]];
+type BookSources = { full: BookSource; deeper?: BookSource };
+type Trade = { side: TradeSide; sizeUsd: number };
 
-const HYPERLIQUID_BOOKS: BookDepths = [hyperliquidBook, hyperliquidAggregatedBook];
-
-const BOOK_SOURCES: Readonly<Partial<Record<string, BookDepths>>> = {
-  hyperliquid: HYPERLIQUID_BOOKS,
-  entropy: HYPERLIQUID_BOOKS,
-  dydx: [dydxBook],
-  paradex: [paradexBook],
-  edgex: [edgexBook],
+const HYPERLIQUID_BOOKS: BookSources = {
+  full: hyperliquidBook,
+  deeper: hyperliquidAggregatedBook,
 };
 
-async function walkDeepening(
-  [source, ...deeper]: BookDepths,
+const BOOK_SOURCES: Readonly<Partial<Record<string, BookSources>>> = {
+  hyperliquid: HYPERLIQUID_BOOKS,
+  entropy: HYPERLIQUID_BOOKS,
+  dydx: { full: dydxBook },
+  paradex: { full: paradexBook },
+  edgex: { full: edgexBook },
+};
+
+async function walkDeeper(
+  venue: string,
+  { full, deeper }: BookSources,
   symbol: string,
-  trade: { side: TradeSide; sizeUsd: number },
+  trade: Trade,
 ): Promise<Execution> {
-  const execution = walkBook(await source(symbol), trade.side, trade.sizeUsd);
-  const [next, ...rest] = deeper;
-  if (execution.status !== "too_thin" || next === undefined) return execution;
-  return walkDeepening([next, ...rest], symbol, trade);
+  const fullBook = await full(symbol);
+  const execution = walkBook(fullBook, trade.side, trade.sizeUsd);
+  if (execution.status !== "too_thin" || deeper === undefined) {
+    return execution;
+  }
+  try {
+    const deeperBook = await deeper(symbol);
+    return walkBook(deeperBook, trade.side, trade.sizeUsd, fullBook);
+  } catch (err) {
+    console.error("[fee-compare] deeper order book", venue, symbol, err);
+    return execution;
+  }
 }
 
 export async function marketExecution(
   venue: string,
   rate: ListedRate,
-  trade: { side: TradeSide; sizeUsd: number },
+  trade: Trade,
 ): Promise<Execution> {
   const sources = BOOK_SOURCES[venue];
   if (!sources) return { status: "unavailable", reason: "not_measured" };
   try {
-    return await walkDeepening(sources, rate.symbol, trade);
+    return await walkDeeper(venue, sources, rate.symbol, trade);
   } catch (err) {
     console.error("[fee-compare] order book", venue, rate.symbol, err);
     return { status: "unavailable", reason: "venue_unreachable" };

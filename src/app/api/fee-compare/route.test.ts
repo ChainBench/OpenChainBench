@@ -73,6 +73,14 @@ function hip3Dex(dex: string, markets: ReadonlyArray<[string, number]>) {
   ];
 }
 
+function l2Book(nSigFigs: number | undefined) {
+  if (nSigFigs === undefined) return Response.json(hlBook);
+  const aggregated = hlBookBySigFigs[nSigFigs];
+  return aggregated === undefined
+    ? new Response(null, { status: 500 })
+    : Response.json(aggregated);
+}
+
 function hyperliquidInfo(body: { type: string; dex?: string; nSigFigs?: number }) {
   hlRequests.push(body.type);
   switch (body.type) {
@@ -86,9 +94,7 @@ function hyperliquidInfo(body: { type: string; dex?: string; nSigFigs?: number }
         ...Object.keys(hlDexes).filter((d) => d !== NATIVE).map((name) => ({ name })),
       ]);
     case "l2Book":
-      return Response.json(
-        body.nSigFigs === undefined ? hlBook : hlBookBySigFigs[body.nSigFigs] ?? hlBook,
-      );
+      return l2Book(body.nSigFigs);
     case "userFills":
     case "userFunding":
       return Response.json([]);
@@ -363,6 +369,26 @@ describe("slippage on a trade of the chosen size", () => {
 
   test("a book thinner than the order is not priced", async () => {
     hlBook = { levels: [[level("99.9", "10")], [level("100.1", "10")]] };
+    hlBookBySigFigs = {
+      4: { levels: [[level("99.9", "10")], [level("100.1", "40")]] },
+    };
+    const body = await compare({
+      venueA: "hyperliquid",
+      venueB: "dydx",
+      market: "BTC",
+      notional: "10000",
+    });
+    expect(body.simulated?.aExecution).toEqual({
+      status: "too_thin",
+      fillableUsd: 4004,
+    });
+    expect(body.simulated?.includesSlippage).toBe(false);
+    expect(body.simulated?.cheaperSlug).toBe("hyperliquid");
+    expect(body.simulated?.saved).toBeCloseTo(0.5, 6);
+  });
+
+  test("a deeper book that fails keeps the visible fillable size", async () => {
+    hlBook = { levels: [[level("99.9", "10")], [level("100.1", "10")]] };
     const body = await compare({
       venueA: "hyperliquid",
       venueB: "dydx",
@@ -373,29 +399,29 @@ describe("slippage on a trade of the chosen size", () => {
       status: "too_thin",
       fillableUsd: 1001,
     });
-    expect(body.simulated?.includesSlippage).toBe(false);
-    expect(body.simulated?.cheaperSlug).toBe("hyperliquid");
-    expect(body.simulated?.saved).toBeCloseTo(0.5, 6);
   });
 
-  test("Hyperliquid past 20 levels walks the 4-digit book", async () => {
-    hlBook = { levels: [[level("99.9", "10")], [level("100.1", "10")]] };
-    hlBookBySigFigs = {
-      4: { levels: [[level("99.9", "1000")], [level("100.1", "1000")]] },
-    };
-    const body = await compare({
-      venueA: "hyperliquid",
-      venueB: "dydx",
-      market: "BTC",
-      notional: "10000",
-    });
-    const execution = body.simulated?.aExecution;
-    expect(execution?.status).toBe("filled");
-    if (execution?.status === "filled") {
-      expect(execution.slippageBps).toBeCloseTo(10, 6);
-    }
-    expect(body.simulated?.includesSlippage).toBe(true);
-  });
+  test.each(["hyperliquid", "entropy"])(
+    "%s past 20 levels walks the 4-digit book from the full-book mid",
+    async (venue) => {
+      hlBook = { levels: [[level("99.9", "10")], [level("100.1", "10")]] };
+      hlBookBySigFigs = {
+        4: { levels: [[level("99", "1000")], [level("100.2", "1000")]] },
+      };
+      const body = await compare({
+        venueA: venue,
+        venueB: "dydx",
+        market: "BTC",
+        notional: "10000",
+      });
+      const execution = body.simulated?.aExecution;
+      expect(execution?.status).toBe("filled");
+      if (execution?.status === "filled") {
+        expect(execution.slippageBps).toBeCloseTo(20, 6);
+      }
+      expect(body.simulated?.includesSlippage).toBe(true);
+    },
+  );
 
   test("against Gains the verdict is on fees only", async () => {
     const body = await compare({
