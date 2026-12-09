@@ -12,10 +12,11 @@ import (
 )
 
 const (
-	mexcPerpetual   = 1
-	mexcEnabled     = 0
-	mexcCryptoType  = 1
-	mexcStockSuffix = "STOCK_USDT"
+	mexcPerpetual     = 1
+	mexcEnabled       = 0
+	mexcCryptoType    = 1
+	mexcStockSuffix   = "STOCK_USDT"
+	mexcRateLimitCode = 510
 )
 
 type MEXC struct {
@@ -75,18 +76,12 @@ type mexcBoard struct {
 
 func (mx *MEXC) Markets(ctx context.Context) ([]snapshot.Market, error) {
 	var board mexcBoard
-	reads := []struct {
-		path string
-		out  any
-	}{
+	if err := getEach(ctx, mx.get, []read{
 		{"/api/v1/contract/detail", &board.contracts},
 		{"/api/v1/contract/ticker", &board.tickers},
 		{"/api/v1/contract/funding_rate", &board.funding},
-	}
-	for _, r := range reads {
-		if err := mx.get(ctx, r.path, r.out); err != nil {
-			return nil, err
-		}
+	}); err != nil {
+		return nil, err
 	}
 	return board.markets(mx.Name())
 }
@@ -163,8 +158,12 @@ func (mx *MEXC) get(ctx context.Context, path string, data any) error {
 	if err := getJSON(ctx, mx.client, mx.baseURL+path, &env); err != nil {
 		return err
 	}
-	if !env.Success {
-		return apiError(mx.Name(), path, strconv.Itoa(env.Code), env.Message)
+	if env.Success {
+		return nil
 	}
-	return nil
+	code := strconv.Itoa(env.Code)
+	if env.Code == mexcRateLimitCode {
+		return rateLimitError(mx.Name(), path, code, env.Message)
+	}
+	return apiError(mx.Name(), path, code, env.Message)
 }

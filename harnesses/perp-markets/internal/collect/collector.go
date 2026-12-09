@@ -53,6 +53,12 @@ type codedError interface {
 	FetchCode() snapshot.FetchErrorCode
 }
 
+type noMarketsError struct{}
+
+func (noMarketsError) Error() string { return "venue listed no market" }
+
+func (noMarketsError) FetchCode() snapshot.FetchErrorCode { return snapshot.FetchErrorCodeDecode }
+
 func New(cfg Config) *Collector {
 	return &Collector{
 		cfg:         cfg,
@@ -100,6 +106,9 @@ func (c *Collector) Poll(ctx context.Context, src Source) {
 	markets, err := src.Markets(fetchCtx)
 	if ctx.Err() != nil {
 		return
+	}
+	if err == nil && len(markets) == 0 {
+		err = noMarketsError{}
 	}
 	if err != nil {
 		c.recordFailure(src.Name(), err)

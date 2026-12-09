@@ -54,18 +54,13 @@ func (g *GMX) Markets(ctx context.Context) ([]snapshot.Market, error) {
 	var listed []gmxListedMarket
 	var tickers []gmxTicker
 	var pairs []gmxPair
-	reads := []struct {
-		path string
-		out  any
-	}{
+	err := getEach(ctx, plainGet(g.client, g.baseURL), []read{
 		{"/markets", &listed},
 		{"/markets/tickers", &tickers},
 		{"/pairs", &pairs},
-	}
-	for _, r := range reads {
-		if err := getJSON(ctx, g.client, g.baseURL+r.path, r.out); err != nil {
-			return nil, err
-		}
+	})
+	if err != nil {
+		return nil, err
 	}
 	perpetual := make(map[string]bool, len(listed))
 	for _, m := range listed {

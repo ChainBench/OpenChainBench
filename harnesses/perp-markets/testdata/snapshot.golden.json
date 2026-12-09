@@ -142,6 +142,73 @@
       "volume24hUsd": 3100214.8437
     },
     {
+      "carry": {
+        "intervalHours": 1,
+        "longRate": 0.000022274065111790495,
+        "shortRate": -0.00001726100738654633
+      },
+      "markUsd": 47814.01530886878,
+      "openInterestSplit": {
+        "longUsd": 5674598.583793691,
+        "shortUsd": 5638003.864678104
+      },
+      "symbol": "BTC",
+      "unitsPerContract": 1,
+      "venue": "gmx",
+      "venueSymbol": "BTC/USD [BTC-USDC]",
+      "volume24hUsd": 73449963.78283855
+    },
+    {
+      "carry": {
+        "intervalHours": 1,
+        "longRate": -0.000055549317563689896,
+        "shortRate": 0.000017125628839470374
+      },
+      "markUsd": 47814.01530886878,
+      "openInterestSplit": {
+        "longUsd": 0.5249978880913792,
+        "shortUsd": 1.7031352253019059
+      },
+      "symbol": "BTC",
+      "unitsPerContract": 1,
+      "venue": "gmx",
+      "venueSymbol": "BTC/USD [TBTC-TBTC]"
+    },
+    {
+      "carry": {
+        "intervalHours": 1,
+        "longRate": 0.000021773565068504,
+        "shortRate": -0.000020476888707529735
+      },
+      "markUsd": 1457.3818444347419,
+      "openInterestSplit": {
+        "longUsd": 5461626.700351979,
+        "shortUsd": 3726513.9465902597
+      },
+      "symbol": "ETH",
+      "unitsPerContract": 1,
+      "venue": "gmx",
+      "venueSymbol": "ETH/USD [WETH-USDC]",
+      "volume24hUsd": 8681658.137648076
+    },
+    {
+      "carry": {
+        "intervalHours": 1,
+        "longRate": 0.000043797435658929655,
+        "shortRate": -0.03243126531032171
+      },
+      "markUsd": 0.000003684625,
+      "openInterestSplit": {
+        "longUsd": 386.42464533588964,
+        "shortUsd": 0.5154742493133752
+      },
+      "symbol": "PEPE",
+      "unitsPerContract": 1,
+      "venue": "gmx",
+      "venueSymbol": "kPEPE/USD [PEPE-USDC]",
+      "volume24hUsd": 34.23
+    },
+    {
       "funding": {
         "intervalHours": 1,
         "rate": 0.0000125
@@ -279,9 +346,9 @@
       "venue": "gains"
     },
     {
+      "asOf": "2026-12-08T11:05:00Z",
       "kind": "dex",
-      "lastError": "upstream_status",
-      "stale": true,
+      "stale": false,
       "venue": "gmx"
     },
     {
