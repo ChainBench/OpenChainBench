@@ -1101,7 +1101,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   //       block on 2026-12-08 before the change.
   // v219: benches 315 (raw trade stream) and 316 (bench 001 complete-report
   //       preview) arrive, both dev-only.
-  ["bench-unfiltered-v219", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v220: bench 030 adds EntropyIO.
+  ["bench-unfiltered-v220", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1499,7 +1500,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v210: lockstep with bench-unfiltered-v217 (bench 007 adds Variational).
   // v211: lockstep with bench-unfiltered-v218 (Willow on seven RPC benches).
   // v212: lockstep with bench-unfiltered-v219 (benches 315 and 316, dev-only).
-  ["all-benchmarks-v212", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v213: lockstep with bench-unfiltered-v220 (bench 030 adds EntropyIO).
+  ["all-benchmarks-v213", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
