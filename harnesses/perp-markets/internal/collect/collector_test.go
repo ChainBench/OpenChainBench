@@ -112,7 +112,7 @@ func TestVenueLifecycle(t *testing.T) {
 	}
 }
 
-func TestNeverFetchedVenueIsListedWithoutRows(t *testing.T) {
+func TestSnapshot_NeverFetched(t *testing.T) {
 	t.Parallel()
 	clk := &clock{now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)}
 	var failures []snapshot.FetchErrorCode
@@ -132,7 +132,7 @@ func TestNeverFetchedVenueIsListedWithoutRows(t *testing.T) {
 	}
 }
 
-func TestShutdownIsNotAFailure(t *testing.T) {
+func TestPoll_Shutdown(t *testing.T) {
 	t.Parallel()
 	clk := &clock{now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)}
 	var failures []snapshot.FetchErrorCode
