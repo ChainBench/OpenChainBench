@@ -23,7 +23,7 @@ import {
 
 const COMPARABLE_VENUES = [
   { slug: "hyperliquid", name: "Hyperliquid", chain: "Hyperliquid L1" },
-  { slug: "gains",       name: "Gains",       chain: "Arbitrum / Base" },
+  { slug: "gains",       name: "Gains",       chain: "Arbitrum" },
   { slug: "dydx",        name: "dYdX v4",     chain: "Cosmos" },
   { slug: "gmx-v2",      name: "GMX",         chain: "Arbitrum" },
   { slug: "paradex",     name: "Paradex",     chain: "Starknet" },
