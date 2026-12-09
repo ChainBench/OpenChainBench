@@ -18,7 +18,51 @@ var (
 	kiloPrefix       = regexp.MustCompile(`^k([A-Z0-9]{2,})$`)
 )
 
+func aliases() map[string]string {
+	return map[string]string{
+		"XBT":           "BTC",
+		"RNDR":          "RENDER",
+		"TON":           "GRAM",
+		"SPX6900":       "SPX",
+		"FILECOIN":      "FIL",
+		"ZKSYNC":        "ZK",
+		"MONAD":         "MON",
+		"TRUMPOFFICIAL": "TRUMP",
+		"SOONNETWORK":   "SOON",
+		"OPENLEDGER":    "OPEN",
+		"AEON1":         "AEON",
+		"ARCSOL":        "ARC",
+		"LUNA2":         "LUNA",
+		"LUNANEW":       "LUNA",
+		"RAYDIUM":       "RAY",
+		"RAYSOL":        "RAY",
+		"PUMPFUN":       "PUMP",
+		"NEIROCTO":      "NEIRO",
+		"BEAMX":         "BEAM",
+		"DODOX":         "DODO",
+		"BROCCOLI714":   "BROCCOLI",
+		"DATAIP":        "DATA",
+		"SOLAYER":       "LAYER",
+		"MARS":          "MARSCOIN",
+		"NESA":          "NES",
+		"SKYAI1":        "SKYAI",
+		"REDSTONE":      "RED",
+		"TSTBSC":        "TST",
+		"BINANCELIFE":   "币安人生",
+		"BIANRENSHENG":  "币安人生",
+		"WOTAMALAILE":   "我踏马来了",
+	}
+}
+
 func Resolve(base string) Canonical {
+	c := resolveUnits(base)
+	if renamed, ok := aliases()[c.Symbol]; ok {
+		c.Symbol = renamed
+	}
+	return c
+}
+
+func resolveUnits(base string) Canonical {
 	if m := kiloPrefix.FindStringSubmatch(base); m != nil {
 		return Canonical{Symbol: m[1], UnitsPerContract: 1_000}
 	}
@@ -32,16 +76,7 @@ func Resolve(base string) Canonical {
 	if m := powerOfTenSuffix.FindStringSubmatch(upper); m != nil {
 		return Canonical{Symbol: m[1], UnitsPerContract: parseUnits(m[2])}
 	}
-	return Canonical{Symbol: alias(upper), UnitsPerContract: 1}
-}
-
-func alias(symbol string) string {
-	switch symbol {
-	case "XBT":
-		return "BTC"
-	default:
-		return symbol
-	}
+	return Canonical{Symbol: upper, UnitsPerContract: 1}
 }
 
 func parseUnits(digits string) float64 {
