@@ -1,3 +1,4 @@
+import { entropyRate } from "./entropy";
 import { gmxRate } from "./gmx";
 import { hyperliquidRate } from "./hyperliquid";
 import type { Market, MarketRate } from "./markets";
@@ -18,6 +19,7 @@ const ADAPTERS: Readonly<Partial<Record<string, Adapter>>> = {
   "gmx-v2": gmxRate,
   paradex: paradexRate,
   edgex: edgexRate,
+  entropy: entropyRate,
 };
 
 const cache = new Map<string, { rate: MarketRate; at: number }>();
@@ -33,7 +35,7 @@ export async function marketRate(
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.rate;
   try {
     const rate = await adapter(market);
-    cache.set(key, { rate, at: Date.now() });
+    if (rate.status !== "unavailable") cache.set(key, { rate, at: Date.now() });
     return rate;
   } catch (err) {
     console.error("[fee-compare] market rate", venue, market, err);

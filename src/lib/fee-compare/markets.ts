@@ -19,6 +19,11 @@ export type MarketRate =
       source: string;
     }
   | { status: "unlisted" }
-  | { status: "unavailable"; reason: "venue_unreachable" | "unsupported" };
+  | {
+      status: "unavailable";
+      reason: "venue_unreachable" | "builder_fee_unavailable" | "unsupported";
+    };
+
+export type ListedRate = Extract<MarketRate, { status: "listed" }>;
 
 export const UNLISTED: MarketRate = { status: "unlisted" };

@@ -449,7 +449,10 @@ function sideRate(v: VenueResult, market: Market): SideRate {
       return {
         kind: "missing",
         label: "Rate unavailable",
-        reason: `${v.name} did not return a rate for ${market}. Try again in a minute.`,
+        reason:
+          v.market.reason === "builder_fee_unavailable"
+            ? `${v.name}'s builder fee is not measured right now, so its rate on ${market} is not shown.`
+            : `${v.name} did not return a rate for ${market}. Try again in a minute.`,
       };
     default: {
       const unknown: never = v.market;

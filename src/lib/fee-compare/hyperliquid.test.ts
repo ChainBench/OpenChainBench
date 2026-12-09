@@ -25,4 +25,11 @@ describe("resolveHlMarket", () => {
   ] as const)("%s resolves to %s", (market, symbol) => {
     expect(resolveHlMarket(market, listings)?.symbol).toBe(symbol);
   });
+
+  test.each([
+    ["NVDA", "io:NVDA"],
+    ["BTC", "BTC"],
+  ] as const)("with io first, %s resolves to %s", (market, symbol) => {
+    expect(resolveHlMarket(market, listings, "io")?.symbol).toBe(symbol);
+  });
 });

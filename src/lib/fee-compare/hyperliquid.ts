@@ -21,10 +21,15 @@ function tickerOf(symbol: string): string {
 export function resolveHlMarket(
   market: Market,
   listings: ReadonlyArray<HlListing>,
+  preferredDex: string | null = null,
 ): HlListing | null {
   const matches = listings.filter((l) => tickerOf(l.symbol) === market);
+  const preferred = matches.find(
+    (l) => preferredDex !== null && l.dex === preferredDex,
+  );
   const native = matches.find((l) => l.dex === null);
-  if (native) return native;
+  const first = preferred ?? native;
+  if (first) return first;
   return matches.reduce<HlListing | null>(
     (best, l) => (best === null || l.volume > best.volume ? l : best),
     null,
@@ -54,20 +59,27 @@ async function dexListings(dex: string | null): Promise<HlListing[]> {
   }));
 }
 
-async function hlListing(market: Market): Promise<HlListing | null> {
-  const native = await dexListings(null);
-  const found = resolveHlMarket(market, native);
+async function hlListing(
+  market: Market,
+  preferredDex: string | null,
+): Promise<HlListing | null> {
+  const firstDexes = preferredDex === null ? [null] : [null, preferredDex];
+  const first = await Promise.all(firstDexes.map(dexListings));
+  const found = resolveHlMarket(market, first.flat(), preferredDex);
   if (found) return found;
   const dexes = await postJson(HL_API, { type: "perpDexs" }, perpDexs);
   const named = dexes.flatMap((d) => (d === null ? [] : [d.name]));
   const hip3 = await Promise.all(named.map(dexListings));
-  return resolveHlMarket(market, hip3.flat());
+  return resolveHlMarket(market, hip3.flat(), preferredDex);
 }
 
-export async function hyperliquidRate(market: Market): Promise<MarketRate> {
+export async function hyperliquidRate(
+  market: Market,
+  preferredDex: string | null = null,
+): Promise<MarketRate> {
   const [fees, listing] = await Promise.all([
     postJson(HL_API, { type: "userFees", user: ZERO_ADDRESS }, userFees),
-    hlListing(market),
+    hlListing(market, preferredDex),
   ]);
   if (listing === null) return UNLISTED;
   return {
