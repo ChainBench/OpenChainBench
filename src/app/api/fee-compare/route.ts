@@ -9,9 +9,13 @@ import {
   GMX_SUBSQUID,
   gmxAverageRate,
   HL_API,
+  type Execution,
   type MarketRate,
+  marketExecution,
   marketRate,
   parseMarket,
+  parseTradeSide,
+  type TradeSide,
   recentTradesQuery,
 } from "@/lib/fee-compare";
 
@@ -1555,20 +1559,38 @@ function computeHlGainsSim(
 
 type SimulatedSide = { slug: string; rate: MarketRate };
 
-function simulateNotional(
-  notional: number,
+function filledSlippageUsd(execution: Execution): number | null {
+  return execution.status === "filled" ? execution.slippageUsd : null;
+}
+
+async function simulateTrade(
+  trade: { side: TradeSide; sizeUsd: number },
   [a, b]: [SimulatedSide, SimulatedSide],
 ) {
-  if (notional <= 0) return null;
+  if (trade.sizeUsd <= 0) return null;
   if (a.rate.status !== "listed" || b.rate.status !== "listed") return null;
+  const [aExecution, bExecution] = await Promise.all([
+    marketExecution(a.slug, a.rate, trade),
+    marketExecution(b.slug, b.rate, trade),
+  ]);
+  const notional = trade.sizeUsd;
   const aFees = (notional * a.rate.takerBps) / 10000;
   const bFees = (notional * b.rate.takerBps) / 10000;
+  const aSlippage = filledSlippageUsd(aExecution);
+  const bSlippage = filledSlippageUsd(bExecution);
+  const includesSlippage = aSlippage !== null && bSlippage !== null;
+  const aCost = aFees + (includesSlippage ? aSlippage : 0);
+  const bCost = bFees + (includesSlippage ? bSlippage : 0);
   return {
     notional,
+    side: trade.side,
     aFees,
     bFees,
-    saved: Math.abs(aFees - bFees),
-    cheaperSlug: aFees < bFees ? a.slug : bFees < aFees ? b.slug : null,
+    aExecution,
+    bExecution,
+    includesSlippage,
+    saved: Math.abs(aCost - bCost),
+    cheaperSlug: aCost < bCost ? a.slug : bCost < aCost ? b.slug : null,
   };
 }
 
@@ -1607,6 +1629,7 @@ export async function GET(req: Request) {
   const venueA = (url.searchParams.get("venueA") ?? "hyperliquid").toLowerCase();
   const venueB = (url.searchParams.get("venueB") ?? "gains").toLowerCase();
   const market = parseMarket(url.searchParams.get("market"));
+  const side = parseTradeSide(url.searchParams.get("side"));
 
   if (!VALID_SLUGS.has(venueA) || !VALID_SLUGS.has(venueB)) {
     return NextResponse.json({ error: "invalid_venue" }, { status: 400 });
@@ -1616,6 +1639,9 @@ export async function GET(req: Request) {
   }
   if (market === null) {
     return NextResponse.json({ error: "invalid_market" }, { status: 400 });
+  }
+  if (side === null) {
+    return NextResponse.json({ error: "invalid_side" }, { status: 400 });
   }
   if (dydxAddress && !DYDX_ADDRESS_RE.test(dydxAddress)) {
     return NextResponse.json({ error: "invalid_dydx_address" }, { status: 400 });
@@ -2120,7 +2146,7 @@ export async function GET(req: Request) {
       }
     }
 
-    const simulated = simulateNotional(simNotional, [
+    const simulated = await simulateTrade({ side, sizeUsd: simNotional }, [
       { slug: venueA, rate: marketA },
       { slug: venueB, rate: marketB },
     ]);

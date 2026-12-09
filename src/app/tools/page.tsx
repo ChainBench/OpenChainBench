@@ -39,8 +39,8 @@ const TOOLS: Array<{
   {
     href: "/fee-compare",
     name: "Perp fee comparison",
-    what: "What one trade of a given size costs in taker fees on any two perp venues, for one asset.",
-    input: "Two venues, asset, trade size",
+    what: "What one market order of a given size costs on any two perp venues: the taker fee plus the slippage on each live order book.",
+    input: "Two venues, asset, size, side",
   },
   {
     href: "/speedtest-rpc",
