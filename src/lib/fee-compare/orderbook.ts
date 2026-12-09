@@ -14,10 +14,13 @@ export type OrderBook = {
 export type Execution =
   | { status: "filled"; slippageBps: number; slippageUsd: number }
   | { status: "too_thin"; fillableUsd: number }
-  | { status: "unlisted" }
   | {
       status: "unavailable";
-      reason: "venue_unreachable" | "empty_book" | "not_measured";
+      reason:
+        | "venue_unreachable"
+        | "empty_book"
+        | "crossed_book"
+        | "not_measured";
     };
 
 const FILL_TOLERANCE = 1e-9;
@@ -46,6 +49,9 @@ export function walkBook(
   if (!bestBid || !bestAsk) {
     return { status: "unavailable", reason: "empty_book" };
   }
+  if (bestBid.price > bestAsk.price) {
+    return { status: "unavailable", reason: "crossed_book" };
+  }
   const mid = (bestBid.price + bestAsk.price) / 2;
   let filledUsd = 0;
   let baseQty = 0;
@@ -59,7 +65,10 @@ export function walkBook(
     return { status: "too_thin", fillableUsd: filledUsd };
   }
   const atMid = baseQty * mid;
-  const slippageUsd = side === "buy" ? filledUsd - atMid : atMid - filledUsd;
+  const slippageUsd = Math.max(
+    0,
+    side === "buy" ? filledUsd - atMid : atMid - filledUsd,
+  );
   return {
     status: "filled",
     slippageBps: (slippageUsd / atMid) * BPS,

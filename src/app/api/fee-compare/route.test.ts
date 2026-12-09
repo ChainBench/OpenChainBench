@@ -24,9 +24,31 @@ let edgexContracts: unknown[];
 let entropyBuilderBps: string | null;
 let hlBook: unknown;
 let dydxBook: unknown;
+let paradexBook: unknown;
+let edgexBook: unknown;
 
 const level = (px: string, sz: string) => ({ px, sz });
 const dydxLevel = (price: string, size: string) => ({ price, size });
+
+const PARADEX_BTC = {
+  symbol: "BTC-USD-PERP",
+  fee_config: {
+    interactive_fee: { taker_fee: { fee: "0" }, maker_fee: { fee: "0" } },
+    api_fee: { taker_fee: { fee: "0.0002" }, maker_fee: { fee: "0" } },
+  },
+};
+const EDGEX_BTC = {
+  contractId: "10000001",
+  contractName: "BTCUSDC",
+  defaultTakerFeeRate: "0.00038",
+  defaultMakerFeeRate: "0.00015",
+  enableTrade: true,
+};
+const PARADEX_BOOK_URL =
+  "https://api.prod.paradex.trade/v1/orderbook/BTC-USD-PERP/interactive?depth=100";
+const EDGEX_DEPTH_URL =
+  "https://edgex-prod-v2.edgex.exchange/api/v2/public/quote/getDepth" +
+  "?contractId=10000001&level=200";
 
 const PROMETHEUS = "http://localhost:9090";
 const ENTROPY_BUILDER_FEE = 'hl_frontend_effective_fee_bps_v2{builder="entropy"}';
@@ -84,6 +106,10 @@ function fakeVenues() {
     bids: [dydxLevel("99.99", "1000")],
     asks: [dydxLevel("100.01", "1000")],
   };
+  paradexBook = { bids: [["99.99", "1000"]], asks: [["100.01", "1000"]] };
+  edgexBook = {
+    data: [{ bids: [dydxLevel("99.8", "1000")], asks: [dydxLevel("100.2", "1000")] }],
+  };
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     if (url === "https://api.hyperliquid.xyz/info") {
@@ -100,6 +126,11 @@ function fakeVenues() {
     }
     if (url.endsWith("/v1/markets?market=SOL-USD-PERP")) paradexRequests += 1;
     if (paradexDown && url.includes("paradex.trade")) return new Response("", { status: 500 });
+    if (url.endsWith("/v1/markets?market=BTC-USD-PERP")) {
+      return Response.json({ results: [PARADEX_BTC] });
+    }
+    if (url === PARADEX_BOOK_URL) return Response.json(paradexBook);
+    if (url === EDGEX_DEPTH_URL) return Response.json(edgexBook);
     if (url.startsWith(`${PROMETHEUS}/api/v1/query`)) {
       const query = new URL(url).searchParams.get("query");
       return prometheusVector(query === ENTROPY_BUILDER_FEE ? entropyBuilderBps : null);
@@ -123,6 +154,7 @@ async function compare(params: Record<string, string>) {
     comparison: { aToBSim: unknown };
     simulated: {
       cheaperSlug: string | null;
+      saved: number;
       includesSlippage: boolean;
       aExecution: Execution;
       bExecution: Execution;
@@ -243,7 +275,7 @@ describe("fee compare on one market", () => {
 
   test("a missing fee is no rate, not a zero rate", async () => {
     edgexContracts = [
-      { contractName: "BTCUSDC", defaultTakerFeeRate: null, defaultMakerFeeRate: "0.0002", enableTrade: true },
+      { ...EDGEX_BTC, defaultTakerFeeRate: null },
     ];
     const body = await compare({ venueA: "hyperliquid", venueB: "edgex", market: "BTC" });
     expect(body.venueB.market).toEqual({ status: "unavailable", reason: "venue_unreachable" });
@@ -337,6 +369,7 @@ describe("slippage on a trade of the chosen size", () => {
     });
     expect(body.simulated?.includesSlippage).toBe(false);
     expect(body.simulated?.cheaperSlug).toBe("hyperliquid");
+    expect(body.simulated?.saved).toBeCloseTo(0.5, 6);
   });
 
   test("against Gains the verdict is on fees only", async () => {
@@ -352,6 +385,7 @@ describe("slippage on a trade of the chosen size", () => {
     });
     expect(body.simulated?.includesSlippage).toBe(false);
     expect(body.simulated?.cheaperSlug).toBe("gains");
+    expect(body.simulated?.saved).toBeCloseTo(1, 6);
   });
 
   test("an order book that fails to load is not a zero slippage", async () => {
@@ -367,6 +401,58 @@ describe("slippage on a trade of the chosen size", () => {
       reason: "venue_unreachable",
     });
     expect(body.simulated?.includesSlippage).toBe(false);
+  });
+
+  test("a crossed order book is not a negative slippage", async () => {
+    dydxBook = {
+      bids: [dydxLevel("100.05", "1000")],
+      asks: [dydxLevel("100.01", "1000")],
+    };
+    const body = await compare({
+      venueA: "hyperliquid",
+      venueB: "dydx",
+      market: "BTC",
+      notional: "10000",
+    });
+    expect(body.simulated?.bExecution).toEqual({
+      status: "unavailable",
+      reason: "crossed_book",
+    });
+    expect(body.simulated?.includesSlippage).toBe(false);
+  });
+
+  test("Paradex web app: no taker fee, interactive book", async () => {
+    const body = await compare({
+      venueA: "hyperliquid",
+      venueB: "paradex",
+      market: "BTC",
+      notional: "10000",
+    });
+    expect(body.venueB.market).toMatchObject({ status: "listed", takerBps: 0 });
+    const execution = body.simulated?.bExecution;
+    expect(execution?.status).toBe("filled");
+    if (execution?.status === "filled") {
+      expect(execution.slippageBps).toBeCloseTo(1, 6);
+    }
+    expect(body.simulated?.cheaperSlug).toBe("paradex");
+    expect(body.simulated?.saved).toBeCloseTo(13.4901, 4);
+  });
+
+  test("EdgeX walks the depth of the contract it lists", async () => {
+    edgexContracts = [EDGEX_BTC];
+    const body = await compare({
+      venueA: "hyperliquid",
+      venueB: "edgex",
+      market: "BTC",
+      notional: "10000",
+      side: "sell",
+    });
+    const execution = body.simulated?.bExecution;
+    expect(execution?.status).toBe("filled");
+    if (execution?.status === "filled") {
+      expect(execution.slippageBps).toBeCloseTo(20, 6);
+    }
+    expect(body.simulated?.cheaperSlug).toBe("hyperliquid");
   });
 
   test("rejects a side other than buy or sell", async () => {

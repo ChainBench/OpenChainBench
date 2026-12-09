@@ -364,8 +364,6 @@ function slippageGap(execution: Execution): string | null {
       return null;
     case "too_thin":
       return `Visible book fills only ${fmtUsd(execution.fillableUsd)} of this order`;
-    case "unlisted":
-      return "Market not listed";
     case "unavailable":
       return slippageUnavailableNote(execution.reason);
   }
@@ -379,6 +377,8 @@ function slippageUnavailableNote(
       return "Oracle-priced: price impact not measured yet";
     case "empty_book":
       return "Order book empty on one side";
+    case "crossed_book":
+      return "Order book crossed at the moment of the request";
     case "venue_unreachable":
       return "Order book did not load";
   }
@@ -455,8 +455,12 @@ function RateSide({
   );
 }
 
+function savesACent(simulated: SimulatedTrade): boolean {
+  return simulated.saved >= MIN_SAVING_USD;
+}
+
 function orderLabel(simulated: SimulatedTrade, market: Market): string {
-  const side = simulated.side === "buy" ? "buy" : "sell";
+  const side = SIDE_LABELS[simulated.side].toLowerCase();
   return `${fmtUsd(simulated.notional)} ${market} ${side}`;
 }
 
@@ -478,11 +482,14 @@ function TradeVerdict({
   const scope = simulated.includesSlippage
     ? "taker fee and slippage"
     : `taker fee only: no slippage figure for ${unpriced.join(" or ")}`;
-  const cheap = [a, b].find((v) => v.slug === simulated.cheaperSlug);
+  const cheap = savesACent(simulated)
+    ? [a, b].find((v) => v.slug === simulated.cheaperSlug)
+    : undefined;
   if (!cheap) {
     return (
       <p className="text-xs text-ink-faint">
-        Same cost on both venues for a {orderLabel(simulated, market)} ({scope}).
+        Same cost to the cent on both venues for a{" "}
+        {orderLabel(simulated, market)} ({scope}).
       </p>
     );
   }
@@ -545,10 +552,11 @@ function winners(
 ): { aWins: boolean; bWins: boolean; showBadge: boolean } {
   const { simulated, venueA, venueB } = result;
   if (simulated) {
+    const decided = savesACent(simulated);
     return {
-      aWins: simulated.cheaperSlug === venueA.slug,
-      bWins: simulated.cheaperSlug === venueB.slug,
-      showBadge: simulated.saved >= MIN_SAVING_USD,
+      aWins: decided && simulated.cheaperSlug === venueA.slug,
+      bWins: decided && simulated.cheaperSlug === venueB.slug,
+      showBadge: decided,
     };
   }
   if (aRate.kind !== "rate" || bRate.kind !== "rate") {

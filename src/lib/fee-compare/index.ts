@@ -1,7 +1,7 @@
 import { entropyRate } from "./entropy";
 import { gmxRate } from "./gmx";
 import { hyperliquidBook, hyperliquidRate } from "./hyperliquid";
-import type { Market, MarketRate } from "./markets";
+import type { ListedRate, Market, MarketRate } from "./markets";
 import {
   type Execution,
   type OrderBook,
@@ -77,10 +77,9 @@ const BOOK_SOURCES: Readonly<Partial<Record<string, BookSource>>> = {
 
 export async function marketExecution(
   venue: string,
-  rate: MarketRate,
+  rate: ListedRate,
   trade: { side: TradeSide; sizeUsd: number },
 ): Promise<Execution> {
-  if (rate.status !== "listed") return { status: "unlisted" };
   const source = BOOK_SOURCES[venue];
   if (!source) return { status: "unavailable", reason: "not_measured" };
   try {

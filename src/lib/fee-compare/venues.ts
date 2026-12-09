@@ -19,6 +19,7 @@ const PARADEX_BOOK_DEPTH = 100;
 const EDGEX_DEPTH_URL =
   "https://edgex-prod-v2.edgex.exchange/api/v2/public/quote/getDepth";
 const EDGEX_DEPTH_LEVEL = 200;
+const EDGEX_META_TTL_MS = 60 * 60 * 1000;
 
 const gainsVars = z.object({
   pairs: z.array(
@@ -72,7 +73,10 @@ const paradexMarkets = z.object({
     z.object({
       symbol: z.string(),
       fee_config: z.object({
-        api_fee: z.object({ taker_fee: paradexFee, maker_fee: paradexFee }),
+        interactive_fee: z.object({
+          taker_fee: paradexFee,
+          maker_fee: paradexFee,
+        }),
       }),
     }),
   ),
@@ -91,14 +95,14 @@ export async function paradexRate(market: Market): Promise<MarketRate> {
   });
   const listed = body?.results.find((m) => m.symbol === symbol);
   if (!listed) return UNLISTED;
-  const fees = listed.fee_config.api_fee;
+  const fees = listed.fee_config.interactive_fee;
   return {
     status: "listed",
     symbol,
     takerBps: fees.taker_fee.fee * BPS,
     makerBps: fees.maker_fee.fee * BPS,
     live: true,
-    source: "Paradex API fee",
+    source: "Paradex web app fee",
   };
 }
 
@@ -116,10 +120,27 @@ const edgexMeta = z.object({
   }),
 });
 
-export async function edgexRate(market: Market): Promise<MarketRate> {
+type EdgexContract = z.infer<typeof edgexMeta>["data"]["contractList"][number];
+
+let edgexMetaCache: {
+  at: number;
+  contracts: ReadonlyArray<EdgexContract>;
+} | null = null;
+
+async function edgexContracts(): Promise<ReadonlyArray<EdgexContract>> {
+  const now = Date.now();
+  if (edgexMetaCache && now - edgexMetaCache.at < EDGEX_META_TTL_MS) {
+    return edgexMetaCache.contracts;
+  }
   const meta = await getJson(EDGEX_META_URL, edgexMeta);
+  edgexMetaCache = { at: now, contracts: meta.data.contractList };
+  return meta.data.contractList;
+}
+
+export async function edgexRate(market: Market): Promise<MarketRate> {
+  const contracts = await edgexContracts();
   const name = `${market}USDC`;
-  const contract = meta.data.contractList.find(
+  const contract = contracts.find(
     (c) => c.contractName === name && c.enableTrade,
   );
   if (!contract) return UNLISTED;
@@ -162,10 +183,8 @@ export function paradexBook(symbol: string): Promise<OrderBook> {
 const edgexDepth = z.object({ data: z.array(priceSizeBook).min(1) });
 
 export async function edgexBook(symbol: string): Promise<OrderBook> {
-  const meta = await getJson(EDGEX_META_URL, edgexMeta);
-  const contract = meta.data.contractList.find(
-    (c) => c.contractName === symbol,
-  );
+  const contracts = await edgexContracts();
+  const contract = contracts.find((c) => c.contractName === symbol);
   if (!contract) throw new Error(`EdgeX contract ${symbol} missing`);
   const params = new URLSearchParams({
     contractId: contract.contractId,

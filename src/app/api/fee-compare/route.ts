@@ -1557,38 +1557,37 @@ function computeHlGainsSim(
 // Route
 // ──────────────────────────────────────────────────────────────────────
 
-const NOT_SIMULATED: Execution = {
-  status: "unavailable",
-  reason: "not_measured",
-};
-
-type SimulatedSide = { slug: string; rate: MarketRate; execution: Execution };
+type SimulatedSide = { slug: string; rate: MarketRate };
 
 function filledSlippageUsd(execution: Execution): number | null {
   return execution.status === "filled" ? execution.slippageUsd : null;
 }
 
-function simulateTrade(
-  notional: number,
-  side: TradeSide,
+async function simulateTrade(
+  trade: { side: TradeSide; sizeUsd: number },
   [a, b]: [SimulatedSide, SimulatedSide],
 ) {
-  if (notional <= 0) return null;
+  if (trade.sizeUsd <= 0) return null;
   if (a.rate.status !== "listed" || b.rate.status !== "listed") return null;
+  const [aExecution, bExecution] = await Promise.all([
+    marketExecution(a.slug, a.rate, trade),
+    marketExecution(b.slug, b.rate, trade),
+  ]);
+  const notional = trade.sizeUsd;
   const aFees = (notional * a.rate.takerBps) / 10000;
   const bFees = (notional * b.rate.takerBps) / 10000;
-  const aSlippage = filledSlippageUsd(a.execution);
-  const bSlippage = filledSlippageUsd(b.execution);
+  const aSlippage = filledSlippageUsd(aExecution);
+  const bSlippage = filledSlippageUsd(bExecution);
   const includesSlippage = aSlippage !== null && bSlippage !== null;
   const aCost = aFees + (includesSlippage ? aSlippage : 0);
   const bCost = bFees + (includesSlippage ? bSlippage : 0);
   return {
     notional,
-    side,
+    side: trade.side,
     aFees,
     bFees,
-    aExecution: a.execution,
-    bExecution: b.execution,
+    aExecution,
+    bExecution,
     includesSlippage,
     saved: Math.abs(aCost - bCost),
     cheaperSlug: aCost < bCost ? a.slug : bCost < aCost ? b.slug : null,
@@ -2147,16 +2146,9 @@ export async function GET(req: Request) {
       }
     }
 
-    const trade = { side, sizeUsd: simNotional };
-    const [executionA, executionB] = simNotional > 0
-      ? await Promise.all([
-          marketExecution(venueA, marketA, trade),
-          marketExecution(venueB, marketB, trade),
-        ])
-      : [NOT_SIMULATED, NOT_SIMULATED];
-    const simulated = simulateTrade(simNotional, side, [
-      { slug: venueA, rate: marketA, execution: executionA },
-      { slug: venueB, rate: marketB, execution: executionB },
+    const simulated = await simulateTrade({ side, sizeUsd: simNotional }, [
+      { slug: venueA, rate: marketA },
+      { slug: venueB, rate: marketB },
     ]);
 
     return NextResponse.json({
