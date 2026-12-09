@@ -1100,7 +1100,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   //       Arbitrum, Base, Unichain, Ink, Robinhood Chain). Keyless
   //       endpoints at 5 req/s per IP; each answered a current head
   //       block on 2026-12-08 before the change.
-  ["bench-unfiltered-v219", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v220: bench 090 drops Sim by Dune (sunset by Dune on 2026-08-01).
+  ["bench-unfiltered-v220", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1498,7 +1499,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v210: lockstep with bench-unfiltered-v217 (bench 208 on production).
   // v211: lockstep with bench-unfiltered-v218 (bench 007 adds Variational).
   // v212: lockstep with bench-unfiltered-v219 (Willow on seven RPC benches).
-  ["all-benchmarks-v212", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v213: lockstep with bench-unfiltered-v220 (bench 090 drops Sim by Dune).
+  ["all-benchmarks-v213", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);

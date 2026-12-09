@@ -4,7 +4,7 @@ slug: dex-network-coverage
 number: "090"
 title: DEX indexer with most blockchains, live coverage ranking
 seo_title: "DEX indexer most chains 2026"
-seo_description: "Which DEX indexer supports the most blockchains? Live coverage ranking across GeckoTerminal, Codex, DexPaprika and Sim by Dune."
+seo_description: "Which DEX indexer supports the most blockchains? Live coverage ranking across GeckoTerminal, Codex, DexPaprika and Serialized."
 subtitle: Number of blockchains where each major DEX indexer actively indexes pools + swap volumes, audited every six hours against each provider's public networks endpoint.
 category: Aggregators
 status: live
@@ -20,16 +20,15 @@ seo_intro: |
   can this API return pool addresses, live swap events, OHLCV candles
   and trending pools. Providers on this leaderboard run their own DEX
   pool indexer as a product (GeckoTerminal `/networks`, Codex
-  `getNetworks`, DexPaprika `/networks`, Sim by Dune
-  `/evm/supported-chains`). Asset-registry coverage (chains where an
+  `getNetworks`, DexPaprika `/networks`). Asset-registry coverage (chains where an
   API knows tokens for contract-address lookup) is a different question
   measured on the sister bench asset-registry-coverage.
 
 abstract: |
   We benchmark how many networks each major DEX indexer publishes as
   actively indexed for pools + swap volumes. The harness fetches the
-  official listing every six hours from four providers (GeckoTerminal,
-  Codex, DexPaprika, Sim by Dune), deduplicates by chain id or platform
+  official listing every six hours from each provider (GeckoTerminal,
+  Codex, DexPaprika, Serialized), deduplicates by chain id or platform
   slug and counts. Mainnet only. Asset-registry coverage (chains where
   the provider knows tokens for contract-address lookups) is measured
   on bench asset-registry-coverage because it answers a different
@@ -43,7 +42,7 @@ methodology:
   - "GeckoTerminal: GET /api/v2/networks (paginated, no auth). Chains where GeckoTerminal actively indexes DEX pools + trades."
   - "Codex: GraphQL `getNetworks` query at https://graph.codex.io/graphql with an official API key. Chains covered by Defined.fi's DEX data pipeline."
   - "DexPaprika: GET https://api.dexpaprika.com/networks (no auth). CoinPaprika's dedicated DEX tracker product, separate from the market-data API."
-  - "Sim by Dune: GET https://api.sim.dune.com/v1/evm/supported-chains (no auth). EVM only, mainnets filtered via the `mainnet` tag."
+  - "Dune: Sim by Dune (`/v1/evm/supported-chains`) was measured here until Dune sunset Sim on 1 August 2026. The Dune Data API is now the way to access Dune programmatically; it is not measured on this bench yet."
   - "Cadence: full refresh every 6 hours."
   - "Counting: a provider's network is counted once per unique chain id or slug; mainnet only."
   - "Failures (network errors, rate limits, auth errors) leave the previous count in place and increment a fetch_errors counter. the page falls back to its last successful sample."
@@ -70,10 +69,10 @@ faq:
   - q: "How often is the chain count refreshed?"
     a: "Every six hours. The harness hits each provider's DEX-networks endpoint, parses the response, deduplicates by chain id, and updates the Prometheus gauge `networks_supported_total{provider}`. Failures leave the previous count in place and increment a `fetch_errors_total` counter, so a temporary outage does not silently drop a provider off the leaderboard."
   - q: "What counts as a mainnet in this benchmark?"
-    a: "Any chain a provider lists as a production network for DEX indexing, identified by a unique chain id or slug. Ethereum, Solana, Base, Arbitrum, BNB, Avalanche and so on each count once regardless of how the provider labels them internally. Testnet listings are filtered server-side where the provider exposes a testnet flag. Sim by Dune is EVM only by construction of the `/v1/evm/supported-chains` endpoint."
+    a: "Any chain a provider lists as a production network for DEX indexing, identified by a unique chain id or slug. Ethereum, Solana, Base, Arbitrum, BNB, Avalanche and so on each count once regardless of how the provider labels them internally. Testnet listings are filtered server-side where the provider exposes a testnet flag."
 
 # Real metrics exposed by the network-coverage harness:
-#   networks_supported_total{provider="geckoterminal"|"codex"|"dexpaprika"|"dune"}
+#   networks_supported_total{provider="geckoterminal"|"codex"|"dexpaprika"|"serialized"}
 #     -> gauge, the unique-chain count from the latest successful refresh.
 
 providers:
@@ -128,16 +127,3 @@ providers:
       success: clamp_max(networks_supported_total{provider="dexpaprika"} > bool 0, 1)
       sample_size: networks_supported_total{provider="dexpaprika"}
       series: networks_supported_total{provider="dexpaprika"}
-
-  - slug: dune
-    name: Sim by Dune
-    tag: Onchain analytics + Sim API
-    formula: "Count of EVM chains tagged `mainnet` by Sim by Dune's `/v1/evm/supported-chains` endpoint, refreshed every 6 hours. EVM only."
-    queries:
-      p50: networks_supported_total{provider="dune"}
-      p90: networks_supported_total{provider="dune"}
-      p99: networks_supported_total{provider="dune"}
-      mean: networks_supported_total{provider="dune"}
-      success: clamp_max(networks_supported_total{provider="dune"} > bool 0, 1)
-      sample_size: networks_supported_total{provider="dune"}
-      series: networks_supported_total{provider="dune"}
