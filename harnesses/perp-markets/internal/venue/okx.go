@@ -11,23 +11,22 @@ import (
 const okxCryptoCategory = "1"
 
 type OKX struct {
-	client  *http.Client
-	baseURL string
+	api codedAPI
 }
 
 func NewOKX(client *http.Client, baseURL string) *OKX {
-	return &OKX{client: client, baseURL: baseURL}
+	return &OKX{api: codedAPI{
+		venue:         "okx",
+		client:        client,
+		baseURL:       baseURL,
+		okCode:        "0",
+		rateLimitCode: "50011",
+	}}
 }
 
-func (*OKX) Name() string { return "okx" }
+func (o *OKX) Name() string { return o.api.venue }
 
 func (*OKX) Kind() snapshot.VenueKind { return snapshot.VenueKindCex }
-
-type okxEnvelope struct {
-	Code string `json:"code"`
-	Msg  string `json:"msg"`
-	Data any    `json:"data"`
-}
 
 type okxInstrument struct {
 	InstID       string `json:"instId"`
@@ -89,20 +88,14 @@ func (o *OKX) Markets(ctx context.Context) ([]snapshot.Market, error) {
 
 func (o *OKX) fetchBoard(ctx context.Context) (okxBoard, error) {
 	var board okxBoard
-	reads := []struct {
-		path string
-		out  any
-	}{
+	if err := getEach(ctx, o.api.get, []read{
 		{"/api/v5/public/instruments?instType=SWAP", &board.instruments},
 		{"/api/v5/market/tickers?instType=SWAP", &board.tickers},
 		{"/api/v5/public/mark-price?instType=SWAP", &board.marks},
 		{"/api/v5/public/open-interest?instType=SWAP", &board.openInterest},
 		{"/api/v5/public/funding-rate?instId=ANY", &board.funding},
-	}
-	for _, r := range reads {
-		if err := o.get(ctx, r.path, r.out); err != nil {
-			return okxBoard{}, err
-		}
+	}); err != nil {
+		return okxBoard{}, err
 	}
 	return board, nil
 }
@@ -173,15 +166,4 @@ func (board okxBoard) perpetualBases() map[string]string {
 		}
 	}
 	return bases
-}
-
-func (o *OKX) get(ctx context.Context, path string, data any) error {
-	env := okxEnvelope{Data: data}
-	if err := getJSON(ctx, o.client, o.baseURL+path, &env); err != nil {
-		return err
-	}
-	if env.Code != "0" {
-		return apiError(o.Name(), path, env.Code, env.Msg)
-	}
-	return nil
 }
