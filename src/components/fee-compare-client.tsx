@@ -41,6 +41,7 @@ const VENUE_LOGOS: Partial<Record<VenueSlug, string>> = {
   "gmx-v2":    "/logos/gmx.svg",
   paradex:     "/logos/paradex.jpg",
   edgex:       "/logos/edgex.jpg",
+  entropy:     "/logos/entropy.png",
 };
 
 const DEFAULT_SIZE_USD = "10000";
