@@ -10,7 +10,19 @@ import (
 	"github.com/mobula/perp-markets/internal/snapshot"
 )
 
-const bybitInstrumentPageLimit = "1000"
+const (
+	bybitInstrumentPageLimit = "1000"
+	bybitMaxInstrumentPages  = 10
+)
+
+func bybitRateLimited(retCode int) bool {
+	switch retCode {
+	case 10006, 10018:
+		return true
+	default:
+		return false
+	}
+}
 
 type Bybit struct {
 	client  *http.Client
@@ -115,7 +127,7 @@ func (b *Bybit) market(l listing, t bybitTicker) (snapshot.Market, bool, error) 
 func (b *Bybit) perpetualBases(ctx context.Context) (map[string]string, error) {
 	bases := make(map[string]string)
 	cursor := ""
-	for {
+	for range bybitMaxInstrumentPages {
 		q := url.Values{"category": {"linear"}, "limit": {bybitInstrumentPageLimit}}
 		if cursor != "" {
 			q.Set("cursor", cursor)
@@ -135,6 +147,7 @@ func (b *Bybit) perpetualBases(ctx context.Context) (map[string]string, error) {
 		}
 		cursor = page.NextPageCursor
 	}
+	return nil, decodeError("bybit instruments: more than %d pages", bybitMaxInstrumentPages)
 }
 
 func (b *Bybit) get(ctx context.Context, path string, result any) error {
@@ -143,8 +156,12 @@ func (b *Bybit) get(ctx context.Context, path string, result any) error {
 		return err
 	}
 	if env.RetCode != 0 {
+		code := snapshot.FetchErrorCodeUpstreamStatus
+		if bybitRateLimited(env.RetCode) {
+			code = snapshot.FetchErrorCodeRateLimited
+		}
 		return &FetchError{
-			Code: snapshot.FetchErrorCodeUpstreamStatus,
+			Code: code,
 			Err:  &BybitError{Path: path, RetCode: env.RetCode, RetMsg: env.RetMsg},
 		}
 	}

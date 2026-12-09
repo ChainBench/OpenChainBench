@@ -165,3 +165,26 @@ func TestVenueDownKeepsTheOthers(t *testing.T) {
 		t.Fatalf("/metrics lacks %s", want)
 	}
 }
+
+func TestRefresh_Interrupted(t *testing.T) {
+	t.Parallel()
+	a, file := newTestApp(t, fakeVenues(t, "").URL)
+	previous := []byte(`{"version":1}`)
+	if err := os.WriteFile(file, previous, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	if err := a.Refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	written, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(written, previous) {
+		t.Fatalf("snapshot file = %s, want the previous file kept", written)
+	}
+}
