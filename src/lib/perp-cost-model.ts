@@ -15,6 +15,7 @@ export const MOVE_RANGE = { min: 1, max: 2000, default: 200 } as const;
 
 const BPS = 1e-4;
 const GTRADE_MIN_OPENING_FEES = 5;
+const GMX_POSITION_FEE_BPS = { rebalancingLeg: 4, unbalancingLeg: 6 } as const;
 const FIXED_LEVERAGE_SPAN = 0.01;
 
 // ── Papertrade ────────────────────────────────────────────────────────────
@@ -316,6 +317,8 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "papertradeHaircut" },
     src: "api",
     takerBps: 0,
+    minMarginUsd: 10,
+    minNotionalUsd: 500,
     halfSpreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 1,
     maxLeverage: { BTC: 1000, ETH: 1000 },
@@ -510,7 +513,7 @@ export const VENUES: readonly Venue[] = [
     sub: "implied cap",
     onGain: { kind: "none" },
     src: "chain",
-    takerBps: 6,
+    takerBps: (GMX_POSITION_FEE_BPS.rebalancingLeg + GMX_POSITION_FEE_BPS.unbalancingLeg) / 2,
     halfSpreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 1,
     maxLeverage: { BTC: 200, ETH: 200 },
@@ -623,6 +626,7 @@ export type CostRow = {
   venue: Venue;
   open: boolean;
   tooSmall: boolean;
+  unmetMinMarginUsd: number | null;
   /** The position cap this trade exceeds, or null when it fits. */
   exceededCapUsd: number | null;
   unmeasuredAboveUsd: number | null;
@@ -736,6 +740,7 @@ function costRow(venue: Venue, input: CostInput): CostRow | null {
   const flatCost = roundTrip + openFee;
   const openLegOutsideMargin = venue.feeInTrigger ? 0 : takerLeg;
   const open = fits && meetsMinimums(venue, margin, notional);
+  const minMargin = minMarginOf(venue);
 
   let roomPct: number | null = null;
   let equityLeftPct = 0;
@@ -752,6 +757,7 @@ function costRow(venue: Venue, input: CostInput): CostRow | null {
     venue,
     open,
     tooSmall: fits && !open,
+    unmetMinMarginUsd: margin < minMargin ? minMargin : null,
     exceededCapUsd,
     unmeasuredAboveUsd,
     maxLeverage: mx,
@@ -826,9 +832,8 @@ export function unavailableReason(row: CostRow, leverage: number): string {
     return `its order book was read up to $${row.unmeasuredAboveUsd.toLocaleString("en-US")} a trade`;
   }
   if (row.tooSmall) {
-    const minMargin = minMarginOf(row.venue);
-    return minMargin > 0
-      ? `needs at least $${Number(minMargin.toFixed(3))} of margin`
+    return row.unmetMinMarginUsd !== null
+      ? `needs at least $${Number(row.unmetMinMarginUsd.toFixed(3))} of margin`
       : `needs a position of at least $${minNotionalUsd}`;
   }
   const mx = row.maxLeverage;
