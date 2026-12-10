@@ -56,11 +56,15 @@
      never reflows the page. */
   --sidebar-w: 240px;
   --sidebar-rail-w: 62px;
+  --site-topbar-h: 4rem;
+  --page-dots: radial-gradient(#e5e5e5 1px, transparent 1px);
+  --page-dots-size: 16px 16px;
   color-scheme: light;
 }
 
 .dark {
   color-scheme: dark;
+  --page-dots: radial-gradient(#23272f 1px, transparent 1px);
 
   --color-paper: #0a0b0d;       /* near-black background */
   --color-paper-soft: #181a1f;  /* lifted soft surface */
@@ -99,12 +103,8 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   /* Radial dot pattern - same as target design */
-  background-image: radial-gradient(#e5e5e5 1px, transparent 1px);
-  background-size: 16px 16px;
-}
-
-.dark body {
-  background-image: radial-gradient(#23272f 1px, transparent 1px);
+  background-image: var(--page-dots);
+  background-size: var(--page-dots-size);
 }
 
 /* Mobile: soften the dot pattern so it doesn't fight thin body text.
@@ -533,6 +533,24 @@ html {
 .site-rail-brand {
   width: var(--sidebar-w);
   pointer-events: none;
+}
+
+.site-topbar {
+  height: calc(var(--site-topbar-h) + 1.5rem);
+  background-color: var(--color-paper);
+  background-image: var(--page-dots);
+  background-size: var(--page-dots-size);
+  mask-image: linear-gradient(
+    to bottom,
+    #000 var(--site-topbar-h),
+    transparent
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+.site-topbar[data-overlap="true"] {
+  opacity: 1;
 }
 
 /* Group headings disappear rather than hide: `visibility: hidden` keeps

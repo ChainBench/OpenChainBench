@@ -22,8 +22,17 @@ export function bps(value: number): string {
   return value.toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
 
-export const TH =
-  "px-3 py-2.5 font-sans text-[10px] uppercase tracking-[0.12em] text-ink-faint font-medium text-right whitespace-nowrap";
+export function movePct(move: number): string {
+  const percent = move * 100;
+  return pct(percent, percent >= 0.001 ? 3 : 4);
+}
+
+const TH_BASE =
+  "px-3 py-2.5 font-sans text-[10px] uppercase tracking-[0.12em] text-ink-faint font-medium whitespace-nowrap";
+
+export const TH = `${TH_BASE} text-right`;
+
+export const TH_LEFT = `${TH_BASE} text-left`;
 
 export const TD = "px-3 py-3 text-right font-mono text-xs tabular-nums text-ink-soft";
 
@@ -98,7 +107,7 @@ export function VenueCell({
     <div className={`flex items-center gap-2.5 ${muted ? "opacity-70" : ""}`}>
       <ProviderLogo slug={venue.logoKey} name={venue.name} size={compact ? 22 : 26} />
       <div className="min-w-0">
-        <p className="whitespace-nowrap font-sans text-sm font-medium text-ink">
+        <p className="font-sans text-sm font-medium text-ink">
           {site ? (
             <OutboundLink
               href={site}

@@ -83,7 +83,7 @@ describe("the two gTrade deployments are one contract priced twice", () => {
     }
   });
 
-  test("the degen pairs share leverage, fee, spread and threshold", () => {
+  test("the degen pairs share fee, spread and threshold", () => {
     const g = byId("gains-degen");
     const n = byId("nova-degen");
     expect(n.takerBps).toBe(g.takerBps);

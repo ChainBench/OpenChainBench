@@ -264,9 +264,6 @@ export const VENUES: readonly Venue[] = [
     measuredAt: "2026-10-22",
   },
   {
-    // Same as the Gains degen pair on leverage, fee, spread and threshold:
-    // 500x fixed, 0.02% a leg, no spread, 80% flat. The minimum position is
-    // not: 5,000 USD on Nova against 500 on Gains.
     id: "nova-degen",
     logoKey: "nova-markets",
     chain: "Arbitrum",
@@ -639,20 +636,28 @@ export type CostModel = {
   crossoverMove: number | null;
 };
 
+const CROSSOVER_SCAN = { from: 1e-7, to: 1, step: 1.0005, bisections: 60 } as const;
+
 /**
  * Where Papertrade's haircut equals a notional-fee round trip.
  *
  * Both sides are proportional to notional, so it cancels: the crossover
  * depends only on the price move and the rival's fee per leg, which is a fixed rate
- * until a minimum fee makes it larger on a small position. Solving
- * `move * (1 - keep(move)) = 2 * feeLeg` by bisection.
+ * until a minimum fee makes it larger on a small position. Returns the
+ * smallest move where `move * (1 - keep(move)) = 2 * feeLeg`.
  */
 export function crossoverMove(market: Market, rivalFeeLeg: number): number {
-  let lo = 1e-7;
-  let hi = 1;
-  for (let i = 0; i < 120; i += 1) {
+  const target = 2 * rivalFeeLeg;
+  const papertradeCost = (move: number) => move * (1 - papertradeKeep(market, move));
+  let lo: number = CROSSOVER_SCAN.from;
+  let hi = lo * CROSSOVER_SCAN.step;
+  while (hi < CROSSOVER_SCAN.to && papertradeCost(hi) < target) {
+    lo = hi;
+    hi *= CROSSOVER_SCAN.step;
+  }
+  for (let i = 0; i < CROSSOVER_SCAN.bisections; i += 1) {
     const mid = (lo + hi) / 2;
-    if (mid * (1 - papertradeKeep(market, mid)) < 2 * rivalFeeLeg) lo = mid;
+    if (papertradeCost(mid) < target) lo = mid;
     else hi = mid;
   }
   return (lo + hi) / 2;
@@ -782,11 +787,8 @@ export function unavailableReason(row: CostRow, leverage: number): string {
       : `needs a position of at least $${minNotionalUsd}`;
   }
   const mx = row.maxLeverage;
-  if (leverage < minLeverage) {
-    return mx - minLeverage < FIXED_LEVERAGE_SPAN
-      ? `fixed at ${mx}x`
-      : `starts at ${minLeverage}x`;
-  }
+  if (mx - minLeverage < FIXED_LEVERAGE_SPAN) return `fixed at ${mx}x`;
+  if (leverage < minLeverage) return `starts at ${minLeverage}x`;
   return impliedCap
     ? `no published cap; the margin requirement bites below ${mx}x`
     : `caps at ${mx}x`;
