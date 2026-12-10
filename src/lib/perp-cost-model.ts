@@ -1,30 +1,15 @@
-/**
- * What a leveraged perp trade costs, per venue, on one trade.
- *
- * Eleven of the twelve products here charge a share of NOTIONAL, twice, whether
- * trade wins or loses. Papertrade charges a share of the GAIN, once, and
- * nothing when there is no gain. No single fee rate can express both, which is
- * why this is a model and not a column: the ranking depends on how far the
- * price travels, and the page exists to show where it flips.
- *
- * Every parameter below carries its provenance in `src`, because they are not
- * equally solid: `api` was read from the venue's own endpoint, `chain` from its
- * contracts, `docs` derived from a documented rule rather than a published
- * field. Two venues were left out rather than guessed at, see NOT_SHOWN.
- *
- * Fees and spreads were read on MEASURED_AT. They are static here: making them
- * live needs a harness, and a stale number with a date beats a fresh number
- * with no method.
- */
+import params from "@/data/perp-high-leverage-params.json";
 
 export type Market = "BTC" | "ETH";
+export type Side = "long" | "short";
 export type Provenance = "api" | "chain" | "docs";
 
 /**
- * The day the fee, spread and maintenance figures below were read, for every
+ * The day the fee and maintenance figures below were read, for every
  * row that does not carry its own `measuredAt`.
  */
 export const MEASURED_AT = "2026-10-21";
+export const SPREADS_MEASURED_AT = "2026-12-10";
 
 export const MARGIN_RANGE = { min: 1, max: 1_000_000_000, default: 1000 } as const;
 export const LEVERAGE_RANGE = { min: 1, max: 1000, default: 500 } as const;
@@ -32,6 +17,9 @@ export const LEVERAGE_RANGE = { min: 1, max: 1000, default: 500 } as const;
 export const MOVE_RANGE = { min: 1, max: 2000, default: 200 } as const;
 
 const BPS = 1e-4;
+const GTRADE_MIN_OPENING_FEES = 5;
+const GMX_POSITION_FEE_BPS = { rebalancingLeg: 4, unbalancingLeg: 6 } as const;
+const FIXED_LEVERAGE_SPAN = 0.01;
 
 // ── Papertrade ────────────────────────────────────────────────────────────
 // Its haircut is its own published formula. The reference notional is a
@@ -40,24 +28,44 @@ const BPS = 1e-4;
 // /state/trading and is an offset BEFORE the zero-equity price, so the room is
 // 1/leverage minus the buffer and not the buffer itself.
 export const PAPERTRADE = {
-  baseRate: 0.1,
-  rateMultiplier: 15_000,
-  referenceNotional: 1e5,
-  deadband: 0.2 * BPS,
-  winFee: 0.02,
+  baseRate: params.papertrade.baseRate,
+  rateMultiplier: params.papertrade.rateMultiplier,
+  referenceNotional: params.papertrade.referenceNotional,
+  deadband: params.papertrade.deadbandBps * BPS,
+  holdback: {
+    bandStart: params.papertrade.holdback.bandStartBps * BPS,
+    bandEnd: params.papertrade.holdback.bandEndBps * BPS,
+    amplitude: params.papertrade.holdback.amplitude,
+    tailExponent: params.papertrade.holdback.tailExponent,
+  },
+  winFee: params.papertrade.winFee,
   perMarket: {
-    BTC: { positionMultiplier: 814.598, bustBuffer: 476_041_580_087_574 / 1e18 },
-    ETH: { positionMultiplier: 483.979, bustBuffer: 481_304_050_180_130 / 1e18 },
+    BTC: {
+      positionMultiplier: params.papertrade.positionMultiplier.BTC,
+      bustBuffer: 476_041_580_087_574 / 1e18,
+    },
+    ETH: {
+      positionMultiplier: params.papertrade.positionMultiplier.ETH,
+      bustBuffer: 481_304_050_180_130 / 1e18,
+    },
   },
 } as const;
 
+function papertradeHoldback(move: number): number {
+  const { bandStart, bandEnd, amplitude, tailExponent } = PAPERTRADE.holdback;
+  if (move <= bandStart || move >= bandEnd) return 0;
+  const width = bandEnd - bandStart;
+  const u = (move - bandStart) / width;
+  return amplitude * width * u ** 2 * (1 - u) ** tailExponent;
+}
+
 /**
- * The fraction of a winning move Papertrade hands back, after its haircut and
- * its 2% win fee. Zero at or below the deadband, and it approaches
- * (1 - baseRate) * (1 - winFee) from below as the move grows.
+ * The fraction of a winning move Papertrade hands back, after its deadband,
+ * its holdback, its haircut and its 2% win fee. Zero at or below the deadband,
+ * and it approaches (1 - baseRate) * (1 - winFee) from below as the move grows.
  */
 export function papertradeKeep(market: Market, move: number): number {
-  const m = move - PAPERTRADE.deadband;
+  const m = move - PAPERTRADE.deadband - papertradeHoldback(move);
   if (!(m > 0)) return 0;
   const { positionMultiplier } = PAPERTRADE.perMarket[market];
   const scale =
@@ -65,7 +73,7 @@ export function papertradeKeep(market: Market, move: number): number {
     (1 +
       1 / (m * PAPERTRADE.rateMultiplier) +
       PAPERTRADE.referenceNotional / (1e6 * m * positionMultiplier));
-  return scale * (1 - PAPERTRADE.winFee);
+  return (m / move) * scale * (1 - PAPERTRADE.winFee);
 }
 
 // ── Gains ─────────────────────────────────────────────────────────────────
@@ -91,6 +99,43 @@ export function gainsStandardThresholdPct(leverage: number): number {
   );
 }
 
+type GainFee =
+  | { kind: "none" }
+  | { kind: "papertradeHaircut" }
+  | { kind: "profitShare"; share: number };
+
+type LiquidationPayout =
+  | { kind: "equityReturned" }
+  | { kind: "forfeit"; mints?: { token: string; perUsd: number } };
+
+type AsterShieldBand = { upTo: number; lostRate: number; maxProfitUsd: number };
+
+const ASTER_SHIELD_BANDS: Record<Market, readonly AsterShieldBand[]> = params.asterShield.bands;
+
+function asterShieldBand(market: Market, leverage: number): AsterShieldBand | undefined {
+  return ASTER_SHIELD_BANDS[market].find(({ upTo }) => leverage <= upTo);
+}
+
+type BookTier = readonly [notionalUsd: number, bps: number];
+type BookTiers = readonly [BookTier, ...BookTier[]];
+
+type NetOiBorrowing = {
+  perHourAtMaxOi: number;
+  maxOiUsd: number;
+  floorShare: number;
+  capShare: number;
+};
+
+function gainsDegenBorrowing(market: Market): NetOiBorrowing {
+  const curve = params.gainsDegenBorrowing;
+  return {
+    perHourAtMaxOi: curve.feePerBlock[market] * curve.blocksPerHour,
+    maxOiUsd: curve.maxOiUsd,
+    floorShare: curve.floorShare[market],
+    capShare: curve.capShare,
+  };
+}
+
 export type Venue = {
   id: string;
   name: string;
@@ -109,20 +154,27 @@ export type Venue = {
   /** Where the figures in this row were read, not every chain it serves. */
   chain: string;
   /** How a fill happens, which is why some rows carry no spread at all. */
-  execution: "Order book" | "Oracle pool" | "House LP";
-  /** What the fee is charged on. */
-  charges: "notional" | "gain";
+  execution: "Order book" | "Oracle pool" | "House LP" | "Mark price" | "House";
+  onGain: GainFee;
   src: Provenance;
   /** Taker fee, in bps of notional, per leg. */
   takerBps: number;
+  openFeeOfMargin?: number;
+  minFeeNotionalUsd?: number;
+  minMarginUsd?: number;
+  minNotionalUsd?: number;
+  lowerBound?: true;
+  maxNotionalUsd?: Record<Market, number>;
+  maxProfitUsd?: (market: Market, leverage: number) => number;
   /**
-   * The FULL quoted book spread in bps, halved per leg below because a taker
-   * crosses half the book. Gains' 0.0100% on-chain pair spread therefore
-   * enters as 1.0 and not as 0.5.
+   * What a taker pays over the mid on each leg, in bps: half the quoted
+   * spread. The order-book rows carry perp_fees_spread_bps_tier as read, half
+   * the spread plus impact at each trade size. Gains' 0.0100% on-chain pair
+   * spread therefore enters as 0.5.
    */
-  spreadBps: Record<Market, number>;
+  halfSpreadBps: Record<Market, number | BookTiers>;
   minLeverage: number;
-  maxLeverage: Record<Market, number>;
+  maxLeverage: Partial<Record<Market, number>>;
   /**
    * True when the cap is not published but implied by the margin requirement
    * eating the whole margin, so it is a limit the venue approaches rather than
@@ -133,24 +185,33 @@ export type Venue = {
   maintenance: (leverage: number, maxLeverage: number, market: Market) => number;
   /** True when the fee is charged inside the liquidation trigger. */
   feeInTrigger: boolean;
-  /** True when the trigger is documented to leave equity behind. */
-  returnsEquity: boolean;
-  /**
-   * Set when losing on this venue mints the venue's own token to the loser.
-   *
-   * It is kept apart from returnsEquity because it is not equity: no margin
-   * comes back, and at launch the token cannot even be transferred, only
-   * staked. But "nothing comes back" is still the wrong sentence for a venue
-   * that hands the liquidated trader a claim on its revenue, so the row says
-   * both things rather than one.
-   */
-  mintsOnLoss?: string;
+  onLiquidation: LiquidationPayout;
+  borrowPerHour: Record<Market, number | NetOiBorrowing> | null;
   /**
    * When this row's figures were read, if not MEASURED_AT. Nova's were read a
    * day later, and claiming one date for figures gathered on two is the kind
    * of small untruth this file's provenance fields exist to avoid.
    */
   measuredAt?: string;
+};
+
+const ASTER_SHIELD: Omit<Venue, "id" | "sub" | "onGain" | "takerBps"> = {
+  logoKey: "aster",
+  chain: "Off-chain",
+  execution: "Mark price",
+  name: "Aster",
+  src: "api",
+  halfSpreadBps: params.asterShield.halfSpreadBps,
+  minLeverage: params.asterShield.minLeverage,
+  maxLeverage: { BTC: params.asterShield.maxLeverage, ETH: params.asterShield.maxLeverage },
+  maintenance: (lev, _mx, market) => (1 - (asterShieldBand(market, lev)?.lostRate ?? 0)) / lev,
+  feeInTrigger: false,
+  onLiquidation: { kind: "forfeit" },
+  borrowPerHour: { BTC: 0, ETH: 0 },
+  minMarginUsd: 5,
+  maxNotionalUsd: { BTC: 8_000_000, ETH: 5_000_000 },
+  maxProfitUsd: (market, lev) => asterShieldBand(market, lev)?.maxProfitUsd ?? Infinity,
+  measuredAt: "2026-12-10",
 };
 
 export const VENUES: readonly Venue[] = [
@@ -161,15 +222,17 @@ export const VENUES: readonly Venue[] = [
     execution: "Oracle pool",
     name: "Gains",
     sub: "standard pair",
-    charges: "notional",
+    onGain: { kind: "none" },
     src: "chain",
     takerBps: 3.5,
-    spreadBps: { BTC: 1.0, ETH: 1.0 },
+    minFeeNotionalUsd: 285.715,
+    halfSpreadBps: { BTC: 0.5, ETH: 0.5 },
     minLeverage: 1.1,
     maxLeverage: { BTC: 200, ETH: 200 },
     maintenance: (lev) => (100 - gainsStandardThresholdPct(lev)) / 100 / lev,
     feeInTrigger: true,
-    returnsEquity: false,
+    onLiquidation: { kind: "forfeit" },
+    borrowPerHour: { BTC: 2.28e-6, ETH: 3.42e-6 },
   },
   {
     // pairMinLeverage and pairMaxLeverage both read 500x, so this is a fixed
@@ -180,20 +243,24 @@ export const VENUES: readonly Venue[] = [
     execution: "Oracle pool",
     name: "Gains",
     sub: "x500 degen, fixed",
-    charges: "notional",
+    onGain: { kind: "none" },
     src: "chain",
     takerBps: 2.0,
-    spreadBps: { BTC: 0, ETH: 0 },
+    minFeeNotionalUsd: 500,
+    halfSpreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 500,
     maxLeverage: { BTC: 500, ETH: 500 },
     maintenance: (lev) => 20 / 100 / lev,
     feeInTrigger: true,
-    returnsEquity: false,
+    onLiquidation: { kind: "forfeit" },
+    borrowPerHour: { BTC: gainsDegenBorrowing("BTC"), ETH: gainsDegenBorrowing("ETH") },
+    measuredAt: "2026-12-10",
   },
   {
     // Nova runs the same gTrade contract as Gains at a different address, so
-    // the thresholds, the leverage bounds and the degen pair's fee are
-    // identical and only the standard pair's pricing differs. Read on chain
+    // the thresholds, the standard pair's leverage bounds and the degen
+    // pair's fee are identical and only the standard pair's pricing differs.
+    // Read on chain
     // 2026-10-22: pairMaxLeverage 200000, pairMinLeverage 1100, liquidation
     // params 90/75 between 25x and 60x, fee index 11 giving 0.050% a leg.
     //
@@ -207,38 +274,58 @@ export const VENUES: readonly Venue[] = [
     execution: "Oracle pool",
     name: "Nova",
     sub: "standard pair",
-    charges: "notional",
+    onGain: { kind: "none" },
     src: "chain",
     takerBps: 5.0,
-    spreadBps: { BTC: 0, ETH: 0 },
+    minFeeNotionalUsd: 1250,
+    halfSpreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 1.1,
     maxLeverage: { BTC: 200, ETH: 200 },
     maintenance: (lev) => (100 - gainsStandardThresholdPct(lev)) / 100 / lev,
     feeInTrigger: true,
-    returnsEquity: false,
+    onLiquidation: { kind: "forfeit" },
+    borrowPerHour: { BTC: 0, ETH: 0 },
     measuredAt: "2026-10-22",
   },
   {
-    // Identical to the Gains degen pair in every parameter read: 500x fixed,
-    // 0.02% a leg, no spread, 80% flat threshold. Shown rather than folded
-    // into Gains' row because a trader on Nova should be able to find their
-    // own venue, and "the terms are the same" is the answer they need.
     id: "nova-degen",
     logoKey: "nova-markets",
     chain: "Arbitrum",
     execution: "Oracle pool",
     name: "Nova",
-    sub: "x500 degen, fixed, same terms as Gains",
-    charges: "notional",
+    sub: "x500 degen, fixed",
+    onGain: { kind: "none" },
     src: "chain",
     takerBps: 2.0,
-    spreadBps: { BTC: 0, ETH: 0 },
+    minFeeNotionalUsd: 5000,
+    halfSpreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 500,
     maxLeverage: { BTC: 500, ETH: 500 },
     maintenance: (lev) => 20 / 100 / lev,
     feeInTrigger: true,
-    returnsEquity: false,
+    onLiquidation: { kind: "forfeit" },
+    borrowPerHour: { BTC: 0, ETH: 0 },
     measuredAt: "2026-10-22",
+  },
+  {
+    id: "nova-1000",
+    logoKey: "nova-markets",
+    chain: "Arbitrum",
+    execution: "Oracle pool",
+    name: "Nova",
+    sub: "BTC x1000, fixed",
+    onGain: { kind: "none" },
+    src: "chain",
+    takerBps: 1.0,
+    minFeeNotionalUsd: 500,
+    halfSpreadBps: { BTC: 0, ETH: 0 },
+    minLeverage: 999.999,
+    maxLeverage: { BTC: 1000 },
+    maintenance: (lev) => 20 / 100 / lev,
+    feeInTrigger: true,
+    onLiquidation: { kind: "forfeit" },
+    borrowPerHour: { BTC: 0, ETH: 0 },
+    measuredAt: "2026-12-10",
   },
   {
     id: "papertrade",
@@ -247,36 +334,55 @@ export const VENUES: readonly Venue[] = [
     execution: "House LP",
     name: "Papertrade",
     sub: "charges on the gain",
-    charges: "gain",
+    onGain: { kind: "papertradeHaircut" },
     src: "api",
     takerBps: 0,
-    spreadBps: { BTC: 0, ETH: 0 },
+    minMarginUsd: 10,
+    minNotionalUsd: 500,
+    halfSpreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 1,
     maxLeverage: { BTC: 1000, ETH: 1000 },
     maintenance: (_lev, _mx, market) => PAPERTRADE.perMarket[market].bustBuffer,
     feeInTrigger: false,
-    returnsEquity: false,
-    // Losing is the only thing that mints PAPER: its docs are explicit that
-    // "PAPER mints to your account whenever you close a trade at a loss or get
-    // liquidated. Nothing else mints PAPER."
-    //
-    // The rate is published in full, in PaperTokenomics. Below a $2M tracked
-    // LP it is a flat 100 PAPER per dollar of mint basis; at or above it the
-    // rate is flatRate * (S / (S + H))^2 with S = tailDecayScaleUsd = $120M
-    // and H = tailProgressUsd, a high-water-mark of cumulative LP gain past
-    // the threshold that never decreases. H is not published as a field, so
-    // it is taken from the peak of the venue's own daily tracked-LP series,
-    // $104.89M, giving H = $102.89M and a rate of 100 * (120/222.9)^2 = 29.0.
-    // Their own worked example, H = $100M giving 29.8, lands beside it.
-    //
-    // An earlier version of this line said 54 to 99, read as the daily change
-    // in paperSupply over the daily change in traderPnl. That is an upper
-    // bound and not the rate: the mint basis is gross realised loss, while
-    // traderPnl is net of everything the winners took, so the denominator was
-    // too small. At 29 a dollar the last day's mint implies $4.12M of gross
-    // losses against a $2.20M net move, a ratio of 1.87, which is the shape
-    // you would expect.
-    mintsOnLoss: "mints PAPER, about 29 per $1 of loss basis",
+    onLiquidation: { kind: "forfeit", mints: { token: "PAPER", perUsd: 10.69 } },
+    borrowPerHour: { BTC: 0, ETH: 0 },
+    maxNotionalUsd: { BTC: 10_000_000, ETH: 10_000_000 },
+    measuredAt: "2026-12-10",
+  },
+  {
+    ...ASTER_SHIELD,
+    id: "aster-shield-profit",
+    sub: "Shield, 10% of the gain",
+    onGain: { kind: "profitShare", share: params.asterShield.profitShare },
+    takerBps: 0,
+  },
+  {
+    ...ASTER_SHIELD,
+    id: "aster-shield-flat",
+    sub: "Shield, flat fee",
+    onGain: { kind: "none" },
+    takerBps: params.asterShield.flatTakerBps,
+  },
+  {
+    id: "moon",
+    logoKey: "moon",
+    chain: "Off-chain",
+    execution: "House",
+    name: "moon.com",
+    sub: "fee floor only, a lower bound",
+    onGain: { kind: "profitShare", share: params.moon.profitShare },
+    src: "docs",
+    takerBps: 0,
+    openFeeOfMargin: params.moon.openFeeOfMargin,
+    lowerBound: true,
+    halfSpreadBps: { BTC: 0, ETH: 0 },
+    minLeverage: 1,
+    maxLeverage: { BTC: params.moon.maxLeverage, ETH: params.moon.maxLeverage },
+    maintenance: () => 0,
+    feeInTrigger: false,
+    onLiquidation: { kind: "forfeit" },
+    borrowPerHour: null,
+    measuredAt: "2026-12-10",
   },
   {
     id: "lighter",
@@ -285,15 +391,19 @@ export const VENUES: readonly Venue[] = [
     execution: "Order book",
     name: "Lighter",
     sub: "",
-    charges: "notional",
+    onGain: { kind: "none" },
     src: "api",
     takerBps: 0,
-    spreadBps: { BTC: 0.0316, ETH: 0.2477 },
+    halfSpreadBps: {
+      BTC: [[1e3, 0.2919], [1e4, 0.4395], [1e5, 1.017]],
+      ETH: [[1e3, 0.3443], [1e4, 0.4687], [1e5, 1.0578], [1e6, 2.6611]],
+    },
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.012,
     feeInTrigger: false,
-    returnsEquity: true,
+    onLiquidation: { kind: "equityReturned" },
+    borrowPerHour: { BTC: 0, ETH: 0 },
   },
   {
     // Paradex publishes two taker tiers on the same market, and this row takes
@@ -304,23 +414,27 @@ export const VENUES: readonly Venue[] = [
     // trade for a reader is pricing the interactive path, so that is the one
     // shown. It is stated in the footer because an undeclared choice between
     // two published numbers is the kind of thing that quietly decides a
-    // ranking: at 2 bps a leg Paradex costs 4 bps round trip instead of the
-    // 1.49 its spread alone gives it.
+    // ranking: at 2 bps a leg Paradex's BTC round trip goes from 1.63 bps,
+    // its spread alone, to 5.63.
     id: "paradex",
     logoKey: "paradex",
     chain: "Starknet",
     execution: "Order book",
     name: "Paradex",
     sub: "",
-    charges: "notional",
+    onGain: { kind: "none" },
     src: "api",
     takerBps: 0,
-    spreadBps: { BTC: 0.8155, ETH: 1.1210 },
+    halfSpreadBps: {
+      BTC: [[1e3, 2.1407], [1e4, 2.2724], [1e5, 2.8897]],
+      ETH: [[1e3, 2.8223], [1e4, 2.9703], [1e5, 4.8031]],
+    },
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.01,
     feeInTrigger: false,
-    returnsEquity: true,
+    onLiquidation: { kind: "equityReturned" },
+    borrowPerHour: { BTC: 0, ETH: 0 },
   },
   {
     id: "extended",
@@ -329,15 +443,20 @@ export const VENUES: readonly Venue[] = [
     execution: "Order book",
     name: "Extended",
     sub: "",
-    charges: "notional",
+    onGain: { kind: "none" },
     src: "docs",
-    takerBps: 2.5,
-    spreadBps: { BTC: 0.0612, ETH: 0.2069 },
+    takerBps: 3.5,
+    halfSpreadBps: {
+      BTC: [[1e3, 0.1069], [1e4, 0.108], [1e5, 0.2803], [1e6, 3.1819]],
+      ETH: [[1e3, 0.3532], [1e4, 0.6964], [1e5, 2.9747], [1e6, 7.6846]],
+    },
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.01,
     feeInTrigger: false,
-    returnsEquity: true,
+    onLiquidation: { kind: "equityReturned" },
+    borrowPerHour: { BTC: 0, ETH: 0 },
+    measuredAt: "2026-12-10",
   },
   {
     id: "edgex",
@@ -346,15 +465,19 @@ export const VENUES: readonly Venue[] = [
     execution: "Order book",
     name: "edgeX",
     sub: "",
-    charges: "notional",
+    onGain: { kind: "none" },
     src: "api",
     takerBps: 4.5,
-    spreadBps: { BTC: 0.0183, ETH: 0.2062 },
+    halfSpreadBps: {
+      BTC: [[1e3, 0.2738], [1e4, 0.4241], [1e5, 0.4667], [1e6, 0.7257]],
+      ETH: [[1e3, 0.3297], [1e4, 0.6922], [1e5, 0.728], [1e6, 0.8506]],
+    },
     minLeverage: 1,
     maxLeverage: { BTC: 100, ETH: 100 },
     maintenance: () => 0.005,
     feeInTrigger: false,
-    returnsEquity: true,
+    onLiquidation: { kind: "equityReturned" },
+    borrowPerHour: { BTC: 0, ETH: 0 },
   },
   {
     id: "hyperliquid",
@@ -363,15 +486,20 @@ export const VENUES: readonly Venue[] = [
     execution: "Order book",
     name: "Hyperliquid",
     sub: "",
-    charges: "notional",
+    onGain: { kind: "none" },
     src: "docs",
     takerBps: 4.5,
-    spreadBps: { BTC: 0.0612, ETH: 0.2066 },
+    minNotionalUsd: 10,
+    halfSpreadBps: {
+      BTC: [[1e3, 0.1056], [1e4, 0.1063], [1e5, 0.1148], [1e6, 1.5834]],
+      ETH: [[1e3, 0.3467], [1e4, 0.3475], [1e5, 0.3572], [1e6, 1.9207]],
+    },
     minLeverage: 1,
     maxLeverage: { BTC: 40, ETH: 25 },
     maintenance: (_lev, mx) => 1 / (2 * mx),
     feeInTrigger: false,
-    returnsEquity: true,
+    onLiquidation: { kind: "equityReturned" },
+    borrowPerHour: { BTC: 0, ETH: 0 },
   },
   {
     id: "dydx",
@@ -380,15 +508,19 @@ export const VENUES: readonly Venue[] = [
     execution: "Order book",
     name: "dYdX v4",
     sub: "",
-    charges: "notional",
+    onGain: { kind: "none" },
     src: "api",
     takerBps: 5,
-    spreadBps: { BTC: 0.8495, ETH: 1.0255 },
+    halfSpreadBps: {
+      BTC: [[1e3, 2.5793], [1e4, 2.7777], [1e5, 7.8835], [1e6, 12.6285]],
+      ETH: [[1e3, 3.1514], [1e4, 3.213], [1e5, 8.6502], [1e6, 14.2035]],
+    },
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.012,
     feeInTrigger: false,
-    returnsEquity: true,
+    onLiquidation: { kind: "equityReturned" },
+    borrowPerHour: { BTC: 0, ETH: 0 },
   },
   {
     // GMX publishes no leverage cap. Its 200x is 1 / 0.005, the leverage at
@@ -400,25 +532,42 @@ export const VENUES: readonly Venue[] = [
     execution: "Oracle pool",
     name: "GMX v2",
     sub: "implied cap",
-    charges: "notional",
+    onGain: { kind: "none" },
     src: "chain",
-    takerBps: 6,
-    spreadBps: { BTC: 0, ETH: 0 },
+    takerBps: (GMX_POSITION_FEE_BPS.rebalancingLeg + GMX_POSITION_FEE_BPS.unbalancingLeg) / 2,
+    halfSpreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 1,
     maxLeverage: { BTC: 200, ETH: 200 },
     impliedCap: true,
     maintenance: () => 0.005,
     feeInTrigger: false,
-    returnsEquity: true,
+    onLiquidation: { kind: "equityReturned" },
+    borrowPerHour: null,
   },
 ];
+
+export const HIGH_LEVERAGE_FLOOR = 500;
+
+export const VENUE_SETS = {
+  all: VENUES,
+  highLeverage: VENUES.filter((venue) =>
+    Object.values(venue.maxLeverage).some((mx) => mx >= HIGH_LEVERAGE_FLOOR),
+  ),
+} as const satisfies Record<string, readonly Venue[]>;
+
+export type VenueSet = keyof typeof VENUE_SETS;
 
 /** Venues deliberately absent, and why. A missing row beats a wrong one. */
 export const NOT_SHOWN = [
   {
-    name: "Aster",
+    name: "Aster order book",
     reason:
       "its leverage-bracket endpoint needs a key, and the only public margin fields contradict the product it advertises",
+  },
+  {
+    name: "Aster 1001x Degen",
+    reason:
+      "every pair on its BNB Chain and Arbitrum contracts is reduce-only, BTC since 26 May 2026, so no position can be opened",
   },
   {
     name: "Ostium",
@@ -432,24 +581,106 @@ export function venueLabel(venue: Venue): string {
   return venue.sub ? `${venue.name} ${venue.sub}` : venue.name;
 }
 
-/** Taker fee plus half the quoted spread, as a fraction of notional, per leg. */
-export function feeLegFraction(venue: Venue, market: Market): number {
-  return (venue.takerBps + venue.spreadBps[market] / 2) * BPS;
+function measuredUpToUsd(venue: Venue, market: Market): number {
+  const spread = venue.halfSpreadBps[market];
+  return typeof spread === "number" ? Infinity : spread[spread.length - 1][0];
 }
 
-export function maxLeverageOn(venue: Venue, market: Market): number {
-  return venue.maxLeverage[market];
+export function halfSpreadBpsAt(venue: Venue, market: Market, notional: number): number {
+  const spread = venue.halfSpreadBps[market];
+  if (typeof spread === "number") return spread;
+  const i = spread.findIndex(([size]) => notional <= size);
+  if (i === -1) return spread[spread.length - 1][1];
+  if (i === 0) return spread[0][1];
+  const [lowSize, lowBps] = spread[i - 1];
+  const [highSize, highBps] = spread[i];
+  return lowBps + ((notional - lowSize) / (highSize - lowSize)) * (highBps - lowBps);
+}
+
+export function borrowPerHourAt(venue: Venue, market: Market, notional: number): number | null {
+  const rate = venue.borrowPerHour?.[market];
+  if (rate === undefined) return null;
+  if (typeof rate === "number") return rate;
+  const share = Math.min(Math.max(notional / rate.maxOiUsd, rate.floorShare), rate.capShare);
+  return rate.perHourAtMaxOi * share;
+}
+
+/** Taker fee plus half the quoted spread, as a fraction of notional, per leg. */
+export function feeLegFraction(venue: Venue, market: Market, notional: number): number {
+  return (venue.takerBps + halfSpreadBpsAt(venue, market, notional)) * BPS;
+}
+
+function takerLegUsd(venue: Venue, notional: number): number {
+  return venue.takerBps * BPS * Math.max(notional, venue.minFeeNotionalUsd ?? 0);
+}
+
+function legUsd(venue: Venue, market: Market, notional: number): number {
+  return takerLegUsd(venue, notional) + halfSpreadBpsAt(venue, market, notional) * BPS * notional;
+}
+
+const SIZE_FIXED_AT_OPEN: ReadonlySet<Venue["execution"]> = new Set(["Oracle pool"]);
+
+function closingNotional(venue: Venue, notional: number, move: number, side: Side): number {
+  if (SIZE_FIXED_AT_OPEN.has(venue.execution)) return notional;
+  return notional * (side === "long" ? 1 + move : 1 - move);
+}
+
+export function minTakerLegUsd(venue: Venue): number | null {
+  return venue.minFeeNotionalUsd ? venue.takerBps * BPS * venue.minFeeNotionalUsd : null;
+}
+
+function minMarginOf(venue: Venue): number {
+  const minLeg = minTakerLegUsd(venue);
+  const gtradeMin = minLeg === null ? 0 : GTRADE_MIN_OPENING_FEES * minLeg;
+  return Math.max(venue.minMarginUsd ?? 0, gtradeMin);
+}
+
+function meetsMinimums(venue: Venue, margin: number, notional: number): boolean {
+  return margin >= minMarginOf(venue) && notional >= (venue.minNotionalUsd ?? 0);
+}
+
+export function chargesOnGain(venue: Venue): boolean {
+  return venue.onGain.kind !== "none";
+}
+
+function gainFee(
+  venue: Venue,
+  market: Market,
+  move: number,
+  { rawGain, roundTrip }: { rawGain: number; roundTrip: number },
+): number {
+  switch (venue.onGain.kind) {
+    case "none":
+      return 0;
+    case "papertradeHaircut":
+      return rawGain * (1 - papertradeKeep(market, move));
+    case "profitShare":
+      return venue.onGain.share * Math.max(0, rawGain - roundTrip);
+    default: {
+      const unreachable: never = venue.onGain;
+      return unreachable;
+    }
+  }
+}
+
+export function maxLeverageOn(venue: Venue, market: Market): number | null {
+  return venue.maxLeverage[market] ?? null;
 }
 
 export function isOpenAt(venue: Venue, market: Market, leverage: number): boolean {
   const mx = maxLeverageOn(venue, market);
-  if (leverage < venue.minLeverage) return false;
+  if (mx === null || leverage < venue.minLeverage) return false;
   return venue.impliedCap ? leverage < mx : leverage <= mx;
 }
 
 export type CostRow = {
   venue: Venue;
   open: boolean;
+  tooSmall: boolean;
+  unmetMinMarginUsd: number | null;
+  /** The position cap this trade exceeds, or null when it fits. */
+  exceededCapUsd: number | null;
+  unmeasuredAboveUsd: number | null;
   maxLeverage: number;
   /** What the venue takes, in dollars, on this trade. */
   cost: number;
@@ -466,6 +697,7 @@ export type CostRow = {
   equityLeftPct: number;
   /** What a flat close costs, in dollars. */
   flatCost: number;
+  feesIfLiquidated: number;
 };
 
 export type CostModel = {
@@ -473,6 +705,7 @@ export type CostModel = {
   leverage: number;
   market: Market;
   move: number;
+  side: Side;
   notional: number;
   rawGain: number;
   /** Open at this leverage, cheapest first. */
@@ -483,6 +716,10 @@ export type CostModel = {
   dearest: CostRow | null;
   /** False when even the cheapest venue takes more than the whole gain. */
   anyProfitable: boolean;
+  /** True when every open row, the unranked ones included, loses money. */
+  everyOpenLoses: boolean;
+  /** An unranked lower-bound row that sits above the cheapest ranked one. */
+  unrankedAhead: CostRow | null;
   /** The cheapest open venue charging on notional, if any. */
   rival: CostRow | null;
   /**
@@ -493,84 +730,133 @@ export type CostModel = {
   crossoverMove: number | null;
 };
 
+const CROSSOVER_SCAN = { from: 1e-7, to: 1, step: 1.0005, bisections: 60 } as const;
+
 /**
  * Where Papertrade's haircut equals a notional-fee round trip.
  *
  * Both sides are proportional to notional, so it cancels: the crossover
- * depends only on the price move, never on the margin or the leverage. Solving
- * `move * (1 - keep(move)) = 2 * feeLeg` by bisection, since keep() is
- * monotone in move (asserted in the tests) and so the left side is too.
+ * depends only on the price move and the rival's round trip as a share of
+ * notional at that move. Returns the smallest move where
+ * `move * (1 - keep(move)) = rivalShareAt(move)`.
  */
-export function crossoverMove(market: Market, rivalFeeLeg: number): number {
-  let lo = 1e-7;
-  let hi = 1;
-  for (let i = 0; i < 120; i += 1) {
+export function crossoverMove(market: Market, rivalShareAt: (move: number) => number): number {
+  const papertradeBelow = (move: number) =>
+    move * (1 - papertradeKeep(market, move)) < rivalShareAt(move);
+  let lo: number = CROSSOVER_SCAN.from;
+  let hi = lo * CROSSOVER_SCAN.step;
+  while (hi < CROSSOVER_SCAN.to && papertradeBelow(hi)) {
+    lo = hi;
+    hi *= CROSSOVER_SCAN.step;
+  }
+  for (let i = 0; i < CROSSOVER_SCAN.bisections; i += 1) {
     const mid = (lo + hi) / 2;
-    if (mid * (1 - papertradeKeep(market, mid)) < 2 * rivalFeeLeg) lo = mid;
+    if (papertradeBelow(mid)) lo = mid;
     else hi = mid;
   }
   return (lo + hi) / 2;
 }
 
-export function computeCostModel({
-  margin,
-  leverage,
-  market,
-  move,
-}: {
-  margin: number;
-  leverage: number;
-  market: Market;
-  /** Price move in your favour, as a fraction. 0.002 is 0.2% of price. */
-  move: number;
-}): CostModel {
+type CostInput = { margin: number; leverage: number; market: Market; move: number; side: Side };
+
+export function tradeCost(
+  venue: Venue,
+  { market, margin, leverage, move, side }: CostInput,
+): { roundTrip: number; openFee: number; cost: number } {
+  const notional = margin * leverage;
+  const roundTrip =
+    legUsd(venue, market, notional) +
+    legUsd(venue, market, closingNotional(venue, notional, move, side));
+  const openFee = (venue.openFeeOfMargin ?? 0) * margin;
+  const rawGain = move * notional;
+  const fees = roundTrip + openFee + gainFee(venue, market, move, { rawGain, roundTrip });
+  const maxProfit = venue.maxProfitUsd?.(market, leverage) ?? Infinity;
+  return { roundTrip, openFee, cost: fees + Math.max(0, rawGain - fees - maxProfit) };
+}
+
+function rivalShareAt(venue: Venue, { market, margin, leverage, side }: CostInput) {
+  const notional = margin * leverage;
+  const fixedUsd = legUsd(venue, market, notional) + (venue.openFeeOfMargin ?? 0) * margin;
+  return (move: number) =>
+    (fixedUsd + legUsd(venue, market, closingNotional(venue, notional, move, side))) / notional;
+}
+
+function costRow(venue: Venue, input: CostInput): CostRow | null {
+  const { margin, leverage, market, move } = input;
+  const mx = maxLeverageOn(venue, market);
+  if (mx === null) return null;
+  const notional = margin * leverage;
+  const rawGain = move * notional;
+  const offered = isOpenAt(venue, market, leverage);
+  const cap = venue.maxNotionalUsd?.[market] ?? Infinity;
+  const exceededCapUsd = offered && notional > cap ? cap : null;
+  const measuredUpTo = measuredUpToUsd(venue, market);
+  const unmeasuredAboveUsd =
+    offered && exceededCapUsd === null && notional > measuredUpTo ? measuredUpTo : null;
+  const fits = offered && exceededCapUsd === null && unmeasuredAboveUsd === null;
+  const takerLeg = takerLegUsd(venue, notional);
+  const { cost } = tradeCost(venue, input);
+  const flat = tradeCost(venue, { ...input, move: 0 });
+  const legFee = flat.roundTrip / (2 * notional);
+  const flatCost = flat.roundTrip + flat.openFee;
+  const openFee = flat.openFee;
+  const openLegOutsideMargin = venue.feeInTrigger ? 0 : takerLeg;
+  const open = fits && meetsMinimums(venue, margin, notional);
+  const minMargin = minMarginOf(venue);
+
+  let roomPct: number | null = null;
+  let equityLeftPct = 0;
+  if (open) {
+    const mm = venue.maintenance(leverage, mx, market);
+    const room = (1 / leverage - mm - (venue.feeInTrigger ? 2 * legFee : 0)) * 100;
+    roomPct = room > 0 ? room : null;
+    if (venue.onLiquidation.kind === "equityReturned" && roomPct !== null) {
+      equityLeftPct = Math.max(0, Math.min(1, 1 - (roomPct / 100) * leverage));
+    }
+  }
+
+  return {
+    venue,
+    open,
+    tooSmall: fits && !open,
+    unmetMinMarginUsd: margin < minMargin ? minMargin : null,
+    exceededCapUsd,
+    unmeasuredAboveUsd,
+    maxLeverage: mx,
+    cost,
+    net: rawGain - cost,
+    shareOfGain: rawGain > 0 ? cost / rawGain : 0,
+    roomPct,
+    equityLeftPct,
+    flatCost,
+    feesIfLiquidated:
+      venue.onLiquidation.kind === "forfeit" ? openLegOutsideMargin + openFee : flatCost,
+  };
+}
+
+export function computeCostModel(input: CostInput, venues: readonly Venue[] = VENUES): CostModel {
+  const { margin, leverage, market, move, side } = input;
   const notional = margin * leverage;
   const rawGain = move * notional;
 
-  const rows: CostRow[] = VENUES.map((venue) => {
-    const mx = maxLeverageOn(venue, market);
-    const open = isOpenAt(venue, market, leverage);
-    const legFee = feeLegFraction(venue, market);
-    const roundTrip = 2 * legFee * notional;
-    const cost =
-      venue.charges === "gain" ? rawGain * (1 - papertradeKeep(market, move)) : roundTrip;
-
-    let roomPct: number | null = null;
-    let equityLeftPct = 0;
-    if (open) {
-      const mm = venue.maintenance(leverage, mx, market);
-      const room = (1 / leverage - mm - (venue.feeInTrigger ? 2 * legFee : 0)) * 100;
-      roomPct = room > 0 ? room : null;
-      if (venue.returnsEquity && roomPct !== null) {
-        equityLeftPct = Math.max(0, Math.min(1, 1 - (roomPct / 100) * leverage));
-      }
-    }
-
-    return {
-      venue,
-      open,
-      maxLeverage: mx,
-      cost,
-      net: rawGain - cost,
-      shareOfGain: rawGain > 0 ? cost / rawGain : 0,
-      roomPct,
-      equityLeftPct,
-      flatCost: venue.charges === "gain" ? 0 : roundTrip,
-    };
-  });
+  const rows = venues.map((venue) => costRow(venue, input)).filter(
+    (r): r is CostRow => r !== null,
+  );
 
   const live = rows.filter((r) => r.open).sort((a, b) => b.net - a.net);
   const unavailable = rows.filter((r) => !r.open);
-  const cheapest = live[0] ?? null;
-  const dearest = live.length > 1 ? live[live.length - 1] : null;
+  const ranked = live.filter((r) => !r.venue.lowerBound);
+  const cheapest = ranked[0] ?? null;
+  const dearest = ranked.length > 1 ? ranked[ranked.length - 1] : null;
   const papertrade = rows.find((r) => r.venue.id === "papertrade") ?? null;
-  const rival = live.find((r) => r.venue.charges === "notional") ?? null;
+  const rival = live.find((r) => !chargesOnGain(r.venue)) ?? null;
 
   return {
     margin,
     leverage,
     market,
     move,
+    side,
     notional,
     rawGain,
     live,
@@ -578,9 +864,11 @@ export function computeCostModel({
     cheapest,
     dearest,
     anyProfitable: cheapest !== null && cheapest.net > 0,
+    everyOpenLoses: live.length > 0 && live.every((r) => r.net <= 0),
+    unrankedAhead: live[0]?.venue.lowerBound ? live[0] : null,
     rival,
     crossoverMove:
-      papertrade?.open && rival ? crossoverMove(market, feeLegFraction(rival.venue, market)) : null,
+      papertrade?.open && rival ? crossoverMove(market, rivalShareAt(rival.venue, input)) : null,
   };
 }
 
@@ -589,11 +877,21 @@ export function computeCostModel({
  * minimum first said "fixed at 1.1x" for a venue that was in fact capped.
  */
 export function unavailableReason(row: CostRow, leverage: number): string {
-  const { minLeverage, impliedCap } = row.venue;
-  const mx = row.maxLeverage;
-  if (leverage < minLeverage) {
-    return minLeverage === mx ? `fixed at ${minLeverage}x` : `starts at ${minLeverage}x`;
+  const { minLeverage, impliedCap, minNotionalUsd } = row.venue;
+  if (row.exceededCapUsd !== null) {
+    return `takes positions up to $${row.exceededCapUsd.toLocaleString("en-US")}`;
   }
+  if (row.unmeasuredAboveUsd !== null) {
+    return `its order book was read up to $${row.unmeasuredAboveUsd.toLocaleString("en-US")} a trade`;
+  }
+  if (row.tooSmall) {
+    return row.unmetMinMarginUsd !== null
+      ? `needs at least $${Number(row.unmetMinMarginUsd.toFixed(3))} of margin`
+      : `needs a position of at least $${minNotionalUsd}`;
+  }
+  const mx = row.maxLeverage;
+  if (mx - minLeverage < FIXED_LEVERAGE_SPAN) return `fixed at ${mx}x`;
+  if (leverage < minLeverage) return `starts at ${minLeverage}x`;
   return impliedCap
     ? `no published cap; the margin requirement bites below ${mx}x`
     : `caps at ${mx}x`;

@@ -1,33 +1,41 @@
 import { NextResponse } from "next/server";
 import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { keccak256 } from "js-sha3";
+import { HIP3_GROWTH_MODE_MULTIPLIER, hip3FeeMultiplier } from "@/lib/hip3-fee-multiplier";
+import {
+  ENTROPY_DEX,
+  GAINS_VARS_URL,
+  GMX_MARKETS,
+  GMX_SUBSQUID,
+  gmxAverageRate,
+  HL_API,
+  type Execution,
+  type Market,
+  type MarketRate,
+  marketExecution,
+  marketRate,
+  parseMarket,
+  parseTradeSide,
+  type TradeSide,
+  recentTradesQuery,
+} from "@/lib/fee-compare";
+import { dataStoreKey, readDataStore } from "@/lib/fee-compare/gmx-datastore";
 
 export const runtime = "nodejs";
 export const maxDuration = 50;
 // dYdX indexer geoblocks US IPs — force function to run in EU
 export const preferredRegion = ["cdg1", "fra1", "ams1"];
 
-const HL_API = "https://api.hyperliquid.xyz/info";
-const GAINS_VARS_URL = "https://backend-arbitrum.gains.trade/trading-variables";
 const GAINS_HISTORY_API = "https://backend-global.gains.trade";
-const GMX_SUBSQUID = "https://gmx.squids.live/gmx-synthetics-arbitrum:prod/api/graphql";
 const DYDX_INDEXER = "https://indexer.dydx.trade";
 
 const GAINS_FEE_PRECISION = 1e12;
-const HL_TAKER_FALLBACK = 0.00035;
+const HL_TIER0_TAKER = 0.00045;
+const HL_TIER0_MAKER = 0.00015;
+const ENTROPY_FALLBACK_TAKER = HL_TIER0_TAKER * HIP3_GROWTH_MODE_MULTIPLIER;
+const ENTROPY_FALLBACK_MAKER = HL_TIER0_MAKER * HIP3_GROWTH_MODE_MULTIPLIER;
 
 // GMX v2 on Arbitrum
-const ARB_RPC = "https://arb1.arbitrum.io/rpc";
-const GMX_DATASTORE = "0xFD70de6b91282D8017aA4E741e9Ae325CAb992d8";
-const GMX_MARKETS: Record<string, string> = {
-  "0x47c031236e19d024b42f8AE6780E44A573170703": "BTC",
-  "0x70d95587d40A2caf56bd97485aB3Eec10Bee6336": "ETH",
-  "0x09400D9DB990D5ed3f35D7be61DfAEB900Af03C9": "SOL",
-  "0xC25cEf6061Cf5dE5eb761b50E4743c1F5D7E5407": "ARB",
-  "0x7f1fa204bb700853D36994DA19F830b6Ad18d232": "LINK",
-  "0x6853EA96FF216fAb11D2d930CE3C508556A4bdc4": "DOGE",
-  "0xD9535bB5f58A1a75032416F2dFe7880C30575a41": "XRP",
-};
 // GMX typical utilization assumption for base borrowing factor
 const GMX_AVG_UTILIZATION = 0.4;
 
@@ -39,9 +47,9 @@ const GMX_MARKET_LONG_TOKEN: Record<string, string> = {
   "0x70d95587d40A2caf56bd97485aB3Eec10Bee6336": "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1", // ETH → WETH
   "0x09400D9DB990D5ed3f35D7be61DfAEB900Af03C9": "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1", // SOL → WETH (synthetic)
   "0xC25cEf6061Cf5dE5eb761b50E4743c1F5D7E5407": "0x912CE59144191C1204E64559FE8253a0e49E6548", // ARB → ARB
-  "0x7f1fa204bb700853D36994DA19F830b6Ad18d232": "0xf97f4df75117a78c1A5a0DBb814Af92458539FB4", // LINK → LINK
+  "0x7f1fa204bb700853D36994DA19F830b6Ad18455C": "0xf97f4df75117a78c1A5a0DBb814Af92458539FB4", // LINK → LINK
   "0x6853EA96FF216fAb11D2d930CE3C508556A4bdc4": "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1", // DOGE → WETH (synthetic)
-  "0xD9535bB5f58A1a75032416F2dFe7880C30575a41": "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1", // XRP → WETH (synthetic)
+  "0x0CCB4fAa6f1F1B30911619f1184082aB4E25813c": "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1", // XRP → WETH (synthetic)
 };
 
 const WALLET_RE = /^0x[0-9a-fA-F]{40}$/;
@@ -56,10 +64,12 @@ const VENUE_NAMES: Record<string, string> = {
   "gmx-v2": "GMX",
   paradex: "Paradex",
   edgex: "EdgeX",
+  entropy: "EntropyIO",
 };
 
 const VALID_SLUGS = new Set(Object.keys(VENUE_NAMES));
 const EVM_WALLET_VENUES = new Set(["hyperliquid", "gains", "gmx-v2"]);
+const RATE_ONLY_PAIR_VENUES = new Set(["entropy"]);
 
 // ──────────────────────────────────────────────────────────────────────
 // Rate caches
@@ -83,6 +93,15 @@ let gainsFeeCache: {
   fundingPerSecPerCoin: Record<string, number>;
   ts: number;
 } | null = null;
+
+const NO_GAINS_RATES: Awaited<ReturnType<typeof fetchGainsFeeRates>> = {
+  coinRoundTrip: {},
+  perSide: {},
+  avgPerSide: 0,
+  borrowPerSecPerCoin: {},
+  avgBorrowPerSec: 0,
+  fundingPerSecPerCoin: {},
+};
 
 type RateCacheEntry = { rate: number; makerRate: number; note: string; ts: number };
 const rateCache: Partial<Record<string, RateCacheEntry>> = {};
@@ -254,10 +273,11 @@ type AnyWallet = HlWalletData | GainsWalletData | GmxWalletData | DydxWalletData
 type VenueResult = {
   slug: string;
   name: string;
-  ratePerAction: number;
-  rateBps: number;
-  rateNote: string;
-  rateIsLive: boolean;
+  ratePerAction?: number;
+  rateBps?: number;
+  rateNote?: string;
+  rateIsLive?: boolean;
+  market: MarketRate;
   wallet: AnyWallet | null;
   effectiveRateBps?: number;
   effectiveRateNote?: string;
@@ -384,7 +404,7 @@ async function fetchHlRate(): Promise<{ rate: number; makerRate: number; note: s
     signal: AbortSignal.timeout(8000),
   });
   const data = (await res.json()) as { userCrossRate?: string; userAddRate?: string };
-  const rate = parseFloat(data.userCrossRate ?? String(HL_TAKER_FALLBACK));
+  const rate = parseFloat(data.userCrossRate ?? String(HL_TIER0_TAKER));
   // userAddRate = maker (add-liquidity) rate; base tier is ~1.0 bps
   const makerRate = parseFloat(data.userAddRate ?? String(rate));
   const entry = { rate, makerRate, note: `${(rate * 10000).toFixed(2)} bps taker (live from HL fee schedule)`, ts: Date.now() };
@@ -495,89 +515,35 @@ async function fetchEdgeXRate(): Promise<{ rate: number; makerRate: number; note
   return entry;
 }
 
+async function fetchEntropyRate(): Promise<{ rate: number; makerRate: number; note: string }> {
+  const cached = rateCache["entropy"];
+  if (cached && Date.now() - cached.ts < RATE_CACHE_TTL_MS) return cached;
+  const [base, res] = await Promise.all([
+    fetchHlRate(),
+    fetch(HL_API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "metaAndAssetCtxs", dex: ENTROPY_DEX }),
+      signal: AbortSignal.timeout(8000),
+    }),
+  ]);
+  const multiplier = hip3FeeMultiplier(await res.json());
+  if (multiplier === null) throw new Error("entropy_fee_scale_unavailable");
+  const rate = base.rate * multiplier;
+  const entry = {
+    rate,
+    makerRate: base.makerRate * multiplier,
+    note: `${(rate * 10000).toFixed(2)} bps taker (live from HL fee schedule and EntropyIO fee scale)`,
+    ts: Date.now(),
+  };
+  rateCache["entropy"] = entry;
+  return entry;
+}
+
 // ── GMX v2 carry rates ─────────────────────────────────────────────────
 
-// Compute keccak256("BORROWING_FACTOR") constant (abi.encode of string)
-function gmxBorrowingFactorBaseKey(): string {
-  // abi.encode(string "BORROWING_FACTOR"):
-  // [0..31]  = offset = 0x20 (32)
-  // [32..63] = length = 0x10 (16)
-  // [64..95] = "BORROWING_FACTOR" padded to 32 bytes
-  const enc = new Uint8Array(96);
-  enc[31] = 0x20;
-  enc[63] = 0x10;
-  const content = Buffer.from("BORROWING_FACTOR", "utf8");
-  enc.set(content, 64);
-  return "0x" + keccak256(Array.from(enc));
-}
-
-function computeBorrowingFactorKey(marketAddr: string, isLong: boolean): string {
-  const baseKey = gmxBorrowingFactorBaseKey();
-  // abi.encode(bytes32, address, bool) = 96 bytes
-  const enc = new Uint8Array(96);
-  // bytes32 at [0..31]
-  const factorBytes = Buffer.from(baseKey.replace("0x", ""), "hex");
-  enc.set(factorBytes, 0);
-  // address padded to 32: 12 leading zero bytes + 20 addr bytes at [32..63]
-  const addrBytes = Buffer.from(marketAddr.replace("0x", "").toLowerCase(), "hex");
-  enc.set(addrBytes, 44);
-  // bool padded to 32: [95] = 0 or 1
-  enc[95] = isLong ? 1 : 0;
-  return "0x" + keccak256(Array.from(enc));
-}
-
-// keccak256(abi.encode(string)) — shared by all GMX DataStore key bases
-function gmxStringBase(str: string): string {
-  const enc = new Uint8Array(96);
-  enc[31] = 0x20; // offset = 32
-  enc[63] = str.length;
-  Buffer.from(str, "utf8").copy(Buffer.from(enc.buffer), 64);
-  return keccak256(Array.from(enc));
-}
-
-// keccak256(abi.encode(FUNDING_FACTOR, market))
-function computeFundingFactorKey(marketAddr: string): string {
-  const base = gmxStringBase("FUNDING_FACTOR");
-  // abi.encode(bytes32, address) = 64 bytes
-  const enc = new Uint8Array(64);
-  Buffer.from(base, "hex").copy(Buffer.from(enc.buffer), 0);
-  Buffer.from(marketAddr.replace("0x", "").toLowerCase(), "hex").copy(Buffer.from(enc.buffer), 44);
-  return "0x" + keccak256(Array.from(enc));
-}
-
-// keccak256(abi.encode(OPEN_INTEREST, market, collateralToken, isLong))
-function computeOpenInterestKey(marketAddr: string, collateralToken: string, isLong: boolean): string {
-  const base = gmxStringBase("OPEN_INTEREST");
-  // abi.encode(bytes32, address, address, bool) = 128 bytes
-  const enc = new Uint8Array(128);
-  Buffer.from(base, "hex").copy(Buffer.from(enc.buffer), 0);
-  Buffer.from(marketAddr.replace("0x", "").toLowerCase(), "hex").copy(Buffer.from(enc.buffer), 44);
-  Buffer.from(collateralToken.replace("0x", "").toLowerCase(), "hex").copy(Buffer.from(enc.buffer), 76);
-  enc[127] = isLong ? 1 : 0;
-  return "0x" + keccak256(Array.from(enc));
-}
-
-async function ethCallGetUint(contract: string, storageKey: string): Promise<bigint> {
-  // getUint(bytes32): selector = first 4 bytes of keccak256("getUint(bytes32)")
-  const selectorHash = keccak256(Array.from(Buffer.from("getUint(bytes32)", "utf8")));
-  const selector = selectorHash.slice(0, 8); // 4 bytes = 8 hex chars
-  const keyHex = storageKey.replace("0x", "").padStart(64, "0");
-  const calldata = "0x" + selector + keyHex;
-
-  const res = await fetch(ARB_RPC, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "eth_call",
-      params: [{ to: contract, data: calldata }, "latest"],
-    }),
-    signal: AbortSignal.timeout(8000),
-  });
-  const body = (await res.json()) as { result?: string; error?: unknown };
-  if (!body.result || body.result === "0x") return BigInt(0);
-  return BigInt(body.result);
+function readUints(keys: ReadonlyArray<string>): Promise<bigint[]> {
+  return readDataStore(keys.map((key) => ({ kind: "uint", key })));
 }
 
 const GMX_CARRY_FALLBACK: CarryRates = {
@@ -607,8 +573,9 @@ async function fetchGmxCarryRates(): Promise<CarryRates> {
     const marketEntries = Object.entries(GMX_MARKETS);
     const results = await Promise.allSettled(
       marketEntries.map(async ([market, coin]) => {
-        const key = computeBorrowingFactorKey(market, true);
-        const raw = await ethCallGetUint(GMX_DATASTORE, key);
+        const [raw = BigInt(0)] = await readUints([
+          dataStoreKey("BORROWING_FACTOR", market, true),
+        ]);
         // borrowingFactor is in 1e30 precision; apply average utilization
         const perSec = (Number(raw) / 1e30) * GMX_AVG_UTILIZATION;
         return { coin, perSec };
@@ -642,13 +609,20 @@ async function fetchGmxCarryRates(): Promise<CarryRates> {
         const longToken = GMX_MARKET_LONG_TOKEN[marketAddr];
         if (!longToken) return null;
 
-        const [fundingFactorRaw, longsOILong, longsOIShort, shortsOIShort, shortsOILong] = await Promise.all([
-          ethCallGetUint(GMX_DATASTORE, computeFundingFactorKey(marketAddr)),
-          // OI is tracked per collateral token; sum both to get total side OI
-          ethCallGetUint(GMX_DATASTORE, computeOpenInterestKey(marketAddr, longToken, true)),
-          ethCallGetUint(GMX_DATASTORE, computeOpenInterestKey(marketAddr, USDC_ARB, true)),
-          ethCallGetUint(GMX_DATASTORE, computeOpenInterestKey(marketAddr, USDC_ARB, false)),
-          ethCallGetUint(GMX_DATASTORE, computeOpenInterestKey(marketAddr, longToken, false)),
+        const interest = (collateral: string, long: boolean) =>
+          dataStoreKey("OPEN_INTEREST", marketAddr, collateral, long);
+        const [
+          fundingFactorRaw = BigInt(0),
+          longsOILong = BigInt(0),
+          longsOIShort = BigInt(0),
+          shortsOIShort = BigInt(0),
+          shortsOILong = BigInt(0),
+        ] = await readUints([
+          dataStoreKey("FUNDING_FACTOR", marketAddr),
+          interest(longToken, true),
+          interest(USDC_ARB, true),
+          interest(USDC_ARB, false),
+          interest(longToken, false),
         ]);
 
         const longsOI = longsOILong + longsOIShort;
@@ -692,23 +666,7 @@ async function fetchGmxCarryRates(): Promise<CarryRates> {
 async function fetchGmxLiveRate(): Promise<{ rate: number; makerRate: number; note: string }> {
   const cached = rateCache["gmx-v2"];
   if (cached && Date.now() - cached.ts < RATE_CACHE_TTL_MS) return cached;
-  // Filter to USDC-collateral only: other tokens have different decimals,
-  // making positionFeeAmount/1e6 astronomically wrong.
-  const query = `{
-    tradeActions(
-      where: {
-        positionFeeAmount_isNull: false
-        sizeDeltaUsd_gt: "0"
-        orderType_in: [2, 3, 4]
-        initialCollateralTokenAddress_in: [
-          "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
-          "0xFF970A61A04b1cA14834A43f5dE4533eBDDB5CC8"
-        ]
-      }
-      orderBy: timestamp_DESC
-      limit: 50
-    ) { sizeDeltaUsd positionFeeAmount }
-  }`;
+  const query = recentTradesQuery(null);
   const res = await fetch(GMX_SUBSQUID, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -718,18 +676,7 @@ async function fetchGmxLiveRate(): Promise<{ rate: number; makerRate: number; no
   const body = (await res.json()) as {
     data?: { tradeActions: Array<{ sizeDeltaUsd: string; positionFeeAmount: string }> };
   };
-  const trades = body.data?.tradeActions ?? [];
-  let totalFees = 0;
-  let totalNotional = 0;
-  for (const t of trades) {
-    const fee = Number(BigInt(t.positionFeeAmount)) / 1e6;
-    const notional = Number(BigInt(t.sizeDeltaUsd) / BigInt("1000000000000000000000000")) / 1e6;
-    // Skip corrupted subsquid rows (fee > 1% of notional is impossible at GMX)
-    if (notional <= 0 || fee / notional > 0.01) continue;
-    totalFees += fee;
-    totalNotional += notional;
-  }
-  const rate = totalNotional > 0 ? totalFees / totalNotional : 0.0005;
+  const rate = gmxAverageRate(body.data?.tradeActions ?? []) ?? 0.0005;
   // GMX v2 is an AMM-style venue: the position fee is charged regardless of
   // whether the order added or removed liquidity, so maker == taker.
   const entry = { rate, makerRate: rate, note: `${(rate * 10000).toFixed(2)} bps (live avg from recent GMX v2 trades)`, ts: Date.now() };
@@ -744,7 +691,7 @@ async function resolveRate(slug: string): Promise<{ rate: number; makerRate: num
     return { rate: d.avgPerSide, makerRate: d.avgPerSide, note: "Live per-coin taker rate (avg across pairs)", rateIsLive: true };
   }
   if (slug === "hyperliquid") {
-    const r = await fetchHlRate().catch(() => ({ rate: HL_TAKER_FALLBACK, makerRate: 0.0001, note: "3.50 bps taker (HL base tier)" }));
+    const r = await fetchHlRate().catch(() => ({ rate: HL_TIER0_TAKER, makerRate: 0.0001, note: `${(HL_TIER0_TAKER * 10000).toFixed(2)} bps taker (HL base tier)` }));
     return { ...r, rateIsLive: true };
   }
   if (slug === "paradex") {
@@ -754,6 +701,19 @@ async function resolveRate(slug: string): Promise<{ rate: number; makerRate: num
   if (slug === "edgex") {
     const r = await fetchEdgeXRate().catch(() => ({ rate: 0.00038, makerRate: 0.0001, note: "3.80 bps taker (EdgeX)" }));
     return { ...r, rateIsLive: true };
+  }
+  if (slug === "entropy") {
+    try {
+      return { ...(await fetchEntropyRate()), rateIsLive: true };
+    } catch (err) {
+      console.error("[fee-compare] entropy rate", err);
+      return {
+        rate: ENTROPY_FALLBACK_TAKER,
+        makerRate: ENTROPY_FALLBACK_MAKER,
+        note: `${(ENTROPY_FALLBACK_TAKER * 10000).toFixed(2)} bps taker (EntropyIO growth mode, documented)`,
+        rateIsLive: false,
+      };
+    }
   }
   if (slug === "gmx-v2") {
     const r = await fetchGmxLiveRate().catch(() => ({ rate: 0.0005, makerRate: 0.0005, note: "5.00 bps taker (GMX v2 fallback)" }));
@@ -1535,11 +1495,75 @@ function computeHlGainsSim(
 // Route
 // ──────────────────────────────────────────────────────────────────────
 
+type SimulatedSide = { slug: string; rate: MarketRate };
+
+const CENTS_PER_USD = 100;
+
+function filledCents(fees: number, execution: Execution): number | null {
+  return execution.status === "filled"
+    ? Math.round((fees + execution.slippageUsd) * CENTS_PER_USD)
+    : null;
+}
+
+async function simulateTrade(
+  market: Market,
+  trade: { side: TradeSide; sizeUsd: number },
+  [a, b]: [SimulatedSide, SimulatedSide],
+) {
+  if (trade.sizeUsd <= 0) return null;
+  if (a.rate.status !== "listed" || b.rate.status !== "listed") return null;
+  const [aExecution, bExecution] = await Promise.all([
+    marketExecution({ venue: a.slug, market, rate: a.rate }, trade),
+    marketExecution({ venue: b.slug, market, rate: b.rate }, trade),
+  ]);
+  const notional = trade.sizeUsd;
+  const aFees = (notional * a.rate.takerBps) / 10000;
+  const bFees = (notional * b.rate.takerBps) / 10000;
+  const aCost = filledCents(aFees, aExecution);
+  const bCost = filledCents(bFees, bExecution);
+  const bothPriced = aCost !== null && bCost !== null;
+  return {
+    notional,
+    side: trade.side,
+    aFees,
+    bFees,
+    aExecution,
+    bExecution,
+    includesSlippage: bothPriced,
+    saved: bothPriced ? Math.abs(aCost - bCost) / CENTS_PER_USD : 0,
+    cheaperSlug: !bothPriced
+      ? null
+      : aCost < bCost ? a.slug : bCost < aCost ? b.slug : null,
+  };
+}
+
+const RATE_LIMIT_WINDOW_S = 60;
+const WALLET_LIMIT = 5;
+const RATES_ONLY_LIMIT = 20;
+
+function walletRequested(url: URL): boolean {
+  return url.searchParams.has("wallet") || url.searchParams.has("dydxAddress");
+}
+
+function limitRequest(req: Request, url: URL) {
+  return walletRequested(url)
+    ? rateLimit(
+        clientKey(req, "fee-compare"),
+        WALLET_LIMIT,
+        RATE_LIMIT_WINDOW_S,
+      )
+    : rateLimit(
+        clientKey(req, "fee-compare-rates"),
+        RATES_ONLY_LIMIT,
+        RATE_LIMIT_WINDOW_S,
+      );
+}
+
 export async function GET(req: Request) {
-  const rl = rateLimit(clientKey(req, "fee-compare"), 5, 60);
+  const url = new URL(req.url);
+  const rl = limitRequest(req, url);
   if (!rl.ok) return tooManyRequests(rl.retryAfterSec);
 
-  const url = new URL(req.url);
   const wallet = url.searchParams.get("wallet")?.trim() ?? "";
   const dydxAddress = url.searchParams.get("dydxAddress")?.trim() ?? "";
   const rawNotional = parseFloat(url.searchParams.get("notional") ?? "0");
@@ -1550,12 +1574,20 @@ export async function GET(req: Request) {
   );
   const venueA = (url.searchParams.get("venueA") ?? "hyperliquid").toLowerCase();
   const venueB = (url.searchParams.get("venueB") ?? "gains").toLowerCase();
+  const market = parseMarket(url.searchParams.get("market"));
+  const side = parseTradeSide(url.searchParams.get("side"));
 
   if (!VALID_SLUGS.has(venueA) || !VALID_SLUGS.has(venueB)) {
     return NextResponse.json({ error: "invalid_venue" }, { status: 400 });
   }
   if (venueA === venueB) {
     return NextResponse.json({ error: "same_venue" }, { status: 400 });
+  }
+  if (market === null) {
+    return NextResponse.json({ error: "invalid_market" }, { status: 400 });
+  }
+  if (side === null) {
+    return NextResponse.json({ error: "invalid_side" }, { status: 400 });
   }
   if (dydxAddress && !DYDX_ADDRESS_RE.test(dydxAddress)) {
     return NextResponse.json({ error: "invalid_dydx_address" }, { status: 400 });
@@ -1565,8 +1597,9 @@ export async function GET(req: Request) {
   const dydxProvided = DYDX_ADDRESS_RE.test(dydxAddress);
   const needsEvmWallet = EVM_WALLET_VENUES.has(venueA) || EVM_WALLET_VENUES.has(venueB);
   const needsDydx = venueA === "dydx" || venueB === "dydx";
-  const fetchEvmWallet = walletProvided && needsEvmWallet;
-  const fetchDydxWallet = dydxProvided && needsDydx;
+  const walletPair = !RATE_ONLY_PAIR_VENUES.has(venueA) && !RATE_ONLY_PAIR_VENUES.has(venueB);
+  const fetchEvmWallet = walletPair && walletProvided && needsEvmWallet;
+  const fetchDydxWallet = walletPair && dydxProvided && needsDydx;
 
   const cutoffMs = Date.now() - days * 86400 * 1000;
 
@@ -1578,13 +1611,19 @@ export async function GET(req: Request) {
       dydxCarryData,
       paradexCarryData,
       gmxCarryData,
+      marketA,
+      marketB,
     ] = await Promise.all([
       resolveRate(venueA),
       resolveRate(venueB),
-      fetchGainsFeeRates(),
+      venueA === "gains" || venueB === "gains"
+        ? fetchGainsFeeRates()
+        : NO_GAINS_RATES,
       fetchDydxCarryRates().catch(() => ({ fundingPerSecPerCoin: {}, borrowPerSecPerCoin: {}, ts: 0 } as CarryRates)),
       fetchParadexCarryRates().catch(() => ({ fundingPerSecPerCoin: {}, borrowPerSecPerCoin: {}, ts: 0 } as CarryRates)),
       fetchGmxCarryRates().catch(() => GMX_CARRY_FALLBACK),
+      marketRate(venueA, market),
+      marketRate(venueB, market),
     ]);
 
     function getVenueCarryRates(slug: string): CarryRates {
@@ -1693,7 +1732,13 @@ export async function GET(req: Request) {
       gainsPositionData = extendedTrades;
     }
 
-    function buildVenueResult(slug: string, rate: number, note: string, rateIsLive: boolean): VenueResult {
+    function buildVenueResult(
+      slug: string,
+      rate: number,
+      note: string,
+      rateIsLive: boolean,
+      marketResult: MarketRate,
+    ): VenueResult {
       let walletData: AnyWallet | null = null;
 
       if (fetchEvmWallet && slug === "hyperliquid") {
@@ -1797,19 +1842,20 @@ export async function GET(req: Request) {
         walletData = dydxWalletData;
       }
 
+      const walletRate = walletRequested(url)
+        ? { ratePerAction: rate, rateBps: rate * 10000, rateNote: note, rateIsLive }
+        : {};
       return {
         slug,
         name: VENUE_NAMES[slug] ?? slug,
-        ratePerAction: rate,
-        rateBps: rate * 10000,
-        rateNote: note,
-        rateIsLive,
+        ...walletRate,
+        market: marketResult,
         wallet: walletData,
       };
     }
 
-    const venueAResult = buildVenueResult(venueA, rateA, noteA, rateIsLiveA);
-    const venueBResult = buildVenueResult(venueB, rateB, noteB, rateIsLiveB);
+    const venueAResult = buildVenueResult(venueA, rateA, noteA, rateIsLiveA, marketA);
+    const venueBResult = buildVenueResult(venueB, rateB, noteB, rateIsLiveB, marketB);
 
     const comparison: ComparisonResult = { aToBSim: null, bToASim: null };
     // An effective rate derived from the wallet's OWN fills on a venue must not be
@@ -2048,18 +2094,17 @@ export async function GET(req: Request) {
       }
     }
 
-    const simulated = simNotional > 0 ? {
-      notional: simNotional,
-      aFees: simNotional * rateA,
-      bFees: simNotional * rateB,
-      saved: Math.abs(simNotional * rateA - simNotional * rateB),
-      cheaperSlug: rateA < rateB ? venueA : rateB < rateA ? venueB : null,
-    } : null;
+    const trade = { side, sizeUsd: simNotional };
+    const simulated = await simulateTrade(market, trade, [
+      { slug: venueA, rate: marketA },
+      { slug: venueB, rate: marketB },
+    ]);
 
     return NextResponse.json({
       wallet: walletProvided ? wallet.toLowerCase() : null,
       dydxAddress: dydxProvided ? dydxAddress : null,
       days,
+      market,
       generatedAt: Date.now(),
       venueA: venueAResult,
       venueB: venueBResult,

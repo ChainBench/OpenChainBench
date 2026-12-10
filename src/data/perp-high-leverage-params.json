@@ -1,0 +1,42 @@
+{
+  "readOn": "2026-12-10",
+  "realizedVolatility": { "BTC": 0.8147, "ETH": 0.8741 },
+  "papertrade": {
+    "baseRate": 0.1,
+    "rateMultiplier": 15000,
+    "referenceNotional": 100000,
+    "deadbandBps": 0.2,
+    "holdback": { "bandStartBps": 0.75, "bandEndBps": 6, "amplitude": 3.597, "tailExponent": 2 },
+    "winFee": 0.02,
+    "positionMultiplier": { "BTC": 814.598, "ETH": 483.979 }
+  },
+  "gainsDegenBorrowing": {
+    "blocksPerHour": 13500,
+    "maxOiUsd": 3000000,
+    "capShare": 0.7,
+    "feePerBlock": { "BTC": 2.18e-8, "ETH": 2.3782e-8 },
+    "floorShare": { "BTC": 0.171, "ETH": 0.185 }
+  },
+  "asterShield": {
+    "minLeverage": 10,
+    "maxLeverage": 1001,
+    "halfSpreadBps": { "BTC": 1, "ETH": 2.5 },
+    "flatTakerBps": 3,
+    "profitShare": 0.1,
+    "bands": {
+      "BTC": [
+        { "upTo": 20, "lostRate": 0.8, "maxProfitUsd": 120000 },
+        { "upTo": 200, "lostRate": 0.75, "maxProfitUsd": 100000 },
+        { "upTo": 500, "lostRate": 0.7, "maxProfitUsd": 80000 },
+        { "upTo": 1001, "lostRate": 0.65, "maxProfitUsd": 80000 }
+      ],
+      "ETH": [
+        { "upTo": 20, "lostRate": 0.8, "maxProfitUsd": 100000 },
+        { "upTo": 100, "lostRate": 0.75, "maxProfitUsd": 80000 },
+        { "upTo": 500, "lostRate": 0.7, "maxProfitUsd": 80000 },
+        { "upTo": 1001, "lostRate": 0.65, "maxProfitUsd": 80000 }
+      ]
+    }
+  },
+  "moon": { "openFeeOfMargin": 0.01, "profitShare": 0.1, "maxLeverage": 1000 }
+}

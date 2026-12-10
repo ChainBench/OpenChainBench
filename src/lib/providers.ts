@@ -1090,16 +1090,18 @@ const buildProvidersCached = unstable_cache(
   //      Lockstep with bench-unfiltered-v214.
   // v83: bench 001 changes unit (s to pct) and drops GeckoTerminal.
   //      Lockstep with bench-unfiltered-v216.
-  // v84: perp venues gain a bench 208 appearance on production.
+  // v84: refresh the PerpSlap builder fee in the provider description.
+  // v85: Variational gains a bench 007 appearance.
   //      Lockstep with bench-unfiltered-v217.
-  // v85: refresh the PerpSlap builder fee in the provider description.
-  // v86: Variational gains a bench 007 appearance.
-  //      Lockstep with bench-unfiltered-v218.
-  // v87: Willow is new to the SITE: a product page plus seven RPC
-  //      appearances. Lockstep with bench-unfiltered-v219.
+  // v86: Willow is new to the SITE: a product page plus seven RPC
+  //      appearances. Lockstep with bench-unfiltered-v218.
+  // v87: the six bench 001 feeds gain appearances on benches 315 and 316.
+  //      Lockstep with bench-unfiltered-v219.
   // v88: Sim by Dune loses its bench 090 appearance. Lockstep with
   //      bench-unfiltered-v220.
-  ["providers-v88"],
+  // v89: EntropyIO is new to the SITE: a product page plus a bench 030
+  //      appearance. Lockstep with bench-unfiltered-v221.
+  ["providers-v90"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).

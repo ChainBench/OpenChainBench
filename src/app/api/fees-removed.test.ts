@@ -1,12 +1,7 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { Benchmark } from "@/types/benchmark";
-import * as benchmarks from "@/data/benchmarks";
-import * as benchBlob from "@/lib/bench-blob";
-import type { BenchmarkFilters } from "@/lib/materialize/load";
 import { perpFeesBoard } from "@/test/benchmark";
-
-const realBenchmarks = { ...benchmarks };
-const realBenchBlob = { ...benchBlob };
+import { callSeries, mockSeriesSources } from "@/test/series-route";
 
 const ALL_IN_7D = [7, 7];
 const SPREAD_7D = [2, 2];
@@ -34,17 +29,9 @@ let blobReads = 0;
 beforeEach(() => {
   feesVariant = undefined;
   blobReads = 0;
-  mock.module("@/data/benchmarks", () => ({
-    ...realBenchmarks,
-    getBenchmark: async (_slug: string, f: BenchmarkFilters = {}) =>
-      f.fees ? feesVariant : bench("All-in cost"),
-  }));
-  mock.module("next/cache", () => ({
-    unstable_cache: <T,>(fn: T) => fn,
-  }));
-  mock.module("@/lib/bench-blob", () => ({
-    ...realBenchBlob,
-    loadSnapshotViewFromBlob: async (_slug: string, sig: string) => {
+  mockSeriesSources(
+    (f) => (f.fees ? feesVariant : bench("All-in cost")),
+    (sig) => {
       blobReads += 1;
       const series7d = sig.includes("fees=removed") ? SPREAD_7D : ALL_IN_7D;
       return {
@@ -58,7 +45,7 @@ beforeEach(() => {
         },
       };
     },
-  }));
+  );
 });
 
 afterEach(() => {
@@ -75,13 +62,7 @@ async function variant(query: string): Promise<Response> {
   });
 }
 
-async function series(query: string): Promise<Response> {
-  const mod = await import("./series/[slug]/route");
-  const req = new Request(`https://example.test/api/series/perp-fees?${query}`);
-  return mod.GET(req as unknown as Parameters<typeof mod.GET>[0], {
-    params: Promise.resolve({ slug: "perp-fees" }),
-  });
-}
+const series = (query: string) => callSeries("perp-fees", query);
 
 describe("fees=removed before the worker has published it", () => {
   test("the variant route answers 404 instead of the all-in board", async () => {

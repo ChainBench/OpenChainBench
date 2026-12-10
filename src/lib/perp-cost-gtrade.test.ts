@@ -63,8 +63,8 @@ describe("the two gTrade deployments are one contract priced twice", () => {
 
   test("the standard pair is where they differ, and Nova is the dearer", () => {
     for (const m of MARKETS) {
-      const g = feeLegFraction(byId("gains-std"), m);
-      const n = feeLegFraction(byId("nova-std"), m);
+      const g = feeLegFraction(byId("gains-std"), m, 1_000);
+      const n = feeLegFraction(byId("nova-std"), m, 1_000);
       // Gains 3.5 bps taker + half of a 1.0 bps spread = 4.0 bps.
       expect(g).toBeCloseTo(4.0e-4, 12);
       // Nova 5.0 bps taker + no spread = 5.0 bps.
@@ -78,22 +78,20 @@ describe("the two gTrade deployments are one contract priced twice", () => {
     // quotes none. If this ever equals Gains' value, check word 7 of pairs()
     // on Nova's diamond before believing it.
     for (const m of MARKETS) {
-      expect(byId("nova-std").spreadBps[m]).toBe(0);
-      expect(byId("gains-std").spreadBps[m]).toBe(1.0);
+      expect(byId("nova-std").halfSpreadBps[m]).toBe(0);
+      expect(byId("gains-std").halfSpreadBps[m]).toBe(0.5);
     }
   });
 
-  test("the degen pairs are identical, which is what that row claims", () => {
+  test("the degen pairs share fee, spread and threshold", () => {
     const g = byId("gains-degen");
     const n = byId("nova-degen");
     expect(n.takerBps).toBe(g.takerBps);
     for (const m of MARKETS) {
-      expect(n.spreadBps[m]).toBe(g.spreadBps[m]);
-      expect(feeLegFraction(n, m)).toBeCloseTo(feeLegFraction(g, m), 12);
+      expect(n.halfSpreadBps[m]).toBe(g.halfSpreadBps[m]);
+      expect(feeLegFraction(n, m, 1_000)).toBeCloseTo(feeLegFraction(g, m, 1_000), 12);
       expect(n.maintenance(500, 500, m)).toBeCloseTo(g.maintenance(500, 500, m), 12);
     }
-    // The row says so in words, so the words have to stay true.
-    expect(n.sub).toContain("same terms as Gains");
   });
 
   test("Nova leaves strictly less room at every shared leverage", () => {
@@ -101,7 +99,7 @@ describe("the two gTrade deployments are one contract priced twice", () => {
     // the ordering bench 295's copy now states, so it must hold here too.
     for (const lev of [10, 25, 50, 100, 200]) {
       const room = (id: string) =>
-        1 / lev - byId(id).maintenance(lev, 200, "BTC") - 2 * feeLegFraction(byId(id), "BTC");
+        1 / lev - byId(id).maintenance(lev, 200, "BTC") - 2 * feeLegFraction(byId(id), "BTC", 1_000);
       expect(room("nova-std")).toBeLessThan(room("gains-std"));
     }
   });

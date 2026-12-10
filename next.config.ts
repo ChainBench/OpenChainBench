@@ -272,7 +272,7 @@ const nextConfig: NextConfig = {
       { type: "header" as const, key: "accept", value: `^(?!.*${ci("text/html")}(?!\\s*;\\s*q=0(?:\\.0+)?(?![.0-9]))).*${ci("text/markdown")}(?!\\s*;\\s*q=0(?:\\.0+)?(?![.0-9])).*$` },
     ];
     const beforeFiles = [
-      { source: "/benchmarks/:slug", has: markdownOnly, destination: "/api/md/benchmarks/:slug" },
+      { source: "/benchmarks/:slug((?!high-leverage$)[^/]+)", has: markdownOnly, destination: "/api/md/benchmarks/:slug" },
       { source: "/products/:slug", has: markdownOnly, destination: "/api/md/products/:slug" },
       { source: "/perps", has: markdownOnly, destination: "/api/md/perps" },
       { source: "/rwa", has: markdownOnly, destination: "/api/md/rwa" },

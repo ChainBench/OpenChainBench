@@ -1,38 +1,52 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { PerpCostChart, seriesColor } from "@/components/perp-cost-chart";
-import { ProviderLogo } from "@/components/provider-logo";
-import { getProviderRegistry, safeRegistryURL } from "@/data/provider-registry";
 import {
-  type CostRow,
+  bps,
+  Figure,
+  movePct,
+  pct,
+  RankCell,
+  ranksOf,
+  TD,
+  TH,
+  TH_LEFT,
+  usd,
+  VenueCell,
+} from "@/components/perp-cost-cells";
+import { PerpCostChart, seriesColor } from "@/components/perp-cost-chart";
+import {
+  acceptedRange,
+  initialLeverage,
+  LABEL,
+  LeverageControl,
+  LeverageJumps,
+  type Leverages,
+  numberInputClass,
+  Segmented,
+} from "@/components/perp-cost-controls";
+import { PerpEvTable } from "@/components/perp-ev-table";
+import { ProviderLogo } from "@/components/provider-logo";
+import {
   computeCostModel,
+  type CostModel,
   feeLegFraction,
+  halfSpreadBpsAt,
   LEVERAGE_RANGE,
   type Market,
   MARGIN_RANGE,
+  minTakerLegUsd,
   MOVE_RANGE,
+  type Side,
   unavailableReason,
+  VENUE_SETS,
   venueLabel,
+  type VenueSet,
 } from "@/lib/perp-cost-model";
-import { OutboundLink } from "@/components/outbound-link";
+import { computeEvModel } from "@/lib/perp-cost-ev";
 
 // ── Formatting ────────────────────────────────────────────────────────────
 
-function usd(value: number): string {
-  const magnitude = Math.abs(value);
-  const digits = magnitude < 100 ? 2 : 0;
-  return `${value < 0 ? "-" : ""}$${magnitude.toLocaleString("en-US", {
-    maximumFractionDigits: digits,
-  })}`;
-}
-
-function pct(value: number, digits = 2): string {
-  return `${value.toLocaleString("en-US", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  })}%`;
-}
 
 /**
  * A gain of 0.17% on margin must not round to "0%", and one of 1,000% must not
@@ -53,10 +67,6 @@ function shareOfGainLabel(share: number): string {
   return `${share.toLocaleString("en-US", { maximumFractionDigits: 1 })}x the gain`;
 }
 
-function bps(value: number): string {
-  return value.toLocaleString("en-US", { maximumFractionDigits: 2 });
-}
-
 // ── Input handling ────────────────────────────────────────────────────────
 
 type NumberField = { value: number; valid: boolean };
@@ -68,29 +78,15 @@ function readField(raw: string, min: number, max: number, fallback: number): Num
   return { value: valid ? parsed : fallback, valid };
 }
 
-/**
- * The leverages where something actually changes: each is a venue's cap, its
- * minimum, or the only leverage one product trades at. Typing 500 to discover
- * that the x500 degen pair exists is not discoverable, a chip is.
- */
-const LEVERAGE_PICKS = [1, 10, 25, 40, 50, 100, 200, 500, 1000];
+const MARKET_OPTIONS = [
+  { value: "BTC", label: "BTC" },
+  { value: "ETH", label: "ETH" },
+] as const satisfies readonly { value: Market; label: string }[];
 
-// ── Shared class strings ──────────────────────────────────────────────────
-
-const LABEL = "block font-sans text-[10px] uppercase tracking-[0.16em] text-ink-faint mb-1.5";
-const TH =
-  "px-3 py-2.5 font-sans text-[10px] uppercase tracking-[0.12em] text-ink-faint font-medium text-right whitespace-nowrap";
-const TD = "px-3 py-3 text-right font-mono text-xs tabular-nums text-ink-soft";
-const TAG =
-  "inline-block rounded border border-rule px-1.5 py-px font-mono text-[10px] uppercase tracking-[0.08em] text-ink-faint";
-
-function numberInputClass(valid: boolean): string {
-  return [
-    "w-full rounded-xl border bg-paper px-3.5 py-2.5 font-mono text-sm tabular-nums",
-    "focus:outline-none transition-colors",
-    valid ? "border-ink/15 text-ink focus:border-ink/40" : "border-bad text-ink",
-  ].join(" ");
-}
+const SIDE_OPTIONS = [
+  { value: "long", label: "Long" },
+  { value: "short", label: "Short" },
+] as const satisfies readonly { value: Side; label: string }[];
 
 // ── Component ─────────────────────────────────────────────────────────────
 
@@ -98,15 +94,25 @@ function numberInputClass(valid: boolean): string {
  *  three section headings have to sit under the article's own H2s, or the
  *  page outlines more sections than its table of contents lists. Default 2
  *  keeps the standalone tool page unchanged. */
-export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = {}) {
+export function PerpCostClient({
+  headingLevel = 2,
+  venueSet = "all",
+  leverages,
+}: {
+  headingLevel?: 2 | 3;
+  venueSet?: VenueSet;
+  leverages?: Leverages;
+} = {}) {
+  const venues = VENUE_SETS[venueSet];
   // Compared numerically on purpose: MDX hands the attribute through as
   // written and a strict === 3 silently fell back to h2, which is how the
   // report ended up outlining eleven sections against a TOC of eight.
   const H = Number(headingLevel) === 3 ? "h3" : "h2";
   const [marginRaw, setMarginRaw] = useState(String(MARGIN_RANGE.default));
-  const [leverageRaw, setLeverageRaw] = useState(String(LEVERAGE_RANGE.default));
+  const [leverageRaw, setLeverageRaw] = useState(initialLeverage(leverages));
   const [moveSlider, setMoveSlider] = useState<number>(MOVE_RANGE.default);
   const [market, setMarket] = useState<Market>("BTC");
+  const [side, setSide] = useState<Side>("long");
 
   const margin = readField(marginRaw, MARGIN_RANGE.min, MARGIN_RANGE.max, MARGIN_RANGE.default);
   const leverage = readField(
@@ -119,19 +125,27 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
   const move = moveSlider / 1000 / 100;
 
   const model = useMemo(
-    () => computeCostModel({ margin: margin.value, leverage: leverage.value, market, move }),
-    [margin.value, leverage.value, market, move],
+    () =>
+      computeCostModel(
+        { margin: margin.value, leverage: leverage.value, market, move, side },
+        venues,
+      ),
+    [margin.value, leverage.value, market, move, side, venues],
   );
+  const evModel = useMemo(() => computeEvModel(model), [model]);
 
   const inputsValid = margin.valid && leverage.valid;
   const widestShare = Math.max(...model.live.map((r) => r.shareOfGain), 1e-4);
-  const runnerUp = model.live[1] ?? null;
+  const runnerUp = model.live.filter((r) => !r.venue.lowerBound)[1] ?? null;
+  const runnerUpGap =
+    runnerUp && model.cheapest ? usd(runnerUp.cost - model.cheapest.cost) : null;
+  const ranks = ranksOf(model.live);
 
   return (
     <div className="space-y-5">
       {/* ── Controls ────────────────────────────────────────────────── */}
       <section className="rounded-2xl border border-rule bg-surface p-5 sm:p-6">
-        <div className="grid gap-5 sm:grid-cols-[1fr_1fr_auto]">
+        <div className="grid gap-5 sm:grid-cols-[1fr_1fr_auto_auto]">
           <div>
             <label htmlFor="perp-cost-margin" className={LABEL}>
               Margin posted (USD)
@@ -150,72 +164,31 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
             />
           </div>
 
-          <div>
-            <label htmlFor="perp-cost-leverage" className={LABEL}>
-              Leverage
-            </label>
-            <input
-              id="perp-cost-leverage"
-              type="number"
-              inputMode="numeric"
-              min={LEVERAGE_RANGE.min}
-              max={LEVERAGE_RANGE.max}
-              step={1}
-              value={leverageRaw}
-              aria-invalid={!leverage.valid}
-              onChange={(e) => setLeverageRaw(e.target.value)}
-              className={numberInputClass(leverage.valid)}
-            />
-          </div>
+          <LeverageControl
+            leverages={leverages}
+            raw={leverageRaw}
+            valid={leverage.valid}
+            onChange={setLeverageRaw}
+          />
 
-          <div>
-            <span className={LABEL} id="perp-cost-market-label">
-              Market
-            </span>
-            <div
-              role="group"
-              aria-labelledby="perp-cost-market-label"
-              className="flex gap-1 rounded-xl border border-ink/15 bg-paper p-1"
-            >
-              {(["BTC", "ETH"] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={market === m}
-                  onClick={() => setMarket(m)}
-                  className={`rounded-lg px-4 py-1.5 font-mono text-xs transition-colors ${
-                    market === m
-                      ? "bg-ink text-paper font-semibold"
-                      : "text-ink-faint hover:text-ink"
-                  }`}
-                >
-                  {m}
-                </button>
-              ))}
-            </div>
-          </div>
+          <Segmented
+            id="perp-cost-market"
+            label="Market"
+            options={MARKET_OPTIONS}
+            value={market}
+            onChange={setMarket}
+          />
+
+          <Segmented
+            id="perp-cost-side"
+            label="Side"
+            options={SIDE_OPTIONS}
+            value={side}
+            onChange={setSide}
+          />
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 font-sans text-[10px] uppercase tracking-[0.16em] text-ink-faint">
-            Jump to
-          </span>
-          {LEVERAGE_PICKS.map((lev) => (
-            <button
-              key={lev}
-              type="button"
-              aria-pressed={leverage.valid && leverage.value === lev}
-              onClick={() => setLeverageRaw(String(lev))}
-              className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] transition-colors ${
-                leverage.valid && leverage.value === lev
-                  ? "border-accent bg-accent text-white"
-                  : "border-rule text-ink-faint hover:border-rule-strong hover:text-ink"
-              }`}
-            >
-              {lev}x
-            </button>
-          ))}
-        </div>
+        {!leverages && <LeverageJumps leverage={leverage} onPick={setLeverageRaw} />}
 
         <div className="mt-5">
           <label htmlFor="perp-cost-move" className={LABEL}>
@@ -251,8 +224,8 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
 
         {!inputsValid && (
           <p role="status" className="mt-4 font-sans text-xs text-bad">
-            That value is outside the accepted range (margin $1 to $1,000,000,000, leverage 1x to
-            1000x), so every figure below is for {usd(model.margin)} at {model.leverage}x.
+            That value is outside the accepted range ({acceptedRange(leverages)}), so every figure
+            below is for {usd(model.margin)} at {model.leverage}x.
           </p>
         )}
       </section>
@@ -299,11 +272,13 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                   s={`${gainPct((model.cheapest.net / model.margin) * 100)} on your margin`}
                   tone={model.cheapest.net > 0 ? "good" : "bad"}
                 />
-                {runnerUp && (
+                {runnerUp && runnerUpGap && (
                   <Figure
                     k="Versus next"
-                    v={usd(runnerUp.cost - model.cheapest.cost)}
-                    s={`cheaper than ${venueLabel(runnerUp.venue)}`}
+                    v={runnerUpGap}
+                    s={`${runnerUpGap === "$0" ? "same cost as" : "cheaper than"} ${venueLabel(
+                      runnerUp.venue,
+                    )}`}
                   />
                 )}
                 <Figure
@@ -321,7 +296,15 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
           )}
         </div>
 
-        {!model.anyProfitable && model.cheapest && (
+        {model.unrankedAhead && model.cheapest && (
+          <p className="border-t border-rule px-5 py-3 text-sm text-ink-soft sm:px-6">
+            {venueLabel(model.unrankedAhead.venue)} shows{" "}
+            {usd(model.unrankedAhead.net)} net, above {model.cheapest.venue.name}, but only at its
+            fee floor: its full fee is not published, so it is not ranked.
+          </p>
+        )}
+
+        {model.everyOpenLoses && (
           <p className="border-t border-rule bg-bad/5 px-5 py-3 text-sm text-ink-soft sm:px-6">
             <strong className="font-semibold text-ink">At this move nothing is profitable.</strong>{" "}
             The fees exceed the gain on every open venue, so the ranking below is the order of the
@@ -341,10 +324,8 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
         <H className="display mt-1 text-xl text-ink">
           A flat fee is a line, a rate that climbs is a curve
         </H>
-        <div className="mt-4 overflow-x-auto">
-          <div className="min-w-[560px]">
-            <PerpCostChart model={model} market={market} />
-          </div>
+        <div className="mt-4">
+          <PerpCostChart model={model} market={market} />
         </div>
 
         {/* The legend doubles as the chart's data: a reader who cannot see the
@@ -356,10 +337,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                 aria-hidden="true"
                 className="h-0.5 w-4 shrink-0 rounded"
                 style={{
-                  background: seriesColor(
-                    row.venue.logoKey,
-                    row.venue.charges === "gain" ? 0 : i + 1,
-                  ),
+                  background: seriesColor(row, i),
                 }}
               />
               <ProviderLogo slug={row.venue.logoKey} name={row.venue.name} size={18} />
@@ -398,10 +376,10 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
             </caption>
             <thead>
               <tr className="border-y border-rule">
-                <th scope="col" className={`${TH} text-left`}>
+                <th scope="col" className={TH_LEFT}>
                   <span className="sr-only">Rank</span>
                 </th>
-                <th scope="col" className={`${TH} text-left`}>
+                <th scope="col" className={TH_LEFT}>
                   Venue
                 </th>
                 <th scope="col" className={`${TH} hidden md:table-cell`}>
@@ -423,25 +401,42 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
             </thead>
             <tbody>
               {model.live.map((row, i) => {
-                const crowned = i === 0 && row.net > 0;
-                const leg = feeLegFraction(row.venue, market) * 1e4;
+                const crowned = row === model.cheapest && row.net > 0;
+                const leg = feeLegFraction(row.venue, market, model.notional) * 1e4;
                 return (
                   <tr
                     key={row.venue.id}
                     className={`border-b border-rule/60 ${crowned ? "bg-good/8" : ""}`}
                   >
-                    <td className="px-3 py-3 font-mono text-[11px] text-ink-faint">{i + 1}</td>
+                    <RankCell rank={ranks[i] ?? null} />
                     <td className="px-3 py-3 text-left">
                       <VenueCell row={row} />
                     </td>
                     <td className={`${TD} hidden md:table-cell`}>
-                      {row.venue.charges === "gain" ? (
+                      {row.venue.onGain.kind === "papertradeHaircut" ? (
                         <span className="text-ink-faint">no fee, no spread</span>
+                      ) : row.venue.openFeeOfMargin ? (
+                        <>
+                          {pct(row.venue.openFeeOfMargin * 100, 0)} of margin
+                          <span className="block text-[10px] text-ink-faint">
+                            to open
+                            {row.venue.onGain.kind === "profitShare"
+                              ? `, then ${row.venue.onGain.share * 100}% of the gain`
+                              : ""}
+                          </span>
+                        </>
                       ) : (
                         <>
-                          {bps(row.venue.takerBps)} + {bps(row.venue.spreadBps[market] / 2)} bps
+                          {bps(row.venue.takerBps)} +{" "}
+                          {bps(halfSpreadBpsAt(row.venue, market, model.notional))} bps
                           <span className="block text-[10px] text-ink-faint">
                             {bps(leg)} bps a leg
+                            {minTakerLegUsd(row.venue) !== null
+                              ? `, at least $${minTakerLegUsd(row.venue)?.toFixed(2)}`
+                              : ""}
+                            {row.venue.onGain.kind === "profitShare"
+                              ? `, then ${row.venue.onGain.share * 100}% of the gain after slippage`
+                              : ""}
                           </span>
                         </>
                       )}
@@ -474,12 +469,17 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                     </td>
                     <td className={TD}>
                       {row.roomPct === null ? "n/a" : pct(row.roomPct, row.roomPct < 1 ? 3 : 2)}
-                      <span className="block whitespace-nowrap text-[10px] text-ink-faint">
+                      <span className="block text-[10px] text-ink-faint">
                         of price · {row.venue.src}
                         {/* Rows read on a different day than the rest carry
                             their own date, so the footer's single date is not
                             quietly claimed for them. */}
-                        {row.venue.measuredAt ? ` · ${row.venue.measuredAt}` : ""}
+                        {row.venue.measuredAt ? (
+                          <>
+                            {" "}
+                            <span className="whitespace-nowrap">· {row.venue.measuredAt}</span>
+                          </>
+                        ) : null}
                       </span>
                     </td>
                   </tr>
@@ -497,7 +497,13 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                       look like an error state. */}
                   <td colSpan={5} className="px-3 py-3 text-left font-mono text-xs text-ink-faint">
                     <span className="mr-2 rounded border border-rule px-2 py-0.5 text-[11px]">
-                      not offered at {model.leverage}x
+                      {row.exceededCapUsd !== null
+                        ? "too large to open"
+                        : row.unmeasuredAboveUsd !== null
+                          ? "not measured at this size"
+                          : row.tooSmall
+                            ? "too small to open"
+                            : `not offered at ${model.leverage}x`}
                     </span>
                     {unavailableReason(row, model.leverage)}
                   </td>
@@ -507,39 +513,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
           </table>
         </div>
 
-        <p className="px-5 py-5 text-sm leading-snug text-ink-soft sm:px-6">
-          {model.crossoverMove !== null && model.rival ? (
-            <>
-              <strong className="font-semibold text-ink">
-                Against {venueLabel(model.rival.venue)}, the cheapest notional-fee venue open at{" "}
-                {model.leverage}x, the crossover sits at a {pct(model.crossoverMove * 100, 3)} move
-              </strong>
-              , a gain of{" "}
-              {gainPct(((model.crossoverMove * model.notional) / model.margin) * 100)} on your
-              margin. Below it Papertrade takes less; above it {model.rival.venue.name} does, and
-              the gap widens from there. Against this one rival the leverage does not move the
-              crossover, because it multiplies both costs equally. What leverage changes is which
-              rival is open at all, and that moves the number a long way.
-            </>
-          ) : model.live.some((r) => r.venue.charges === "gain") ? (
-            <>
-              <strong className="font-semibold text-ink">
-                Papertrade is the only venue open at {model.leverage}x
-              </strong>
-              , so there is nothing charging on notional to cross over against. The figure above is
-              its haircut on the gain; drag the move and the share falls, but no ordering appears
-              until a second venue opens.
-            </>
-          ) : (
-            <>
-              <strong className="font-semibold text-ink">
-                No gain-based venue is open at {model.leverage}x
-              </strong>
-              , so every row charges a share of notional and the ranking is simply the cheapest fee
-              plus half spread.
-            </>
-          )}
-        </p>
+        <CrossoverNote model={model} />
       </section>
 
       {/* ── The other two paths ─────────────────────────────────────── */}
@@ -563,13 +537,13 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
             </caption>
             <thead>
               <tr className="border-y border-rule">
-                <th scope="col" className={`${TH} text-left`}>
+                <th scope="col" className={TH_LEFT}>
                   Venue
                 </th>
-                <th scope="col" className={`${TH} text-left`}>
+                <th scope="col" className={TH_LEFT}>
                   Trade closes flat
                 </th>
-                <th scope="col" className={`${TH} text-left`}>
+                <th scope="col" className={TH_LEFT}>
                   Trade is liquidated
                 </th>
               </tr>
@@ -604,9 +578,11 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                             the token cannot be sold at launch. But a venue
                             that mints to the loser is not the same as one that
                             keeps everything, so the row says so. */}
-                        {row.venue.mintsOnLoss ? (
+                        {row.venue.onLiquidation.kind === "forfeit" &&
+                        row.venue.onLiquidation.mints ? (
                           <span className="mt-1 block text-[10px] text-ink-faint">
-                            {row.venue.mintsOnLoss}
+                            mints {row.venue.onLiquidation.mints.token}, about{" "}
+                            {Math.round(row.venue.onLiquidation.mints.perUsd)} per $1 of loss basis
                           </span>
                         ) : null}
                       </>
@@ -632,103 +608,67 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
           the parameter, which we have not checked against a realised payout.
         </p>
 
-        <p className="mt-3 text-[13px] leading-relaxed text-ink-faint">
+        <p className="px-5 pb-5 text-[13px] leading-relaxed text-ink-faint sm:px-6">
           One thing does come back on{" "}
           <strong className="font-semibold text-ink">Papertrade</strong>, and it is not margin.
           Losing is the only event that mints its token: the docs state that{" "}
           <em>PAPER mints to your account whenever you close a trade at a loss or get liquidated,
-          and nothing else mints PAPER</em>. The rate is published in full. Below $2M of tracked LP
-          it is a flat 100 PAPER per dollar of mint basis; at or above it the rate is{" "}
-          <code className="font-mono text-xs">100 × (S ÷ (S + H))²</code>, where S is the $120M
-          decay scale and H a high-water-mark of cumulative LP gain past the threshold that never
-          falls back. H is not published as a field, so it is read off the peak of the
-          venue&apos;s own daily tracked-LP series, $104.89M, which puts the rate near{" "}
-          <strong className="font-semibold text-ink">29 PAPER per dollar of loss</strong>; the
-          venue&apos;s own worked example, 29.8 at a $100M high-water-mark, lands beside it. Because
-          H only ratchets upward, that rate falls for later traders and never recovers. A
-          liquidation mints on the full lost margin; an ordinary losing close mints on the loss
-          after the 2% fee, which is carved from the LP&apos;s side rather than added to the loss.
-          Two things stop any of it being a rebate: at launch PAPER cannot be transferred, only
-          staked and unstaked, and what staking pays is a pro-rata share of future protocol revenue
-          that dilutes as later losers mint more. The row says both that no margin returns and that
+          and nothing else mints PAPER</em>. Since the contract update of 21 October each dollar of
+          loss mints a fixed share of the existing supply,{" "}
+          <code className="font-mono text-xs">supply × (e^(c × loss) − 1)</code>, with c read on
+          chain at 1.101 × 10⁻⁹. Against the 9.71 billion PAPER in supply on 10 December that is
+          about <strong className="font-semibold text-ink">10.7 PAPER per dollar of loss</strong>, a
+          count that grows with the supply while its share of the supply stays fixed. While the
+          LP is below zero, the dollars of a loss that refill it count up to five times; it was not
+          below zero on 10 December. A liquidation mints on the full lost margin; an ordinary
+          losing close mints on the loss after the 2% fee, which is carved from the LP&apos;s side
+          rather than added to the loss. Two things stop any of it being a rebate: PAPER cannot be
+          transferred, only staked and unstaked, so it has no market price, and what staking pays
+          is a pro-rata share of future protocol revenue that dilutes as later losers mint more. The row says both that no margin returns and that
           something is minted, because either sentence alone is misleading.
         </p>
       </section>
+
+      <PerpEvTable model={evModel} heading={H} />
     </div>
   );
 }
 
-function Figure({
-  k,
-  v,
-  s,
-  tone,
-}: {
-  k: string;
-  v: string;
-  s: string;
-  tone?: "good" | "bad";
-}) {
+export function CrossoverNote({ model }: { model: CostModel }) {
+  const papertradeOut = model.unavailable.find((r) => r.venue.onGain.kind === "papertradeHaircut");
   return (
-    <div>
-      <dt className="font-sans text-[10px] uppercase tracking-[0.14em] text-ink-faint">{k}</dt>
-      <dd
-        className={`font-mono text-lg font-semibold tabular-nums ${
-          tone === "good" ? "text-good" : tone === "bad" ? "text-bad" : "text-ink"
-        }`}
-      >
-        {v}
-      </dd>
-      <dd className="text-xs text-ink-faint">{s}</dd>
-    </div>
-  );
-}
-
-/**
- * Logo, name, what sets this product apart, and where it trades. `compact`
- * drops the chain and execution tags for the second table, which lists the
- * same venues a screen below and does not need to repeat them.
- */
-function VenueCell({
-  row,
-  muted = false,
-  compact = false,
-}: {
-  row: CostRow;
-  muted?: boolean;
-  compact?: boolean;
-}) {
-  const { venue } = row;
-  const site = safeRegistryURL(getProviderRegistry(venue.logoKey)?.url);
-  return (
-    <div className={`flex items-center gap-2.5 ${muted ? "opacity-70" : ""}`}>
-      <ProviderLogo slug={venue.logoKey} name={venue.name} size={compact ? 22 : 26} />
-      <div className="min-w-0">
-        <p className="whitespace-nowrap font-sans text-sm font-medium text-ink">
-          {site ? (
-            <OutboundLink
-              href={site}
-              target="_blank"
-              className="hover:underline"
-            >
-              {venue.name}
-            </OutboundLink>
-          ) : (
-            venue.name
-          )}
-          {venue.sub && (
-            <span className="ml-1.5 font-mono text-[11px] font-normal text-ink-faint">
-              {venue.sub}
-            </span>
-          )}
-        </p>
-        {!compact && (
-          <p className="mt-0.5 flex flex-wrap items-center gap-1">
-            <span className={TAG}>{venue.chain}</span>
-            <span className={TAG}>{venue.execution}</span>
-          </p>
-        )}
-      </div>
-    </div>
+    <p className="px-5 py-5 text-sm leading-snug text-ink-soft sm:px-6">
+      {model.crossoverMove !== null && model.rival ? (
+        <>
+          <strong className="font-semibold text-ink">
+            Against {venueLabel(model.rival.venue)}, the cheapest notional-fee venue open at{" "}
+            {model.leverage}x, the crossover sits at a {movePct(model.crossoverMove)} move
+          </strong>
+          , a gain of{" "}
+          {gainPct(((model.crossoverMove * model.notional) / model.margin) * 100)} on your
+          margin. Below it Papertrade takes less; above it {model.rival.venue.name} does, and
+          the gap widens from there.{" "}
+          {model.notional < (model.rival.venue.minFeeNotionalUsd ?? 0)
+            ? `At this size ${model.rival.venue.name}'s minimum fee applies, so a larger position moves the crossover down until the fee is a plain rate again.`
+            : "Against this one rival the leverage does not move the crossover, because it multiplies both costs equally."}{" "}
+          What leverage changes is which rival is open at all, and that moves the number a long
+          way.
+        </>
+      ) : model.live.some((r) => r.venue.onGain.kind === "papertradeHaircut") ? (
+        <>
+          <strong className="font-semibold text-ink">
+            No venue charging on notional is open for this trade
+          </strong>
+          , so there is nothing for Papertrade to cross over against. The figure above is its
+          haircut on the gain; drag the move and the share falls.
+        </>
+      ) : (
+        <>
+          <strong className="font-semibold text-ink">Papertrade is not open for this trade</strong>
+          {papertradeOut ? `: it ${unavailableReason(papertradeOut, model.leverage)}` : ""}, so
+          there is no crossover to show.
+        </>
+      )}
+    </p>
   );
 }

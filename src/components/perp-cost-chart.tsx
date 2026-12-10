@@ -1,11 +1,14 @@
 "use client";
 
+import { movePct } from "@/components/perp-cost-cells";
 import { brandColor } from "@/lib/brand";
 import {
+  chargesOnGain,
   type CostModel,
+  type CostRow,
   type Market,
   MOVE_RANGE,
-  papertradeKeep,
+  tradeCost,
   venueLabel,
 } from "@/lib/perp-cost-model";
 import { lineColor } from "@/lib/series-colors";
@@ -49,15 +52,15 @@ function niceTicks(max: number, target: number): number[] {
  * slot otherwise. Exported so the legend beside the chart cannot drift from
  * the lines it is labelling.
  */
-export function seriesColor(logoKey: string, i: number): string {
-  return brandColor(logoKey) ?? lineColor(i);
+export function seriesColor(row: CostRow, rank: number): string {
+  return brandColor(row.venue.logoKey) ?? lineColor(rank + 1);
 }
 
 /**
  * Why the ranking flips, drawn.
  *
- * A fee on notional does not care how far the price travels, so every
- * notional-fee venue is a horizontal line. A fee on the gain grows with the
+ * A fee on notional barely cares how far the price travels, so every
+ * notional-fee venue is a flat or nearly flat line. A fee on the gain grows with the
  * gain, so Papertrade is a curve out of the origin. The curve therefore
  * crosses each line exactly once, and that crossing is the whole argument of
  * the page: left of it the gain fee is cheaper, right of it the flat fee is.
@@ -66,12 +69,19 @@ export function seriesColor(logoKey: string, i: number): string {
  * dragging the slider moves the marker across a chart that holds still.
  */
 export function PerpCostChart({ model, market }: { model: CostModel; market: Market }) {
-  const papertrade = model.live.find((r) => r.venue.charges === "gain") ?? null;
-  const flats = model.live.filter((r) => r.venue.charges === "notional");
+  const papertrade =
+    model.live.find((r) => r.venue.onGain.kind === "papertradeHaircut") ?? null;
+  const flats = model.live.filter((r) => !chargesOnGain(r.venue));
+  const otherGainRows = model.live.filter((r) => chargesOnGain(r.venue) && r !== papertrade);
 
-  const gainCostAt = (move: number) =>
-    move * model.notional * (1 - papertradeKeep(market, move));
-  const flatMax = flats.length > 0 ? Math.max(...flats.map((r) => r.cost)) : 0;
+  const costAt = (row: CostRow, move: number) =>
+    tradeCost(row.venue, {
+      market,
+      margin: model.margin,
+      leverage: model.leverage,
+      move,
+      side: model.side,
+    }).cost;
 
   /**
    * The frame, which is the whole readability of this chart.
@@ -91,22 +101,19 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
       MAX_MOVE / 8,
     ),
   );
-  const curveMax = papertrade ? gainCostAt(xMax) : 0;
-  const yMax = Math.max(curveMax, flatMax, 1e-9) * 1.1;
+  const yMax = Math.max(...model.live.map((r) => costAt(r, xMax)), 1e-9) * 1.1;
   const zoomed = xMax < MAX_MOVE * 0.999;
 
   const x = (move: number) => PAD.left + (move / xMax) * PLOT.w;
   const y = (cost: number) => PAD.top + PLOT.h - (cost / yMax) * PLOT.h;
 
-  const curve = papertrade
-    ? Array.from({ length: 121 }, (_, i) => {
-        const move = (i / 120) * xMax;
-        return `${i === 0 ? "M" : "L"}${x(move).toFixed(1)} ${y(gainCostAt(move)).toFixed(1)}`;
-      }).join(" ")
-    : null;
-
-  const colorOf = seriesColor;
-  const ptColor = colorOf("papertrade", 0);
+  const pathOf = (row: CostRow) =>
+    Array.from({ length: 121 }, (_, i) => {
+      const move = (i / 120) * xMax;
+      return `${i === 0 ? "M" : "L"}${x(move).toFixed(1)} ${y(costAt(row, move)).toFixed(1)}`;
+    }).join(" ");
+  const rankOf = new Map(model.live.map((r, i) => [r.venue.id, i]));
+  const colorOf = (row: CostRow) => seriesColor(row, rankOf.get(row.venue.id) ?? 0);
 
   const xTicks = niceTicks(xMax, 4);
   const xTickDigits = xMax >= 0.01 ? 1 : xMax >= 0.002 ? 2 : 3;
@@ -114,7 +121,9 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
 
   const crossX = model.crossoverMove !== null ? x(model.crossoverMove) : null;
   const crossY =
-    model.crossoverMove !== null && model.rival !== null ? y(model.rival.cost) : null;
+    model.crossoverMove !== null && model.rival !== null
+      ? y(costAt(model.rival, model.crossoverMove))
+      : null;
   // A crossover past the slider's own range cannot be drawn honestly.
   const crossInRange = model.crossoverMove !== null && model.crossoverMove <= MAX_MOVE;
 
@@ -124,179 +133,185 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
     ? `Cost of the trade as the price move grows, from zero to 2% of price. ${venueLabel(
         papertrade.venue,
       )} is a curve from the origin because it charges on the gain. ${
+        otherGainRows.length > 0
+          ? `${otherGainRows.map((r) => venueLabel(r.venue)).join(" and ")} ${
+              otherGainRows.length > 1 ? "take" : "takes"
+            } a fixed share of the gain, so it rises in a straight line. `
+          : ""
+      }${
         flats.length > 0
-          ? `${flats.length} venue${flats.length > 1 ? "s" : ""} charging on notional are flat lines.`
-          : "No notional-fee venue is open at this leverage."
+          ? `${flats.length} venue${flats.length > 1 ? "s" : ""} charging on notional ${flats.length > 1 ? "are" : "is"} flat or nearly flat.`
+          : "No notional-fee venue is open for this trade."
       }${
         crossInRange && model.rival
-          ? ` The curve crosses ${venueLabel(model.rival.venue)} at a ${(
-              model.crossoverMove! * 100
-            ).toFixed(3)}% move.`
+          ? ` The curve crosses ${venueLabel(model.rival.venue)} at a ${movePct(
+              model.crossoverMove!,
+            )} move.`
           : ""
       }`
-    : "Cost of the trade as the price move grows. Every open venue charges on notional, so every line is flat.";
+    : "Cost of the trade as the price move grows. Every open venue charges on notional, so every line is flat or nearly flat.";
 
   return (
     <figure className="m-0">
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        width="100%"
-        role="img"
-        aria-label={summary}
-        style={{ height: "auto", display: "block", overflow: "visible" }}
+      <div
+        className="overflow-x-auto"
+        tabIndex={0}
+        role="region"
+        aria-label="Cost of the trade as the price move grows"
       >
-        {/* Horizontal guides and the dollar scale */}
-        {yTicks.map((t, i) => (
-          <g key={`y${i}`}>
-            <line
-              x1={PAD.left}
-              x2={PAD.left + PLOT.w}
-              y1={y(t)}
-              y2={y(t)}
-              stroke="var(--color-rule)"
-              strokeWidth={i === 0 ? 1 : 0.8}
-              strokeDasharray={i === 0 ? undefined : "3 4"}
-            />
-            <text
-              x={PAD.left - 8}
-              y={y(t) + 3.5}
-              textAnchor="end"
-              fontSize={10}
-              fontFamily="var(--font-mono)"
-              fill="var(--color-ink-faint)"
-            >
-              {compactUsd(t)}
-            </text>
-          </g>
-        ))}
-
-        {/* The price move scale */}
-        {xTicks.map((t) => (
-          <text
-            key={`x${t}`}
-            x={x(t)}
-            y={PAD.top + PLOT.h + 16}
-            textAnchor={t === 0 ? "start" : t >= xMax ? "end" : "middle"}
-            fontSize={10}
-            fontFamily="var(--font-mono)"
-            fill="var(--color-ink-faint)"
+        <div className="min-w-[560px]">
+          <svg
+            viewBox={`0 0 ${W} ${H}`}
+            width="100%"
+            role="img"
+            aria-label={summary}
+            style={{ height: "auto", display: "block", overflow: "visible" }}
           >
-            {(t * 100).toFixed(t === 0 ? 0 : xTickDigits)}%
-          </text>
-        ))}
-        {/* One flat line per notional-fee venue. The cheapest is the one the
-            crossover is measured against, so it is the only labelled line. */}
-        {flats.map((row, i) => {
-          const isRival = model.rival !== null && row.venue.id === model.rival.venue.id;
-          const color = colorOf(row.venue.logoKey, i + 1);
-          return (
-            <g key={row.venue.id}>
-              <line
-                x1={PAD.left}
-                x2={PAD.left + PLOT.w}
-                y1={y(row.cost)}
-                y2={y(row.cost)}
-                stroke={color}
-                strokeWidth={isRival ? 2 : 1}
-                strokeOpacity={isRival ? 1 : 0.38}
-              />
-              {isRival && (
+            {/* Horizontal guides and the dollar scale */}
+            {yTicks.map((t, i) => (
+              <g key={`y${i}`}>
+                <line
+                  x1={PAD.left}
+                  x2={PAD.left + PLOT.w}
+                  y1={y(t)}
+                  y2={y(t)}
+                  stroke="var(--color-rule)"
+                  strokeWidth={i === 0 ? 1 : 0.8}
+                  strokeDasharray={i === 0 ? undefined : "3 4"}
+                />
                 <text
-                  x={PAD.left + PLOT.w - 4}
-                  y={y(row.cost) - 7}
+                  x={PAD.left - 8}
+                  y={y(t) + 3.5}
                   textAnchor="end"
-                  fontSize={11}
+                  fontSize={10}
                   fontFamily="var(--font-mono)"
-                  fill={color}
+                  fill="var(--color-ink-faint)"
                 >
-                  {venueLabel(row.venue)} {compactUsd(row.cost)}
+                  {compactUsd(t)}
                 </text>
-              )}
-            </g>
-          );
-        })}
+              </g>
+            ))}
 
-        {/* The gain fee */}
-        {curve && (
-            <path d={curve} fill="none" stroke={ptColor} strokeWidth={2.4} />
-        )}
+            {/* The price move scale */}
+            {xTicks.map((t) => (
+              <text
+                key={`x${t}`}
+                x={x(t)}
+                y={PAD.top + PLOT.h + 16}
+                textAnchor={t === 0 ? "start" : t >= xMax ? "end" : "middle"}
+                fontSize={10}
+                fontFamily="var(--font-mono)"
+                fill="var(--color-ink-faint)"
+              >
+                {(t * 100).toFixed(t === 0 ? 0 : xTickDigits)}%
+              </text>
+            ))}
+            {/* One flat line per notional-fee venue. The cheapest is the one the
+                crossover is measured against, so it is the only labelled line. */}
+            {[...flats, ...otherGainRows].map((row) => {
+              const isRival = model.rival !== null && row.venue.id === model.rival.venue.id;
+              const color = colorOf(row);
+              return (
+                <g key={row.venue.id}>
+                  <path
+                    d={pathOf(row)}
+                    fill="none"
+                    stroke={color}
+                    strokeWidth={isRival ? 2 : 1}
+                    strokeOpacity={isRival ? 1 : 0.38}
+                  />
+                  {isRival && (
+                    <text
+                      x={PAD.left + PLOT.w - 4}
+                      y={y(row.cost) - 7}
+                      textAnchor="end"
+                      fontSize={11}
+                      fontFamily="var(--font-mono)"
+                      fill={color}
+                    >
+                      {venueLabel(row.venue)} {compactUsd(row.cost)}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
 
-        {/* Where they cross */}
-        {crossInRange && crossX !== null && crossY !== null && (
-          <g>
+            {/* The gain fee */}
+            {papertrade && (
+              <path d={pathOf(papertrade)} fill="none" stroke={colorOf(papertrade)} strokeWidth={2.4} />
+            )}
+
+            {/* Where they cross */}
+            {crossInRange && crossX !== null && crossY !== null && (
+              <g>
+                <line
+                  x1={crossX}
+                  x2={crossX}
+                  y1={PAD.top}
+                  y2={PAD.top + PLOT.h}
+                  stroke="var(--color-ink-faint)"
+                  strokeWidth={1}
+                  strokeDasharray="2 3"
+                />
+                <circle cx={crossX} cy={crossY} r={4.5} fill="var(--color-paper)" />
+                <circle
+                  cx={crossX}
+                  cy={crossY}
+                  r={4.5}
+                  fill="none"
+                  stroke="var(--color-ink)"
+                  strokeWidth={1.6}
+                />
+                <text
+                  x={crossX + 7}
+                  y={PAD.top + 11}
+                  fontSize={10.5}
+                  fontFamily="var(--font-mono)"
+                  fill="var(--color-ink)"
+                >
+                  crosses at {movePct(model.crossoverMove!)}
+                </text>
+              </g>
+            )}
+
+            {/* Where the slider currently sits */}
             <line
-              x1={crossX}
-              x2={crossX}
+              x1={nowX}
+              x2={nowX}
               y1={PAD.top}
               y2={PAD.top + PLOT.h}
-              stroke="var(--color-ink-faint)"
-              strokeWidth={1}
-              strokeDasharray="2 3"
+              stroke="var(--color-accent)"
+              strokeWidth={1.4}
             />
-            <circle cx={crossX} cy={crossY} r={4.5} fill="var(--color-paper)" />
-            <circle
-              cx={crossX}
-              cy={crossY}
-              r={4.5}
-              fill="none"
-              stroke="var(--color-ink)"
-              strokeWidth={1.6}
-            />
+            {model.live.map((row) => (
+              <circle
+                key={`now-${row.venue.id}`}
+                cx={nowX}
+                cy={y(row.cost)}
+                r={3}
+                fill={colorOf(row)}
+              />
+            ))}
             <text
-              x={crossX + 7}
-              y={PAD.top + 11}
-              fontSize={10.5}
+              x={nowX}
+              y={PAD.top + PLOT.h + 31}
+              textAnchor="middle"
+              fontSize={10}
               fontFamily="var(--font-mono)"
-              fill="var(--color-ink)"
+              fill="var(--color-accent)"
             >
-              crosses at {(model.crossoverMove! * 100).toFixed(3)}%
+              you are here
             </text>
-          </g>
-        )}
+          </svg>
+        </div>
+      </div>
 
-        {/* Where the slider currently sits */}
-        <line
-          x1={nowX}
-          x2={nowX}
-          y1={PAD.top}
-          y2={PAD.top + PLOT.h}
-          stroke="var(--color-accent)"
-          strokeWidth={1.4}
-        />
-        {model.live.map((row, i) => (
-          <circle
-            key={`now-${row.venue.id}`}
-            cx={nowX}
-            cy={y(row.cost)}
-            r={3}
-            fill={colorOf(row.venue.logoKey, row.venue.charges === "gain" ? 0 : i + 1)}
-          />
-        ))}
-        <text
-          x={nowX}
-          y={PAD.top + PLOT.h + 31}
-          textAnchor="middle"
-          fontSize={10}
-          fontFamily="var(--font-mono)"
-          fill="var(--color-accent)"
-        >
-          you are here
-        </text>
-      </svg>
-
-      {/* The first version of this caption said the curve bends because the
-          fee grows with the gain. That does not follow: a constant share of a
-          gain that is itself linear in the move is a straight line through the
-          origin, so "grows with the gain" predicts a line, not a curve. What
-          actually bends it is that Papertrade's share is not constant. It
-          climbs with the move, from nothing at the deadband toward 11.8 per
-          cent, so the slope rises and then flattens. Saying it correctly costs
-          one sentence and is the only reason the two lines cross where they
-          do. */}
       <figcaption className="mt-1 text-xs leading-snug text-ink-faint">
         A fee on notional does not move with the price, so it draws a flat line. The curve is not
         simply a share of the gain, which would be a straight line too: it bends because the share
-        itself climbs with the move, from nothing at the deadband toward 11.8%. They cross once.
+        Papertrade takes changes with the move. It takes the whole gain up to its 0.2 bps deadband,
+        about four fifths of it up to 2 bps, where its holdback band holds the move back, then less
+        and less toward 11.8%. They cross once.
         {zoomed
           ? ` Framed on the region where the two are comparable, up to a ${(xMax * 100).toFixed(
               2,

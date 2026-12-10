@@ -10,6 +10,7 @@ import {
   maxLeverageOn,
   MOVE_RANGE,
   papertradeKeep,
+  tradeCost,
   unavailableReason,
   VENUES,
 } from "@/lib/perp-cost-model";
@@ -33,16 +34,25 @@ describe("papertradeKeep", () => {
     }
   });
 
-  // The bisection in crossoverMove() is only sound because of this.
-  test("it rises with the move and never falls", () => {
+  test("payout rises with the move", () => {
     for (const market of MARKETS) {
       let previous = -1;
-      for (let move = 1e-4; move <= 0.5; move *= 1.15) {
-        const keep = papertradeKeep(market, move);
-        expect(keep).toBeGreaterThanOrEqual(previous);
-        previous = keep;
+      for (let move = 1e-6; move <= 0.5; move *= 1.002) {
+        const payout = move * papertradeKeep(market, move);
+        expect(payout).toBeGreaterThanOrEqual(previous);
+        previous = payout;
       }
     }
+  });
+
+  test("BTC keeps 74% at 0.1% and 88% at 1%", () => {
+    const beforeWinFee = (move: number) => papertradeKeep("BTC", move) / 0.98;
+    expect(beforeWinFee(0.001)).toBeCloseTo(0.739, 3);
+    expect(beforeWinFee(0.01)).toBeCloseTo(0.881, 3);
+  });
+
+  test("BTC keeps 27% at the holdback peak", () => {
+    expect(papertradeKeep("BTC", 3.4e-4)).toBeCloseTo(0.2704, 3);
   });
 
   test("it approaches one minus the base rate and the win fee, from below", () => {
@@ -73,13 +83,14 @@ describe("gainsStandardThresholdPct", () => {
 describe("every venue holds across its whole leverage range", () => {
   for (const market of MARKETS) {
     for (const venue of VENUES) {
+      const mx = maxLeverageOn(venue, market);
+      if (mx === null) continue;
       test(`${venue.id} on ${market}`, () => {
-        const mx = maxLeverageOn(venue, market);
         expect(mx).toBeGreaterThan(0);
         expect(venue.minLeverage).toBeGreaterThan(0);
         expect(venue.minLeverage).toBeLessThanOrEqual(mx);
 
-        const legFee = feeLegFraction(venue, market);
+        const legFee = feeLegFraction(venue, market, 1_000);
         expect(legFee).toBeGreaterThanOrEqual(0);
         expect(legFee).toBeLessThan(0.01);
 
@@ -88,7 +99,7 @@ describe("every venue holds across its whole leverage range", () => {
         const top = venue.impliedCap ? mx * (1 - 1e-6) : mx;
         const step = Math.max((top - venue.minLeverage) / 200, 0.05);
         for (let lev = venue.minLeverage; lev <= top; lev += step) {
-          const row = computeCostModel({ margin: 1000, leverage: lev, market, move: 0.002 }).live.find(
+          const row = computeCostModel({ side: "long", margin: 1000, leverage: lev, market, move: 0.002 }).live.find(
             (r) => r.venue.id === venue.id,
           );
           expect(row, `${venue.id} must be open at ${lev}x`).toBeDefined();
@@ -104,6 +115,47 @@ describe("every venue holds across its whole leverage range", () => {
   }
 });
 
+describe("order-book spread", () => {
+  const PRICE_TICK = { BTC: 1, ETH: 0.1 } as const;
+  const MEASURED_WINDOW_HIGH = { BTC: 60_000, ETH: 1_700 } as const;
+
+  test("a taker pays at least half a price tick on each leg", () => {
+    for (const id of ["hyperliquid", "extended"]) {
+      const venue = VENUES.find((v) => v.id === id)!;
+      for (const m of MARKETS) {
+        const halfTickBps = (PRICE_TICK[m] / 2 / MEASURED_WINDOW_HIGH[m]) * 1e4;
+        const spreadLegBps = feeLegFraction(venue, m, 1_000) * 1e4 - venue.takerBps;
+        expect(spreadLegBps, `${id} ${m}`).toBeGreaterThanOrEqual(halfTickBps);
+      }
+    }
+  });
+
+  test("the spread grows with the trade's size between the sizes read", () => {
+    const lighterCost = (margin: number) =>
+      computeCostModel({ side: "long", margin, leverage: 50, market: "BTC", move: 0.002 }).live.find(
+        (r) => r.venue.id === "lighter",
+      )?.flatCost;
+    const at50k = 0.4395 + (40_000 / 90_000) * (1.017 - 0.4395);
+    expect(lighterCost(10)).toBeCloseTo(2 * 0.2919e-4 * 500, 9);
+    expect(lighterCost(20)).toBeCloseTo(2 * 0.2919e-4 * 1_000, 9);
+    expect(lighterCost(1_000)).toBeCloseTo(2 * at50k * 1e-4 * 50_000, 9);
+    expect(lighterCost(2_000)).toBeCloseTo(2 * 1.017e-4 * 100_000, 9);
+  });
+
+  test("a book is left out above the largest size it filled", () => {
+    const at = (margin: number) =>
+      computeCostModel({ side: "long", margin, leverage: 50, market: "BTC", move: 0.002 });
+    expect(at(2_000).live.some((r) => r.venue.id === "paradex")).toBe(true);
+
+    const over = at(2_001).unavailable.find((r) => r.venue.id === "paradex");
+    expect(over?.unmeasuredAboveUsd).toBe(100_000);
+    expect(over && unavailableReason(over, 50)).toBe(
+      "its order book was read up to $100,000 a trade",
+    );
+    expect(at(2_001).live.some((r) => r.venue.id === "dydx")).toBe(true);
+  });
+});
+
 describe("isOpenAt", () => {
   test("a published cap includes its boundary and an implied one excludes it", () => {
     const gmx = VENUES.find((v) => v.id === "gmx")!;
@@ -112,6 +164,15 @@ describe("isOpenAt", () => {
     expect(isOpenAt(gmx, "BTC", 200)).toBe(false);
     expect(isOpenAt(dydx, "BTC", 50)).toBe(true);
     expect(isOpenAt(dydx, "BTC", 50.1)).toBe(false);
+  });
+
+  test("Nova x1000 opens at 1000x on BTC and is absent on ETH", () => {
+    const nova = VENUES.find((v) => v.id === "nova-1000")!;
+    expect(isOpenAt(nova, "BTC", 999)).toBe(false);
+    expect(isOpenAt(nova, "BTC", 1000)).toBe(true);
+    const eth = computeCostModel({ side: "long", margin: 1000, leverage: 1000, market: "ETH", move: 0.002 });
+    const ids = [...eth.live, ...eth.unavailable].map((r) => r.venue.id);
+    expect(ids).not.toContain("nova-1000");
   });
 
   test("a fixed leverage product is open at exactly one leverage", () => {
@@ -126,57 +187,245 @@ describe("unavailableReason", () => {
   // Reading the minimum first printed "fixed at 1.1x" for a standard Gains
   // pair at 500x, where the real reason is its 200x cap.
   test("it names the bound that was actually crossed", () => {
-    const at500 = computeCostModel({ margin: 1000, leverage: 500, market: "BTC", move: 0.002 });
+    const at500 = computeCostModel({ side: "long", margin: 1000, leverage: 500, market: "BTC", move: 0.002 });
     const reasons = new Map(
       at500.unavailable.map((r) => [r.venue.id, unavailableReason(r, 500)]),
     );
     expect(reasons.get("gains-std")).toBe("caps at 200x");
     expect(reasons.get("gmx")).toContain("bites below 200x");
 
-    const at10 = computeCostModel({ margin: 1000, leverage: 10, market: "BTC", move: 0.002 });
+    const at10 = computeCostModel({ side: "long", margin: 1000, leverage: 10, market: "BTC", move: 0.002 });
     const low = new Map(at10.unavailable.map((r) => [r.venue.id, unavailableReason(r, 10)]));
     expect(low.get("gains-degen")).toBe("fixed at 500x");
+
+    const at1000 = computeCostModel({ side: "long", margin: 1000, leverage: 1000, market: "BTC", move: 0.002 });
+    const high = new Map(
+      at1000.unavailable.map((r) => [r.venue.id, unavailableReason(r, 1000)]),
+    );
+    expect(high.get("gains-degen")).toBe("fixed at 500x");
+    expect(high.get("nova-degen")).toBe("fixed at 500x");
+    expect(high.get("edgex")).toBe("caps at 100x");
   });
 });
 
 describe("the crossover", () => {
   test("it does not move with the margin or the leverage, only the move", () => {
     const rival = VENUES.find((v) => v.id === "gains-degen")!;
-    const direct = crossoverMove("BTC", feeLegFraction(rival, "BTC"));
-    for (const margin of [1, 1000, 1e6]) {
-      const model = computeCostModel({ margin, leverage: 500, market: "BTC", move: 0.002 });
+    const direct = crossoverMove("BTC", () => 2 * feeLegFraction(rival, "BTC", 1_000));
+    for (const margin of [10, 1000, 20_000]) {
+      const model = computeCostModel({ side: "long", margin, leverage: 500, market: "BTC", move: 0.002 });
       expect(model.rival?.venue.id).toBe("gains-degen");
       expect(model.crossoverMove!).toBeCloseTo(direct, 12);
     }
   });
 
-  test("the cheaper venue flips exactly once around it", () => {
-    const market: Market = "BTC";
-    const rival = VENUES.find((v) => v.id === "gains-degen")!;
-    const legFee = feeLegFraction(rival, market);
-    let flips = 0;
-    let previous: string | null = null;
-    for (let move = 2e-5; move < 0.05; move *= 1.02) {
-      const cheaper = move * (1 - papertradeKeep(market, move)) < 2 * legFee ? "pt" : "rival";
-      if (previous && cheaper !== previous) flips += 1;
-      previous = cheaper;
+  test("one flip per rival the page can show, at the crossover", () => {
+    const step = 1.002;
+    for (const market of MARKETS) {
+      for (let leverage = LEVERAGE_RANGE.min; leverage <= LEVERAGE_RANGE.max; leverage += 1) {
+        const input = { side: "long", margin: 1000, leverage, market, move: 0.002 } as const;
+        const model = computeCostModel(input);
+        if (!model.rival || model.crossoverMove === null) continue;
+        const rival = model.rival.venue;
+        const crossing = model.crossoverMove;
+        let flips = 0;
+        let previous: string | null = null;
+        for (let move = 1e-7; move < 0.05; move *= step) {
+          const rivalShare = tradeCost(rival, { ...input, move }).roundTrip / model.notional;
+          const cheaper = move * (1 - papertradeKeep(market, move)) < rivalShare ? "pt" : "rival";
+          if (previous && cheaper !== previous) {
+            flips += 1;
+            expect(crossing).toBeGreaterThan(move / step);
+            expect(crossing).toBeLessThanOrEqual(move);
+          }
+          previous = cheaper;
+        }
+        expect(flips).toBe(1);
+      }
     }
-    expect(flips).toBe(1);
+  }, 15_000);
+
+  test("the crossover is Papertrade's first crossing", () => {
+    const cases = [
+      ["BTC", 2.4],
+      ["ETH", 2.7],
+    ] as const;
+    for (const [market, roundTripBps] of cases) {
+      const roundTrip = roundTripBps * 1e-4;
+      const crossing = crossoverMove(market, () => roundTrip);
+      const cost = (move: number) => move * (1 - papertradeKeep(market, move));
+      let costlierBelow = 0;
+      for (let move = 1e-7; move < crossing * 0.999; move *= 1.001) {
+        if (cost(move) >= roundTrip) costlierBelow += 1;
+      }
+      expect(costlierBelow).toBe(0);
+      expect(cost(crossing)).toBeCloseTo(roundTrip, 9);
+    }
   });
 
-  test("it is null when Papertrade has no notional-fee venue to cross", () => {
-    // Between 201x and 1000x, 500x aside, Papertrade is the only venue open.
-    const model = computeCostModel({ margin: 1000, leverage: 300, market: "BTC", move: 0.002 });
-    expect(model.live.map((r) => r.venue.id)).toEqual(["papertrade"]);
-    expect(model.rival).toBeNull();
-    expect(model.crossoverMove).toBeNull();
+  test("at 300x Papertrade's rival is Aster Shield's flat fee", () => {
+    const model = computeCostModel({ side: "long", margin: 1000, leverage: 300, market: "BTC", move: 0.002 });
+    expect(model.live.map((r) => r.venue.id).sort()).toEqual(
+      ["aster-shield-flat", "aster-shield-profit", "moon", "papertrade"],
+    );
+    expect(model.rival?.venue.id).toBe("aster-shield-flat");
+    expect(model.crossoverMove).not.toBeNull();
+  });
+
+  test("a short crosses where the rival's shrinking close meets the haircut", () => {
+    const input = { side: "short", margin: 1000, leverage: 300, market: "BTC", move: 0.002 } as const;
+    const short = computeCostModel(input);
+    const long = computeCostModel({ ...input, side: "long" });
+    const crossing = short.crossoverMove!;
+    const rivalShare = tradeCost(short.rival!.venue, { ...input, move: crossing }).roundTrip / short.notional;
+    expect(crossing * (1 - papertradeKeep("BTC", crossing))).toBeCloseTo(rivalShare, 12);
+    expect(crossing).toBeLessThan(long.crossoverMove!);
   });
 });
 
 describe("computeCostModel", () => {
+  test("Aster Shield takes 10% of the net gain or a flat fee", () => {
+    const btc = computeCostModel({ side: "long", margin: 1000, leverage: 500, market: "BTC", move: 0.002 });
+    const row = (id: string) => btc.live.find((r) => r.venue.id === id);
+    expect(row("aster-shield-profit")?.cost).toBeCloseTo(190.09, 6);
+    expect(row("aster-shield-flat")?.cost).toBeCloseTo(400.4, 6);
+    expect(row("aster-shield-flat")?.roomPct).toBeCloseTo(0.14, 9);
+    const eth = computeCostModel({ side: "long", margin: 1000, leverage: 150, market: "ETH", move: 0.002 });
+    const ethRow = eth.live.find((r) => r.venue.id === "aster-shield-profit");
+    expect(ethRow?.roomPct).toBeCloseTo((0.7 / 150) * 100, 9);
+  });
+
+  test("the close follows the exit price off the oracle pools", () => {
+    const costOf = (side: "long" | "short", id: string, leverage = 500) =>
+      computeCostModel({ side, margin: 1000, leverage, market: "BTC", move: 0.02 }).live.find(
+        (r) => r.venue.id === id,
+      );
+    const lighterLeg = (notional: number) =>
+      (0.4395 + ((notional - 10_000) / 90_000) * (1.017 - 0.4395)) * 1e-4 * notional;
+    expect(costOf("long", "lighter", 50)?.cost).toBeCloseTo(lighterLeg(50_000) + lighterLeg(51_000), 9);
+    expect(costOf("short", "lighter", 50)?.cost).toBeCloseTo(lighterLeg(50_000) + lighterLeg(49_000), 9);
+    expect(costOf("long", "aster-shield-flat")?.cost).toBeCloseTo(200 + 204, 9);
+    expect(costOf("short", "aster-shield-flat")?.cost).toBeCloseTo(200 + 196, 9);
+    expect(costOf("long", "aster-shield-flat")?.flatCost).toBeCloseTo(400, 9);
+    expect(costOf("long", "nova-degen")?.cost).toBeCloseTo(200, 9);
+    expect(costOf("short", "nova-degen")?.cost).toBeCloseTo(200, 9);
+  });
+
+  test("moon.com charges its fee floor and is never crowned", () => {
+    const model = computeCostModel({ side: "long", margin: 1000, leverage: 1000, market: "BTC", move: 0.0005 });
+    const moon = model.live.find((r) => r.venue.id === "moon");
+    expect(moon?.cost).toBeCloseTo(10 + 0.1 * 500, 6);
+    expect(moon?.flatCost).toBeCloseTo(10, 6);
+    expect(moon?.roomPct).toBeCloseTo(0.1, 9);
+    expect(model.live[0]?.venue.id).toBe("moon");
+    expect(model.cheapest?.venue.id).not.toBe("moon");
+    expect(model.unrankedAhead?.venue.id).toBe("moon");
+  });
+
+  test("a profitable lower-bound row is not a total loss", () => {
+    const model = computeCostModel({ side: "long", margin: 1000, leverage: 1000, market: "BTC", move: 2e-5 });
+    expect(model.live[0]?.venue.id).toBe("moon");
+    expect(model.live[0]?.net).toBeGreaterThan(0);
+    expect(model.anyProfitable).toBe(false);
+    expect(model.everyOpenLoses).toBe(false);
+    const losing = computeCostModel({ side: "long", margin: 1000, leverage: 50, market: "BTC", move: 1e-6 });
+    expect(losing.everyOpenLoses).toBe(true);
+  });
+
+  test("Aster Shield caps the profit and the position size", () => {
+    const big = computeCostModel({ side: "long", margin: 10_000, leverage: 500, market: "BTC", move: 0.02 });
+    const shield = big.live.find((r) => r.venue.id === "aster-shield-profit");
+    expect(shield?.net).toBeCloseTo(80_000, 6);
+    expect(shield?.cost).toBeCloseTo(big.rawGain - 80_000, 6);
+
+    const over = computeCostModel({ side: "long", margin: 100_000, leverage: 500, market: "BTC", move: 0.002 });
+    const refused = over.unavailable.find((r) => r.venue.id === "aster-shield-profit");
+    expect(refused?.exceededCapUsd).toBe(8_000_000);
+    expect(refused && unavailableReason(refused, 500)).toBe("takes positions up to $8,000,000");
+    expect(over.live.some((r) => r.venue.id.startsWith("aster"))).toBe(false);
+
+    const eth = computeCostModel({ side: "long", margin: 20_000, leverage: 300, market: "ETH", move: 0.002 });
+    const ethRow = eth.unavailable.find((r) => r.venue.id === "aster-shield-flat");
+    expect(ethRow?.exceededCapUsd).toBe(5_000_000);
+  });
+
+  test("Papertrade takes positions up to $10,000,000", () => {
+    const at = (margin: number) =>
+      computeCostModel({ side: "long", margin, leverage: 1000, market: "ETH", move: 0.002 });
+    expect(at(10_000).live.some((r) => r.venue.id === "papertrade")).toBe(true);
+
+    const refused = at(10_001).unavailable.find((r) => r.venue.id === "papertrade");
+    expect(refused && unavailableReason(refused, 1000)).toBe("takes positions up to $10,000,000");
+  });
+
+  test("a gTrade fee floor sets the cost of a small position", () => {
+    const cost = (margin: number, leverage: number, id: string) =>
+      computeCostModel({ side: "long", margin, leverage, market: "BTC", move: 0.002 }).live.find(
+        (r) => r.venue.id === id,
+      )?.cost;
+    expect(cost(1, 10, "gains-std")).toBeCloseTo(2 * (0.00035 * 285.715 + 0.00005 * 10), 9);
+    expect(cost(4, 100, "nova-std")).toBeCloseTo(2 * 0.625, 9);
+    expect(cost(1, 1000, "nova-1000")).toBeCloseTo(2 * 0.0001 * 1000, 9);
+  });
+
+  test("gTrade refuses a margin under five minimum fees", () => {
+    const at = (margin: number, leverage: number) =>
+      computeCostModel({ side: "long", margin, leverage, market: "BTC", move: 0.002 });
+    const nova = at(3.12, 100).unavailable.find((r) => r.venue.id === "nova-std");
+    expect(nova?.tooSmall).toBe(true);
+    expect(nova && unavailableReason(nova, 100)).toBe("needs at least $3.125 of margin");
+    expect(at(3.13, 100).live.some((r) => r.venue.id === "nova-std")).toBe(true);
+    expect(at(4.99, 500).unavailable.find((r) => r.venue.id === "nova-degen")?.tooSmall).toBe(true);
+    expect(at(5, 500).live.some((r) => r.venue.id === "nova-degen")).toBe(true);
+    expect(at(1, 500).live.some((r) => r.venue.id === "gains-degen")).toBe(true);
+  });
+
+  test("every open row has room before liquidation, at any margin", () => {
+    for (const market of MARKETS) {
+      for (const margin of [1, 1.5, 2, 3, 5, 10, 1000, 1e9]) {
+        for (const leverage of [1, 2, 10, 25, 60, 100, 200, 300, 500, 700, 1000]) {
+          const model = computeCostModel({ side: "long", margin, leverage, market, move: 0.002 });
+          for (const row of model.live) {
+            expect(row.roomPct, `${row.venue.id} at $${margin}, ${leverage}x`).not.toBeNull();
+          }
+        }
+      }
+    }
+  });
+
+  test("a position under a venue's minimum is too small to open", () => {
+    const aster = computeCostModel({ side: "long", margin: 4, leverage: 100, market: "BTC", move: 0.002 });
+    const shield = aster.unavailable.find((r) => r.venue.id === "aster-shield-flat");
+    expect(shield?.tooSmall).toBe(true);
+    expect(shield && unavailableReason(shield, 100)).toBe("needs at least $5 of margin");
+    const hl = computeCostModel({ side: "long", margin: 1, leverage: 5, market: "BTC", move: 0.002 });
+    const row = hl.unavailable.find((r) => r.venue.id === "hyperliquid");
+    expect(row && unavailableReason(row, 5)).toBe("needs a position of at least $10");
+    const open = computeCostModel({ side: "long", margin: 2, leverage: 5, market: "BTC", move: 0.002 });
+    expect(open.live.some((r) => r.venue.id === "hyperliquid")).toBe(true);
+    expect(open.unavailable.some((r) => r.venue.id === "gains-degen" && r.tooSmall)).toBe(false);
+  });
+
+  test("Papertrade needs $10 of margin and a $500 position to open", () => {
+    const reasonAt = (margin: number, leverage: number) => {
+      const model = computeCostModel({ side: "long", margin, leverage, market: "BTC", move: 0.002 });
+      const row = model.unavailable.find((r) => r.venue.id === "papertrade");
+      return row ? unavailableReason(row, leverage) : "open";
+    };
+    expect(reasonAt(9, 100)).toBe("needs at least $10 of margin");
+    expect(reasonAt(20, 10)).toBe("needs a position of at least $500");
+    expect(reasonAt(10, 50)).toBe("open");
+  });
+
+  test("a GMX round trip pays one fee of each tier", () => {
+    const model = computeCostModel({ side: "long", margin: 1000, leverage: 10, market: "BTC", move: 0.002 });
+    const gmx = model.live.find((r) => r.venue.id === "gmx")!;
+    expect(gmx.flatCost).toBeCloseTo(10, 9);
+  });
+
   // Checked against the figures the Python harness produced off chain.
   test("the reference position reproduces the measured values", () => {
-    const model = computeCostModel({ margin: 1000, leverage: 500, market: "BTC", move: 0.002 });
+    const model = computeCostModel({ side: "long", margin: 1000, leverage: 500, market: "BTC", move: 0.002 });
     const degen = model.live.find((r) => r.venue.id === "gains-degen")!;
     const papertrade = model.live.find((r) => r.venue.id === "papertrade")!;
 
@@ -190,46 +439,29 @@ describe("computeCostModel", () => {
   test("the sort is cheapest first and the two sets partition the venues", () => {
     for (const market of MARKETS) {
       for (const leverage of [1, 10, 40, 50, 200, 300, 500, 1000]) {
-        const model = computeCostModel({ margin: 1000, leverage, market, move: 0.002 });
-        expect(model.live.length + model.unavailable.length).toBe(VENUES.length);
+        const model = computeCostModel({ side: "long", margin: 1000, leverage, market, move: 0.002 });
+        const listed = VENUES.filter((v) => maxLeverageOn(v, market) !== null);
+        expect(model.live.length + model.unavailable.length).toBe(listed.length);
         for (let i = 1; i < model.live.length; i += 1) {
           expect(model.live[i].cost).toBeGreaterThanOrEqual(model.live[i - 1].cost - 1e-9);
         }
-        if (model.live.length > 0) expect(model.cheapest).toBe(model.live[0]);
+        const ranked = model.live.filter((r) => !r.venue.lowerBound);
+        expect(model.cheapest).toBe(ranked[0] ?? null);
         if (model.live.length <= 1) expect(model.dearest).toBeNull();
       }
     }
   });
 
-  // The fees can exceed the gain on every venue, and the table used to crown
-  // the first row green regardless.
-  //
-  // This used to run at the slider's own minimum, 0.001%. It no longer can.
-  // Both the gain and a notional fee scale with the position, so whether
-  // anything is profitable depends only on the move, and the crossover sits
-  // at twice the cheapest venue's fee leg. Lighter charges no taker fee and
-  // its spread was re-read on 2026-10-21 as a seven-day median of 0.0316 bps
-  // against the 0.3197 single tick the model used to carry, which moves the
-  // crossover to 0.000316% and puts it below the slider. So the state is real
-  // and still worth guarding, but it is no longer reachable from the UI, and
-  // the move here is deliberately off-slider to reach it.
-  test("it reports that nothing is profitable when the fees exceed the gain", () => {
-    const model = computeCostModel({ margin: 1000, leverage: 50, market: "BTC", move: 1e-6 });
+  test("at the slider's minimum nothing is profitable at 50x", () => {
+    const atFloor = MOVE_RANGE.min / 100_000;
+    const model = computeCostModel({ side: "long", margin: 1000, leverage: 50, market: "BTC", move: atFloor });
     expect(model.anyProfitable).toBe(false);
     expect(model.cheapest!.net).toBeLessThanOrEqual(0);
     expect(model.live.some((r) => r.shareOfGain > 1)).toBe(true);
   });
 
-  // The flip side of the above, pinned so a future spread edit that pushes the
-  // crossover back above 0.001% is noticed rather than discovered.
-  test("at the slider's own minimum at least one venue now clears its fees", () => {
-    const atFloor = MOVE_RANGE.min / 100_000;
-    const model = computeCostModel({ margin: 1000, leverage: 50, market: "BTC", move: atFloor });
-    expect(model.anyProfitable).toBe(true);
-  });
-
   test("a sub-deadband win on Papertrade nets zero rather than a negative", () => {
-    const model = computeCostModel({ margin: 1000, leverage: 500, market: "BTC", move: 1e-6 });
+    const model = computeCostModel({ side: "long", margin: 1000, leverage: 500, market: "BTC", move: 1e-6 });
     const papertrade = model.live.find((r) => r.venue.id === "papertrade")!;
     expect(papertrade.net).toBe(0);
     expect(papertrade.cost).toBeCloseTo(model.rawGain, 12);
@@ -245,7 +477,7 @@ describe("computeCostModel", () => {
     for (const market of MARKETS) {
       for (const { margin, leverage } of corners) {
         for (const move of [1e-5, 0.02]) {
-          const model = computeCostModel({ margin, leverage, market, move });
+          const model = computeCostModel({ side: "long", margin, leverage, market, move });
           for (const row of [...model.live, ...model.unavailable]) {
             for (const n of [row.cost, row.net, row.shareOfGain, row.equityLeftPct, row.flatCost]) {
               expect(Number.isFinite(n)).toBe(true);

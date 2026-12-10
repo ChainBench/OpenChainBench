@@ -1,4 +1,5 @@
 import type { Benchmark } from "@/types/benchmark";
+import type { FeesView } from "@/lib/spec-schema";
 import { isAll } from "@/lib/dimensions";
 import { SECONDS_PER_DAY, SECONDS_PER_HOUR } from "@/lib/time-constants";
 
@@ -295,6 +296,53 @@ export function panelSeriesCacheKey(
   chain?: string,
   region?: string,
   tier?: string,
+  kind?: string,
+  bucket?: string,
+  venue?: string,
 ): string {
-  return `${panelId}|${chain ?? ""}|${region ?? ""}|${tier ?? ""}`;
+  return `${panelId}|${chain ?? ""}|${region ?? ""}|${tier ?? ""}|${kind ?? ""}|${bucket ?? ""}|${venue ?? ""}`;
+}
+
+export type SeriesView = {
+  region?: string;
+  chain?: string;
+  kind?: string;
+  bucket?: string;
+  venue?: string;
+  tier?: string;
+  fees?: FeesView;
+};
+
+const SLICE_DIMENSIONS = ["region", "chain", "kind", "bucket", "venue"] as const;
+
+export function seriesViewQuery(view: SeriesView): string {
+  const qs = new URLSearchParams();
+  for (const dim of SLICE_DIMENSIONS) {
+    const value = view[dim];
+    if (value && value !== "all") qs.set(dim, value);
+  }
+  if (view.tier) qs.set("tier", view.tier);
+  if (view.fees) qs.set("fees", view.fees);
+  return qs.toString();
+}
+
+export function seriesUrl(
+  slug: string,
+  range: string,
+  viewQuery: string,
+  panelId?: string,
+): string {
+  const qs = new URLSearchParams({ range, raw: "1" });
+  if (panelId) qs.set("panel", panelId);
+  for (const [k, v] of new URLSearchParams(viewQuery)) qs.set(k, v);
+  return `/api/series/${slug}?${qs.toString()}`;
+}
+
+export type ViewSeries = { key: string; series: Record<string, (number | null)[]> };
+
+export function seriesForView(
+  stored: ViewSeries | null,
+  key: string,
+): Record<string, (number | null)[]> | null {
+  return stored?.key === key ? stored.series : null;
 }

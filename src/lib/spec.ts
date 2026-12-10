@@ -1094,14 +1094,16 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v214: bench 030 adds Prow.
   // v215: specs gain data_credit, overlaid inside this cache.
   // v216: bench 001 headline is First to report (pct), GeckoTerminal leaves it.
-  // v217: bench 208 perp-liq-rate is served on production.
-  // v218: bench 007 adds Variational.
-  // v219: Willow joins seven public RPC benches (Ethereum, Optimism,
+  // v217: bench 007 adds Variational.
+  // v218: Willow joins seven public RPC benches (Ethereum, Optimism,
   //       Arbitrum, Base, Unichain, Ink, Robinhood Chain). Keyless
   //       endpoints at 5 req/s per IP; each answered a current head
   //       block on 2026-12-08 before the change.
+  // v219: benches 315 (raw trade stream) and 316 (bench 001 complete-report
+  //       preview) arrive, both dev-only.
   // v220: bench 090 drops Sim by Dune (sunset by Dune on 2026-08-01).
-  ["bench-unfiltered-v220", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v221: bench 030 adds EntropyIO.
+  ["bench-unfiltered-v222", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1496,11 +1498,13 @@ const loadAllBenchmarksCached = unstable_cache(
   // v207: lockstep with bench-unfiltered-v214 (bench 030 adds Prow).
   // v208: lockstep with bench-unfiltered-v215 (specs gain data_credit).
   // v209: lockstep with bench-unfiltered-v216 (bench 001 on First to report).
-  // v210: lockstep with bench-unfiltered-v217 (bench 208 on production).
-  // v211: lockstep with bench-unfiltered-v218 (bench 007 adds Variational).
-  // v212: lockstep with bench-unfiltered-v219 (Willow on seven RPC benches).
+  // v210: lockstep with bench-unfiltered-v217 (bench 007 adds Variational).
+  // v211: lockstep with bench-unfiltered-v218 (Willow on seven RPC benches).
+  // v212: lockstep with bench-unfiltered-v219 (benches 315 and 316, dev-only).
   // v213: lockstep with bench-unfiltered-v220 (bench 090 drops Sim by Dune).
-  ["all-benchmarks-v213", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v214: lockstep with bench-unfiltered-v221 (bench 030 adds EntropyIO).
+  // v215: lockstep with bench-unfiltered-v222 (bench 317, dev-only).
+  ["all-benchmarks-v215", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1521,8 +1525,8 @@ export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
  * return 503 so downstream consumers (LLM agents, RSS readers, crons)
  * don't silently treat the placeholder set as ground truth.
  */
-export const loadAllBenchmarksSafe = cache(
-  async (): Promise<Benchmark[]> => {
+const loadAllBenchmarksSafeWithSource = cache(
+  async (): Promise<{ benches: Benchmark[]; sparklineSeries: boolean }> => {
     // Fast path: CDN-cached aggregate blob written by the materialize
     // worker every ~60 s (see src/lib/aggregate-blob.ts and
     // worker/publish-aggregate.ts). One HTTP fetch replaces the ~150
@@ -1534,22 +1538,34 @@ export const loadAllBenchmarksSafe = cache(
     // case is what we had before this landed.
     const fromBlob = await loadAggregateFromBlob().catch(() => null);
     if (fromBlob && fromBlob.length >= 40) {
-      return fromBlob;
+      return { benches: fromBlob, sparklineSeries: true };
     }
 
     try {
-      return await loadAllBenchmarksCached();
+      return { benches: await loadAllBenchmarksCached(), sparklineSeries: false };
     } catch (err) {
       if (err instanceof AllBenchmarksDraftError) {
         const specs = await loadSpecs();
-        return specs
+        const benches = specs
           .map((s) => draftPlaceholderForSpec(s))
           .sort((a, b) => a.number.localeCompare(b.number));
+        return { benches, sparklineSeries: false };
       }
       throw err;
     }
   },
 );
+
+export const loadAllBenchmarksSafe = cache(
+  async (): Promise<Benchmark[]> => (await loadAllBenchmarksSafeWithSource()).benches,
+);
+
+async function benchFromSafeAggregate(slug: string): Promise<Benchmark | undefined> {
+  const { benches, sparklineSeries } = await loadAllBenchmarksSafeWithSource();
+  const bench = benches.find((b) => b.slug === slug);
+  if (!bench || !sparklineSeries) return bench;
+  return { ...bench, extras: { ...bench.extras, series24h: {} } };
+}
 
 
 /**
@@ -1792,11 +1808,14 @@ const loadBenchmarkFiltered = unstable_cache(
   // v126: lockstep with bench-unfiltered-v211. 305 and 008 declare kind tabs.
   // v127: lockstep with bench-unfiltered-v212. Bench 305 asset tabs rank its on-chain feeds.
   // v128: bench 001 headline is First to report on every chain tab.
-  // v129: lockstep with bench-unfiltered-v217. Bench 208 declares chain tabs.
-  // v130: lockstep with bench-unfiltered-v218 (bench 007 Variational).
-  // v131: lockstep with bench-unfiltered-v219. The RPC benches declare
+  // v129: lockstep with bench-unfiltered-v217 (bench 007 Variational).
+  // v130: lockstep with bench-unfiltered-v218. The RPC benches declare
   //       region dimensions, so every region tab gains Willow.
-  ["bench-filters-v131", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v131: lockstep with bench-unfiltered-v219. Benches 315 and 316 declare
+  //       chain and region dimensions.
+  // v132: lockstep with bench-unfiltered-v222. Bench 317 declares kind and
+  //       bucket dimensions.
+  ["bench-filters-v132", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
@@ -1827,8 +1846,7 @@ export const loadBenchmark = cache(async function loadBenchmark(
     // page that calls getBenchmark during a Prom blackout. The safe
     // wrapper catches that throw and substitutes draft placeholders so
     // the page still renders.
-    const all = await loadAllBenchmarksSafe();
-    return all.find((b) => b.slug === slug);
+    return benchFromSafeAggregate(slug);
   }
   // The filtered cache throws when a live spec collapses to draft so the
   // last good cached value survives transient Prom hiccups. The throw
@@ -1850,8 +1868,7 @@ export const loadBenchmark = cache(async function loadBenchmark(
     // wrapper catches that throw and substitutes draft placeholders so
     // the page still renders.
     if (options.fees) return undefined;
-    const all = await loadAllBenchmarksSafe();
-    return all.find((b) => b.slug === slug);
+    return benchFromSafeAggregate(slug);
   }
 });
 

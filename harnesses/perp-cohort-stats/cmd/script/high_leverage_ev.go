@@ -1,0 +1,355 @@
+package main
+
+import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"math"
+)
+
+const (
+	highLeverageFloor     = 500.0
+	highLeverageMarginUsd = 1000.0
+	hoursPerYear          = 24 * 365
+	bps                   = 1e-4
+)
+
+//go:embed perp_cost_params.json
+var perpCostParamsJSON []byte
+
+type asterShieldBand struct {
+	UpTo         float64 `json:"upTo"`
+	LostRate     float64 `json:"lostRate"`
+	MaxProfitUsd float64 `json:"maxProfitUsd"`
+}
+
+type perpCostParams struct {
+	RealizedVolatility map[string]float64 `json:"realizedVolatility"`
+	Papertrade         struct {
+		BaseRate          float64 `json:"baseRate"`
+		ReferenceNotional float64 `json:"referenceNotional"`
+		DeadbandBps       float64 `json:"deadbandBps"`
+		Holdback          struct {
+			BandStartBps float64 `json:"bandStartBps"`
+			BandEndBps   float64 `json:"bandEndBps"`
+			Amplitude    float64 `json:"amplitude"`
+			TailExponent float64 `json:"tailExponent"`
+		} `json:"holdback"`
+		WinFee float64 `json:"winFee"`
+	} `json:"papertrade"`
+	GainsDegenBorrowing struct {
+		BlocksPerHour float64            `json:"blocksPerHour"`
+		MaxOiUsd      float64            `json:"maxOiUsd"`
+		CapShare      float64            `json:"capShare"`
+		FeePerBlock   map[string]float64 `json:"feePerBlock"`
+		FloorShare    map[string]float64 `json:"floorShare"`
+	} `json:"gainsDegenBorrowing"`
+	AsterShield struct {
+		MinLeverage   float64                      `json:"minLeverage"`
+		MaxLeverage   float64                      `json:"maxLeverage"`
+		HalfSpreadBps map[string]float64           `json:"halfSpreadBps"`
+		FlatTakerBps  float64                      `json:"flatTakerBps"`
+		ProfitShare   float64                      `json:"profitShare"`
+		Bands         map[string][]asterShieldBand `json:"bands"`
+	} `json:"asterShield"`
+	Moon struct {
+		OpenFeeOfMargin float64 `json:"openFeeOfMargin"`
+		ProfitShare     float64 `json:"profitShare"`
+		MaxLeverage     float64 `json:"maxLeverage"`
+	} `json:"moon"`
+}
+
+var costParams = mustDecodePerpCostParams(perpCostParamsJSON)
+
+func mustDecodePerpCostParams(raw []byte) perpCostParams {
+	var p perpCostParams
+	if err := json.Unmarshal(raw, &p); err != nil {
+		panic(fmt.Sprintf("perp_cost_params.json: %v", err))
+	}
+	return p
+}
+
+var gtradeHighLeverageProducts = map[string]map[int64]string{
+	"gains": {300: "gains-x500", 313: "gains-x500"},
+	"nova":  {300: "nova-x500", 313: "nova-x500", 458: "nova-x1000"},
+}
+
+type evBucket struct {
+	label string
+	lev   float64
+	move  float64
+}
+
+const allBucket = "all"
+
+var highLeverageBuckets = []evBucket{
+	{allBucket, 0, 0.002},
+	{"500x-tp010", 500, 0.001},
+	{"500x-tp020", 500, 0.002},
+	{"500x-tp050", 500, 0.005},
+	{"1000x-tp010", 1000, 0.001},
+	{"1000x-tp020", 1000, 0.002},
+	{"1000x-tp050", 1000, 0.005},
+}
+
+type gainCharge int
+
+const (
+	chargeNone gainCharge = iota
+	chargePapertradeHaircut
+	chargeProfitShare
+)
+
+type highLeverageProduct struct {
+	id                string
+	market            string
+	minLev, maxLev    float64
+	roomAt            func(lev float64) (float64, bool)
+	takerLeg          float64
+	halfSpread        float64
+	feeInTrigger      bool
+	closesOnExitValue bool
+	charge            gainCharge
+	haircut           papertradeCurve
+	profitShare       float64
+	openFeeOfMargin   float64
+	maxProfitUsdAt    func(lev float64) float64
+	borrowPerHour     func(notional float64) float64
+}
+
+func noBorrowing(float64) float64 { return 0 }
+
+func noProfitCap(float64) float64 { return 0 }
+
+func papertradeHoldback(move float64) float64 {
+	h := costParams.Papertrade.Holdback
+	start, end := h.BandStartBps*bps, h.BandEndBps*bps
+	if move <= start || move >= end {
+		return 0
+	}
+	width := end - start
+	u := (move - start) / width
+	return h.Amplitude * width * u * u * math.Pow(1-u, h.TailExponent)
+}
+
+func papertradeKeep(curve papertradeCurve, move float64) float64 {
+	p := costParams.Papertrade
+	m := move - p.DeadbandBps*bps - papertradeHoldback(move)
+	if !(m > 0) {
+		return 0
+	}
+	scale := (1 - p.BaseRate) /
+		(1 + 1/(m*curve.rateMultiplier) + p.ReferenceNotional/(1e6*m*curve.positionMultiplier))
+	return (m / move) * scale * (1 - p.WinFee)
+}
+
+func gainsDegenBorrowing(market string) func(float64) float64 {
+	b := costParams.GainsDegenBorrowing
+	perHourAtMaxOi := b.FeePerBlock[market] * b.BlocksPerHour
+	floor := b.FloorShare[market]
+	return func(notional float64) float64 {
+		share := math.Min(math.Max(notional/b.MaxOiUsd, floor), b.CapShare)
+		return perHourAtMaxOi * share
+	}
+}
+
+func asterShieldBandAt(market string, lev float64) (asterShieldBand, bool) {
+	for _, band := range costParams.AsterShield.Bands[market] {
+		if lev <= band.UpTo {
+			return band, true
+		}
+	}
+	return asterShieldBand{}, false
+}
+
+func liveHighLeverageProduct(t venueTerms) (highLeverageProduct, bool) {
+	p := highLeverageProduct{
+		market:         t.market,
+		minLev:         t.minLev,
+		maxLev:         t.maxLev,
+		borrowPerHour:  noBorrowing,
+		maxProfitUsdAt: noProfitCap,
+		roomAt: func(lev float64) (float64, bool) {
+			room, _, _, ok := termsAt(t, lev)
+			return room / 100, ok
+		},
+	}
+	switch t.venue {
+	case "gains", "nova":
+		id, known := gtradeHighLeverageProducts[t.venue][t.pair]
+		if !known {
+			return highLeverageProduct{}, false
+		}
+		p.id = id
+		p.takerLeg = t.costPerLeg / 100
+		p.feeInTrigger = true
+		if t.venue == "gains" {
+			p.borrowPerHour = gainsDegenBorrowing(t.market)
+		}
+	case "papertrade":
+		p.id = "papertrade"
+		p.charge = chargePapertradeHaircut
+		p.haircut = t.haircut
+		if t.haircut.rateMultiplier <= 0 || t.haircut.positionMultiplier <= 0 {
+			logHighLeverageDrop(p, "haircut curve not read")
+			return highLeverageProduct{}, false
+		}
+	default:
+		return highLeverageProduct{}, false
+	}
+	if _, known := costParams.RealizedVolatility[t.market]; !known {
+		logHighLeverageDrop(p, "no volatility for this market")
+		return highLeverageProduct{}, false
+	}
+	if t.maxLev < highLeverageFloor {
+		reason := fmt.Sprintf("max leverage %.0fx is below %.0fx", t.maxLev, highLeverageFloor)
+		logHighLeverageDrop(p, reason)
+		return highLeverageProduct{}, false
+	}
+	return p, true
+}
+
+func asterShieldProducts(market string) []highLeverageProduct {
+	a := costParams.AsterShield
+	base := highLeverageProduct{
+		market:            market,
+		minLev:            a.MinLeverage,
+		maxLev:            a.MaxLeverage,
+		halfSpread:        a.HalfSpreadBps[market] * bps,
+		closesOnExitValue: true,
+		borrowPerHour:     noBorrowing,
+		maxProfitUsdAt: func(lev float64) float64 {
+			band, _ := asterShieldBandAt(market, lev)
+			return band.MaxProfitUsd
+		},
+		roomAt: func(lev float64) (float64, bool) {
+			band, ok := asterShieldBandAt(market, lev)
+			return band.LostRate / lev, ok
+		},
+	}
+	profit, flat := base, base
+	profit.id, profit.charge = "aster-shield-profit", chargeProfitShare
+	profit.profitShare = a.ProfitShare
+	flat.id, flat.takerLeg = "aster-shield-flat", a.FlatTakerBps*bps
+	return []highLeverageProduct{profit, flat}
+}
+
+func moonProduct(market string) highLeverageProduct {
+	m := costParams.Moon
+	return highLeverageProduct{
+		id:                "moon",
+		market:            market,
+		minLev:            1,
+		maxLev:            m.MaxLeverage,
+		closesOnExitValue: true,
+		charge:            chargeProfitShare,
+		profitShare:       m.ProfitShare,
+		openFeeOfMargin:   m.OpenFeeOfMargin,
+		borrowPerHour:     noBorrowing,
+		maxProfitUsdAt:    noProfitCap,
+		roomAt:            func(lev float64) (float64, bool) { return 1 / lev, true },
+	}
+}
+
+func highLeverageProducts(terms []venueTerms) []highLeverageProduct {
+	var out []highLeverageProduct
+	for _, t := range terms {
+		if p, ok := liveHighLeverageProduct(t); ok {
+			out = append(out, p)
+		}
+	}
+	for _, market := range []string{"BTC", "ETH"} {
+		out = append(out, asterShieldProducts(market)...)
+		out = append(out, moonProduct(market))
+	}
+	return out
+}
+
+func (p highLeverageProduct) legUsd(notional float64) float64 {
+	return (p.takerLeg + p.halfSpread) * notional
+}
+
+func (p highLeverageProduct) gainFee(rawGain, roundTrip, move float64) float64 {
+	switch p.charge {
+	case chargePapertradeHaircut:
+		return rawGain * (1 - papertradeKeep(p.haircut, move))
+	case chargeProfitShare:
+		return p.profitShare * math.Max(0, rawGain-roundTrip)
+	default:
+		return 0
+	}
+}
+
+func (p highLeverageProduct) winCost(margin, lev, move float64) float64 {
+	notional := margin * lev
+	closing := notional
+	if p.closesOnExitValue {
+		closing = notional * (1 + move)
+	}
+	roundTrip := p.legUsd(notional) + p.legUsd(closing)
+	rawGain := move * notional
+	fees := roundTrip + p.openFeeOfMargin*margin + p.gainFee(rawGain, roundTrip, move)
+	if limit := p.maxProfitUsdAt(lev); limit > 0 {
+		fees += math.Max(0, rawGain-fees-limit)
+	}
+	return fees
+}
+
+func (p highLeverageProduct) liquidationFees(margin, notional float64) float64 {
+	openLeg := p.takerLeg * notional
+	if p.feeInTrigger {
+		openLeg = 0
+	}
+	return openLeg + p.openFeeOfMargin*margin
+}
+
+func (p highLeverageProduct) expectedResultPct(lev, move float64) (float64, bool) {
+	if lev < p.minLev || lev > p.maxLev {
+		return 0, false
+	}
+	room, ok := p.roomAt(lev)
+	if !ok || !(room > 0) {
+		return 0, false
+	}
+	margin := highLeverageMarginUsd
+	notional := margin * lev
+	pTakeProfit := room / (room + move)
+	pLiquidated := 1 - pTakeProfit
+	vol := costParams.RealizedVolatility[p.market]
+	borrowedHours := pTakeProfit * (move*move + 2*move*room) / (3 * vol * vol) * hoursPerYear
+
+	winCost := p.winCost(margin, lev, move)
+	fees := pTakeProfit*winCost + pLiquidated*p.liquidationFees(margin, notional)
+	forfeited := pLiquidated * (margin - notional*room)
+	borrowing := p.borrowPerHour(notional) * notional * borrowedHours
+	return -(fees + forfeited + borrowing) / margin * 100, true
+}
+
+func logHighLeverageDrop(p highLeverageProduct, reason string) {
+	fmt.Printf("[perp-cohort][%s][%s] high-leverage EV skips %q: %s\n",
+		p.id, srcLeverageTerms, p.market, reason)
+}
+
+func publishHighLeverageEV(terms []venueTerms) {
+	perpHighLeverageEVPct.Reset()
+	for _, p := range highLeverageProducts(terms) {
+		for _, b := range highLeverageBuckets {
+			lev := b.lev
+			if b.label == allBucket {
+				lev = p.maxLev
+			}
+			ev, ok := p.expectedResultPct(lev, b.move)
+			if !ok {
+				if b.label == allBucket {
+					logHighLeverageDrop(p, fmt.Sprintf("cannot open at its max %.0fx", lev))
+				}
+				continue
+			}
+			perpHighLeverageEVPct.WithLabelValues(p.id, p.market, b.label).Set(ev)
+			if b.label == allBucket {
+				fmt.Printf("[perp-cohort][%s][%s] %s at max %.0fx, TP %.1f%%: EV %.2f%%\n",
+					p.id, srcLeverageTerms, p.market, lev, b.move*100, ev)
+			}
+		}
+	}
+}

@@ -341,7 +341,19 @@ export default async function PerpsHubPage() {
             >
               Tool
             </span>
-            <span className="text-ink">Compare fees for your wallet</span>
+            <span className="text-ink">Compare fees for a trade size</span>
+          </Link>
+          <Link
+            href="/perps/leaderboard"
+            className="inline-flex items-center gap-1.5 rounded-full border border-teal-500/30 bg-teal-500/10 px-3 py-1 hover:bg-teal-500/15"
+          >
+            <span
+              className="label-mono text-ink-faint text-[10px]"
+              style={{ fontFamily: "var(--font-mono, monospace)" }}
+            >
+              Leaderboard
+            </span>
+            <span className="text-ink">Perp trader PnL leaderboard</span>
           </Link>
           <Link
             href="/hyperliquid"
@@ -408,9 +420,8 @@ export default async function PerpsHubPage() {
             the all-in cost column. perp-funding bench (036) for the
             funding column. All gauges scraped from the public OCB Prom,
             refresh interval 60s. Click a venue row to open its
-            dedicated product page. To see what a specific wallet paid
-            on Hyperliquid or Gains and what the same trades would have
-            cost on another venue, use the{" "}
+            dedicated product page. To see what one trade of your size
+            costs on any two venues, use the{" "}
             <Link href="/fee-compare" className="underline">
               fee comparison tool
             </Link>

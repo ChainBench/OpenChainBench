@@ -5,6 +5,7 @@ import { getBenchmark } from "@/data/benchmarks";
 import {
   dimensionLabels,
   filterSig,
+  injectLabels,
   loadSpecsUncached,
   panelMetricQuery,
   publishesPanelOnView,
@@ -47,6 +48,7 @@ const getSeriesMapCached = unstable_cache(
     chain: string | undefined,
     region: string | undefined,
     kind: string | undefined,
+    bucket: string | undefined,
     venue: string | undefined,
     panelId: string | undefined,
     tier: string | undefined,
@@ -71,7 +73,7 @@ const getSeriesMapCached = unstable_cache(
 
     // ── Standard ranges (7d / 30d): blob → Redis → live build ──────────
     if (range === "7d" || range === "30d") {
-      const sig = filterSig({ chain, region, kind, venue, tier, fees });
+      const sig = filterSig({ chain, region, kind, bucket, venue, tier, fees });
       const stored =
         (await loadSnapshotViewFromBlob(slug, sig)) ??
         (await readMaterialized(slug, sig));
@@ -114,7 +116,7 @@ const getSeriesMapCached = unstable_cache(
         // applyDimensionsToSpec, so the reader's chain/region have to be
         // injected explicitly. Omitting them pooled every chain into one
         // line while the head-lag view beside it moved per chain.
-        const dims = dimensionLabels({ chain, region, kind, venue, tier });
+        const dims = dimensionLabels({ chain, region, kind, bucket, venue, tier });
         const scoped = panelMetricQuery(panel, dims);
         const result: Record<string, (number | null)[]> = {};
         await Promise.all(
@@ -128,7 +130,7 @@ const getSeriesMapCached = unstable_cache(
         return Object.keys(result).length > 0 ? result : null;
       }
 
-      const b = await specToBenchmark(spec, { chain, region, kind, venue, tier, fees });
+      const b = await specToBenchmark(spec, { chain, region, kind, bucket, venue, tier, fees });
       return (range === "7d" ? b.extras.series7d : b.extras.series30d) ?? null;
     }
 
@@ -154,6 +156,12 @@ const getSeriesMapCached = unstable_cache(
     const numPoints = range === "90d" ? 360 : 480;
 
     const viewSpec = fees === "removed" ? withFeesRemoved(spec) : spec;
+    const seriesLabels = dimensionLabels({
+      ...(spec.aggregate_filters ?? {}),
+      ...Object.fromEntries(
+        Object.entries({ chain, region, kind, bucket, venue }).filter(([, v]) => v),
+      ),
+    });
     const result: Record<string, (number | null)[]> = {};
     await Promise.all(
       viewSpec.providers.map(async (p) => {
@@ -165,10 +173,11 @@ const getSeriesMapCached = unstable_cache(
           const labelKey = panel.label_key ?? "builder";
           const sel = `${labelKey}="${escapePromLabelValue(p.slug)}"`;
           // Same raw spec, same reason as the 7d/30d path above.
-          const dims = dimensionLabels({ chain, region, kind, venue, tier });
+          const dims = dimensionLabels({ chain, region, kind, bucket, venue, tier });
           q = panelMetricQuery(panel, dims).replace("{", `{${sel},`);
         } else {
-          q = p.queries?.series;
+          const raw = p.queries?.series;
+          q = raw && injectLabels(raw, seriesLabels);
         }
         if (!q) return;
         const s = await prom.series(q, windowSec, numPoints);
@@ -182,7 +191,7 @@ const getSeriesMapCached = unstable_cache(
   // v10: panel series carry the reader's chain/region. Entries written
   // before this hold one cross-chain average under a per-chain key.
   // v11: entries keyed by the fees view.
-  ["series-by-range-v11", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  ["series-by-range-v12", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -265,8 +274,18 @@ export async function GET(
     );
   }
 
-  const filters: Omit<BenchmarkFilters, "bucket" | "amount_usd"> = {};
-  for (const dim of ["chain", "region", "kind", "venue", "tier"] as const) {
+  if (panelId) {
+    const spec = (await loadSpecsUncached()).find((s) => s.slug === slug);
+    if (!spec?.metric_panels?.some((p) => p.id === panelId)) {
+      return NextResponse.json(
+        { error: "unknown_panel", panel: panelId },
+        { status: 400, headers: { "cache-control": "public, s-maxage=60" } },
+      );
+    }
+  }
+
+  const filters: Omit<BenchmarkFilters, "amount_usd"> = {};
+  for (const dim of ["chain", "region", "kind", "venue", "bucket", "tier"] as const) {
     const raw = url.searchParams.get(dim)?.toLowerCase().trim();
     if (!raw || raw === "all") continue;
     // Canonical-aware matching: the chain dimension may still hold the
@@ -320,6 +339,7 @@ export async function GET(
         filters.chain,
         filters.region,
         filters.kind,
+        filters.bucket,
         filters.venue,
         panelId,
         filters.tier,
