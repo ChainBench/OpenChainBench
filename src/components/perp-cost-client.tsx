@@ -15,6 +15,16 @@ import {
   VenueCell,
 } from "@/components/perp-cost-cells";
 import { PerpCostChart, seriesColor } from "@/components/perp-cost-chart";
+import {
+  acceptedRange,
+  initialLeverage,
+  LABEL,
+  LeverageControl,
+  LeverageJumps,
+  type Leverages,
+  numberInputClass,
+  Segmented,
+} from "@/components/perp-cost-controls";
 import { PerpEvTable } from "@/components/perp-ev-table";
 import { ProviderLogo } from "@/components/provider-logo";
 import {
@@ -29,7 +39,9 @@ import {
   MOVE_RANGE,
   type Side,
   unavailableReason,
+  VENUE_SETS,
   venueLabel,
+  type VenueSet,
 } from "@/lib/perp-cost-model";
 import { computeEvModel } from "@/lib/perp-cost-ev";
 
@@ -66,25 +78,6 @@ function readField(raw: string, min: number, max: number, fallback: number): Num
   return { value: valid ? parsed : fallback, valid };
 }
 
-/**
- * The leverages where something actually changes: each is a venue's cap, its
- * minimum, or the only leverage one product trades at. Typing 500 to discover
- * that the x500 degen pair exists is not discoverable, a chip is.
- */
-const LEVERAGE_PICKS = [1, 10, 25, 40, 50, 100, 200, 500, 1000];
-
-// ── Shared class strings ──────────────────────────────────────────────────
-
-const LABEL = "block font-sans text-[10px] uppercase tracking-[0.16em] text-ink-faint mb-1.5";
-
-function numberInputClass(valid: boolean): string {
-  return [
-    "w-full rounded-xl border bg-paper px-3.5 py-2.5 font-mono text-sm tabular-nums",
-    "focus:outline-none transition-colors",
-    valid ? "border-ink/15 text-ink focus:border-ink/40" : "border-bad text-ink",
-  ].join(" ");
-}
-
 const MARKET_OPTIONS = [
   { value: "BTC", label: "BTC" },
   { value: "ETH", label: "ETH" },
@@ -95,62 +88,28 @@ const SIDE_OPTIONS = [
   { value: "short", label: "Short" },
 ] as const satisfies readonly { value: Side; label: string }[];
 
-function Segmented<T extends string>({
-  id,
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  options: readonly { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div>
-      <span className={LABEL} id={`${id}-label`}>
-        {label}
-      </span>
-      <div
-        role="group"
-        aria-labelledby={`${id}-label`}
-        className="flex gap-1 rounded-xl border border-ink/15 bg-paper p-1"
-      >
-        {options.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={value === option.value}
-            onClick={() => onChange(option.value)}
-            className={`rounded-lg px-4 py-1.5 font-mono text-xs transition-colors ${
-              value === option.value
-                ? "bg-ink text-paper font-semibold"
-                : "text-ink-faint hover:text-ink"
-            }`}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 // ── Component ─────────────────────────────────────────────────────────────
 
 /** `headingLevel` exists for embedding: dropped inside a report the tool's
  *  three section headings have to sit under the article's own H2s, or the
  *  page outlines more sections than its table of contents lists. Default 2
  *  keeps the standalone tool page unchanged. */
-export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = {}) {
+export function PerpCostClient({
+  headingLevel = 2,
+  venueSet = "all",
+  leverages,
+}: {
+  headingLevel?: 2 | 3;
+  venueSet?: VenueSet;
+  leverages?: Leverages;
+} = {}) {
+  const venues = VENUE_SETS[venueSet];
   // Compared numerically on purpose: MDX hands the attribute through as
   // written and a strict === 3 silently fell back to h2, which is how the
   // report ended up outlining eleven sections against a TOC of eight.
   const H = Number(headingLevel) === 3 ? "h3" : "h2";
   const [marginRaw, setMarginRaw] = useState(String(MARGIN_RANGE.default));
-  const [leverageRaw, setLeverageRaw] = useState(String(LEVERAGE_RANGE.default));
+  const [leverageRaw, setLeverageRaw] = useState(initialLeverage(leverages));
   const [moveSlider, setMoveSlider] = useState<number>(MOVE_RANGE.default);
   const [market, setMarket] = useState<Market>("BTC");
   const [side, setSide] = useState<Side>("long");
@@ -167,8 +126,11 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
 
   const model = useMemo(
     () =>
-      computeCostModel({ margin: margin.value, leverage: leverage.value, market, move, side }),
-    [margin.value, leverage.value, market, move, side],
+      computeCostModel(
+        { margin: margin.value, leverage: leverage.value, market, move, side },
+        venues,
+      ),
+    [margin.value, leverage.value, market, move, side, venues],
   );
   const evModel = useMemo(() => computeEvModel(model), [model]);
 
@@ -202,23 +164,12 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
             />
           </div>
 
-          <div>
-            <label htmlFor="perp-cost-leverage" className={LABEL}>
-              Leverage
-            </label>
-            <input
-              id="perp-cost-leverage"
-              type="number"
-              inputMode="numeric"
-              min={LEVERAGE_RANGE.min}
-              max={LEVERAGE_RANGE.max}
-              step={1}
-              value={leverageRaw}
-              aria-invalid={!leverage.valid}
-              onChange={(e) => setLeverageRaw(e.target.value)}
-              className={numberInputClass(leverage.valid)}
-            />
-          </div>
+          <LeverageControl
+            leverages={leverages}
+            raw={leverageRaw}
+            valid={leverage.valid}
+            onChange={setLeverageRaw}
+          />
 
           <Segmented
             id="perp-cost-market"
@@ -237,26 +188,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
           />
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 font-sans text-[10px] uppercase tracking-[0.16em] text-ink-faint">
-            Jump to
-          </span>
-          {LEVERAGE_PICKS.map((lev) => (
-            <button
-              key={lev}
-              type="button"
-              aria-pressed={leverage.valid && leverage.value === lev}
-              onClick={() => setLeverageRaw(String(lev))}
-              className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] transition-colors ${
-                leverage.valid && leverage.value === lev
-                  ? "border-accent bg-accent text-white"
-                  : "border-rule text-ink-faint hover:border-rule-strong hover:text-ink"
-              }`}
-            >
-              {lev}x
-            </button>
-          ))}
-        </div>
+        {!leverages && <LeverageJumps leverage={leverage} onPick={setLeverageRaw} />}
 
         <div className="mt-5">
           <label htmlFor="perp-cost-move" className={LABEL}>
@@ -292,8 +224,8 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
 
         {!inputsValid && (
           <p role="status" className="mt-4 font-sans text-xs text-bad">
-            That value is outside the accepted range (margin $1 to $1,000,000,000, leverage 1x to
-            1000x), so every figure below is for {usd(model.margin)} at {model.leverage}x.
+            That value is outside the accepted range ({acceptedRange(leverages)}), so every figure
+            below is for {usd(model.margin)} at {model.leverage}x.
           </p>
         )}
       </section>

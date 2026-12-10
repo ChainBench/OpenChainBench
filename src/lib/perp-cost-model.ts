@@ -550,6 +550,17 @@ export const VENUES: readonly Venue[] = [
   },
 ];
 
+export const HIGH_LEVERAGE_FLOOR = 500;
+
+export const VENUE_SETS = {
+  all: VENUES,
+  highLeverage: VENUES.filter((venue) =>
+    Object.values(venue.maxLeverage).some((mx) => mx >= HIGH_LEVERAGE_FLOOR),
+  ),
+} as const satisfies Record<string, readonly Venue[]>;
+
+export type VenueSet = keyof typeof VENUE_SETS;
+
 /** Venues deliberately absent, and why. A missing row beats a wrong one. */
 export const NOT_SHOWN = [
   {
@@ -827,12 +838,12 @@ function costRow(venue: Venue, input: CostInput): CostRow | null {
   };
 }
 
-export function computeCostModel(input: CostInput): CostModel {
+export function computeCostModel(input: CostInput, venues: readonly Venue[] = VENUES): CostModel {
   const { margin, leverage, market, move, side } = input;
   const notional = margin * leverage;
   const rawGain = move * notional;
 
-  const rows = VENUES.map((venue) => costRow(venue, input)).filter(
+  const rows = venues.map((venue) => costRow(venue, input)).filter(
     (r): r is CostRow => r !== null,
   );
 
