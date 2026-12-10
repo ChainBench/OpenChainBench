@@ -71,37 +71,41 @@ describe("RateComparisonCard", () => {
     expect(shown).toContain("No verdict: slippage could not be priced");
   });
 
-  const thinHyperliquid = (cheaperSlug: string | null): Result => ({
+  const thin = { status: "too_thin" as const, fillableUsd: 4004 };
+  const withBooks = (
+    bExecution: NonNullable<Result["simulated"]>["bExecution"],
+  ): Result => ({
     ...result,
     simulated: {
       notional: 10_000,
       side: "buy",
       aFees: 4.5,
       bFees: 5,
-      aExecution: {
-        status: "too_thin",
-        fillableUsd: 4004,
-        slippageBps: 10,
-        slippageUsd: 10,
-      },
-      bExecution: { status: "filled", slippageBps: 1, slippageUsd: 1 },
+      aExecution: thin,
+      bExecution,
       includesSlippage: false,
-      saved: cheaperSlug === null ? 0 : 8.5,
-      cheaperSlug,
+      saved: 0,
+      cheaperSlug: null,
     },
   });
 
-  test("a thin book shows its cost as a minimum", () => {
-    const shown = text(thinHyperliquid("dydx"));
-    expect(shown).toContain("≥ 14.50 bps ≥ $14.50");
-    expect(shown).toContain("Slippage ≥ 10.00 bps ($10.00)");
-    expect(shown).toContain("Visible book fills only $4,004 of this order");
-    expect(shown).toContain("dYdX v4 is cheaper by at least 8.50 bps");
+  test("a thin book shows what it fills, no cost", () => {
+    const shown = text(
+      withBooks({ status: "filled", slippageBps: 1, slippageUsd: 1 }),
+    );
+    expect(shown).toContain(
+      "Book too thin Fee 4.50 bps ($4.50) Visible book fills only $4,004",
+    );
+    expect(shown).toContain(
+      "Only dYdX v4 can fill a $10,000 BTC long from its visible book: " +
+        "Hyperliquid holds $4,004.",
+    );
   });
 
-  test("a thin book that may be cheaper leaves the verdict open", () => {
-    expect(text(thinHyperliquid(null))).toContain(
-      "which is cheaper for a $10,000 BTC long: Hyperliquid cannot fill it",
+  test("two thin books name no venue", () => {
+    expect(text(withBooks({ ...thin, fillableUsd: 900 }))).toContain(
+      "Neither visible book can fill a $10,000 BTC long: " +
+        "Hyperliquid holds $4,004, dYdX v4 holds $900.",
     );
   });
 });

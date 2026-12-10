@@ -494,7 +494,7 @@ describe("slippage on a trade of the chosen size", () => {
     }
   });
 
-  test("a thin book prices its rest at the last level", async () => {
+  test("a thin book is not priced and names no winner", async () => {
     hlBook = { levels: [[level("99.9", "10")], [level("100.1", "10")]] };
     hlBookBySigFigs = {
       4: { levels: [[level("99.9", "10")], [level("100.1", "40")]] },
@@ -505,34 +505,13 @@ describe("slippage on a trade of the chosen size", () => {
       market: "BTC",
       notional: "10000",
     });
-    const hlMinimum = 10_000 - (10_000 / 100.1) * 100;
-    const dydxSlippage = 10_000 - (10_000 / 100.01) * 100;
-    const execution = body.simulated?.aExecution;
-    expect(execution).toMatchObject({ status: "too_thin", fillableUsd: 4004 });
-    if (execution?.status === "too_thin") {
-      expect(execution.slippageUsd).toBeCloseTo(hlMinimum, 6);
-    }
-    expect(body.simulated?.cheaperSlug).toBe("dydx");
-    expect(body.simulated?.saved).toBeCloseTo(
-      4.5 + hlMinimum - (5 + dydxSlippage),
-      6,
-    );
-  });
-
-  test("a thin book that may be cheaper names no winner", async () => {
-    hlBook = { levels: [[level("99.9", "10")], [level("100.1", "10")]] };
-    dydxBook = {
-      bids: [dydxLevel("99.99", "1000")],
-      asks: [dydxLevel("101", "1000")],
-    };
-    const body = await compare({
-      venueA: "hyperliquid",
-      venueB: "dydx",
-      market: "BTC",
-      notional: "10000",
+    expect(body.simulated?.aExecution).toEqual({
+      status: "too_thin",
+      fillableUsd: 4004,
     });
-    expect(body.simulated?.aExecution.status).toBe("too_thin");
+    expect(body.simulated?.bExecution.status).toBe("filled");
     expect(body.simulated?.cheaperSlug).toBeNull();
+    expect(body.simulated?.saved).toBe(0);
   });
 
   test("a deeper book that fails keeps the visible fillable size", async () => {

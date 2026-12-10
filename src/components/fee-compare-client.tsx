@@ -365,15 +365,16 @@ type SideTrade = {
 
 type Unavailable = Extract<Execution, { status: "unavailable" }>;
 
-function tradeTotalUsd(trade: SideTrade): number {
+function tradeTotalUsd(trade: SideTrade): number | null {
   const { execution } = trade;
-  return execution.status === "unavailable"
-    ? trade.feeUsd
-    : trade.feeUsd + execution.slippageUsd;
-}
-
-function atLeast(trade: SideTrade): string {
-  return trade.execution.status === "too_thin" ? "≥ " : "";
+  switch (execution.status) {
+    case "filled":
+      return trade.feeUsd + execution.slippageUsd;
+    case "too_thin":
+      return null;
+    case "unavailable":
+      return trade.feeUsd;
+  }
 }
 
 function slippageUnavailableNote(reason: Unavailable["reason"]): string {
@@ -398,20 +399,45 @@ function SlippageLine({ trade }: { trade: SideTrade }) {
       </p>
     );
   }
+  if (execution.status === "too_thin") {
+    return (
+      <p className="font-sans text-[11px] text-ink-faint">
+        Visible book fills only {fmtUsd(execution.fillableUsd)} of this order
+      </p>
+    );
+  }
   const bps = usdToBps(execution.slippageUsd, trade.notional);
   return (
-    <>
-      <p>
-        Slippage {atLeast(trade)}
-        {fmtBps(bps)} bps ({fmtUsd(execution.slippageUsd)})
+    <p>
+      Slippage {fmtBps(bps)} bps ({fmtUsd(execution.slippageUsd)})
+    </p>
+  );
+}
+
+const HEADLINE =
+  "font-mono text-2xl sm:text-3xl font-extrabold leading-none tracking-tight";
+
+function headlineBps(rateBps: number, trade: SideTrade | null) {
+  if (trade === null) return fmt(rateBps, 2);
+  const totalUsd = tradeTotalUsd(trade);
+  return totalUsd === null
+    ? null
+    : fmtBps(usdToBps(totalUsd, trade.notional));
+}
+
+function Headline({ bps, wins }: { bps: string | null; wins: boolean }) {
+  if (bps === null) {
+    return (
+      <p className="font-mono text-xl font-bold leading-none text-ink-faint">
+        Book too thin
       </p>
-      {execution.status === "too_thin" && (
-        <p className="font-sans text-[11px] text-ink-faint">
-          Visible book fills only {fmtUsd(execution.fillableUsd)} of this
-          order: the rest is priced at its last level, so this is a minimum
-        </p>
-      )}
-    </>
+    );
+  }
+  return (
+    <p className={`${HEADLINE} ${wins ? "text-emerald-500" : "text-ink"}`}>
+      {bps}
+      <span className="text-lg font-semibold text-ink-faint ml-1">bps</span>
+    </p>
   );
 }
 
@@ -428,6 +454,7 @@ function RateSide({
   wins: boolean;
   showBadge: boolean;
 }) {
+  const totalUsd = trade === null ? null : tradeTotalUsd(trade);
   return (
     <div className={`min-w-0 p-4 sm:p-6 ${wins ? "bg-emerald-500/4" : ""}`}>
       <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -437,25 +464,12 @@ function RateSide({
       </div>
       {rate.kind === "rate" ? (
         <>
-          <p
-            className={`font-mono text-2xl sm:text-3xl font-extrabold leading-none tracking-tight ${
-              wins ? "text-emerald-500" : "text-ink"
-            }`}
-          >
-            {trade === null
-              ? fmt(rate.bps, 2)
-              : atLeast(trade) +
-                fmtBps(usdToBps(tradeTotalUsd(trade), trade.notional))}
-            <span className="text-lg font-semibold text-ink-faint ml-1">
-              bps
-            </span>
-          </p>
+          <Headline bps={headlineBps(rate.bps, trade)} wins={wins} />
           {trade !== null && (
             <div className="font-mono text-xs text-ink-soft mt-1.5 space-y-0.5">
-              <p className="text-sm">
-                {atLeast(trade)}
-                {fmtUsd(tradeTotalUsd(trade))}
-              </p>
+              {totalUsd !== null && (
+                <p className="text-sm">{fmtUsd(totalUsd)}</p>
+              )}
               <p>
                 Fee {fmt(rate.bps, 2)} bps ({fmtUsd(trade.feeUsd)})
               </p>
@@ -524,14 +538,34 @@ function UnpricedVerdict(props: VerdictProps) {
   );
 }
 
+function ThinVerdict(props: VerdictProps) {
+  const sides = verdictSides(props);
+  const holdings = sides.flatMap(({ venue, execution }) =>
+    execution.status === "too_thin"
+      ? [`${venue.name} holds ${fmtUsd(execution.fillableUsd)}`]
+      : [],
+  );
+  const fillers = sides.filter((s) => s.execution.status === "filled");
+  const filler = fillers.length === 1 ? fillers[0] : undefined;
+  const order = orderLabel(props.simulated, props.market);
+  const lead = filler
+    ? `Only ${filler.venue.name} can fill a ${order} from its visible book`
+    : `Neither visible book can fill a ${order}`;
+  return (
+    <p className="text-xs text-ink-faint">
+      {lead}: {holdings.join(", ")}.
+    </p>
+  );
+}
+
 function TradeVerdict(props: VerdictProps) {
   const { a, b, simulated, market } = props;
   if (unpricedNotes(props).length > 0) {
     return <UnpricedVerdict {...props} />;
   }
-  const thin = verdictSides(props).flatMap(({ venue, execution }) =>
-    execution.status === "too_thin" ? [venue.name] : [],
-  );
+  if (!simulated.includesSlippage) {
+    return <ThinVerdict {...props} />;
+  }
   const order = orderLabel(simulated, market);
   const cheap = savesACent(simulated)
     ? [a, b].find((v) => v.slug === simulated.cheaperSlug)
@@ -539,19 +573,15 @@ function TradeVerdict(props: VerdictProps) {
   if (!cheap) {
     return (
       <p className="text-xs text-ink-faint">
-        {thin.length > 0
-          ? `Can't tell which is cheaper for a ${order}: ` +
-            `${thin.join(" and ")} cannot fill it from the visible book, ` +
-            "so its cost is only a minimum."
-          : `Same cost to the cent on both venues for a ${order} ` +
-            "(taker fee and slippage)."}
+        Same cost to the cent on both venues for a {order} (taker fee and
+        slippage).
       </p>
     );
   }
   return (
     <p className="text-xs text-ink-soft">
       <span className="font-semibold text-emerald-500">{cheap.name}</span> is
-      cheaper by {thin.length > 0 ? "at least " : ""}
+      cheaper by{" "}
       <span className="font-mono font-bold">
         {fmtBps(usdToBps(simulated.saved, simulated.notional))} bps
       </span>{" "}

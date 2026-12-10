@@ -13,12 +13,7 @@ export type OrderBook = {
 
 export type Execution =
   | { status: "filled"; slippageBps: number; slippageUsd: number }
-  | {
-      status: "too_thin";
-      fillableUsd: number;
-      slippageBps: number;
-      slippageUsd: number;
-    }
+  | { status: "too_thin"; fillableUsd: number }
   | {
       status: "unavailable";
       reason:
@@ -74,29 +69,23 @@ export function walkBook(
   const { mid } = priced;
   let filledUsd = 0;
   let baseQty = 0;
-  let lastPrice = mid;
   for (const level of side === "buy" ? asks : bids) {
     const take = Math.min(level.price * level.size, sizeUsd - filledUsd);
     filledUsd += take;
     baseQty += take / level.price;
-    lastPrice = level.price;
     if (filledUsd >= sizeUsd * (1 - FILL_TOLERANCE)) break;
   }
   if (filledUsd < sizeUsd * (1 - FILL_TOLERANCE)) {
-    const atLastPrice = (sizeUsd - filledUsd) / lastPrice;
-    return {
-      status: "too_thin",
-      fillableUsd: filledUsd,
-      ...slippage(side, sizeUsd, (baseQty + atLastPrice) * mid),
-    };
+    return { status: "too_thin", fillableUsd: filledUsd };
   }
-  return { status: "filled", ...slippage(side, filledUsd, baseQty * mid) };
-}
-
-function slippage(side: TradeSide, paidUsd: number, atMid: number) {
+  const atMid = baseQty * mid;
   const slippageUsd = Math.max(
     0,
-    side === "buy" ? paidUsd - atMid : atMid - paidUsd,
+    side === "buy" ? filledUsd - atMid : atMid - filledUsd,
   );
-  return { slippageBps: (slippageUsd / atMid) * BPS, slippageUsd };
+  return {
+    status: "filled",
+    slippageBps: (slippageUsd / atMid) * BPS,
+    slippageUsd,
+  };
 }
