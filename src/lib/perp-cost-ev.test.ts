@@ -6,7 +6,12 @@ import {
   REALIZED_VOLATILITY,
   takeProfitProbability,
 } from "@/lib/perp-cost-ev";
-import { computeCostModel, LEVERAGE_RANGE, type Market } from "@/lib/perp-cost-model";
+import {
+  borrowPerHourAt,
+  computeCostModel,
+  LEVERAGE_RANGE,
+  type Market,
+} from "@/lib/perp-cost-model";
 
 const evAt = (input: Parameters<typeof computeCostModel>[0]) =>
   computeEvModel(computeCostModel(input));
@@ -47,7 +52,7 @@ describe("computeEvModel", () => {
             const openFeeOnTop =
               (row.venue.feeInTrigger ? 0 : row.venue.takerBps * 1e-4 * cost.notional) +
               (row.venue.openFeeOfMargin ?? 0) * cost.margin;
-            const rate = row.venue.borrowPerHour?.[market] ?? 0;
+            const rate = borrowPerHourAt(row.venue, market, cost.notional) ?? 0;
             const room = row.roomPct! / 100;
             const vol = REALIZED_VOLATILITY.annual[market];
             const borrowToWin =
@@ -66,6 +71,18 @@ describe("computeEvModel", () => {
     }
   });
 
+  test("Gains x500 borrowing: floor, then linear, then cap", () => {
+    for (const market of MARKETS) {
+      const perDollar = (margin: number) => {
+        const { cost, rows } = evAt({ margin, leverage: 500, market, move: 2e-3 });
+        const degen = rows.find((r) => r.row.venue.id === "gains-degen");
+        return (degen?.parts.borrowing ?? Number.NaN) / cost.notional;
+      };
+      expect(perDollar(200)).toBeCloseTo(perDollar(1000), 12);
+      expect(perDollar(3000) / perDollar(2000)).toBeCloseTo(1.5, 9);
+      expect(perDollar(5000)).toBeCloseTo(perDollar(6000), 12);
+    }
+  });
 
   test("liquidation mints PAPER on the whole margin", () => {
     const { rows } = evAt({ margin: 1000, leverage: 1000, market: "BTC", move: 2e-3 });
