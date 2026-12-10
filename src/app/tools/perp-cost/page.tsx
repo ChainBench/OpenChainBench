@@ -137,8 +137,10 @@ export default function PerpCostToolPage() {
         <p className="mb-3">
           <strong className="font-semibold text-ink">Nova</strong>, Arbitrum diamond{" "}
           <code className="font-mono text-xs">0x1410FA3F…34f3</code>: the same five reads on a
-          deployment of the same gTrade contract, so the thresholds and the leverage bounds of its
-          standard and x500 pairs are identical to Gains and only the pricing differs. Its standard pair reads
+          deployment of the same gTrade contract, so the thresholds of its standard and x500 pairs
+          and the leverage bounds of its standard pair are identical to Gains and only the pricing
+          differs. Its x500 pair carries no leverage of its own and takes its group&apos;s 500x to
+          500.001x, which this page rounds to 500x. Its standard pair reads
           a <strong className="font-semibold text-ink">0.0500% taker a leg and no spread at all</strong>,
           against Gains&apos; 0.0350% with a 0.0100% spread, which is 5.0 bps a leg against 4.0 once
           the half-spread is counted on both sides. Word 7 of{" "}
@@ -236,7 +238,8 @@ export default function PerpCostToolPage() {
           under five times the pair&apos;s{" "}
           <code className="font-mono text-xs">pairMinFeeUsd</code>: $3.125 on Nova&apos;s standard
           pair and $5 on its x500 pair. Below that the row is listed as too small. The order books
-          other than Hyperliquid, and moon.com, publish no minimum this page could read.
+          other than Hyperliquid publish no minimum this page could read, and moon.com&apos;s $1
+          minimum bet is the smallest margin this page takes.
         </p>
 
         <p className="mb-3">

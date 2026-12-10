@@ -17,6 +17,11 @@ const BPS = 1e-4;
 const GTRADE_MIN_OPENING_FEES = 5;
 const GMX_POSITION_FEE_BPS = { rebalancingLeg: 4, unbalancingLeg: 6 } as const;
 const FIXED_LEVERAGE_SPAN = 0.01;
+const ARBITRUM_BLOCKS_PER_HOUR = 13_500;
+const GAINS_DEGEN_BORROW_PER_BLOCK = {
+  BTC: 3.7278e-9,
+  ETH: 4.39967e-9,
+} as const;
 
 // ── Papertrade ────────────────────────────────────────────────────────────
 // Its haircut is its own published formula. The reference notional is a
@@ -235,7 +240,11 @@ export const VENUES: readonly Venue[] = [
     maintenance: (lev) => 20 / 100 / lev,
     feeInTrigger: true,
     onLiquidation: { kind: "forfeit" },
-    borrowPerHour: { BTC: 5.36803e-5, ETH: 6.33552e-5 },
+    borrowPerHour: {
+      BTC: GAINS_DEGEN_BORROW_PER_BLOCK.BTC * ARBITRUM_BLOCKS_PER_HOUR,
+      ETH: GAINS_DEGEN_BORROW_PER_BLOCK.ETH * ARBITRUM_BLOCKS_PER_HOUR,
+    },
+    measuredAt: "2026-12-10",
   },
   {
     // Nova runs the same gTrade contract as Gains at a different address, so
@@ -425,7 +434,7 @@ export const VENUES: readonly Venue[] = [
     sub: "",
     onGain: { kind: "none" },
     src: "docs",
-    takerBps: 2.5,
+    takerBps: 3.5,
     halfSpreadBps: {
       BTC: [[1e3, 0.1069], [1e4, 0.108], [1e5, 0.2803], [1e6, 3.1819]],
       ETH: [[1e3, 0.3532], [1e4, 0.6964], [1e5, 2.9747], [1e6, 7.6846]],
@@ -436,6 +445,7 @@ export const VENUES: readonly Venue[] = [
     feeInTrigger: false,
     onLiquidation: { kind: "equityReturned" },
     borrowPerHour: { BTC: 0, ETH: 0 },
+    measuredAt: "2026-12-10",
   },
   {
     id: "edgex",
