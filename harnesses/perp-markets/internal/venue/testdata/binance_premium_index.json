@@ -1,0 +1,72 @@
+[
+ {
+  "symbol": "BTCUSDT",
+  "markPrice": "47639.91591454",
+  "indexPrice": "47662.14260870",
+  "estimatedSettlePrice": "47490.38392041",
+  "lastFundingRate": "0.00002289",
+  "interestRate": "0.00010000",
+  "nextFundingTime": 1796745600000,
+  "time": 1796727854000
+ },
+ {
+  "symbol": "BTCUSDC",
+  "markPrice": "47616.70000000",
+  "indexPrice": "47639.86316110",
+  "estimatedSettlePrice": "47467.05422348",
+  "lastFundingRate": "-0.00001465",
+  "interestRate": "0.00010000",
+  "nextFundingTime": 1796745600000,
+  "time": 1796727854000
+ },
+ {
+  "symbol": "1000PEPEUSDT",
+  "markPrice": "0.00367270",
+  "indexPrice": "0.00367736",
+  "estimatedSettlePrice": "0.00368610",
+  "lastFundingRate": "-0.00040680",
+  "interestRate": "0.00010000",
+  "nextFundingTime": 1796745600000,
+  "time": 1796727854000
+ },
+ {
+  "symbol": "BTCUSDT_261225",
+  "markPrice": "47741.11934783",
+  "indexPrice": "47662.14260870",
+  "estimatedSettlePrice": "47490.38392041",
+  "lastFundingRate": "0.00000000",
+  "interestRate": "0.00000000",
+  "nextFundingTime": 0,
+  "time": 1796727854000
+ },
+ {
+  "symbol": "ETHUSDT",
+  "markPrice": "1452.89000000",
+  "indexPrice": "1453.58790698",
+  "estimatedSettlePrice": "1446.23580414",
+  "lastFundingRate": "-0.00001525",
+  "interestRate": "0.00010000",
+  "nextFundingTime": 1796745600000,
+  "time": 1796727854000
+ },
+ {
+  "symbol": "XTZUSDT",
+  "markPrice": "0.20406326",
+  "indexPrice": "0.20466069",
+  "estimatedSettlePrice": "0.20476301",
+  "lastFundingRate": "0.00005000",
+  "interestRate": "0.00010000",
+  "nextFundingTime": 1796731200000,
+  "time": 1796727854000
+ },
+ {
+  "symbol": "XAUUSDT",
+  "markPrice": "3786.08000000",
+  "indexPrice": "3784.04138432",
+  "estimatedSettlePrice": "3781.84723738",
+  "lastFundingRate": "0.00006448",
+  "interestRate": "0.00000000",
+  "nextFundingTime": 1796731200000,
+  "time": 1796727853650
+ }
+]

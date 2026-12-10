@@ -40,6 +40,34 @@ jobs:
           TEST_REDIS_URL: redis://localhost:6379
       - run: pnpm build
 
+  perp-markets:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: harnesses/perp-markets
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: changed
+        with:
+          filters: |
+            harness:
+              - 'harnesses/perp-markets/**'
+              - 'src/lib/perp-markets/**'
+      - uses: actions/setup-go@v5
+        if: steps.changed.outputs.harness == 'true'
+        with:
+          go-version-file: harnesses/perp-markets/go.mod
+          cache-dependency-path: harnesses/perp-markets/go.sum
+      - run: go vet ./...
+        if: steps.changed.outputs.harness == 'true'
+      - run: go test -race ./...
+        if: steps.changed.outputs.harness == 'true'
+      - run: go generate ./... && git diff --exit-code -- internal/snapshot
+        if: steps.changed.outputs.harness == 'true'
+        env:
+          GOTOOLCHAIN: auto
+
   # crm/ is its own package (Railway); the root typecheck excludes it, so it
   # gets its own check. Runs only when the app changes.
   crm:

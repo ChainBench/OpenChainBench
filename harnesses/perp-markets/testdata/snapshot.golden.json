@@ -1,0 +1,205 @@
+{
+  "generatedAt": "2026-12-08T11:05:00Z",
+  "markets": [
+    {
+      "book": {
+        "askUsd": 47644.8,
+        "bidUsd": 47644.7
+      },
+      "funding": {
+        "intervalHours": 8,
+        "nextFundingAt": "2026-12-08T16:00:00Z",
+        "rate": 0.00002289
+      },
+      "markUsd": 47639.91591454,
+      "symbol": "BTC",
+      "unitsPerContract": 1,
+      "venue": "binance",
+      "venueSymbol": "BTCUSDT",
+      "volume24hUsd": 17621118085.5
+    },
+    {
+      "book": {
+        "askUsd": 1453,
+        "bidUsd": 1452.99
+      },
+      "funding": {
+        "intervalHours": 8,
+        "nextFundingAt": "2026-12-08T16:00:00Z",
+        "rate": -0.00001525
+      },
+      "markUsd": 1452.89,
+      "symbol": "ETH",
+      "unitsPerContract": 1,
+      "venue": "binance",
+      "venueSymbol": "ETHUSDT",
+      "volume24hUsd": 7203234908.01
+    },
+    {
+      "book": {
+        "askUsd": 0.0000036730000000000002,
+        "bidUsd": 0.0000036729
+      },
+      "funding": {
+        "intervalHours": 8,
+        "nextFundingAt": "2026-12-08T16:00:00Z",
+        "rate": -0.0004068
+      },
+      "markUsd": 0.0000036727,
+      "symbol": "PEPE",
+      "unitsPerContract": 1000,
+      "venue": "binance",
+      "venueSymbol": "1000PEPEUSDT",
+      "volume24hUsd": 250056158.4822807
+    },
+    {
+      "book": {
+        "askUsd": 0.2041,
+        "bidUsd": 0.204
+      },
+      "funding": {
+        "intervalHours": 4,
+        "nextFundingAt": "2026-12-08T12:00:00Z",
+        "rate": 0.00005
+      },
+      "markUsd": 0.20406326,
+      "symbol": "XTZ",
+      "unitsPerContract": 1,
+      "venue": "binance",
+      "venueSymbol": "XTZUSDT",
+      "volume24hUsd": 1337045.64022
+    },
+    {
+      "book": {
+        "askUsd": 47646.9,
+        "bidUsd": 47646.8
+      },
+      "funding": {
+        "intervalHours": 8,
+        "nextFundingAt": "2026-12-08T16:00:00Z",
+        "rate": 0.00006298
+      },
+      "markUsd": 47646.9,
+      "openInterestUsd": 1661967993.03,
+      "symbol": "BTC",
+      "unitsPerContract": 1,
+      "venue": "bybit",
+      "venueSymbol": "BTCUSDT",
+      "volume24hUsd": 5756440562.5677
+    },
+    {
+      "book": {
+        "askUsd": 1452.91,
+        "bidUsd": 1452.9
+      },
+      "funding": {
+        "intervalHours": 8,
+        "nextFundingAt": "2026-12-08T16:00:00Z",
+        "rate": 0.00004382
+      },
+      "markUsd": 1452.9,
+      "openInterestUsd": 532968396.68,
+      "symbol": "ETH",
+      "unitsPerContract": 1,
+      "venue": "bybit",
+      "venueSymbol": "ETHUSDT",
+      "volume24hUsd": 1712531765.9889
+    },
+    {
+      "book": {
+        "askUsd": 0.0000036719999999999997,
+        "bidUsd": 0.0000036709999999999997
+      },
+      "funding": {
+        "intervalHours": 8,
+        "nextFundingAt": "2026-12-08T16:00:00Z",
+        "rate": -0.00018574
+      },
+      "markUsd": 0.0000036709999999999997,
+      "openInterestUsd": 19722350.95,
+      "symbol": "PEPE",
+      "unitsPerContract": 1000,
+      "venue": "bybit",
+      "venueSymbol": "1000PEPEUSDT",
+      "volume24hUsd": 70381893.0241
+    },
+    {
+      "book": {
+        "askUsd": 0.000003337,
+        "bidUsd": 0.000003336
+      },
+      "funding": {
+        "intervalHours": 8,
+        "nextFundingAt": "2026-12-08T16:00:00Z",
+        "rate": 0.0001
+      },
+      "markUsd": 0.000003336,
+      "openInterestUsd": 1893532.15,
+      "symbol": "SHIB",
+      "unitsPerContract": 1000,
+      "venue": "bybit",
+      "venueSymbol": "SHIB1000USDT",
+      "volume24hUsd": 3100214.8437
+    },
+    {
+      "funding": {
+        "intervalHours": 1,
+        "rate": 0.0000125
+      },
+      "markUsd": 47655,
+      "openInterestUsd": 2209574808.513005,
+      "symbol": "BTC",
+      "unitsPerContract": 1,
+      "venue": "hyperliquid",
+      "venueSymbol": "BTC",
+      "volume24hUsd": 3985488153.5943213
+    },
+    {
+      "funding": {
+        "intervalHours": 1,
+        "rate": 0.0000125
+      },
+      "markUsd": 1453.04,
+      "openInterestUsd": 1134435450.3778086,
+      "symbol": "ETH",
+      "unitsPerContract": 1,
+      "venue": "hyperliquid",
+      "venueSymbol": "ETH",
+      "volume24hUsd": 937470099.0078571
+    },
+    {
+      "funding": {
+        "intervalHours": 1,
+        "rate": -0.0000519249
+      },
+      "markUsd": 0.0000036719999999999997,
+      "openInterestUsd": 14654752.111008,
+      "symbol": "PEPE",
+      "unitsPerContract": 1000,
+      "venue": "hyperliquid",
+      "venueSymbol": "kPEPE",
+      "volume24hUsd": 10273779.850604998
+    }
+  ],
+  "venues": [
+    {
+      "asOf": "2026-12-08T11:05:00Z",
+      "kind": "dex",
+      "stale": false,
+      "venue": "hyperliquid"
+    },
+    {
+      "asOf": "2026-12-08T11:05:00Z",
+      "kind": "cex",
+      "stale": false,
+      "venue": "binance"
+    },
+    {
+      "asOf": "2026-12-08T11:05:00Z",
+      "kind": "cex",
+      "stale": false,
+      "venue": "bybit"
+    }
+  ],
+  "version": 1
+}
