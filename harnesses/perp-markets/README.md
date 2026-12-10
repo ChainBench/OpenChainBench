@@ -30,6 +30,10 @@ Or `docker build -t perp-markets . && docker run -p 2112:2112 -v $PWD/out:/data/
 | gate | cex | `contracts`, `tickers` | — |
 | kucoin | cex | `contracts/active`, `allTickers` | — |
 | mexc | cex | `contract/detail`, `contract/ticker`, `contract/funding_rate` | — |
+| gains | dex | Arbitrum `trading-variables`, pricing `charts` | 24h volume, top of book |
+| gmx | dex | Arbitrum `/v1/markets`, `/v1/markets/tickers`, `/v1/pairs` | top of book |
+| ostium | dex | subgraph `pairs` (POST, Ostium's builder endpoint), `PricePublish/latest-prices` | 24h volume |
+| jupiter | dex | `jlp-info`, then `market-stats` and `pool-info` for each of its 3 markets | top of book |
 
 Only USDT-margined perpetuals in trading status are listed. Dated futures, USDC perpetuals and Binance's stock perpetuals (`TRADIFI_PERPETUAL`) are left out. Hyperliquid's delisted assets are left out.
 
@@ -51,6 +55,8 @@ Extended, Orderly and Backpack settle in USD or USDC, so their USDC perpetuals a
 
 The five other CEXs also list stocks, indices, metals and commodities. Only crypto perpetuals are kept, by each venue's own flag: OKX `instCategory` 1, Bitget `isRwa` NO, Gate an empty `contract_type`, KuCoin `assetClass` CRYPTO, MEXC `type` 1 without the `STOCK_USDT` suffix. Pre-market contracts are left out (OKX `ruleType` pre_market, Gate `is_pre_market`, KuCoin `marketStage` PRE_MARKET, MEXC `preMarket`), and so are inverse contracts, Gate contracts in delisting, Bitget contracts whose status is not `normal`, and MEXC tickers absent from `contract/detail`.
 
+On the pool venues (USDC-settled, the pool is the counterparty), only pairs quoted in USD are listed, so `USD/JPY` or `DAX/EUR` are left out. Also left out: Gains pairs delisted through a max leverage below 1x, Gains and Ostium pairs without a price in the venue's feed, GMX swap-only and unlisted pools, and Jupiter's Beta markets (an order book run by GUM, not the JLP pool). Only the Arbitrum deployments of Gains and GMX are read.
+
 ## What a row means
 
 - `symbol` is the canonical base shared across venues. `1000PEPE`, `kPEPE` and `SHIB1000` resolve to `PEPE` and `SHIB` with `unitsPerContract` 1000.
@@ -59,6 +65,13 @@ The five other CEXs also list stocks, indices, metals and commodities. Only cryp
 - dYdX publishes no mark price: its oracle price, which it margins on, is the mark.
 - `volume24hUsd` counts each trade once. KuCoin's `turnoverOf24h` counts maker and taker, twice its own candles, so the harness halves it. OKX publishes base units only (`volCcy24h`), multiplied by the last price.
 - `funding.rate` is the venue's rate per its own interval (`intervalHours`: 1 on Hyperliquid, Lighter, dYdX, Extended and Backpack; 4 or 8 on Binance, Bybit and Orderly, where `funding_period` gives it per market; 8 on Paradex; 1, 2, 4 or 8 on Aster and on the other CEXs, read per contract). Lighter's `funding-rates` feed quotes an 8-hour rate for an hourly payment, so the harness divides it by 8. A row whose venue gives no interval has no funding rather than an assumed 8h, Binance aside, where `fundingInfo` lists only the contracts that differ from 8h. Normalisation to a common period is the consumer's job.
+- On a pool venue (gains, gmx, ostium, jupiter) `openInterestUsd` is absent and `openInterestSplit` carries the long and short position sizes in USD. On an order book every contract has a long and a short holder, so one side is the whole of it: the gross size of all positions is twice `openInterestUsd`. A pool takes the other side of the net, so long and short differ, no single side stands for the market, and `longUsd + shortUsd` is the gross size, which matches twice an order book's `openInterestUsd`, not `openInterestUsd` itself. GMX, Jupiter and Ostium value each side's tokens at the mark. Gains values each side at its size when opened (collateral × leverage), with every collateral converted at today's price, which is how Gains reports it.
+- A GMX market is one pool (`BTC/USD [BTC-USDC]`), and a Gains degen pair (`BTCDEGEN/USD`) is its own market, so a pool venue can list several rows per symbol. GMX prices `kPEPE` per PEPE, so its `unitsPerContract` is 1.
+- `carry` is the cost of holding each side for `intervalHours`, funding and borrow together, as a fraction of the position: positive means the holder pays, negative means the holder is paid. It is set on the pool venues, where the two sides do not pay the same rate. `funding` stays absent there: GMX's funding is paid by the heavier side and spread over the lighter side's size, and Gains multiplies the receiving side's rate by the long/short ratio.
+  - gmx: `netRateLong` and `netRateShort` from `/markets/tickers`, which GMX quotes per hour with a positive sign for income, so the sign is flipped.
+  - gains: the USDC vault's v10 funding rate, moved forward to `lastRefreshed` by its skew velocity as the Gains SDK does, the receiving side's multiplier, plus the v2 borrow rate on both sides, per second times 3600. Pairs still on the v1 borrowing model (a `feePerBlock` on the pair or its group) have no `carry`.
+  - ostium: the rollover per block (`brokerPremium ± lastRolloverLongPure`, floored at zero unless negative rollover is allowed) times 14,400 blocks an hour, the block rate Ostium's builder SDK uses. Ostium has no funding.
+  - jupiter: `longBorrowRatePercent` and `shortBorrowRatePercent` per hour. Jupiter has no funding on its pool markets.
 - A field missing from a row means the venue does not publish it. It never means zero.
 
 ## Failure behaviour
@@ -93,7 +106,7 @@ The snapshot shape is defined once, in `src/lib/perp-markets/snapshot-schema.ts`
 
 ## Configuration
 
-Every variable is in `.env.example`. Durations use Go syntax (`90s`, `3m`). `UPSTREAM_<VENUE>` (for example `UPSTREAM_BINANCE`) points a venue at another base URL.
+Every variable is in `.env.example`. Durations use Go syntax (`90s`, `3m`). `UPSTREAM_<VENUE>` (for example `UPSTREAM_BINANCE`) points a venue at another base URL. Gains and Ostium read a second host, set by `UPSTREAM_GAINS_PRICING` and `UPSTREAM_OSTIUM_PRICES`; `UPSTREAM_OSTIUM` is the subgraph's full URL.
 
 ## Deployment
 
