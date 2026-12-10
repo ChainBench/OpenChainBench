@@ -85,14 +85,15 @@ export default function PerpCostToolPage() {
           perp-fees measurements. Fees were read on {MEASURED_AT}, except the few rows that carry
           a later date of their own beside their provenance tag. Each order-book spread is the{" "}
           <strong className="font-semibold text-ink">median of 10,080 readings</strong>, one a
-          minute over the seven days to {SPREADS_MEASURED_AT}, and half of it is charged per leg
-          because a taker crosses half the book. Readings at or below zero are dropped first: a
-          crossed or empty book is the reader failing rather than a tighter market, and Paradex
-          produced 195 of them in that window. Until 21 October each spread was instead a single tick, which is a sample of
-          size one from a quantity that moves several-fold inside a minute, and it decided the
-          whole figure on the two rows whose taker fee is zero. It also went wrong quietly: dYdX
-          carried 8.4248 bps on BTC against a median of 0.8495 over the week to 21 October, a
-          value that never occurred on the day the page said it was read.{" "}
+          minute over the seven days to {SPREADS_MEASURED_AT}, of what a $1,000 market order pays
+          over the mid: half the quoted spread plus any impact, charged on each leg. Readings at
+          or below zero are dropped first: a crossed or empty book is the reader failing rather
+          than a tighter market, and Paradex produced 195 of them in that window. Until 21
+          October each spread was instead a single tick, which is a sample of size one from a
+          quantity that moves several-fold inside a minute, and it decided the whole figure on
+          the two rows whose taker fee is zero. It also went wrong quietly: dYdX carried 8.4248
+          bps on BTC against a median of 0.8495 over the week to 21 October, a value that never
+          occurred on the day the page said it was read.{" "}
           <strong className="font-semibold text-ink">Paradex</strong> also publishes two taker
           tiers on the same market: its <code className="font-mono text-xs">fee_config</code> reads
           zero for an interactive order and 0.0200% a leg for an API or RPI one. The interactive

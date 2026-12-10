@@ -114,6 +114,22 @@ describe("every venue holds across its whole leverage range", () => {
   }
 });
 
+describe("order-book spread", () => {
+  const PRICE_TICK = { BTC: 1, ETH: 0.1 } as const;
+  const MEASURED_WINDOW_HIGH = { BTC: 60_000, ETH: 1_700 } as const;
+
+  test("a taker pays at least half a price tick on each leg", () => {
+    for (const id of ["hyperliquid", "extended"]) {
+      const venue = VENUES.find((v) => v.id === id)!;
+      for (const m of MARKETS) {
+        const halfTickBps = (PRICE_TICK[m] / 2 / MEASURED_WINDOW_HIGH[m]) * 1e4;
+        const spreadLegBps = feeLegFraction(venue, m) * 1e4 - venue.takerBps;
+        expect(spreadLegBps, `${id} ${m}`).toBeGreaterThanOrEqual(halfTickBps);
+      }
+    }
+  });
+});
+
 describe("isOpenAt", () => {
   test("a published cap includes its boundary and an implied one excludes it", () => {
     const gmx = VENUES.find((v) => v.id === "gmx")!;
