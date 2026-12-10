@@ -11,11 +11,13 @@ export function downsample(values: (number | null)[], target: number): number[] 
   // bucket the mean is taken over real samples only, and buckets with
   // no sample at all are omitted (same behavior the pre-null code had
   // for empty buckets).
-  if (values.length <= target) {
-    return values.filter((v): v is number => v != null);
-  }
+  return downsampleOnGrid(values, target).filter((v): v is number => v != null);
+}
+
+export function downsampleOnGrid(values: (number | null)[], target: number): (number | null)[] {
+  if (values.length <= target) return values;
   const bucketSize = values.length / target;
-  const out: number[] = [];
+  const out: (number | null)[] = [];
   for (let i = 0; i < target; i++) {
     const start = Math.floor(i * bucketSize);
     const end = Math.floor((i + 1) * bucketSize);
@@ -27,7 +29,7 @@ export function downsample(values: (number | null)[], target: number): number[] 
       sum += v;
       n++;
     }
-    if (n > 0) out.push(sum / n);
+    out.push(n > 0 ? sum / n : null);
   }
   return out;
 }

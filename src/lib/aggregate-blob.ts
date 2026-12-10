@@ -23,7 +23,7 @@
 
 import { unstable_cache } from "next/cache";
 import type { Benchmark } from "@/types/benchmark";
-import { downsample, MINI_CHART_POINTS } from "@/lib/downsample";
+import { downsampleOnGrid, MINI_CHART_POINTS } from "@/lib/downsample";
 import { loadSpecsUncached } from "@/lib/materialize/load";
 import { overlayEditorial, slimBenchmarkForCache } from "@/lib/spec";
 
@@ -53,7 +53,7 @@ export function slimForBlobAggregate(b: Benchmark): Benchmark {
       series24h: Object.fromEntries(
         Object.entries(slimExtras.series24h ?? {}).map(([slug, values]) => [
           slug,
-          downsample(values, MINI_CHART_POINTS),
+          downsampleOnGrid(values, MINI_CHART_POINTS),
         ]),
       ),
     },

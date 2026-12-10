@@ -54,6 +54,17 @@ describe("slimForBlobAggregate", () => {
     expect(toBenchmarkCardData(slimForBlobAggregate(full))).toEqual(toBenchmarkCardData(full));
   });
 
+  test("keeps every provider on the same time grid through an outage", () => {
+    const full = bench();
+    const outage = series(28).map((v, i) => (i < POINTS_24H / 2 ? null : v));
+    full.extras.series24h = { ...full.extras.series24h, publicnode: outage };
+    const slim = slimForBlobAggregate(full).extras.series24h;
+    expect(slim.drpc).toHaveLength(MINI_CHART_POINTS);
+    expect(slim.publicnode).toHaveLength(MINI_CHART_POINTS);
+    expect(slim.publicnode.slice(0, MINI_CHART_POINTS / 2).every((v) => v === null)).toBe(true);
+    expect(slim.publicnode.slice(MINI_CHART_POINTS / 2).every((v) => typeof v === "number")).toBe(true);
+  });
+
   test("keeps sparkline-sized series and drops PromQL and formulas", () => {
     const slim = slimForBlobAggregate(bench());
     for (const values of Object.values(slim.extras.series24h)) {
