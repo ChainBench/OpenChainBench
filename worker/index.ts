@@ -49,6 +49,7 @@ import { fetchPerpCohortFresh,
   fetchPerpByAssetMatrixFresh } from "@/lib/perp-stats";
 import { fetchPerpAssetPagesFresh, PERP_ASSET_PAGES_KEY } from "@/lib/perp-asset-pages";
 import { fetchPerpFundingArbFresh, PERP_FUNDING_ARB_KEY } from "@/lib/perp-funding-arb";
+import { fetchPerpOiSkewFresh, PERP_OI_SKEW_KEY } from "@/lib/perp-oi-skew";
 import {
   fetchHlBuilderStatsFresh,
   fetchHlCohortFresh,
@@ -305,6 +306,7 @@ async function sweep(iteration: number): Promise<void> {
       // funding per venue, one blob for the three assets.
       { key: PERP_ASSET_PAGES_KEY, build: () => fetchPerpAssetPagesFresh() },
       { key: PERP_FUNDING_ARB_KEY, build: () => fetchPerpFundingArbFresh() },
+      { key: PERP_OI_SKEW_KEY, build: () => fetchPerpOiSkewFresh() },
       // Keys are shared with the readers in hl-builder-stats so a shape
       // bump on one side (hl-hip3 -> hl-hip3-v2, 2026-09-24) cannot leave
       // the site reading a key the worker no longer writes.
