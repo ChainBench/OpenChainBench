@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { pageMetadata } from "@/lib/page-metadata";
 import { FeeCompareClient } from "@/components/fee-compare-client";
+import { FeeCompareMethod } from "@/components/fee-compare-method";
 import { DEFAULT_MARKET, parseMarket } from "@/lib/fee-compare/markets";
 import { buildBreadcrumbJsonLd, safeJsonLd } from "@/lib/jsonld";
 import { SITE } from "@/data/site";
@@ -90,6 +91,12 @@ export default async function FeeComparePage({
           initialMarket={initialMarket}
         />
       </div>
+
+      <FeeCompareMethod
+        venueA={initialVenueA}
+        venueB={initialVenueB}
+        market={initialMarket}
+      />
     </article>
   );
 }
