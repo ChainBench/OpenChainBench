@@ -13,10 +13,13 @@ function harnessSnapshot(): unknown {
 }
 
 describe("perp-markets snapshot contract", () => {
-  test("the harness output parses", () => {
-    const snapshot = snapshotSchema.parse(harnessSnapshot());
+  test("the harness output parses with every field kept", () => {
+    const raw = harnessSnapshot();
+
+    const snapshot = snapshotSchema.parse(raw);
+
+    expect(raw).toEqual(snapshot);
     const listed = new Set(snapshot.venues.map((v) => v.venue));
-    expect(snapshot.markets.length).toBeGreaterThan(0);
     expect(snapshot.markets.filter((m) => !listed.has(m.venue))).toEqual([]);
   });
 

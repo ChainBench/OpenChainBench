@@ -3,7 +3,9 @@ package collect
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"sync"
@@ -67,6 +69,23 @@ func (noMarketsError) Error() string { return "venue listed no market" }
 
 func (noMarketsError) FetchCode() snapshot.FetchErrorCode { return snapshot.FetchErrorCodeDecode }
 
+type unencodableError struct{ err error }
+
+func (e unencodableError) Error() string {
+	return fmt.Sprintf("venue rows cannot be encoded: %v", e.err)
+}
+
+func (e unencodableError) Unwrap() error { return e.err }
+
+func (unencodableError) FetchCode() snapshot.FetchErrorCode { return snapshot.FetchErrorCodeDecode }
+
+func encodable(markets []snapshot.Market) error {
+	if _, err := json.Marshal(markets); err != nil {
+		return unencodableError{err}
+	}
+	return nil
+}
+
 func New(cfg Config) *Collector {
 	return &Collector{
 		cfg:    cfg,
@@ -116,6 +135,9 @@ func (c *Collector) Poll(ctx context.Context, src Source) {
 	}
 	if err == nil && len(markets) == 0 {
 		err = noMarketsError{}
+	}
+	if err == nil {
+		err = encodable(markets)
 	}
 	if err != nil {
 		c.recordFailure(src.Name(), err)
