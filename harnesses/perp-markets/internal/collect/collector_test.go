@@ -211,7 +211,9 @@ func TestPoll_UnencodableRow(t *testing.T) {
 		},
 		"funding time past year 9999": {
 			Venue: "bad", Symbol: "BTC", MarkUsd: 1,
-			Funding: &snapshot.Funding{Rate: 0.0001, IntervalHours: 8, NextFundingAt: &pastYear9999},
+			Funding: &snapshot.Funding{
+				Rate: 0.0001, IntervalHours: 8, NextFundingAt: &pastYear9999,
+			},
 		},
 	}
 	for name, row := range cases {
