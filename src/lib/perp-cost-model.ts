@@ -263,16 +263,12 @@ export const VENUES: readonly Venue[] = [
     measuredAt: "2026-10-22",
   },
   {
-    // Identical to the Gains degen pair in every parameter read: 500x fixed,
-    // 0.02% a leg, no spread, 80% flat threshold. Shown rather than folded
-    // into Gains' row because a trader on Nova should be able to find their
-    // own venue, and "the terms are the same" is the answer they need.
     id: "nova-degen",
     logoKey: "nova-markets",
     chain: "Arbitrum",
     execution: "Oracle pool",
     name: "Nova",
-    sub: "x500 degen, fixed, same terms as Gains",
+    sub: "x500 degen, fixed",
     onGain: { kind: "none" },
     src: "chain",
     takerBps: 2.0,
@@ -790,11 +786,8 @@ export function unavailableReason(row: CostRow, leverage: number): string {
       : `needs a position of at least $${minNotionalUsd}`;
   }
   const mx = row.maxLeverage;
-  if (leverage < minLeverage) {
-    return mx - minLeverage < FIXED_LEVERAGE_SPAN
-      ? `fixed at ${mx}x`
-      : `starts at ${minLeverage}x`;
-  }
+  if (mx - minLeverage < FIXED_LEVERAGE_SPAN) return `fixed at ${mx}x`;
+  if (leverage < minLeverage) return `starts at ${minLeverage}x`;
   return impliedCap
     ? `no published cap; the margin requirement bites below ${mx}x`
     : `caps at ${mx}x`;

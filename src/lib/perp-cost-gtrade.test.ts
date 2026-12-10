@@ -83,7 +83,7 @@ describe("the two gTrade deployments are one contract priced twice", () => {
     }
   });
 
-  test("the degen pairs are identical, which is what that row claims", () => {
+  test("the degen pairs share fee, spread and threshold", () => {
     const g = byId("gains-degen");
     const n = byId("nova-degen");
     expect(n.takerBps).toBe(g.takerBps);
@@ -92,8 +92,6 @@ describe("the two gTrade deployments are one contract priced twice", () => {
       expect(feeLegFraction(n, m)).toBeCloseTo(feeLegFraction(g, m), 12);
       expect(n.maintenance(500, 500, m)).toBeCloseTo(g.maintenance(500, 500, m), 12);
     }
-    // The row says so in words, so the words have to stay true.
-    expect(n.sub).toContain("same terms as Gains");
   });
 
   test("Nova leaves strictly less room at every shared leverage", () => {
