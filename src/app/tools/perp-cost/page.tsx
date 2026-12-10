@@ -91,8 +91,8 @@ export default function PerpCostToolPage() {
           produced 195 of them in that window. Until 21 October each spread was instead a single tick, which is a sample of
           size one from a quantity that moves several-fold inside a minute, and it decided the
           whole figure on the two rows whose taker fee is zero. It also went wrong quietly: dYdX
-          carried 8.4248 bps on BTC against a seven-day median of 0.8495, a value that never
-          occurred on the day the page said it was read.{" "}
+          carried 8.4248 bps on BTC against a median of 0.8495 over the week to 21 October, a
+          value that never occurred on the day the page said it was read.{" "}
           <strong className="font-semibold text-ink">Paradex</strong> also publishes two taker
           tiers on the same market: its <code className="font-mono text-xs">fee_config</code> reads
           zero for an interactive order and 0.0200% a leg for an API or RPI one. The interactive
