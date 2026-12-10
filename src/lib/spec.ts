@@ -1525,8 +1525,8 @@ export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
  * return 503 so downstream consumers (LLM agents, RSS readers, crons)
  * don't silently treat the placeholder set as ground truth.
  */
-export const loadAllBenchmarksSafe = cache(
-  async (): Promise<Benchmark[]> => {
+const loadAllBenchmarksSafeWithSource = cache(
+  async (): Promise<{ benches: Benchmark[]; sparklineSeries: boolean }> => {
     // Fast path: CDN-cached aggregate blob written by the materialize
     // worker every ~60 s (see src/lib/aggregate-blob.ts and
     // worker/publish-aggregate.ts). One HTTP fetch replaces the ~150
@@ -1538,22 +1538,34 @@ export const loadAllBenchmarksSafe = cache(
     // case is what we had before this landed.
     const fromBlob = await loadAggregateFromBlob().catch(() => null);
     if (fromBlob && fromBlob.length >= 40) {
-      return fromBlob;
+      return { benches: fromBlob, sparklineSeries: true };
     }
 
     try {
-      return await loadAllBenchmarksCached();
+      return { benches: await loadAllBenchmarksCached(), sparklineSeries: false };
     } catch (err) {
       if (err instanceof AllBenchmarksDraftError) {
         const specs = await loadSpecs();
-        return specs
+        const benches = specs
           .map((s) => draftPlaceholderForSpec(s))
           .sort((a, b) => a.number.localeCompare(b.number));
+        return { benches, sparklineSeries: false };
       }
       throw err;
     }
   },
 );
+
+export const loadAllBenchmarksSafe = cache(
+  async (): Promise<Benchmark[]> => (await loadAllBenchmarksSafeWithSource()).benches,
+);
+
+async function benchFromSafeAggregate(slug: string): Promise<Benchmark | undefined> {
+  const { benches, sparklineSeries } = await loadAllBenchmarksSafeWithSource();
+  const bench = benches.find((b) => b.slug === slug);
+  if (!bench || !sparklineSeries) return bench;
+  return { ...bench, extras: { ...bench.extras, series24h: {} } };
+}
 
 
 /**
@@ -1834,8 +1846,7 @@ export const loadBenchmark = cache(async function loadBenchmark(
     // page that calls getBenchmark during a Prom blackout. The safe
     // wrapper catches that throw and substitutes draft placeholders so
     // the page still renders.
-    const all = await loadAllBenchmarksSafe();
-    return all.find((b) => b.slug === slug);
+    return benchFromSafeAggregate(slug);
   }
   // The filtered cache throws when a live spec collapses to draft so the
   // last good cached value survives transient Prom hiccups. The throw
@@ -1857,8 +1868,7 @@ export const loadBenchmark = cache(async function loadBenchmark(
     // wrapper catches that throw and substitutes draft placeholders so
     // the page still renders.
     if (options.fees) return undefined;
-    const all = await loadAllBenchmarksSafe();
-    return all.find((b) => b.slug === slug);
+    return benchFromSafeAggregate(slug);
   }
 });
 
