@@ -13,6 +13,7 @@ export const LEVERAGE_RANGE = { min: 1, max: 1000, default: 500 } as const;
 export const MOVE_RANGE = { min: 1, max: 2000, default: 200 } as const;
 
 const BPS = 1e-4;
+const GTRADE_MIN_OPENING_FEES = 5;
 const FIXED_LEVERAGE_SPAN = 0.01;
 
 // ── Papertrade ────────────────────────────────────────────────────────────
@@ -136,6 +137,9 @@ export type Venue = {
   /** Taker fee, in bps of notional, per leg. */
   takerBps: number;
   openFeeOfMargin?: number;
+  minFeeNotionalUsd?: number;
+  minMarginUsd?: number;
+  minNotionalUsd?: number;
   lowerBound?: true;
   maxNotionalUsd?: Record<Market, number>;
   maxProfitUsd?: (market: Market, leverage: number) => number;
@@ -180,6 +184,7 @@ const ASTER_SHIELD: Omit<Venue, "id" | "sub" | "onGain" | "takerBps"> = {
   feeInTrigger: false,
   onLiquidation: { kind: "forfeit" },
   borrowPerHour: { BTC: 0, ETH: 0 },
+  minMarginUsd: 5,
   maxNotionalUsd: { BTC: 8_000_000, ETH: 5_000_000 },
   maxProfitUsd: (market, lev) => asterShieldBand(market, lev)?.maxProfitUsd ?? Infinity,
   measuredAt: "2026-12-10",
@@ -196,6 +201,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "chain",
     takerBps: 3.5,
+    minFeeNotionalUsd: 285.715,
     spreadBps: { BTC: 1.0, ETH: 1.0 },
     minLeverage: 1.1,
     maxLeverage: { BTC: 200, ETH: 200 },
@@ -216,6 +222,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "chain",
     takerBps: 2.0,
+    minFeeNotionalUsd: 500,
     spreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 500,
     maxLeverage: { BTC: 500, ETH: 500 },
@@ -244,6 +251,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "chain",
     takerBps: 5.0,
+    minFeeNotionalUsd: 1250,
     spreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 1.1,
     maxLeverage: { BTC: 200, ETH: 200 },
@@ -267,6 +275,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "chain",
     takerBps: 2.0,
+    minFeeNotionalUsd: 5000,
     spreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 500,
     maxLeverage: { BTC: 500, ETH: 500 },
@@ -286,6 +295,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "chain",
     takerBps: 1.0,
+    minFeeNotionalUsd: 500,
     spreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 999.999,
     maxLeverage: { BTC: 1000 },
@@ -441,6 +451,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "docs",
     takerBps: 4.5,
+    minNotionalUsd: 10,
     spreadBps: { BTC: 0.0612, ETH: 0.2066 },
     minLeverage: 1,
     maxLeverage: { BTC: 40, ETH: 25 },
@@ -520,6 +531,24 @@ export function feeLegFraction(venue: Venue, market: Market): number {
   return (venue.takerBps + venue.spreadBps[market] / 2) * BPS;
 }
 
+function takerLegUsd(venue: Venue, notional: number): number {
+  return venue.takerBps * BPS * Math.max(notional, venue.minFeeNotionalUsd ?? 0);
+}
+
+export function minTakerLegUsd(venue: Venue): number | null {
+  return venue.minFeeNotionalUsd ? venue.takerBps * BPS * venue.minFeeNotionalUsd : null;
+}
+
+function minMarginOf(venue: Venue): number {
+  const minLeg = minTakerLegUsd(venue);
+  const gtradeMin = minLeg === null ? 0 : GTRADE_MIN_OPENING_FEES * minLeg;
+  return Math.max(venue.minMarginUsd ?? 0, gtradeMin);
+}
+
+function meetsMinimums(venue: Venue, margin: number, notional: number): boolean {
+  return margin >= minMarginOf(venue) && notional >= (venue.minNotionalUsd ?? 0);
+}
+
 export function chargesOnGain(venue: Venue): boolean {
   return venue.onGain.kind !== "none";
 }
@@ -557,6 +586,7 @@ export function isOpenAt(venue: Venue, market: Market, leverage: number): boolea
 export type CostRow = {
   venue: Venue;
   open: boolean;
+  tooSmall: boolean;
   /** The position cap this trade exceeds, or null when it fits. */
   exceededCapUsd: number | null;
   maxLeverage: number;
@@ -611,7 +641,8 @@ export type CostModel = {
  * Where Papertrade's haircut equals a notional-fee round trip.
  *
  * Both sides are proportional to notional, so it cancels: the crossover
- * depends only on the price move, never on the margin or the leverage. Solving
+ * depends only on the price move and the rival's fee per leg, which is a fixed rate
+ * until a minimum fee makes it larger on a small position. Solving
  * `move * (1 - keep(move)) = 2 * feeLeg` by bisection.
  */
 export function crossoverMove(market: Market, rivalFeeLeg: number): number {
@@ -630,12 +661,60 @@ export function tradeCost(
   { market, margin, leverage, move }: { market: Market; margin: number; leverage: number; move: number },
 ): { roundTrip: number; openFee: number; cost: number } {
   const notional = margin * leverage;
-  const roundTrip = 2 * feeLegFraction(venue, market) * notional;
+  const halfSpreadUsd = (venue.spreadBps[market] / 2) * BPS * notional;
+  const roundTrip = 2 * (takerLegUsd(venue, notional) + halfSpreadUsd);
   const openFee = (venue.openFeeOfMargin ?? 0) * margin;
   const rawGain = move * notional;
   const fees = roundTrip + openFee + gainFee(venue, market, move, { rawGain, roundTrip });
   const maxProfit = venue.maxProfitUsd?.(market, leverage) ?? Infinity;
   return { roundTrip, openFee, cost: fees + Math.max(0, rawGain - fees - maxProfit) };
+}
+
+type CostInput = { margin: number; leverage: number; market: Market; move: number };
+
+function costRow(venue: Venue, input: CostInput): CostRow | null {
+  const { margin, leverage, market, move } = input;
+  const mx = maxLeverageOn(venue, market);
+  if (mx === null) return null;
+  const notional = margin * leverage;
+  const rawGain = move * notional;
+  const offered = isOpenAt(venue, market, leverage);
+  const cap = venue.maxNotionalUsd?.[market] ?? Infinity;
+  const exceededCapUsd = offered && notional > cap ? cap : null;
+  const fits = offered && exceededCapUsd === null;
+  const takerLeg = takerLegUsd(venue, notional);
+  const { roundTrip, openFee, cost } = tradeCost(venue, input);
+  const legFee = roundTrip / (2 * notional);
+  const flatCost = roundTrip + openFee;
+  const openLegOutsideMargin = venue.feeInTrigger ? 0 : takerLeg;
+  const open = fits && meetsMinimums(venue, margin, notional);
+
+  let roomPct: number | null = null;
+  let equityLeftPct = 0;
+  if (open) {
+    const mm = venue.maintenance(leverage, mx, market);
+    const room = (1 / leverage - mm - (venue.feeInTrigger ? 2 * legFee : 0)) * 100;
+    roomPct = room > 0 ? room : null;
+    if (venue.onLiquidation.kind === "equityReturned" && roomPct !== null) {
+      equityLeftPct = Math.max(0, Math.min(1, 1 - (roomPct / 100) * leverage));
+    }
+  }
+
+  return {
+    venue,
+    open,
+    tooSmall: fits && !open,
+    exceededCapUsd,
+    maxLeverage: mx,
+    cost,
+    net: rawGain - cost,
+    shareOfGain: rawGain > 0 ? cost / rawGain : 0,
+    roomPct,
+    equityLeftPct,
+    flatCost,
+    feesIfLiquidated:
+      venue.onLiquidation.kind === "forfeit" ? openLegOutsideMargin + openFee : flatCost,
+  };
 }
 
 export function computeCostModel({
@@ -653,45 +732,9 @@ export function computeCostModel({
   const notional = margin * leverage;
   const rawGain = move * notional;
 
-  const rows: CostRow[] = VENUES.flatMap((venue) => {
-    const mx = maxLeverageOn(venue, market);
-    if (mx === null) return [];
-    const offered = isOpenAt(venue, market, leverage);
-    const cap = venue.maxNotionalUsd?.[market] ?? Infinity;
-    const exceededCapUsd = offered && notional > cap ? cap : null;
-    const open = offered && exceededCapUsd === null;
-    const legFee = feeLegFraction(venue, market);
-    const { roundTrip, openFee, cost } = tradeCost(venue, { market, margin, leverage, move });
-    const flatCost = roundTrip + openFee;
-    const openLegOutsideMargin = venue.feeInTrigger ? 0 : venue.takerBps * BPS * notional;
-
-    let roomPct: number | null = null;
-    let equityLeftPct = 0;
-    if (open) {
-      const mm = venue.maintenance(leverage, mx, market);
-      const room = (1 / leverage - mm - (venue.feeInTrigger ? 2 * legFee : 0)) * 100;
-      roomPct = room > 0 ? room : null;
-      if (venue.onLiquidation.kind === "equityReturned" && roomPct !== null) {
-        equityLeftPct = Math.max(0, Math.min(1, 1 - (roomPct / 100) * leverage));
-      }
-    }
-
-    const row: CostRow = {
-      venue,
-      open,
-      exceededCapUsd,
-      maxLeverage: mx,
-      cost,
-      net: rawGain - cost,
-      shareOfGain: rawGain > 0 ? cost / rawGain : 0,
-      roomPct,
-      equityLeftPct,
-      flatCost,
-      feesIfLiquidated:
-        venue.onLiquidation.kind === "forfeit" ? openLegOutsideMargin + openFee : flatCost,
-    };
-    return [row];
-  });
+  const rows = VENUES.map((venue) => costRow(venue, { margin, leverage, market, move })).filter(
+    (r): r is CostRow => r !== null,
+  );
 
   const live = rows.filter((r) => r.open).sort((a, b) => b.net - a.net);
   const unavailable = rows.filter((r) => !r.open);
@@ -717,7 +760,7 @@ export function computeCostModel({
     unrankedAhead: live[0]?.venue.lowerBound ? live[0] : null,
     rival,
     crossoverMove:
-      papertrade?.open && rival ? crossoverMove(market, feeLegFraction(rival.venue, market)) : null,
+      papertrade?.open && rival ? crossoverMove(market, rival.flatCost / (2 * notional)) : null,
   };
 }
 
@@ -726,9 +769,15 @@ export function computeCostModel({
  * minimum first said "fixed at 1.1x" for a venue that was in fact capped.
  */
 export function unavailableReason(row: CostRow, leverage: number): string {
-  const { minLeverage, impliedCap } = row.venue;
+  const { minLeverage, impliedCap, minNotionalUsd } = row.venue;
   if (row.exceededCapUsd !== null) {
     return `takes positions up to $${row.exceededCapUsd.toLocaleString("en-US")}`;
+  }
+  if (row.tooSmall) {
+    const minMargin = minMarginOf(row.venue);
+    return minMargin > 0
+      ? `needs at least $${Number(minMargin.toFixed(3))} of margin`
+      : `needs a position of at least $${minNotionalUsd}`;
   }
   const mx = row.maxLeverage;
   if (leverage < minLeverage) {
