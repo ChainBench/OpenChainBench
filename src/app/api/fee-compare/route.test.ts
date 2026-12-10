@@ -307,14 +307,20 @@ afterAll(() => {
 describe("fee compare with EntropyIO", () => {
   test("EntropyIO rate is the HL base times the dex multiplier", async () => {
     hlDexes.io = [{ universe: [{ deployerFeeScale: "1.0" }] }, [{ dayNtlVlm: "100" }]];
-    const body = await compare({ venueA: "hyperliquid", venueB: "entropy" });
+    const body = await compare({ venueA: "hyperliquid", venueB: "entropy", wallet: WALLET });
     expect(body.venueB.rateBps).toBeCloseTo(9);
     expect(body.venueB.rateIsLive).toBe(true);
   });
 
+  test("a comparison without a wallet carries no wallet rate", async () => {
+    hlDexes.io = [{ universe: [{ deployerFeeScale: "1.0" }] }, [{ dayNtlVlm: "100" }]];
+    const body = await compare({ venueA: "hyperliquid", venueB: "entropy" });
+    expect(Object.keys(body.venueB).sort()).toEqual(["market", "name", "slug", "wallet"]);
+  });
+
   test("unreadable dex falls back to a rate not marked live", async () => {
     hlDexes.io = { error: "unknown dex" };
-    const body = await compare({ venueA: "hyperliquid", venueB: "entropy" });
+    const body = await compare({ venueA: "hyperliquid", venueB: "entropy", wallet: WALLET });
     expect(body.venueB.rateBps).toBeCloseTo(0.9);
     expect(body.venueB.rateIsLive).toBe(false);
     expect(muted.errors()).toHaveBeenCalledWith("[fee-compare] entropy rate", expect.any(Error));
