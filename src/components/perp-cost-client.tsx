@@ -1,7 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { bps, Figure, pct, TD, TH, usd, VenueCell } from "@/components/perp-cost-cells";
+import {
+  bps,
+  Figure,
+  pct,
+  RankCell,
+  ranksOf,
+  TD,
+  TH,
+  usd,
+  VenueCell,
+} from "@/components/perp-cost-cells";
 import { PerpCostChart, seriesColor } from "@/components/perp-cost-chart";
 import { PerpEvTable } from "@/components/perp-ev-table";
 import { ProviderLogo } from "@/components/provider-logo";
@@ -105,6 +115,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
   const inputsValid = margin.valid && leverage.valid;
   const widestShare = Math.max(...model.live.map((r) => r.shareOfGain), 1e-4);
   const runnerUp = model.live.filter((r) => !r.venue.lowerBound)[1] ?? null;
+  const ranks = ranksOf(model.live);
 
   return (
     <div className="space-y-5">
@@ -414,7 +425,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                     key={row.venue.id}
                     className={`border-b border-rule/60 ${crowned ? "bg-good/8" : ""}`}
                   >
-                    <td className="px-3 py-3 font-mono text-[11px] text-ink-faint">{i + 1}</td>
+                    <RankCell rank={ranks[i] ?? null} />
                     <td className="px-3 py-3 text-left">
                       <VenueCell row={row} />
                     </td>
