@@ -30,13 +30,15 @@ func (p *Publisher) Publish(s snapshot.Snapshot) error {
 	if err != nil {
 		return fmt.Errorf("encode snapshot: %w", err)
 	}
+	if p.path != "" {
+		if err := writeAtomic(p.path, body); err != nil {
+			return err
+		}
+	}
 	p.mu.Lock()
 	p.latest = body
 	p.mu.Unlock()
-	if p.path == "" {
-		return nil
-	}
-	return writeAtomic(p.path, body)
+	return nil
 }
 
 func (p *Publisher) ServeHTTP(w http.ResponseWriter, _ *http.Request) {

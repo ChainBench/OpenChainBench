@@ -79,10 +79,10 @@ func (a *App) Refresh(ctx context.Context) error {
 
 func (a *App) publish() error {
 	snap := a.collector.Snapshot()
-	a.metrics.Observe(snap)
 	if err := a.publisher.Publish(snap); err != nil {
 		return fmt.Errorf("publish snapshot: %w", err)
 	}
+	a.metrics.Observe(snap)
 	return nil
 }
 
