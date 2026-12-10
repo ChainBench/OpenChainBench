@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -58,21 +60,28 @@ func fakeVenues(t *testing.T, down string) *httptest.Server {
 	return srv
 }
 
-func newTestApp(t *testing.T, upstream string) (*App, string) {
+var discardLogger = slog.New(slog.NewTextHandler(io.Discard, nil))
+
+var testNow = time.Date(2026, 12, 8, 11, 5, 0, 0, time.UTC)
+
+func testConfig(t *testing.T, upstream string) Config {
 	t.Helper()
-	file := filepath.Join(t.TempDir(), "snapshot.json")
-	at := time.Date(2026, 12, 8, 11, 5, 0, 0, time.UTC)
-	cfg := Config{
-		SnapshotFile: file,
+	return Config{
+		SnapshotFile: filepath.Join(t.TempDir(), "snapshot.json"),
 		Policy: collect.Policy{
 			FetchTimeout: 5 * time.Second,
 			StaleAfter:   3 * time.Minute,
 			DropAfter:    10 * time.Minute,
 		},
 		Upstream: func(string, string) string { return upstream },
-		Now:      func() time.Time { return at },
+		Now:      func() time.Time { return testNow },
 	}
-	return New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil))), file
+}
+
+func newTestApp(t *testing.T, upstream string) (*App, string) {
+	t.Helper()
+	cfg := testConfig(t, upstream)
+	return New(cfg, discardLogger), cfg.SnapshotFile
 }
 
 func get(t *testing.T, h http.Handler, path string) string {
@@ -100,6 +109,13 @@ func TestRefresh_AllVenues(t *testing.T) {
 	if served := get(t, a.handler, "/v1/snapshot"); served != string(written) {
 		t.Fatal("/v1/snapshot differs from the published file")
 	}
+	info, err := os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := info.Mode().Perm(); mode != 0o644 {
+		t.Fatalf("snapshot file mode = %o, want 644 so the web server can read it", mode)
+	}
 	var indented bytes.Buffer
 	if err := json.Indent(&indented, written, "", "  "); err != nil {
 		t.Fatal(err)
@@ -122,6 +138,7 @@ func TestRefresh_AllVenues(t *testing.T) {
 		`perp_markets_venue_markets{venue="hyperliquid"} 3`,
 		`perp_markets_venue_markets{venue="binance"} 4`,
 		`perp_markets_venue_markets{venue="bybit"} 4`,
+		fmt.Sprintf("perp_markets_last_publish_unix %g", float64(testNow.Unix())),
 	} {
 		if !strings.Contains(metrics, want) {
 			t.Errorf("/metrics lacks %s", want)
@@ -187,4 +204,81 @@ func TestRefresh_Interrupted(t *testing.T) {
 	if !bytes.Equal(written, previous) {
 		t.Fatalf("snapshot file = %s, want the previous file kept", written)
 	}
+}
+
+func TestRefresh_PublishFails(t *testing.T) {
+	t.Parallel()
+	cfg := testConfig(t, fakeVenues(t, "").URL)
+	cfg.SnapshotFile = filepath.Join(t.TempDir(), "missing", "snapshot.json")
+	a := New(cfg, discardLogger)
+
+	if err := a.Refresh(context.Background()); err == nil {
+		t.Fatal("Refresh succeeded, want the write error")
+	}
+
+	rec := httptest.NewRecorder()
+	a.handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/snapshot", nil))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("/v1/snapshot = %d, want 503 while the file is not written", rec.Code)
+	}
+	metrics := get(t, a.handler, "/metrics")
+	if !strings.Contains(metrics, "\nperp_markets_last_publish_unix 0\n") {
+		t.Error("/metrics reports a last publish time after a failed publish")
+	}
+	if strings.Contains(metrics, "perp_markets_venue_stale{") {
+		t.Error("/metrics reports venue freshness after a failed publish")
+	}
+}
+
+func TestRun_RepollsAndRepublishes(t *testing.T) {
+	t.Parallel()
+	cfg := testConfig(t, fakeVenues(t, "").URL)
+	cfg.Addr = "127.0.0.1:0"
+	cfg.PollEvery = 10 * time.Millisecond
+	cfg.PublishEvery = 10 * time.Millisecond
+	start := cfg.Now()
+	var ticks atomic.Int64
+	cfg.Now = func() time.Time { return start.Add(time.Duration(ticks.Add(1)) * time.Second) }
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- New(cfg, discardLogger).Run(ctx) }()
+	defer func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}()
+
+	first := waitForHyperliquidAsOf(t, cfg.SnapshotFile, time.Time{})
+	waitForHyperliquidAsOf(t, cfg.SnapshotFile, first)
+}
+
+func waitForHyperliquidAsOf(t *testing.T, file string, after time.Time) time.Time {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if asOf := hyperliquidAsOf(file); asOf.After(after) {
+			return asOf
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("published hyperliquid asOf never passed %s", after)
+	return time.Time{}
+}
+
+func hyperliquidAsOf(file string) time.Time {
+	written, err := os.ReadFile(file)
+	if err != nil {
+		return time.Time{}
+	}
+	var snap snapshot.Snapshot
+	if err := json.Unmarshal(written, &snap); err != nil {
+		return time.Time{}
+	}
+	for _, v := range snap.Venues {
+		if v.Venue == "hyperliquid" && v.AsOf != nil {
+			return *v.AsOf
+		}
+	}
+	return time.Time{}
 }

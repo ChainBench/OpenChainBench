@@ -41,8 +41,9 @@ An unparsable number fails the whole venue read, so a format change upstream sho
 
 ## Endpoints and metrics
 
-- `GET /v1/snapshot`: the latest snapshot. The same bytes are written atomically to `SNAPSHOT_FILE` for a static file server.
-- `GET /metrics`:
+- `GET /v1/snapshot`: the latest snapshot once it is written atomically to `SNAPSHOT_FILE` for a static file server. A failed write leaves both on the previous snapshot.
+- `GET /metrics`, updated only after a snapshot is written:
+  - `perp_markets_last_publish_unix`
   - `perp_markets_venue_markets{venue}`
   - `perp_markets_venue_last_success_unix{venue}`
   - `perp_markets_venue_stale{venue}`
