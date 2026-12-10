@@ -569,9 +569,14 @@ describe("slippage on a trade of the chosen size", () => {
     });
     expect(body.simulated?.includesSlippage).toBe(true);
     expect(body.simulated?.cheaperSlug).toBe("gains");
-    const hyperliquidCost = 4.5 + (10_000 - (10_000 / 100.1) * 100);
-    const gainsCost = 3.5 + 0.485728;
-    expect(body.simulated?.saved).toBeCloseTo(hyperliquidCost - gainsCost, 4);
+    const hyperliquidCents = Math.round(
+      (4.5 + (10_000 - (10_000 / 100.1) * 100)) * 100,
+    );
+    const gainsCents = Math.round((3.5 + 0.485728) * 100);
+    expect(body.simulated?.saved).toBeCloseTo(
+      (hyperliquidCents - gainsCents) / 100,
+      9,
+    );
   });
 
   test.each([
@@ -752,6 +757,21 @@ describe("slippage on a trade of the chosen size", () => {
     expect(body.simulated?.includesSlippage).toBe(false);
   });
 
+  test("costs a cent apart once rounded name the cheaper venue", async () => {
+    paradexBook = {
+      bids: [["99.94002", "1000"]],
+      asks: [["100.05998", "1000"]],
+    };
+    const body = await compare({
+      venueA: "dydx",
+      venueB: "paradex",
+      market: "BTC",
+      notional: "10000",
+    });
+    expect(body.simulated?.cheaperSlug).toBe("paradex");
+    expect(body.simulated?.saved).toBeCloseTo(0.01, 9);
+  });
+
   test("Paradex web app: no taker fee, interactive book", async () => {
     const body = await compare({
       venueA: "hyperliquid",
@@ -766,7 +786,7 @@ describe("slippage on a trade of the chosen size", () => {
       expect(execution.slippageBps).toBeCloseTo(1, 6);
     }
     expect(body.simulated?.cheaperSlug).toBe("paradex");
-    expect(body.simulated?.saved).toBeCloseTo(13.4901, 4);
+    expect(body.simulated?.saved).toBeCloseTo(13.49, 9);
   });
 
   test("EdgeX walks the depth of the contract it lists", async () => {
