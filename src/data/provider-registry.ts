@@ -260,6 +260,12 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
     description:
       "Synthetic perpetuals on Hyperliquid with two markets, BTC and ETH, at up to 1000x. Positions face a single house LP rather than an order book, and there are no open, close or funding fees.",
   },
+  moon: {
+    url: "https://moon.com",
+    description:
+      "Off-chain house venue for up or down bets on crypto, equities, commodities and forex at 1x to 1000x. A bet pays 1% of the wager to open and at least 10% of the profit on a win, and closes once it has lost the whole wager.",
+    docs: "https://help.moon.com",
+  },
   jupiter: {
     url: "https://jup.ag",
     description:
