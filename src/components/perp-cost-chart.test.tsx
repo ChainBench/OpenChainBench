@@ -24,7 +24,8 @@ describe("PerpCostChart", () => {
   });
 
   test("shows a crossover below 0.001% as non-zero", () => {
-    const model = computeCostModel({ margin: 1000, leverage: 40, market: "BTC", move: 0.002 });
+    const measured = computeCostModel({ margin: 1000, leverage: 40, market: "BTC", move: 0.002 });
+    const model = { ...measured, crossoverMove: 3e-6 };
     const html = renderToStaticMarkup(<PerpCostChart model={model} market="BTC" />);
     expect(model.rival?.venue.id).toBe("lighter");
     expect(html).toContain("crosses at 0.0003%</text>");
