@@ -637,20 +637,18 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
           <strong className="font-semibold text-ink">Papertrade</strong>, and it is not margin.
           Losing is the only event that mints its token: the docs state that{" "}
           <em>PAPER mints to your account whenever you close a trade at a loss or get liquidated,
-          and nothing else mints PAPER</em>. The rate is published in full. Below $2M of tracked LP
-          it is a flat 100 PAPER per dollar of mint basis; at or above it the rate is{" "}
-          <code className="font-mono text-xs">100 × (S ÷ (S + H))²</code>, where S is the $120M
-          decay scale and H a high-water-mark of cumulative LP gain past the threshold that never
-          falls back. H is not published as a field, so it is read off the peak of the
-          venue&apos;s own daily tracked-LP series, $104.89M, which puts the rate near{" "}
-          <strong className="font-semibold text-ink">29 PAPER per dollar of loss</strong>; the
-          venue&apos;s own worked example, 29.8 at a $100M high-water-mark, lands beside it. Because
-          H only ratchets upward, that rate falls for later traders and never recovers. A
-          liquidation mints on the full lost margin; an ordinary losing close mints on the loss
-          after the 2% fee, which is carved from the LP&apos;s side rather than added to the loss.
-          Two things stop any of it being a rebate: at launch PAPER cannot be transferred, only
-          staked and unstaked, and what staking pays is a pro-rata share of future protocol revenue
-          that dilutes as later losers mint more. The row says both that no margin returns and that
+          and nothing else mints PAPER</em>. Since the contract update of 21 October each dollar of
+          loss mints a fixed share of the existing supply,{" "}
+          <code className="font-mono text-xs">supply × (e^(c × loss) − 1)</code>, with c read on
+          chain at 1.101 × 10⁻⁹. Against the 9.71 billion PAPER in supply on 10 December that is
+          about <strong className="font-semibold text-ink">10.7 PAPER per dollar of loss</strong>, a
+          count that grows with the supply while its share of the supply stays fixed. While the
+          LP is below zero, the dollars of a loss that refill it count up to five times; it was not
+          below zero on 10 December. A liquidation mints on the full lost margin; an ordinary
+          losing close mints on the loss after the 2% fee, which is carved from the LP&apos;s side
+          rather than added to the loss. Two things stop any of it being a rebate: PAPER cannot be
+          transferred, only staked and unstaked, so it has no market price, and what staking pays
+          is a pro-rata share of future protocol revenue that dilutes as later losers mint more. The row says both that no margin returns and that
           something is minted, because either sentence alone is misleading.
         </p>
       </section>

@@ -33,16 +33,25 @@ describe("papertradeKeep", () => {
     }
   });
 
-  // The bisection in crossoverMove() is only sound because of this.
-  test("it rises with the move and never falls", () => {
+  test("payout rises with the move", () => {
     for (const market of MARKETS) {
       let previous = -1;
-      for (let move = 1e-4; move <= 0.5; move *= 1.15) {
-        const keep = papertradeKeep(market, move);
-        expect(keep).toBeGreaterThanOrEqual(previous);
-        previous = keep;
+      for (let move = 1e-6; move <= 0.5; move *= 1.002) {
+        const payout = move * papertradeKeep(market, move);
+        expect(payout).toBeGreaterThanOrEqual(previous);
+        previous = payout;
       }
     }
+  });
+
+  test("BTC keeps 74% at 0.1% and 88% at 1%", () => {
+    const beforeWinFee = (move: number) => papertradeKeep("BTC", move) / 0.98;
+    expect(beforeWinFee(0.001)).toBeCloseTo(0.739, 3);
+    expect(beforeWinFee(0.01)).toBeCloseTo(0.881, 3);
+  });
+
+  test("BTC keeps 27% at the holdback peak", () => {
+    expect(papertradeKeep("BTC", 3.4e-4)).toBeCloseTo(0.2704, 3);
   });
 
   test("it approaches one minus the base rate and the win fee, from below", () => {
@@ -150,18 +159,26 @@ describe("the crossover", () => {
     }
   });
 
-  test("the cheaper venue flips exactly once around it", () => {
-    const market: Market = "BTC";
-    const rival = VENUES.find((v) => v.id === "gains-degen")!;
-    const legFee = feeLegFraction(rival, market);
-    let flips = 0;
-    let previous: string | null = null;
-    for (let move = 2e-5; move < 0.05; move *= 1.02) {
-      const cheaper = move * (1 - papertradeKeep(market, move)) < 2 * legFee ? "pt" : "rival";
-      if (previous && cheaper !== previous) flips += 1;
-      previous = cheaper;
+  test("one flip per notional venue, at the crossover", () => {
+    const step = 1.002;
+    for (const market of MARKETS) {
+      for (const rival of VENUES.filter((v) => v.charges === "notional")) {
+        const legFee = feeLegFraction(rival, market);
+        const crossing = crossoverMove(market, legFee);
+        let flips = 0;
+        let previous: string | null = null;
+        for (let move = 1e-7; move < 0.05; move *= step) {
+          const cheaper = move * (1 - papertradeKeep(market, move)) < 2 * legFee ? "pt" : "rival";
+          if (previous && cheaper !== previous) {
+            flips += 1;
+            expect(crossing).toBeGreaterThan(move / step);
+            expect(crossing).toBeLessThanOrEqual(move);
+          }
+          previous = cheaper;
+        }
+        expect(flips).toBe(1);
+      }
     }
-    expect(flips).toBe(1);
   });
 
   test("it is null when Papertrade has no notional-fee venue to cross", () => {
