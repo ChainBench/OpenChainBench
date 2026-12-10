@@ -11,6 +11,7 @@ type Metrics struct {
 	lastSuccess *prometheus.GaugeVec
 	stale       *prometheus.GaugeVec
 	fetchErrors *prometheus.CounterVec
+	lastPublish prometheus.Gauge
 }
 
 func NewMetrics(reg prometheus.Registerer) *Metrics {
@@ -31,8 +32,12 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 			Name: "perp_markets_fetch_errors_total",
 			Help: "Failed venue reads by error code.",
 		}, []string{"venue", "code"}),
+		lastPublish: prometheus.NewGauge(prometheus.GaugeOpts{
+			Name: "perp_markets_last_publish_unix",
+			Help: "Unix time of the snapshot last written to the file and served.",
+		}),
 	}
-	reg.MustRegister(m.markets, m.lastSuccess, m.stale, m.fetchErrors)
+	reg.MustRegister(m.markets, m.lastSuccess, m.stale, m.fetchErrors, m.lastPublish)
 	return m
 }
 
@@ -41,6 +46,7 @@ func (m *Metrics) FetchFailed(venue string, code snapshot.FetchErrorCode) {
 }
 
 func (m *Metrics) Observe(s snapshot.Snapshot) {
+	m.lastPublish.Set(float64(s.GeneratedAt.Unix()))
 	counts := make(map[string]int, len(s.Venues))
 	for _, market := range s.Markets {
 		counts[market.Venue]++
