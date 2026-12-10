@@ -135,3 +135,18 @@ and reports exactly nothing elsewhere has that cell withheld and flagged.
 Volume, transactions and wallets for the cell are unaffected. A platform
 reporting zero on **every** chain it serves is a different claim, and that one
 still publishes as a real zero.
+
+## LIMITLESS launch attribution (bench 200)
+
+The benchmark queries `pad="limitless.buzz"` for both networks. Token origins
+can be checked against these mainnet contracts.
+
+- **Solana.** The [launchpad program](https://explorer.solana.com/address/LimitQGBbcHeGJZd3FbQEejiCRuk1rfvwhbv8XCtAoN)
+  emits `CoinLaunched` with the token mint. The separate
+  [fee splitter](https://explorer.solana.com/address/SPLTRtzj8z3mLMwjFXC8rQ7fWmHXxGc9KU7xeeQz2yc) distributes fees.
+- **Robinhood Chain (4663).** The [legacy factory](https://robinhoodchain.blockscout.com/address/0xfe69f2fc2d52d970a0880cef66ee7ddf79dfefc0)
+  and [self-launch factory](https://robinhoodchain.blockscout.com/address/0xEF51dB657C3224887458d06516A0083036B51c24)
+  emit `Launched(address indexed creator, address indexed token, address indexed curve)`.
+
+The [DefiLlama adapter](https://github.com/DefiLlama/dimension-adapters/blob/4a6c00771d0b77d78e2d0c508dd2db43d7e46327/dexs/limitless-launchpad.ts)
+documents the bonding-curve trade events. Bench 200 uses tehcscreener for its token-wide trading volume.
