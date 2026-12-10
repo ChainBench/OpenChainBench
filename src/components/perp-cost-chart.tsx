@@ -150,7 +150,12 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
 
   return (
     <figure className="m-0">
-      <div className="overflow-x-auto">
+      <div
+        className="overflow-x-auto"
+        tabIndex={0}
+        role="region"
+        aria-label="Cost of the trade as the price move grows"
+      >
         <div className="min-w-[560px]">
           <svg
             viewBox={`0 0 ${W} ${H}`}

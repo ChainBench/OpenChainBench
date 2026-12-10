@@ -15,6 +15,14 @@ describe("PerpCostChart", () => {
     expect(new Set(strokes).size).toBe(strokes.length);
   });
 
+  test("scroll wrapper is a focusable region", () => {
+    const model = computeCostModel({ margin: 1000, leverage: 500, market: "BTC", move: 0.002 });
+    const html = renderToStaticMarkup(<PerpCostChart model={model} market="BTC" />);
+    expect(html).toContain(
+      '<div class="overflow-x-auto" tabindex="0" role="region" aria-label="Cost of the trade as the price move grows">',
+    );
+  });
+
   test("shows a crossover below 0.001% as non-zero", () => {
     const model = computeCostModel({ margin: 1000, leverage: 40, market: "BTC", move: 0.002 });
     const html = renderToStaticMarkup(<PerpCostChart model={model} market="BTC" />);
