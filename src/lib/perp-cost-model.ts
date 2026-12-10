@@ -1,22 +1,3 @@
-/**
- * What a leveraged perp trade costs, per venue, on one trade.
- *
- * Eleven of the twelve products here charge a share of NOTIONAL, twice, whether
- * trade wins or loses. Papertrade charges a share of the GAIN, once, and
- * nothing when there is no gain. No single fee rate can express both, which is
- * why this is a model and not a column: the ranking depends on how far the
- * price travels, and the page exists to show where it flips.
- *
- * Every parameter below carries its provenance in `src`, because they are not
- * equally solid: `api` was read from the venue's own endpoint, `chain` from its
- * contracts, `docs` derived from a documented rule rather than a published
- * field. Two venues were left out rather than guessed at, see NOT_SHOWN.
- *
- * Fees and spreads were read on MEASURED_AT. They are static here: making them
- * live needs a harness, and a stale number with a date beats a fresh number
- * with no method.
- */
-
 export type Market = "BTC" | "ETH";
 export type Provenance = "api" | "chain" | "docs";
 
