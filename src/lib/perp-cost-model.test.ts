@@ -89,7 +89,7 @@ describe("every venue holds across its whole leverage range", () => {
         expect(venue.minLeverage).toBeGreaterThan(0);
         expect(venue.minLeverage).toBeLessThanOrEqual(mx);
 
-        const legFee = feeLegFraction(venue, market);
+        const legFee = feeLegFraction(venue, market, 1_000);
         expect(legFee).toBeGreaterThanOrEqual(0);
         expect(legFee).toBeLessThan(0.01);
 
@@ -123,10 +123,35 @@ describe("order-book spread", () => {
       const venue = VENUES.find((v) => v.id === id)!;
       for (const m of MARKETS) {
         const halfTickBps = (PRICE_TICK[m] / 2 / MEASURED_WINDOW_HIGH[m]) * 1e4;
-        const spreadLegBps = feeLegFraction(venue, m) * 1e4 - venue.takerBps;
+        const spreadLegBps = feeLegFraction(venue, m, 1_000) * 1e4 - venue.takerBps;
         expect(spreadLegBps, `${id} ${m}`).toBeGreaterThanOrEqual(halfTickBps);
       }
     }
+  });
+
+  test("the spread grows with the trade's size between the sizes read", () => {
+    const lighterCost = (margin: number) =>
+      computeCostModel({ margin, leverage: 50, market: "BTC", move: 0.002 }).live.find(
+        (r) => r.venue.id === "lighter",
+      )?.cost;
+    const at50k = 0.4395 + (40_000 / 90_000) * (1.017 - 0.4395);
+    expect(lighterCost(10)).toBeCloseTo(2 * 0.2919e-4 * 500, 9);
+    expect(lighterCost(20)).toBeCloseTo(2 * 0.2919e-4 * 1_000, 9);
+    expect(lighterCost(1_000)).toBeCloseTo(2 * at50k * 1e-4 * 50_000, 9);
+    expect(lighterCost(2_000)).toBeCloseTo(2 * 1.017e-4 * 100_000, 9);
+  });
+
+  test("a book is left out above the largest size it filled", () => {
+    const at = (margin: number) =>
+      computeCostModel({ margin, leverage: 50, market: "BTC", move: 0.002 });
+    expect(at(2_000).live.some((r) => r.venue.id === "paradex")).toBe(true);
+
+    const over = at(2_001).unavailable.find((r) => r.venue.id === "paradex");
+    expect(over?.unmeasuredAboveUsd).toBe(100_000);
+    expect(over && unavailableReason(over, 50)).toBe(
+      "its order book was read up to $100,000 a trade",
+    );
+    expect(at(2_001).live.some((r) => r.venue.id === "dydx")).toBe(true);
   });
 });
 
@@ -185,7 +210,7 @@ describe("unavailableReason", () => {
 describe("the crossover", () => {
   test("it does not move with the margin or the leverage, only the move", () => {
     const rival = VENUES.find((v) => v.id === "gains-degen")!;
-    const direct = crossoverMove("BTC", feeLegFraction(rival, "BTC"));
+    const direct = crossoverMove("BTC", feeLegFraction(rival, "BTC", 1_000));
     for (const margin of [10, 1000, 20_000]) {
       const model = computeCostModel({ margin, leverage: 500, market: "BTC", move: 0.002 });
       expect(model.rival?.venue.id).toBe("gains-degen");

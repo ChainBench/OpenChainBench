@@ -21,6 +21,7 @@ import {
   computeCostModel,
   type CostModel,
   feeLegFraction,
+  halfSpreadBpsAt,
   LEVERAGE_RANGE,
   type Market,
   MARGIN_RANGE,
@@ -424,7 +425,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
             <tbody>
               {model.live.map((row, i) => {
                 const crowned = row === model.cheapest && row.net > 0;
-                const leg = feeLegFraction(row.venue, market) * 1e4;
+                const leg = feeLegFraction(row.venue, market, model.notional) * 1e4;
                 return (
                   <tr
                     key={row.venue.id}
@@ -449,7 +450,8 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                         </>
                       ) : (
                         <>
-                          {bps(row.venue.takerBps)} + {bps(row.venue.halfSpreadBps[market])} bps
+                          {bps(row.venue.takerBps)} +{" "}
+                          {bps(halfSpreadBpsAt(row.venue, market, model.notional))} bps
                           <span className="block text-[10px] text-ink-faint">
                             {bps(leg)} bps a leg
                             {minTakerLegUsd(row.venue) !== null
@@ -520,9 +522,11 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                     <span className="mr-2 rounded border border-rule px-2 py-0.5 text-[11px]">
                       {row.exceededCapUsd !== null
                         ? "too large to open"
-                        : row.tooSmall
-                          ? "too small to open"
-                          : `not offered at ${model.leverage}x`}
+                        : row.unmeasuredAboveUsd !== null
+                          ? "not measured at this size"
+                          : row.tooSmall
+                            ? "too small to open"
+                            : `not offered at ${model.leverage}x`}
                     </span>
                     {unavailableReason(row, model.leverage)}
                   </td>
