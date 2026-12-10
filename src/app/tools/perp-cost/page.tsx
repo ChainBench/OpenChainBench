@@ -54,11 +54,12 @@ export default function PerpCostToolPage() {
         What a leveraged trade actually costs you
       </h1>
       <p className="mt-4 max-w-2xl text-base leading-snug text-ink-soft">
-        Thirteen of the sixteen products below charge a share of your <em>notional</em>, twice,
-        whether you win or lose. Papertrade and Aster Shield&apos;s profit mode charge a share of
-        your <em>gain</em>, once, and nothing if there is no gain; moon.com charges 1% of your
-        margin to open, then a share of the gain. No single fee rate can hold both, so this computes what each one takes from the
-        same trade. Drag the price move: the order changes, and where it changes is the answer.
+        Most products below charge a share of your <em>notional</em>, twice, whether you win or
+        lose. Papertrade charges a share of your <em>gain</em>, once, and nothing if there is no
+        gain; Aster Shield&apos;s profit mode takes 10% of the gain after its slippage, which a
+        flat trade still pays; moon.com charges 1% of your margin to open, then a share of the
+        gain. No single fee rate can hold both, so this computes what each one takes from the same
+        trade. Drag the price move: the order changes, and where it changes is the answer.
       </p>
       <p className="mt-2 max-w-2xl text-sm text-ink-faint">
         Cohort-wide rankings of taker fee, spread and impact live on the{" "}
@@ -129,8 +130,8 @@ export default function PerpCostToolPage() {
         <p className="mb-3">
           <strong className="font-semibold text-ink">Nova</strong>, Arbitrum diamond{" "}
           <code className="font-mono text-xs">0x1410FA3F…34f3</code>: the same five reads on a
-          deployment of the same gTrade contract, so the thresholds, the leverage bounds and the
-          pair indices are identical to Gains and only the pricing differs. Its standard pair reads
+          deployment of the same gTrade contract, so the thresholds and the leverage bounds of its
+          standard and x500 pairs are identical to Gains and only the pricing differs. Its standard pair reads
           a <strong className="font-semibold text-ink">0.0500% taker a leg and no spread at all</strong>,
           against Gains&apos; 0.0350% with a 0.0100% spread, which is 5.0 bps a leg against 4.0 once
           the half-spread is counted on both sides. Word 7 of{" "}
@@ -139,8 +140,9 @@ export default function PerpCostToolPage() {
           neighbouring figure would have put Nova at 5.5 bps and looked right beside the identical
           thresholds. The x500 degen pairs are the same product on both, 0.0200% a leg at a flat 80%
           threshold, which is why that row says so. Read on 2026-10-22, a day after the rest of this
-          page, and both Nova rows carry that date beside their provenance tag. Nova also lists a
-          BTC-only x1000 pair, index 458 in the same registry: its group bounds read 999.999x to
+          page, and the standard and x500 rows carry that date beside their provenance tag. Nova
+          also lists a BTC-only x1000 pair, index 458 in its own registry, where Gains lists a
+          stock at that index: its group bounds read 999.999x to
           1000x, its fee group 0.0100% a leg, no spread, and the same flat 80% threshold. Read on
           10 December; no ETH pair runs at that leverage.
         </p>
@@ -149,7 +151,7 @@ export default function PerpCostToolPage() {
           <strong className="font-semibold text-ink">Aster Shield</strong>, from the keyless{" "}
           <code className="font-mono text-xs">/bapi/futures/v1/public/future/simple/symbols</code>{" "}
           endpoint read on 10 December. You pick one of two fee modes when you open: 10% of a
-          winning trade&apos;s gain, which is what <code className="font-mono text-xs">shareRate</code>{" "}
+          winning trade&apos;s gain after the slippage on both legs, which is what <code className="font-mono text-xs">shareRate</code>{" "}
           reads on BTC and ETH although the docs still say 15%, or 0.03% of notional on each leg.
           Fills are at the mark price with a minimum slippage of 1 bp on BTC and 2.5 bps on ETH,
           counted here as the half-spread; the venue raises it with volatility, so that is a floor.
@@ -158,8 +160,11 @@ export default function PerpCostToolPage() {
           75%, 70% and 65% as leverage climbs, with the 75% band ending at 200x on BTC and 100x on
           ETH. Leverage runs 10x to 1001x; this page stops at 1000x. The docs do not say whether
           the margin left at that point comes back, so both rows treat it as lost. A position&apos;s
-          profit is capped at 80,000 USDT at high leverage, and open interest at 8M USDT on BTC and
-          5M on ETH.
+          profit is capped at <code className="font-mono text-xs">positionMaxProfitUsdt</code>,
+          120,000 USDT up to 20x on BTC and down to 80,000 at high leverage, and the rows keep no
+          more than that; a position above{" "}
+          <code className="font-mono text-xs">maxNetNotionalUsdt</code>, 8M USDT on BTC and 5M on
+          ETH, is listed as too large to open.
         </p>
 
         <p className="mb-3">
@@ -220,10 +225,11 @@ export default function PerpCostToolPage() {
         </p>
 
         <p className="mb-3">
-          <strong className="font-semibold text-ink">Excluded from every figure:</strong> funding,
-          GMX&apos;s price impact, and the closing fee and spread charged at liquidation. Borrowing
-          is excluded too, except in the expected result, which charges Gains&apos; and Nova&apos;s
-          hourly rates over the expected hold. All of them move the real trigger closer than shown,
+          <strong className="font-semibold text-ink">Excluded from every figure:</strong> funding
+          and GMX&apos;s price impact. The closing fee and spread charged at liquidation, and
+          borrowing, are excluded too, except in the expected result, which charges the round trip
+          at liquidation where the venue returns equity, and Gains&apos; and Nova&apos;s hourly
+          rates over the expected hold. All of them move the real trigger closer than shown,
           and the longer a position is held the more they matter. edgeX and GMX also tier their maintenance requirement by position size
           and open interest; the base tier is used here. The model covers{" "}
           {VENUES.length} products across {new Set(VENUES.map((v) => v.name)).size} venues, on BTC

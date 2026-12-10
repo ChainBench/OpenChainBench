@@ -42,6 +42,7 @@ describe("PerpEvTable", () => {
     const html = render(model);
     expect(html).toContain(">Papertrade</strong>");
     expect(html).not.toContain(">moon.com</strong>");
+    expect(html).toContain("moon.com ranks above it only at its fee floor, a lower bound.");
   });
 
   test("says why there is nothing to weigh when no venue is open", () => {
