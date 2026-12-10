@@ -13,11 +13,13 @@ import (
 const (
 	bybitInstrumentPageLimit = "1000"
 	bybitMaxInstrumentPages  = 10
+	bybitRetTooManyVisits    = 10006
+	bybitRetIPRateLimit      = 10018
 )
 
 func bybitRateLimited(retCode int) bool {
 	switch retCode {
-	case 10006, 10018:
+	case bybitRetTooManyVisits, bybitRetIPRateLimit:
 		return true
 	default:
 		return false

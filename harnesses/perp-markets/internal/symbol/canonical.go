@@ -1,8 +1,8 @@
 package symbol
 
 import (
+	"math"
 	"regexp"
-	"strconv"
 	"strings"
 )
 
@@ -12,8 +12,8 @@ type Canonical struct {
 }
 
 var (
-	powerOfTenPrefix = regexp.MustCompile(`^(10{3,})([A-Z].*)$`)
-	powerOfTenSuffix = regexp.MustCompile(`^([A-Z][A-Z0-9]*[A-Z])(10{3,})$`)
+	powerOfTenPrefix = regexp.MustCompile(`^(10{3,9})([A-Z].*)$`)
+	powerOfTenSuffix = regexp.MustCompile(`^([A-Z][A-Z0-9]*[A-Z])(10{3,9})$`)
 	millionPrefix    = regexp.MustCompile(`^1M([A-Z]{2,})$`)
 	kiloPrefix       = regexp.MustCompile(`^k([A-Z0-9]{2,})$`)
 )
@@ -45,9 +45,5 @@ func alias(symbol string) string {
 }
 
 func parseUnits(digits string) float64 {
-	n, err := strconv.ParseFloat(digits, 64)
-	if err != nil {
-		panic("symbol: regexp admitted a non-numeric multiplier " + digits)
-	}
-	return n
+	return math.Pow10(len(digits) - 1)
 }

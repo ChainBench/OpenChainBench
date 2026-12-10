@@ -150,6 +150,7 @@ func TestRefresh_AllVenues(t *testing.T) {
 		`perp_markets_venue_markets{venue="binance"} 4`,
 		`perp_markets_venue_markets{venue="bybit"} 4`,
 		fmt.Sprintf("perp_markets_last_publish_unix %g", float64(testNow.Unix())),
+		`perp_markets_fetch_errors_total{code="timeout",venue="bybit"} 0`,
 	} {
 		if !strings.Contains(metrics, want) {
 			t.Errorf("/metrics lacks %s", want)
@@ -292,4 +293,30 @@ func hyperliquidAsOf(file string) time.Time {
 		}
 	}
 	return time.Time{}
+}
+
+func TestRun_PublishesAfterFailedWrite(t *testing.T) {
+	t.Parallel()
+	cfg := testConfig(t, fakeVenues(t, "").URL)
+	dir := filepath.Join(t.TempDir(), "public")
+	cfg.SnapshotFile = filepath.Join(dir, "snapshot.json")
+	cfg.Addr = "127.0.0.1:0"
+	cfg.PollEvery = time.Hour
+	cfg.PublishEvery = 10 * time.Millisecond
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- New(cfg, discardLogger).Run(ctx) }()
+	defer func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}()
+
+	time.Sleep(5 * cfg.PublishEvery)
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	waitForHyperliquidAsOf(t, cfg.SnapshotFile, time.Time{})
 }
