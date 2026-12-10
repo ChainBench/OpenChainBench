@@ -17,6 +17,7 @@ import { PerpEvTable } from "@/components/perp-ev-table";
 import { ProviderLogo } from "@/components/provider-logo";
 import {
   computeCostModel,
+  type CostModel,
   feeLegFraction,
   LEVERAGE_RANGE,
   type Market,
@@ -522,41 +523,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
           </table>
         </div>
 
-        <p className="px-5 py-5 text-sm leading-snug text-ink-soft sm:px-6">
-          {model.crossoverMove !== null && model.rival ? (
-            <>
-              <strong className="font-semibold text-ink">
-                Against {venueLabel(model.rival.venue)}, the cheapest notional-fee venue open at{" "}
-                {model.leverage}x, the crossover sits at a {pct(model.crossoverMove * 100, 3)} move
-              </strong>
-              , a gain of{" "}
-              {gainPct(((model.crossoverMove * model.notional) / model.margin) * 100)} on your
-              margin. Below it Papertrade takes less; above it {model.rival.venue.name} does, and
-              the gap widens from there.{" "}
-              {model.notional < (model.rival.venue.minFeeNotionalUsd ?? 0)
-                ? `At this size ${model.rival.venue.name}'s minimum fee applies, so a larger position moves the crossover down until the fee is a plain rate again.`
-                : "Against this one rival the leverage does not move the crossover, because it multiplies both costs equally."}{" "}
-              What leverage changes is which rival is open at all, and that moves the number a long
-              way.
-            </>
-          ) : model.live.some((r) => r.venue.onGain.kind === "papertradeHaircut") ? (
-            <>
-              <strong className="font-semibold text-ink">
-                No venue charging on notional is open for this trade
-              </strong>
-              , so there is nothing for Papertrade to cross over against. The figure above is its
-              haircut on the gain; drag the move and the share falls.
-            </>
-          ) : (
-            <>
-              <strong className="font-semibold text-ink">
-                No gain-based venue is open at {model.leverage}x
-              </strong>
-              , so every row charges a share of notional and the ranking is simply the cheapest fee
-              plus half spread.
-            </>
-          )}
-        </p>
+        <CrossoverNote model={model} />
       </section>
 
       {/* ── The other two paths ─────────────────────────────────────── */}
@@ -677,3 +644,41 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
   );
 }
 
+export function CrossoverNote({ model }: { model: CostModel }) {
+  const papertradeOut = model.unavailable.find((r) => r.venue.onGain.kind === "papertradeHaircut");
+  return (
+    <p className="px-5 py-5 text-sm leading-snug text-ink-soft sm:px-6">
+      {model.crossoverMove !== null && model.rival ? (
+        <>
+          <strong className="font-semibold text-ink">
+            Against {venueLabel(model.rival.venue)}, the cheapest notional-fee venue open at{" "}
+            {model.leverage}x, the crossover sits at a {pct(model.crossoverMove * 100, 3)} move
+          </strong>
+          , a gain of{" "}
+          {gainPct(((model.crossoverMove * model.notional) / model.margin) * 100)} on your
+          margin. Below it Papertrade takes less; above it {model.rival.venue.name} does, and
+          the gap widens from there.{" "}
+          {model.notional < (model.rival.venue.minFeeNotionalUsd ?? 0)
+            ? `At this size ${model.rival.venue.name}'s minimum fee applies, so a larger position moves the crossover down until the fee is a plain rate again.`
+            : "Against this one rival the leverage does not move the crossover, because it multiplies both costs equally."}{" "}
+          What leverage changes is which rival is open at all, and that moves the number a long
+          way.
+        </>
+      ) : model.live.some((r) => r.venue.onGain.kind === "papertradeHaircut") ? (
+        <>
+          <strong className="font-semibold text-ink">
+            No venue charging on notional is open for this trade
+          </strong>
+          , so there is nothing for Papertrade to cross over against. The figure above is its
+          haircut on the gain; drag the move and the share falls.
+        </>
+      ) : (
+        <>
+          <strong className="font-semibold text-ink">Papertrade is not open for this trade</strong>
+          {papertradeOut ? `: it ${unavailableReason(papertradeOut, model.leverage)}` : ""}, so
+          there is no crossover to show.
+        </>
+      )}
+    </p>
+  );
+}
