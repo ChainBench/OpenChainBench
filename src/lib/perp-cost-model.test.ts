@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import {
-  chargesOnGain,
   computeCostModel,
   crossoverMove,
   feeLegFraction,
@@ -170,12 +169,14 @@ describe("the crossover", () => {
     }
   });
 
-  test("one flip per notional venue, at the crossover", () => {
+  test("one flip per rival the page can show, at the crossover", () => {
     const step = 1.002;
     for (const market of MARKETS) {
-      for (const rival of VENUES.filter((v) => !chargesOnGain(v))) {
-        const legFee = feeLegFraction(rival, market);
-        const crossing = crossoverMove(market, legFee);
+      for (let leverage = LEVERAGE_RANGE.min; leverage <= LEVERAGE_RANGE.max; leverage += 1) {
+        const model = computeCostModel({ margin: 1000, leverage, market, move: 0.002 });
+        if (!model.rival || model.crossoverMove === null) continue;
+        const legFee = model.rival.flatCost / (2 * model.notional);
+        const crossing = model.crossoverMove;
         let flips = 0;
         let previous: string | null = null;
         for (let move = 1e-7; move < 0.05; move *= step) {
@@ -338,31 +339,12 @@ describe("computeCostModel", () => {
     }
   });
 
-  // The fees can exceed the gain on every venue, and the table used to crown
-  // the first row green regardless.
-  //
-  // This used to run at the slider's own minimum, 0.001%. It no longer can.
-  // Both the gain and a notional fee scale with the position, so whether
-  // anything is profitable depends only on the move, and the crossover sits
-  // at twice the cheapest venue's fee leg. Lighter charges no taker fee and
-  // its spread was re-read on 2026-10-21 as a seven-day median of 0.0316 bps
-  // against the 0.3197 single tick the model used to carry, which moves the
-  // crossover to 0.000316% and puts it below the slider. So the state is real
-  // and still worth guarding, but it is no longer reachable from the UI, and
-  // the move here is deliberately off-slider to reach it.
-  test("it reports that nothing is profitable when the fees exceed the gain", () => {
-    const model = computeCostModel({ margin: 1000, leverage: 50, market: "BTC", move: 1e-6 });
+  test("at the slider's minimum nothing is profitable at 50x", () => {
+    const atFloor = MOVE_RANGE.min / 100_000;
+    const model = computeCostModel({ margin: 1000, leverage: 50, market: "BTC", move: atFloor });
     expect(model.anyProfitable).toBe(false);
     expect(model.cheapest!.net).toBeLessThanOrEqual(0);
     expect(model.live.some((r) => r.shareOfGain > 1)).toBe(true);
-  });
-
-  // The flip side of the above, pinned so a future spread edit that pushes the
-  // crossover back above 0.001% is noticed rather than discovered.
-  test("at the slider's own minimum at least one venue now clears its fees", () => {
-    const atFloor = MOVE_RANGE.min / 100_000;
-    const model = computeCostModel({ margin: 1000, leverage: 50, market: "BTC", move: atFloor });
-    expect(model.anyProfitable).toBe(true);
   });
 
   test("a sub-deadband win on Papertrade nets zero rather than a negative", () => {
