@@ -32,7 +32,7 @@ const result: Result = {
 };
 
 const text = (r: Result) =>
-  renderToStaticMarkup(<RateComparisonCard result={r} />)
+  renderToStaticMarkup(<RateComparisonCard result={r} onRetry={() => {}} />)
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ");
 
@@ -68,6 +68,40 @@ describe("RateComparisonCard", () => {
     expect(shown).toContain("5.10 bps $5.10 Fee 4.50 bps ($4.50)");
     expect(shown).toContain("Slippage 0.60 bps ($0.60)");
     expect(shown).toContain("5.00 bps $5.00 Fee 5.00 bps ($5.00)");
-    expect(shown).toContain("GMX counts its fee only, no slippage figure");
+    expect(shown).toContain("No verdict: slippage could not be priced");
+  });
+
+  const thinHyperliquid = (cheaperSlug: string | null): Result => ({
+    ...result,
+    simulated: {
+      notional: 10_000,
+      side: "buy",
+      aFees: 4.5,
+      bFees: 5,
+      aExecution: {
+        status: "too_thin",
+        fillableUsd: 4004,
+        slippageBps: 10,
+        slippageUsd: 10,
+      },
+      bExecution: { status: "filled", slippageBps: 1, slippageUsd: 1 },
+      includesSlippage: false,
+      saved: cheaperSlug === null ? 0 : 8.5,
+      cheaperSlug,
+    },
+  });
+
+  test("a thin book shows its cost as a minimum", () => {
+    const shown = text(thinHyperliquid("dydx"));
+    expect(shown).toContain("≥ 14.50 bps ≥ $14.50");
+    expect(shown).toContain("Slippage ≥ 10.00 bps ($10.00)");
+    expect(shown).toContain("Visible book fills only $4,004 of this order");
+    expect(shown).toContain("dYdX v4 is cheaper by at least 8.50 bps");
+  });
+
+  test("a thin book that may be cheaper leaves the verdict open", () => {
+    expect(text(thinHyperliquid(null))).toContain(
+      "which is cheaper for a $10,000 BTC long: Hyperliquid cannot fill it",
+    );
   });
 });

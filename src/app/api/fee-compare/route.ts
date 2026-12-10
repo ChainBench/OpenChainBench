@@ -1559,8 +1559,18 @@ function computeHlGainsSim(
 
 type SimulatedSide = { slug: string; rate: MarketRate };
 
-function filledSlippageUsd(execution: Execution): number | null {
-  return execution.status === "filled" ? execution.slippageUsd : null;
+type PricedSide = { slug: string; cost: number; execution: Execution };
+
+function tradeCost(fees: number, execution: Execution): number {
+  return execution.status === "unavailable"
+    ? fees
+    : fees + execution.slippageUsd;
+}
+
+function surelyCheaper(x: PricedSide, y: PricedSide): boolean {
+  return x.execution.status === "filled" &&
+    y.execution.status !== "unavailable" &&
+    x.cost < y.cost;
 }
 
 async function simulateTrade(
@@ -1576,11 +1586,16 @@ async function simulateTrade(
   const notional = trade.sizeUsd;
   const aFees = (notional * a.rate.takerBps) / 10000;
   const bFees = (notional * b.rate.takerBps) / 10000;
-  const aSlippage = filledSlippageUsd(aExecution);
-  const bSlippage = filledSlippageUsd(bExecution);
-  const includesSlippage = aSlippage !== null && bSlippage !== null;
-  const aCost = aFees + (aSlippage ?? 0);
-  const bCost = bFees + (bSlippage ?? 0);
+  const priced = (slug: string, fees: number, execution: Execution) => ({
+    slug,
+    cost: tradeCost(fees, execution),
+    execution,
+  });
+  const aSide = priced(a.slug, aFees, aExecution);
+  const bSide = priced(b.slug, bFees, bExecution);
+  const cheaper = surelyCheaper(aSide, bSide)
+    ? aSide
+    : surelyCheaper(bSide, aSide) ? bSide : null;
   return {
     notional,
     side: trade.side,
@@ -1588,9 +1603,10 @@ async function simulateTrade(
     bFees,
     aExecution,
     bExecution,
-    includesSlippage,
-    saved: Math.abs(aCost - bCost),
-    cheaperSlug: aCost < bCost ? a.slug : bCost < aCost ? b.slug : null,
+    includesSlippage:
+      aExecution.status === "filled" && bExecution.status === "filled",
+    saved: cheaper === null ? 0 : Math.abs(aSide.cost - bSide.cost),
+    cheaperSlug: cheaper?.slug ?? null,
   };
 }
 

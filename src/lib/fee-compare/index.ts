@@ -115,7 +115,25 @@ async function walkDeeper(
   }
 }
 
+const TRANSIENT: ReadonlySet<string> = new Set([
+  "venue_unreachable",
+  "empty_book",
+  "crossed_book",
+]);
+
 export async function marketExecution(
+  venue: string,
+  rate: ListedRate,
+  trade: Trade,
+): Promise<Execution> {
+  const first = await measureExecution(venue, rate, trade);
+  if (first.status !== "unavailable" || !TRANSIENT.has(first.reason)) {
+    return first;
+  }
+  return measureExecution(venue, rate, trade);
+}
+
+async function measureExecution(
   venue: string,
   rate: ListedRate,
   trade: Trade,

@@ -363,27 +363,20 @@ type SideTrade = {
   execution: Execution;
 };
 
+type Unavailable = Extract<Execution, { status: "unavailable" }>;
+
 function tradeTotalUsd(trade: SideTrade): number {
   const { execution } = trade;
-  return execution.status === "filled"
-    ? trade.feeUsd + execution.slippageUsd
-    : trade.feeUsd;
+  return execution.status === "unavailable"
+    ? trade.feeUsd
+    : trade.feeUsd + execution.slippageUsd;
 }
 
-function slippageGap(execution: Execution): string | null {
-  switch (execution.status) {
-    case "filled":
-      return null;
-    case "too_thin":
-      return `Visible book fills only ${fmtUsd(execution.fillableUsd)} of this order`;
-    case "unavailable":
-      return slippageUnavailableNote(execution.reason);
-  }
+function atLeast(trade: SideTrade): string {
+  return trade.execution.status === "too_thin" ? "≥ " : "";
 }
 
-function slippageUnavailableNote(
-  reason: Extract<Execution, { status: "unavailable" }>["reason"],
-): string {
+function slippageUnavailableNote(reason: Unavailable["reason"]): string {
   switch (reason) {
     case "not_measured":
       return "Oracle-priced: price impact not measured yet";
@@ -398,18 +391,27 @@ function slippageUnavailableNote(
 
 function SlippageLine({ trade }: { trade: SideTrade }) {
   const { execution } = trade;
-  if (execution.status !== "filled") {
+  if (execution.status === "unavailable") {
     return (
       <p className="font-sans text-[11px] text-ink-faint">
-        Slippage not counted. {slippageGap(execution)}
+        Slippage not counted. {slippageUnavailableNote(execution.reason)}
       </p>
     );
   }
   const bps = usdToBps(execution.slippageUsd, trade.notional);
   return (
-    <p>
-      Slippage {fmtBps(bps)} bps ({fmtUsd(execution.slippageUsd)})
-    </p>
+    <>
+      <p>
+        Slippage {atLeast(trade)}
+        {fmtBps(bps)} bps ({fmtUsd(execution.slippageUsd)})
+      </p>
+      {execution.status === "too_thin" && (
+        <p className="font-sans text-[11px] text-ink-faint">
+          Visible book fills only {fmtUsd(execution.fillableUsd)} of this
+          order: the rest is priced at its last level, so this is a minimum
+        </p>
+      )}
+    </>
   );
 }
 
@@ -442,14 +444,18 @@ function RateSide({
           >
             {trade === null
               ? fmt(rate.bps, 2)
-              : fmtBps(usdToBps(tradeTotalUsd(trade), trade.notional))}
+              : atLeast(trade) +
+                fmtBps(usdToBps(tradeTotalUsd(trade), trade.notional))}
             <span className="text-lg font-semibold text-ink-faint ml-1">
               bps
             </span>
           </p>
           {trade !== null && (
             <div className="font-mono text-xs text-ink-soft mt-1.5 space-y-0.5">
-              <p className="text-sm">{fmtUsd(tradeTotalUsd(trade))}</p>
+              <p className="text-sm">
+                {atLeast(trade)}
+                {fmtUsd(tradeTotalUsd(trade))}
+              </p>
               <p>
                 Fee {fmt(rate.bps, 2)} bps ({fmtUsd(trade.feeUsd)})
               </p>
@@ -479,46 +485,79 @@ function orderLabel(simulated: SimulatedTrade, market: Market): string {
   return `${fmtUsd(simulated.notional)} ${market} ${side}`;
 }
 
-function TradeVerdict({
-  a,
-  b,
-  simulated,
-  market,
-}: {
+type VerdictProps = {
   a: VenueResult;
   b: VenueResult;
   simulated: SimulatedTrade;
   market: Market;
-}) {
-  const unpriced = [
+  onRetry: () => void;
+};
+
+function verdictSides({ a, b, simulated }: VerdictProps) {
+  return [
     { venue: a, execution: simulated.aExecution },
     { venue: b, execution: simulated.bExecution },
-  ].flatMap((s) => (s.execution.status === "filled" ? [] : [s.venue.name]));
-  const scope = simulated.includesSlippage
-    ? "taker fee and slippage"
-    : `taker fee and slippage; ${unpriced.join(" and ")} counts its fee ` +
-      "only, no slippage figure";
+  ];
+}
+
+function unpricedNotes(props: VerdictProps): string[] {
+  return verdictSides(props).flatMap(({ venue, execution }) =>
+    execution.status === "unavailable"
+      ? [`${venue.name}: ${slippageUnavailableNote(execution.reason)}`]
+      : [],
+  );
+}
+
+function UnpricedVerdict(props: VerdictProps) {
+  const notes = unpricedNotes(props);
+  return (
+    <p className="text-xs text-ink-faint">
+      No verdict: slippage could not be priced ({notes.join("; ")}).{" "}
+      <button
+        type="button"
+        onClick={props.onRetry}
+        className="font-semibold text-ink underline underline-offset-2"
+      >
+        Try again
+      </button>
+    </p>
+  );
+}
+
+function TradeVerdict(props: VerdictProps) {
+  const { a, b, simulated, market } = props;
+  if (unpricedNotes(props).length > 0) {
+    return <UnpricedVerdict {...props} />;
+  }
+  const thin = verdictSides(props).flatMap(({ venue, execution }) =>
+    execution.status === "too_thin" ? [venue.name] : [],
+  );
+  const order = orderLabel(simulated, market);
   const cheap = savesACent(simulated)
     ? [a, b].find((v) => v.slug === simulated.cheaperSlug)
     : undefined;
   if (!cheap) {
     return (
       <p className="text-xs text-ink-faint">
-        Same cost to the cent on both venues for a{" "}
-        {orderLabel(simulated, market)} ({scope}).
+        {thin.length > 0
+          ? `Can't tell which is cheaper for a ${order}: ` +
+            `${thin.join(" and ")} cannot fill it from the visible book, ` +
+            "so its cost is only a minimum."
+          : `Same cost to the cent on both venues for a ${order} ` +
+            "(taker fee and slippage)."}
       </p>
     );
   }
   return (
     <p className="text-xs text-ink-soft">
       <span className="font-semibold text-emerald-500">{cheap.name}</span> is
-      cheaper by{" "}
+      cheaper by {thin.length > 0 ? "at least " : ""}
       <span className="font-mono font-bold">
         {fmtBps(usdToBps(simulated.saved, simulated.notional))} bps
       </span>{" "}
       <span className="font-mono">({fmtUsd(simulated.saved)})</span> on a{" "}
-      {orderLabel(simulated, market)}
-      <span className="text-ink-faint"> ({scope})</span>
+      {order}
+      <span className="text-ink-faint"> (taker fee and slippage)</span>
     </p>
   );
 }
@@ -530,6 +569,7 @@ function RateVerdict({
   bRate,
   simulated,
   market,
+  onRetry,
 }: {
   a: VenueResult;
   b: VenueResult;
@@ -537,6 +577,7 @@ function RateVerdict({
   bRate: SideRate;
   simulated: SimulatedTrade | null;
   market: Market;
+  onRetry: () => void;
 }) {
   if (aRate.kind === "missing" || bRate.kind === "missing") {
     const reasons = [aRate, bRate].flatMap((r) =>
@@ -545,7 +586,15 @@ function RateVerdict({
     return <p className="text-xs text-ink-faint">{reasons.join(" ")}</p>;
   }
   if (simulated) {
-    return <TradeVerdict a={a} b={b} simulated={simulated} market={market} />;
+    return (
+      <TradeVerdict
+        a={a}
+        b={b}
+        simulated={simulated}
+        market={market}
+        onRetry={onRetry}
+      />
+    );
   }
   const diff = Math.abs(aRate.bps - bRate.bps);
   if (diff <= 0.01) {
@@ -588,7 +637,13 @@ function winners(
   };
 }
 
-export function RateComparisonCard({ result }: { result: FeeCompareResult }) {
+export function RateComparisonCard({
+  result,
+  onRetry,
+}: {
+  result: FeeCompareResult;
+  onRetry: () => void;
+}) {
   const { venueA, venueB, market, simulated } = result;
   const aRate = sideRate(venueA, market);
   const bRate = sideRate(venueB, market);
@@ -649,16 +704,23 @@ export function RateComparisonCard({ result }: { result: FeeCompareResult }) {
           bRate={bRate}
           simulated={simulated}
           market={market}
+          onRetry={onRetry}
         />
       </div>
     </div>
   );
 }
 
-function Results({ result }: { result: FeeCompareResult }) {
+function Results({
+  result,
+  onRetry,
+}: {
+  result: FeeCompareResult;
+  onRetry: () => void;
+}) {
   return (
     <div className="space-y-4">
-      <RateComparisonCard result={result} />
+      <RateComparisonCard result={result} onRetry={onRetry} />
       {result.simulated && (
         <p className="text-[11px] text-ink-faint px-1 leading-relaxed">
           Cost of one market order of that size: the taker fee plus the
@@ -830,7 +892,9 @@ export function FeeCompareClient({
         </div>
       )}
 
-      {result && <Results result={result} />}
+      {result && (
+        <Results result={result} onRetry={() => !loading && compare()} />
+      )}
     </div>
   );
 }

@@ -76,6 +76,7 @@ let gainsVariables: unknown;
 let gainsPricesDown: boolean;
 let arbitrumDown: boolean;
 let hlBook: unknown;
+let hlBookFailures: number;
 let hlBookBySigFigs: Record<number, unknown>;
 let dydxBook: unknown;
 let paradexBook: unknown;
@@ -127,6 +128,10 @@ function hip3Dex(dex: string, markets: ReadonlyArray<[string, number]>) {
 }
 
 function l2Book(nSigFigs: number | undefined) {
+  if (hlBookFailures > 0) {
+    hlBookFailures -= 1;
+    return new Response(null, { status: 502 });
+  }
   if (nSigFigs === undefined) return Response.json(hlBook);
   const aggregated = hlBookBySigFigs[nSigFigs];
   return aggregated === undefined
@@ -202,7 +207,8 @@ function fakeVenues() {
   };
   gainsPricesDown = false;
   arbitrumDown = false;
-  hlBook ={ levels: [[level("99.9", "1000")], [level("100.1", "1000")]] };
+  hlBook = { levels: [[level("99.9", "1000")], [level("100.1", "1000")]] };
+  hlBookFailures = 0;
   hlBookBySigFigs = {};
   dydxBook = {
     bids: [dydxLevel("99.99", "1000")],
@@ -321,6 +327,7 @@ describe("fee compare with EntropyIO", () => {
 
 describe("fee compare on one market", () => {
   test("BTC: Gains at 3.5 bps is cheaper than Hyperliquid at 4.5", async () => {
+    gainsVariables = gainsSnapshotNow();
     const body = await compare({ venueA: "hyperliquid", venueB: "gains", market: "BTC", notional: "10000" });
     expect(body.venueA.market).toMatchObject({ status: "listed", symbol: "BTC" });
     expect(body.venueA.market.status === "listed" && body.venueA.market.takerBps).toBeCloseTo(4.5);
@@ -487,7 +494,7 @@ describe("slippage on a trade of the chosen size", () => {
     }
   });
 
-  test("a thin book is not priced, the other venue keeps its slippage", async () => {
+  test("a thin book prices its rest at the last level", async () => {
     hlBook = { levels: [[level("99.9", "10")], [level("100.1", "10")]] };
     hlBookBySigFigs = {
       4: { levels: [[level("99.9", "10")], [level("100.1", "40")]] },
@@ -498,14 +505,34 @@ describe("slippage on a trade of the chosen size", () => {
       market: "BTC",
       notional: "10000",
     });
-    expect(body.simulated?.aExecution).toEqual({
-      status: "too_thin",
-      fillableUsd: 4004,
-    });
-    expect(body.simulated?.includesSlippage).toBe(false);
-    expect(body.simulated?.cheaperSlug).toBe("hyperliquid");
+    const hlMinimum = 10_000 - (10_000 / 100.1) * 100;
     const dydxSlippage = 10_000 - (10_000 / 100.01) * 100;
-    expect(body.simulated?.saved).toBeCloseTo(5 + dydxSlippage - 4.5, 6);
+    const execution = body.simulated?.aExecution;
+    expect(execution).toMatchObject({ status: "too_thin", fillableUsd: 4004 });
+    if (execution?.status === "too_thin") {
+      expect(execution.slippageUsd).toBeCloseTo(hlMinimum, 6);
+    }
+    expect(body.simulated?.cheaperSlug).toBe("dydx");
+    expect(body.simulated?.saved).toBeCloseTo(
+      4.5 + hlMinimum - (5 + dydxSlippage),
+      6,
+    );
+  });
+
+  test("a thin book that may be cheaper names no winner", async () => {
+    hlBook = { levels: [[level("99.9", "10")], [level("100.1", "10")]] };
+    dydxBook = {
+      bids: [dydxLevel("99.99", "1000")],
+      asks: [dydxLevel("101", "1000")],
+    };
+    const body = await compare({
+      venueA: "hyperliquid",
+      venueB: "dydx",
+      market: "BTC",
+      notional: "10000",
+    });
+    expect(body.simulated?.aExecution.status).toBe("too_thin");
+    expect(body.simulated?.cheaperSlug).toBeNull();
   });
 
   test("a deeper book that fails keeps the visible fillable size", async () => {
@@ -516,7 +543,7 @@ describe("slippage on a trade of the chosen size", () => {
       market: "BTC",
       notional: "10000",
     });
-    expect(body.simulated?.aExecution).toEqual({
+    expect(body.simulated?.aExecution).toMatchObject({
       status: "too_thin",
       fillableUsd: 1001,
     });
@@ -642,7 +669,7 @@ describe("slippage on a trade of the chosen size", () => {
     expect(body.simulated?.includesSlippage).toBe(false);
   });
 
-  test("an order book that fails to load is not a zero slippage", async () => {
+  test("an order book that fails twice names no winner", async () => {
     dydxBook = { error: "down" };
     const body = await compare({
       venueA: "hyperliquid",
@@ -654,7 +681,19 @@ describe("slippage on a trade of the chosen size", () => {
       status: "unavailable",
       reason: "venue_unreachable",
     });
-    expect(body.simulated?.includesSlippage).toBe(false);
+    expect(body.simulated?.cheaperSlug).toBeNull();
+  });
+
+  test("an order book that fails once is read again", async () => {
+    hlBookFailures = 1;
+    const body = await compare({
+      venueA: "hyperliquid",
+      venueB: "dydx",
+      market: "BTC",
+      notional: "10000",
+    });
+    expect(body.simulated?.aExecution.status).toBe("filled");
+    expect(body.simulated?.includesSlippage).toBe(true);
   });
 
   test("a crossed order book is not a negative slippage", async () => {
