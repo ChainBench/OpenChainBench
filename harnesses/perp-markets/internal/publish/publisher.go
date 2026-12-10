@@ -30,10 +30,8 @@ func (p *Publisher) Publish(s snapshot.Snapshot) error {
 	if err != nil {
 		return fmt.Errorf("encode snapshot: %w", err)
 	}
-	if p.path != "" {
-		if err := writeAtomic(p.path, body); err != nil {
-			return err
-		}
+	if err := writeAtomic(p.path, body); err != nil {
+		return err
 	}
 	p.mu.Lock()
 	p.latest = body

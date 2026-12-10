@@ -13,14 +13,10 @@ function harnessSnapshot(): unknown {
 }
 
 describe("perp-markets snapshot contract", () => {
-  test("the harness output parses", () => {
-    const snapshot = snapshotSchema.parse(harnessSnapshot());
-    expect(snapshot.venues.map((v) => v.venue)).toEqual([
-      "hyperliquid",
-      "binance",
-      "bybit",
-    ]);
-    expect(snapshot.markets.length).toBe(11);
+  test("the harness output parses with every field kept", () => {
+    const raw = harnessSnapshot();
+
+    expect(raw).toEqual(snapshotSchema.parse(raw));
   });
 
   test("a field added by a newer harness is dropped, not refused", () => {

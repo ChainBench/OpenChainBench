@@ -31,7 +31,7 @@ function inlineSingleRefs(node: unknown): unknown {
 
 const schema = {
   ...(inlineSingleRefs(
-    z.toJSONSchema(snapshotSchema, { target: "draft-7" }),
+    z.toJSONSchema(snapshotSchema, { target: "draft-7", io: "input" }),
   ) as object),
   title: "Snapshot",
 };
