@@ -83,7 +83,7 @@ Each venue is read on its own schedule, with a per-read timeout. When a read fai
 - past `STALE_AFTER` it is flagged `stale: true`;
 - past `DROP_AFTER` its rows leave the snapshot, while the venue stays listed.
 
-An unparsable number fails the whole venue read, so a format change upstream shows up as `decode` instead of as a wrong figure.
+An unparsable number fails the whole venue read, so a format change upstream shows up as `decode` instead of as a wrong figure. So does a row the snapshot cannot encode, such as an open interest that overflows or a funding time past year 9999: that venue fails, the others are still published.
 
 ## Endpoints and metrics
 
