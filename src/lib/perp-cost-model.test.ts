@@ -271,6 +271,16 @@ describe("the crossover", () => {
     expect(model.rival?.venue.id).toBe("aster-shield-flat");
     expect(model.crossoverMove).not.toBeNull();
   });
+
+  test("a short crosses where the rival's shrinking close meets the haircut", () => {
+    const input = { side: "short", margin: 1000, leverage: 300, market: "BTC", move: 0.002 } as const;
+    const short = computeCostModel(input);
+    const long = computeCostModel({ ...input, side: "long" });
+    const crossing = short.crossoverMove!;
+    const rivalShare = tradeCost(short.rival!.venue, { ...input, move: crossing }).roundTrip / short.notional;
+    expect(crossing * (1 - papertradeKeep("BTC", crossing))).toBeCloseTo(rivalShare, 12);
+    expect(crossing).toBeLessThan(long.crossoverMove!);
+  });
 });
 
 describe("computeCostModel", () => {
@@ -286,10 +296,14 @@ describe("computeCostModel", () => {
   });
 
   test("the close follows the exit price off the oracle pools", () => {
-    const costOf = (side: "long" | "short", id: string) =>
-      computeCostModel({ side, margin: 1000, leverage: 500, market: "BTC", move: 0.02 }).live.find(
+    const costOf = (side: "long" | "short", id: string, leverage = 500) =>
+      computeCostModel({ side, margin: 1000, leverage, market: "BTC", move: 0.02 }).live.find(
         (r) => r.venue.id === id,
       );
+    const lighterLeg = (notional: number) =>
+      (0.4395 + ((notional - 10_000) / 90_000) * (1.017 - 0.4395)) * 1e-4 * notional;
+    expect(costOf("long", "lighter", 50)?.cost).toBeCloseTo(lighterLeg(50_000) + lighterLeg(51_000), 9);
+    expect(costOf("short", "lighter", 50)?.cost).toBeCloseTo(lighterLeg(50_000) + lighterLeg(49_000), 9);
     expect(costOf("long", "aster-shield-flat")?.cost).toBeCloseTo(200 + 204, 9);
     expect(costOf("short", "aster-shield-flat")?.cost).toBeCloseTo(200 + 196, 9);
     expect(costOf("long", "aster-shield-flat")?.flatCost).toBeCloseTo(400, 9);
