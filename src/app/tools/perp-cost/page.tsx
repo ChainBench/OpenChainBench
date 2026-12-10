@@ -117,6 +117,15 @@ export default function PerpCostToolPage() {
         </p>
 
         <p className="mb-3">
+          <strong className="font-semibold text-ink">The closing leg</strong> on the order books
+          and Aster Shield is a fill at the exit price, so its fee and spread are charged on the
+          position&apos;s value at that price: a winning long closes a position grown by the move,
+          a winning short one shrunk by it. Gains, Nova and GMX v2 record the position&apos;s size
+          in dollars when it opens and charge the closing fee on that size, so the move leaves it
+          unchanged.
+        </p>
+
+        <p className="mb-3">
           <strong className="font-semibold text-ink">Gains</strong>, Arbitrum diamond{" "}
           <code className="font-mono text-xs">0xFF162c69…F169</code>:{" "}
           <code className="font-mono text-xs">pairs()</code> word 9 gives the fee index and{" "}

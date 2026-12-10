@@ -59,8 +59,8 @@ export function seriesColor(row: CostRow, rank: number): string {
 /**
  * Why the ranking flips, drawn.
  *
- * A fee on notional does not care how far the price travels, so every
- * notional-fee venue is a horizontal line. A fee on the gain grows with the
+ * A fee on notional barely cares how far the price travels, so every
+ * notional-fee venue is a flat or nearly flat line. A fee on the gain grows with the
  * gain, so Papertrade is a curve out of the origin. The curve therefore
  * crosses each line exactly once, and that crossing is the whole argument of
  * the page: left of it the gain fee is cheaper, right of it the flat fee is.
@@ -80,6 +80,7 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
       margin: model.margin,
       leverage: model.leverage,
       move,
+      side: model.side,
     }).cost;
 
   /**
@@ -120,7 +121,9 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
 
   const crossX = model.crossoverMove !== null ? x(model.crossoverMove) : null;
   const crossY =
-    model.crossoverMove !== null && model.rival !== null ? y(model.rival.cost) : null;
+    model.crossoverMove !== null && model.rival !== null
+      ? y(costAt(model.rival, model.crossoverMove))
+      : null;
   // A crossover past the slider's own range cannot be drawn honestly.
   const crossInRange = model.crossoverMove !== null && model.crossoverMove <= MAX_MOVE;
 
@@ -137,7 +140,7 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
           : ""
       }${
         flats.length > 0
-          ? `${flats.length} venue${flats.length > 1 ? "s" : ""} charging on notional are flat lines.`
+          ? `${flats.length} venue${flats.length > 1 ? "s" : ""} charging on notional ${flats.length > 1 ? "are" : "is"} flat or nearly flat.`
           : "No notional-fee venue is open for this trade."
       }${
         crossInRange && model.rival
@@ -146,7 +149,7 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
             )} move.`
           : ""
       }`
-    : "Cost of the trade as the price move grows. Every open venue charges on notional, so every line is flat.";
+    : "Cost of the trade as the price move grows. Every open venue charges on notional, so every line is flat or nearly flat.";
 
   return (
     <figure className="m-0">
