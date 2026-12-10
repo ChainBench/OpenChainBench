@@ -414,13 +414,16 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                       <VenueCell row={row} />
                     </td>
                     <td className={`${TD} hidden md:table-cell`}>
-                      {chargesOnGain(row.venue) ? (
+                      {row.venue.onGain.kind === "papertradeHaircut" ? (
                         <span className="text-ink-faint">no fee, no spread</span>
                       ) : (
                         <>
                           {bps(row.venue.takerBps)} + {bps(row.venue.spreadBps[market] / 2)} bps
                           <span className="block text-[10px] text-ink-faint">
                             {bps(leg)} bps a leg
+                            {row.venue.onGain.kind === "profitShare"
+                              ? `, then ${row.venue.onGain.share * 100}% of the gain`
+                              : ""}
                           </span>
                         </>
                       )}
@@ -500,7 +503,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
               crossover, because it multiplies both costs equally. What leverage changes is which
               rival is open at all, and that moves the number a long way.
             </>
-          ) : model.live.some((r) => chargesOnGain(r.venue)) ? (
+          ) : model.live.some((r) => r.venue.onGain.kind === "papertradeHaircut") ? (
             <>
               <strong className="font-semibold text-ink">
                 Papertrade is the only venue open at {model.leverage}x

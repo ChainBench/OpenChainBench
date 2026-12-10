@@ -192,16 +192,28 @@ describe("the crossover", () => {
     }
   });
 
-  test("it is null when Papertrade has no notional-fee venue to cross", () => {
-    // Between 201x and 1000x, 500x aside, Papertrade is the only venue open.
+  test("at 300x Papertrade's rival is Aster Shield's flat fee", () => {
     const model = computeCostModel({ margin: 1000, leverage: 300, market: "BTC", move: 0.002 });
-    expect(model.live.map((r) => r.venue.id)).toEqual(["papertrade"]);
-    expect(model.rival).toBeNull();
-    expect(model.crossoverMove).toBeNull();
+    expect(model.live.map((r) => r.venue.id).sort()).toEqual(
+      ["aster-shield-flat", "aster-shield-profit", "papertrade"],
+    );
+    expect(model.rival?.venue.id).toBe("aster-shield-flat");
+    expect(model.crossoverMove).not.toBeNull();
   });
 });
 
 describe("computeCostModel", () => {
+  test("Aster Shield takes 10% of the net gain or a flat fee", () => {
+    const btc = computeCostModel({ margin: 1000, leverage: 500, market: "BTC", move: 0.002 });
+    const row = (id: string) => btc.live.find((r) => r.venue.id === id);
+    expect(row("aster-shield-profit")?.cost).toBeCloseTo(190, 6);
+    expect(row("aster-shield-flat")?.cost).toBeCloseTo(400, 6);
+    expect(row("aster-shield-flat")?.roomPct).toBeCloseTo(0.14, 9);
+    const eth = computeCostModel({ margin: 1000, leverage: 150, market: "ETH", move: 0.002 });
+    const ethRow = eth.live.find((r) => r.venue.id === "aster-shield-profit");
+    expect(ethRow?.roomPct).toBeCloseTo((0.7 / 150) * 100, 9);
+  });
+
   // Checked against the figures the Python harness produced off chain.
   test("the reference position reproduces the measured values", () => {
     const model = computeCostModel({ margin: 1000, leverage: 500, market: "BTC", move: 0.002 });

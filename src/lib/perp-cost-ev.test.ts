@@ -30,10 +30,13 @@ describe("computeEvModel", () => {
           for (const ev of rows) {
             const { row } = ev;
             const borrow = -(ev.parts.borrowing ?? 0);
+            const openFeeOnTop = row.venue.feeInTrigger
+              ? 0
+              : row.venue.takerBps * 1e-4 * cost.notional;
             const win = cost.rawGain - row.cost - borrow;
             const lose =
               row.venue.onLiquidation.kind === "forfeit"
-                ? -cost.margin - borrow
+                ? -cost.margin - openFeeOnTop - borrow
                 : -(cost.margin * (1 - row.equityLeftPct)) - row.flatCost - borrow;
             const direct = ev.pTakeProfit * win + (1 - ev.pTakeProfit) * lose;
             expect(ev.ev).toBeCloseTo(direct, 6);

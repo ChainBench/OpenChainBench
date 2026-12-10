@@ -54,9 +54,9 @@ export default function PerpCostToolPage() {
         What a leveraged trade actually costs you
       </h1>
       <p className="mt-4 max-w-2xl text-base leading-snug text-ink-soft">
-        Twelve of the thirteen products below charge a share of your <em>notional</em>, twice, whether you
-        win or lose. Papertrade charges a share of your <em>gain</em>, once, and nothing if there is
-        no gain. No single fee rate can hold both, so this computes what each one takes from the
+        Thirteen of the fifteen products below charge a share of your <em>notional</em>, twice,
+        whether you win or lose. Papertrade and Aster Shield&apos;s profit mode charge a share of
+        your <em>gain</em>, once, and nothing if there is no gain. No single fee rate can hold both, so this computes what each one takes from the
         same trade. Drag the price move: the order changes, and where it changes is the answer.
       </p>
       <p className="mt-2 max-w-2xl text-sm text-ink-faint">
@@ -142,6 +142,23 @@ export default function PerpCostToolPage() {
           BTC-only x1000 pair, index 458 in the same registry: its group bounds read 999.999x to
           1000x, its fee group 0.0100% a leg, no spread, and the same flat 80% threshold. Read on
           10 December; no ETH pair runs at that leverage.
+        </p>
+
+        <p className="mb-3">
+          <strong className="font-semibold text-ink">Aster Shield</strong>, from the keyless{" "}
+          <code className="font-mono text-xs">/bapi/futures/v1/public/future/simple/symbols</code>{" "}
+          endpoint read on 10 December. You pick one of two fee modes when you open: 10% of a
+          winning trade&apos;s gain, which is what <code className="font-mono text-xs">shareRate</code>{" "}
+          reads on BTC and ETH although the docs still say 15%, or 0.03% of notional on each leg.
+          Fills are at the mark price with a minimum slippage of 1 bp on BTC and 2.5 bps on ETH,
+          counted here as the half-spread; the venue raises it with volatility, so that is a floor.
+          Liquidation fires when the loss reaches{" "}
+          <code className="font-mono text-xs">liqLostRate</code> of the margin: 80% up to 20x, then
+          75%, 70% and 65% as leverage climbs, with the 75% band ending at 200x on BTC and 100x on
+          ETH. Leverage runs 10x to 1001x; this page stops at 1000x. The docs do not say whether
+          the margin left at that point comes back, so both rows treat it as lost. A position&apos;s
+          profit is capped at 80,000 USDT at high leverage, and open interest at 8M USDT on BTC and
+          5M on ETH.
         </p>
 
         <p className="mb-3">

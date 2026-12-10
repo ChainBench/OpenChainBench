@@ -30,7 +30,7 @@ describe("PerpEvTable", () => {
     const model = at(500);
     const html = render(model);
     expect(html).toContain("Best expected result at 500x on BTC");
-    const order = model.rows.map((r) => html.indexOf(`>${r.row.venue.name}<`));
+    const order = model.rows.map((r) => html.indexOf(`>${r.row.venue.sub}<`));
     expect(order.every((pos) => pos > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(html).toContain("PAPER");

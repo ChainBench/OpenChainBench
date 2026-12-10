@@ -4,7 +4,7 @@ import { brandColor } from "@/lib/brand";
 import {
   chargesOnGain,
   type CostModel,
-  gainShareTaken,
+  gainFee,
   type Market,
   MOVE_RANGE,
   venueLabel,
@@ -67,11 +67,17 @@ export function seriesColor(logoKey: string, i: number): string {
  * dragging the slider moves the marker across a chart that holds still.
  */
 export function PerpCostChart({ model, market }: { model: CostModel; market: Market }) {
-  const papertrade = model.live.find((r) => chargesOnGain(r.venue)) ?? null;
+  const papertrade =
+    model.live.find((r) => r.venue.onGain.kind === "papertradeHaircut") ?? null;
   const flats = model.live.filter((r) => !chargesOnGain(r.venue));
 
   const gainCostAt = (move: number) =>
-    papertrade ? move * model.notional * gainShareTaken(papertrade.venue, market, move) : 0;
+    papertrade
+      ? gainFee(papertrade.venue, market, move, {
+          rawGain: move * model.notional,
+          roundTrip: 0,
+        })
+      : 0;
   const flatMax = flats.length > 0 ? Math.max(...flats.map((r) => r.cost)) : 0;
 
   /**
