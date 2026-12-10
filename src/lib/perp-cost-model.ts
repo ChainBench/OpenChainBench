@@ -148,11 +148,13 @@ export type Venue = {
   /** Where the figures in this row were read, not every chain it serves. */
   chain: string;
   /** How a fill happens, which is why some rows carry no spread at all. */
-  execution: "Order book" | "Oracle pool" | "House LP" | "Mark price";
+  execution: "Order book" | "Oracle pool" | "House LP" | "Mark price" | "House";
   onGain: GainFee;
   src: Provenance;
   /** Taker fee, in bps of notional, per leg. */
   takerBps: number;
+  openFeeOfMargin?: number;
+  lowerBound?: true;
   /**
    * The FULL quoted book spread in bps, halved per leg below because a taker
    * crosses half the book. Gains' 0.0100% on-chain pair spread therefore
@@ -339,6 +341,27 @@ export const VENUES: readonly Venue[] = [
     sub: "Shield, flat fee",
     onGain: { kind: "none" },
     takerBps: 3,
+  },
+  {
+    id: "moon",
+    logoKey: "moon",
+    chain: "Off-chain",
+    execution: "House",
+    name: "moon.com",
+    sub: "fee floor only, a lower bound",
+    onGain: { kind: "profitShare", share: 0.1 },
+    src: "docs",
+    takerBps: 0,
+    openFeeOfMargin: 0.01,
+    lowerBound: true,
+    spreadBps: { BTC: 0, ETH: 0 },
+    minLeverage: 1,
+    maxLeverage: { BTC: 1000, ETH: 1000 },
+    maintenance: () => 0,
+    feeInTrigger: false,
+    onLiquidation: { kind: "forfeit" },
+    borrowPerHour: null,
+    measuredAt: "2026-12-10",
   },
   {
     id: "lighter",
@@ -564,6 +587,7 @@ export type CostRow = {
   equityLeftPct: number;
   /** What a flat close costs, in dollars. */
   flatCost: number;
+  feesIfLiquidated: number;
 };
 
 export type CostModel = {
@@ -631,7 +655,10 @@ export function computeCostModel({
     const open = isOpenAt(venue, market, leverage);
     const legFee = feeLegFraction(venue, market);
     const roundTrip = 2 * legFee * notional;
-    const cost = roundTrip + gainFee(venue, market, move, { rawGain, roundTrip });
+    const openFee = (venue.openFeeOfMargin ?? 0) * margin;
+    const flatCost = roundTrip + openFee;
+    const cost = flatCost + gainFee(venue, market, move, { rawGain, roundTrip });
+    const openLegOutsideMargin = venue.feeInTrigger ? 0 : venue.takerBps * BPS * notional;
 
     let roomPct: number | null = null;
     let equityLeftPct = 0;
@@ -653,15 +680,18 @@ export function computeCostModel({
       shareOfGain: rawGain > 0 ? cost / rawGain : 0,
       roomPct,
       equityLeftPct,
-      flatCost: roundTrip,
+      flatCost,
+      feesIfLiquidated:
+        venue.onLiquidation.kind === "forfeit" ? openLegOutsideMargin + openFee : flatCost,
     };
     return [row];
   });
 
   const live = rows.filter((r) => r.open).sort((a, b) => b.net - a.net);
   const unavailable = rows.filter((r) => !r.open);
-  const cheapest = live[0] ?? null;
-  const dearest = live.length > 1 ? live[live.length - 1] : null;
+  const ranked = live.filter((r) => !r.venue.lowerBound);
+  const cheapest = ranked[0] ?? null;
+  const dearest = ranked.length > 1 ? ranked[ranked.length - 1] : null;
   const papertrade = rows.find((r) => r.venue.id === "papertrade") ?? null;
   const rival = live.find((r) => !chargesOnGain(r.venue)) ?? null;
 

@@ -30,9 +30,9 @@ describe("computeEvModel", () => {
           for (const ev of rows) {
             const { row } = ev;
             const borrow = -(ev.parts.borrowing ?? 0);
-            const openFeeOnTop = row.venue.feeInTrigger
-              ? 0
-              : row.venue.takerBps * 1e-4 * cost.notional;
+            const openFeeOnTop =
+              (row.venue.feeInTrigger ? 0 : row.venue.takerBps * 1e-4 * cost.notional) +
+              (row.venue.openFeeOfMargin ?? 0) * cost.margin;
             const win = cost.rawGain - row.cost - borrow;
             const lose =
               row.venue.onLiquidation.kind === "forfeit"

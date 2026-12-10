@@ -55,7 +55,7 @@ function EvLine({ ev, rank }: { ev: EvRow; rank: number }) {
 export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" | "h3" }) {
   const H = heading;
   const { cost, rows } = model;
-  const best = rows[0] ?? null;
+  const best = rows.find((r) => !r.row.venue.lowerBound) ?? null;
   const vol = REALIZED_VOLATILITY.annual[cost.market];
 
   return (
@@ -141,7 +141,8 @@ export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" 
         rate over the expected hold, which with no drift is the move times the room over the
         variance; the variance is the {REALIZED_VOLATILITY.window} to{" "}
         {READ_ON}, {pct(vol * 100, 1)} a year on {cost.market}. Gains and
-        Nova rates were read on the same day; GMX&apos;s is not read, so its row leaves it out.
+        Nova rates were read on the same day; GMX&apos;s and moon.com&apos;s are not read, so
+        their rows leave it out.
         Funding is left out everywhere because it changes sign with the side that pays. PAPER minted
         on a liquidation is shown in tokens and counted as $0: it cannot be transferred and has no
         price. Liquidations are checked on discrete price updates and prices can gap, both of which

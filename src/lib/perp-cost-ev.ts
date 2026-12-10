@@ -1,7 +1,6 @@
 import type { CostModel, CostRow, Market } from "@/lib/perp-cost-model";
 
 const HOURS_PER_YEAR = 24 * 365;
-const BPS = 1e-4;
 
 export const REALIZED_VOLATILITY = {
   measuredAt: "2026-12-10",
@@ -57,11 +56,9 @@ function evRow(row: CostRow, cost: CostModel, volatility: number): EvRow | null 
   const payout = row.venue.onLiquidation;
   const forfeits = payout.kind === "forfeit";
   const rate = row.venue.borrowPerHour?.[market] ?? null;
-  const openFeeOutsideMargin = row.venue.feeInTrigger ? 0 : row.venue.takerBps * BPS * notional;
-  const feesWhenLiquidated = forfeits ? openFeeOutsideMargin : row.flatCost;
 
   const parts: EvParts = {
-    fees: -(pTakeProfit * row.cost + pLiquidated * feesWhenLiquidated),
+    fees: -(pTakeProfit * row.cost + pLiquidated * row.feesIfLiquidated),
     liquidation: forfeits ? -pLiquidated * (margin - notional * room) : 0,
     borrowing: rate === null ? null : -rate * notional * holdHours,
   };

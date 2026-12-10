@@ -104,7 +104,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
 
   const inputsValid = margin.valid && leverage.valid;
   const widestShare = Math.max(...model.live.map((r) => r.shareOfGain), 1e-4);
-  const runnerUp = model.live[1] ?? null;
+  const runnerUp = model.live.filter((r) => !r.venue.lowerBound)[1] ?? null;
 
   return (
     <div className="space-y-5">
@@ -402,7 +402,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
             </thead>
             <tbody>
               {model.live.map((row, i) => {
-                const crowned = i === 0 && row.net > 0;
+                const crowned = row === model.cheapest && row.net > 0;
                 const leg = feeLegFraction(row.venue, market) * 1e4;
                 return (
                   <tr
@@ -416,6 +416,16 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                     <td className={`${TD} hidden md:table-cell`}>
                       {row.venue.onGain.kind === "papertradeHaircut" ? (
                         <span className="text-ink-faint">no fee, no spread</span>
+                      ) : row.venue.openFeeOfMargin ? (
+                        <>
+                          {pct(row.venue.openFeeOfMargin * 100, 0)} of margin
+                          <span className="block text-[10px] text-ink-faint">
+                            to open
+                            {row.venue.onGain.kind === "profitShare"
+                              ? `, then ${row.venue.onGain.share * 100}% of the gain`
+                              : ""}
+                          </span>
+                        </>
                       ) : (
                         <>
                           {bps(row.venue.takerBps)} + {bps(row.venue.spreadBps[market] / 2)} bps
