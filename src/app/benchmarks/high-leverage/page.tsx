@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Breadcrumb } from "@/components/breadcrumb";
 import { PerpCostClient } from "@/components/perp-cost-client";
+import { VenueSiteLink } from "@/components/venue-site-link";
 import { SITE } from "@/data/site";
 import { buildBreadcrumbJsonLd, safeJsonLd } from "@/lib/jsonld";
 import { pageMetadata } from "@/lib/page-metadata";
@@ -63,7 +64,11 @@ export default function HighLeverageBenchPage() {
       <p className="mt-4 max-w-2xl text-base leading-snug text-ink-soft">
         Only the products that open a BTC or ETH position at {HIGH_LEVERAGE_FLOOR}x or more are
         here: Gains and Nova on their fixed x500 pairs, Nova&apos;s BTC x1000 pair, Papertrade,
-        Aster Shield in both fee modes, and moon.com. At 1000x a 0.1% move against you is the whole
+        Aster Shield in both fee modes, and{" "}
+        <VenueSiteLink slug="moon" className="underline">
+          moon.com
+        </VenueSiteLink>
+        . At 1000x a 0.1% move against you is the whole
         margin, so how a venue charges matters more than the leverage it advertises. A fee on
         notional is paid on every trade, won or lost; a fee on the gain is paid only when you win.
         Pick 500x or 1000x and drag the price move: the first table ranks what each product leaves
@@ -95,7 +100,11 @@ export default function HighLeverageBenchPage() {
             perp leverage cost tool
           </Link>{" "}
           uses, read on chain or from each venue&apos;s public API on the date shown beside each
-          row. Its page gives the source of every figure. moon.com publishes only its fee floor,
+          row. Its page gives the source of every figure.{" "}
+          <VenueSiteLink slug="moon" className="underline">
+            moon.com
+          </VenueSiteLink>{" "}
+          publishes only its fee floor,
           so its row is a lower bound and is not ranked.
         </p>
         <p className="mb-3">
