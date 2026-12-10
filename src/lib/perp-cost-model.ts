@@ -144,11 +144,12 @@ export type Venue = {
   maxNotionalUsd?: Record<Market, number>;
   maxProfitUsd?: (market: Market, leverage: number) => number;
   /**
-   * The FULL quoted book spread in bps, halved per leg below because a taker
-   * crosses half the book. Gains' 0.0100% on-chain pair spread therefore
-   * enters as 1.0 and not as 0.5.
+   * What a taker pays over the mid on each leg, in bps: half the quoted
+   * spread. The order-book rows carry perp_fees_spread_bps as read, which is
+   * already half the spread plus impact at 1,000 USD. Gains' 0.0100% on-chain
+   * pair spread therefore enters as 0.5.
    */
-  spreadBps: Record<Market, number>;
+  halfSpreadBps: Record<Market, number>;
   minLeverage: number;
   maxLeverage: Partial<Record<Market, number>>;
   /**
@@ -177,7 +178,7 @@ const ASTER_SHIELD: Omit<Venue, "id" | "sub" | "onGain" | "takerBps"> = {
   execution: "Mark price",
   name: "Aster",
   src: "api",
-  spreadBps: { BTC: 2, ETH: 5 },
+  halfSpreadBps: { BTC: 1, ETH: 2.5 },
   minLeverage: 10,
   maxLeverage: { BTC: 1001, ETH: 1001 },
   maintenance: (lev, _mx, market) => (1 - (asterShieldBand(market, lev)?.lostRate ?? 0)) / lev,
@@ -202,7 +203,7 @@ export const VENUES: readonly Venue[] = [
     src: "chain",
     takerBps: 3.5,
     minFeeNotionalUsd: 285.715,
-    spreadBps: { BTC: 1.0, ETH: 1.0 },
+    halfSpreadBps: { BTC: 0.5, ETH: 0.5 },
     minLeverage: 1.1,
     maxLeverage: { BTC: 200, ETH: 200 },
     maintenance: (lev) => (100 - gainsStandardThresholdPct(lev)) / 100 / lev,
@@ -223,7 +224,7 @@ export const VENUES: readonly Venue[] = [
     src: "chain",
     takerBps: 2.0,
     minFeeNotionalUsd: 500,
-    spreadBps: { BTC: 0, ETH: 0 },
+    halfSpreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 500,
     maxLeverage: { BTC: 500, ETH: 500 },
     maintenance: (lev) => 20 / 100 / lev,
@@ -252,7 +253,7 @@ export const VENUES: readonly Venue[] = [
     src: "chain",
     takerBps: 5.0,
     minFeeNotionalUsd: 1250,
-    spreadBps: { BTC: 0, ETH: 0 },
+    halfSpreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 1.1,
     maxLeverage: { BTC: 200, ETH: 200 },
     maintenance: (lev) => (100 - gainsStandardThresholdPct(lev)) / 100 / lev,
@@ -262,21 +263,20 @@ export const VENUES: readonly Venue[] = [
     measuredAt: "2026-10-22",
   },
   {
-    // Identical to the Gains degen pair in every parameter read: 500x fixed,
-    // 0.02% a leg, no spread, 80% flat threshold. Shown rather than folded
-    // into Gains' row because a trader on Nova should be able to find their
-    // own venue, and "the terms are the same" is the answer they need.
+    // Same as the Gains degen pair on leverage, fee, spread and threshold:
+    // 500x fixed, 0.02% a leg, no spread, 80% flat. The minimum position is
+    // not: 5,000 USD on Nova against 500 on Gains.
     id: "nova-degen",
     logoKey: "nova-markets",
     chain: "Arbitrum",
     execution: "Oracle pool",
     name: "Nova",
-    sub: "x500 degen, fixed, same terms as Gains",
+    sub: "x500 degen, fixed",
     onGain: { kind: "none" },
     src: "chain",
     takerBps: 2.0,
     minFeeNotionalUsd: 5000,
-    spreadBps: { BTC: 0, ETH: 0 },
+    halfSpreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 500,
     maxLeverage: { BTC: 500, ETH: 500 },
     maintenance: (lev) => 20 / 100 / lev,
@@ -296,7 +296,7 @@ export const VENUES: readonly Venue[] = [
     src: "chain",
     takerBps: 1.0,
     minFeeNotionalUsd: 500,
-    spreadBps: { BTC: 0, ETH: 0 },
+    halfSpreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 999.999,
     maxLeverage: { BTC: 1000 },
     maintenance: (lev) => 20 / 100 / lev,
@@ -315,7 +315,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "papertradeHaircut" },
     src: "api",
     takerBps: 0,
-    spreadBps: { BTC: 0, ETH: 0 },
+    halfSpreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 1,
     maxLeverage: { BTC: 1000, ETH: 1000 },
     maintenance: (_lev, _mx, market) => PAPERTRADE.perMarket[market].bustBuffer,
@@ -350,7 +350,7 @@ export const VENUES: readonly Venue[] = [
     takerBps: 0,
     openFeeOfMargin: 0.01,
     lowerBound: true,
-    spreadBps: { BTC: 0, ETH: 0 },
+    halfSpreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 1,
     maxLeverage: { BTC: 1000, ETH: 1000 },
     maintenance: () => 0,
@@ -369,7 +369,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "api",
     takerBps: 0,
-    spreadBps: { BTC: 0.0316, ETH: 0.2477 },
+    halfSpreadBps: { BTC: 0.0316, ETH: 0.2477 },
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.012,
@@ -386,8 +386,8 @@ export const VENUES: readonly Venue[] = [
     // trade for a reader is pricing the interactive path, so that is the one
     // shown. It is stated in the footer because an undeclared choice between
     // two published numbers is the kind of thing that quietly decides a
-    // ranking: at 2 bps a leg Paradex costs 4 bps round trip instead of the
-    // 1.49 its spread alone gives it.
+    // ranking: at 2 bps a leg Paradex's BTC round trip goes from 1.63 bps,
+    // its spread alone, to 5.63.
     id: "paradex",
     logoKey: "paradex",
     chain: "Starknet",
@@ -397,7 +397,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "api",
     takerBps: 0,
-    spreadBps: { BTC: 0.8155, ETH: 1.1210 },
+    halfSpreadBps: { BTC: 0.8155, ETH: 1.1210 },
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.01,
@@ -415,7 +415,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "docs",
     takerBps: 2.5,
-    spreadBps: { BTC: 0.0612, ETH: 0.2069 },
+    halfSpreadBps: { BTC: 0.0612, ETH: 0.2069 },
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.01,
@@ -433,7 +433,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "api",
     takerBps: 4.5,
-    spreadBps: { BTC: 0.0183, ETH: 0.2062 },
+    halfSpreadBps: { BTC: 0.0183, ETH: 0.2062 },
     minLeverage: 1,
     maxLeverage: { BTC: 100, ETH: 100 },
     maintenance: () => 0.005,
@@ -452,7 +452,7 @@ export const VENUES: readonly Venue[] = [
     src: "docs",
     takerBps: 4.5,
     minNotionalUsd: 10,
-    spreadBps: { BTC: 0.0612, ETH: 0.2066 },
+    halfSpreadBps: { BTC: 0.0612, ETH: 0.2066 },
     minLeverage: 1,
     maxLeverage: { BTC: 40, ETH: 25 },
     maintenance: (_lev, mx) => 1 / (2 * mx),
@@ -470,7 +470,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "api",
     takerBps: 5,
-    spreadBps: { BTC: 0.8495, ETH: 1.0255 },
+    halfSpreadBps: { BTC: 0.8495, ETH: 1.0255 },
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.012,
@@ -491,7 +491,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "chain",
     takerBps: 6,
-    spreadBps: { BTC: 0, ETH: 0 },
+    halfSpreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 1,
     maxLeverage: { BTC: 200, ETH: 200 },
     impliedCap: true,
@@ -528,7 +528,7 @@ export function venueLabel(venue: Venue): string {
 
 /** Taker fee plus half the quoted spread, as a fraction of notional, per leg. */
 export function feeLegFraction(venue: Venue, market: Market): number {
-  return (venue.takerBps + venue.spreadBps[market] / 2) * BPS;
+  return (venue.takerBps + venue.halfSpreadBps[market]) * BPS;
 }
 
 function takerLegUsd(venue: Venue, notional: number): number {
@@ -661,7 +661,7 @@ export function tradeCost(
   { market, margin, leverage, move }: { market: Market; margin: number; leverage: number; move: number },
 ): { roundTrip: number; openFee: number; cost: number } {
   const notional = margin * leverage;
-  const halfSpreadUsd = (venue.spreadBps[market] / 2) * BPS * notional;
+  const halfSpreadUsd = venue.halfSpreadBps[market] * BPS * notional;
   const roundTrip = 2 * (takerLegUsd(venue, notional) + halfSpreadUsd);
   const openFee = (venue.openFeeOfMargin ?? 0) * margin;
   const rawGain = move * notional;

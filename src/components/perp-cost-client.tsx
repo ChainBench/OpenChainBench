@@ -444,7 +444,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                         </>
                       ) : (
                         <>
-                          {bps(row.venue.takerBps)} + {bps(row.venue.spreadBps[market] / 2)} bps
+                          {bps(row.venue.takerBps)} + {bps(row.venue.halfSpreadBps[market])} bps
                           <span className="block text-[10px] text-ink-faint">
                             {bps(leg)} bps a leg
                             {minTakerLegUsd(row.venue) !== null

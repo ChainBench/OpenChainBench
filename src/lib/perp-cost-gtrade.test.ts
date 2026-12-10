@@ -78,22 +78,20 @@ describe("the two gTrade deployments are one contract priced twice", () => {
     // quotes none. If this ever equals Gains' value, check word 7 of pairs()
     // on Nova's diamond before believing it.
     for (const m of MARKETS) {
-      expect(byId("nova-std").spreadBps[m]).toBe(0);
-      expect(byId("gains-std").spreadBps[m]).toBe(1.0);
+      expect(byId("nova-std").halfSpreadBps[m]).toBe(0);
+      expect(byId("gains-std").halfSpreadBps[m]).toBe(0.5);
     }
   });
 
-  test("the degen pairs are identical, which is what that row claims", () => {
+  test("the degen pairs share leverage, fee, spread and threshold", () => {
     const g = byId("gains-degen");
     const n = byId("nova-degen");
     expect(n.takerBps).toBe(g.takerBps);
     for (const m of MARKETS) {
-      expect(n.spreadBps[m]).toBe(g.spreadBps[m]);
+      expect(n.halfSpreadBps[m]).toBe(g.halfSpreadBps[m]);
       expect(feeLegFraction(n, m)).toBeCloseTo(feeLegFraction(g, m), 12);
       expect(n.maintenance(500, 500, m)).toBeCloseTo(g.maintenance(500, 500, m), 12);
     }
-    // The row says so in words, so the words have to stay true.
-    expect(n.sub).toContain("same terms as Gains");
   });
 
   test("Nova leaves strictly less room at every shared leverage", () => {

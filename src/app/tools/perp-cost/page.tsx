@@ -85,13 +85,14 @@ export default function PerpCostToolPage() {
           perp-fees measurements, read on {MEASURED_AT}, except the few rows that carry a later
           date of their own beside their provenance tag. Each spread is the{" "}
           <strong className="font-semibold text-ink">median of 10,080 readings</strong>, one a
-          minute over seven days, and half of it is charged per leg because a taker crosses half
-          the book. Readings at or below zero are dropped first: a crossed or empty book is the
-          reader failing rather than a tighter market, and Paradex produced 55 of them in that
-          window. Until 21 October each spread was instead a single tick, which is a sample of
-          size one from a quantity that moves several-fold inside a minute, and it decided the
-          whole figure on the two rows whose taker fee is zero. It also went wrong quietly: dYdX
-          carried 8.4248 bps on BTC against a seven-day median of 0.8495, a value that never
+          minute over seven days, of what a $1,000 market order pays over the mid: half the
+          quoted spread plus any impact, charged on each leg. Readings at or below zero are
+          dropped first: a crossed or empty book is the reader failing rather than a tighter
+          market, and Paradex produced 55 of them in that window. Until 21 October each spread
+          was instead a single tick, which is a sample of size one from a quantity that moves
+          several-fold inside a minute, and it decided the whole figure on the two rows whose
+          taker fee is zero. It also went wrong quietly: dYdX carried 8.4248 bps on BTC against
+          a seven-day median of 0.8495, a value that never
           occurred on the day the page said it was read.{" "}
           <strong className="font-semibold text-ink">Paradex</strong> also publishes two taker
           tiers on the same market: its <code className="font-mono text-xs">fee_config</code> reads
@@ -138,11 +139,11 @@ export default function PerpCostToolPage() {
           <code className="font-mono text-xs">pairs()</code> is the pair spread at 1e10 and reads
           zero on Nova, so the row carries zero rather than Gains&apos; value: copying the
           neighbouring figure would have put Nova at 5.5 bps and looked right beside the identical
-          thresholds. The x500 degen pairs are the same product on both, 0.0200% a leg at a flat 80%
-          threshold, which is why that row says so. Read on 2026-10-22, a day after the rest of this
-          page, and the standard and x500 rows carry that date beside their provenance tag. Nova
-          also lists a BTC-only x1000 pair, index 458 in its own registry, where Gains lists a
-          stock at that index: its group bounds read 999.999x to
+          thresholds. The x500 degen pairs share 0.0200% a leg and a flat 80% threshold, but not
+          the minimum position: $5,000 on Nova against $500 on Gains. Read on 2026-10-22, a day
+          after the rest of this page, and the standard and x500 rows carry that date beside
+          their provenance tag. Nova also lists a BTC-only x1000 pair, index 458 in its own
+          registry, where Gains lists a stock at that index: its group bounds read 999.999x to
           1000x, its fee group 0.0100% a leg, no spread, and the same flat 80% threshold. Read on
           10 December; no ETH pair runs at that leverage.
         </p>
