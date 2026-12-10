@@ -61,7 +61,8 @@ const (
 	gainsDiamondArb = "0xFF162c694eAA571f685030649814282eA457f169"
 	// Nova runs the same gTrade software on Arbitrum: its proxy bytecode is
 	// byte-identical to the Gains diamond and all five selectors below answer
-	// on it, verified 2026-10-22 for pairs 0, 1, 300 and 313.
+	// on it, verified 2026-10-22 for pairs 0, 1, 300 and 313 and 2026-12-10 for
+	// pair 458.
 	novaDiamondArb = "0x1410FA3F87F6A6ea221E5D2aB608C23005eC34f3"
 	// First four bytes of the keccak-256 of the signature, hardcoded so the
 	// harness needs no hashing dependency.
@@ -74,13 +75,13 @@ const (
 	leverageTermsUA = "OpenChainBench-PerpCohort/1.0 contact@openchainbench.com"
 )
 
-// gtradePairs maps each market to the pair indices every gTrade deployment
-// offers it at. The two per market are different products, not a ceiling and a
+// gainsPairs maps each market to the pair indices Gains offers it at. The two
+// per market are different products, not a ceiling and a
 // floor of one: the standard pair
 // runs 1.1x to 200x, and the degen pair has pairMinLeverage equal to
 // pairMaxLeverage at 500x, so 500x is its only legal value. A trader who wants
 // 50x uses the standard pair; one who wants 500x has only the degen one.
-var gtradePairs = map[string][]int64{
+var gainsPairs = map[string][]int64{
 	"BTC": {0, 300},
 	"ETH": {1, 313},
 }
@@ -90,21 +91,21 @@ var novaPairs = map[string][]int64{
 	"ETH": {1, 313},
 }
 
-// gtradeVenues are the deployments read through the Gains path. Nova serves
-// the identical 493-pair registry, so the SAME indices are BTC, ETH and their
-// degen pairs on both, confirmed 2026-10-22: pair 0 BTC/USD, 1 ETH/USD, 300
-// BTCDEGEN/USD, 313 ETHDEGEN/USD on Nova's own trading variables.
+// gtradeVenues are the deployments read through the Gains path, each with its
+// own pair list. Nova numbers BTC, ETH and their degen pairs as Gains does,
+// confirmed 2026-10-22: pair 0 BTC/USD, 1 ETH/USD, 300 BTCDEGEN/USD, 313
+// ETHDEGEN/USD on Nova's own trading variables. Its BTC x1000 pair, 458, is a
+// stock on Gains, so the registries are not identical.
 //
-// That shared numbering is the one thing a fork could change without changing
-// anything else, and reading the wrong index would publish a different asset's
-// terms under this venue's name. TestGtradeLeveragePairIndices (OCB_LIVE)
+// Reading the wrong index would publish a different asset's terms under this
+// venue's name. TestGtradeLeveragePairIndices (OCB_LIVE)
 // checks the symbols still sit where this map says.
 var gtradeVenues = []struct {
 	venue   string
 	diamond string
 	pairs   map[string][]int64
 }{
-	{"gains", gainsDiamondArb, gtradePairs},
+	{"gains", gainsDiamondArb, gainsPairs},
 	{"nova", novaDiamondArb, novaPairs},
 }
 
@@ -303,8 +304,9 @@ func termsAt(t venueTerms, lev float64) (roomPct, lostPct, keptPct float64, ok b
 
 // ---------------------------------------------------------------- Gains
 
-// fetchGtrade reads one gTrade deployment. The venue label and the diamond
-// are arguments because Nova is the same contract at a different address.
+// fetchGtrade reads one gTrade deployment. The venue label, the diamond and the
+// pair list are arguments because Nova is the same contract at a different
+// address with its own registry.
 func (s *LeverageTermsSource) fetchGtrade(venue, diamond string, pairs map[string][]int64) []venueTerms {
 	var out []venueTerms
 	for market, idxs := range pairs {
@@ -333,14 +335,16 @@ func (s *LeverageTermsSource) gtradePair(venue, diamond, market string, idx int6
 		return venueTerms{}, false
 	}
 
-	// A minimum above 1 is the thing that makes the degen pairs a fixed
-	// leverage product. A read failure leaves it at zero, which termsAt treats
-	// as "no minimum", so a missing selector degrades to the old behaviour
-	// rather than hiding the row.
-	var minLev float64
-	if mw, err := s.gtradeCall(diamond, selPairMinLev, idx); err == nil && len(mw) > 0 {
-		minLev = bigToFloat(mw[0], 1e3)
+	// A minimum above 1 is the thing that makes the degen and x1000 pairs a
+	// fixed leverage product, so a pair whose minimum cannot be read is skipped:
+	// read as zero it would publish a 1000x pair on the 50x tab.
+	mw, err := s.gtradeCall(diamond, selPairMinLev, idx)
+	if err != nil || len(mw) < 1 {
+		perpCohortFetchErrors.WithLabelValues(venue, srcLeverageTerms, classifyError(fmt.Sprint(err))).Inc()
+		fmt.Printf("[perp-cohort][%s][%s] minLeverage %s pair %d: %v\n", venue, srcLeverageTerms, market, idx, err)
+		return venueTerms{}, false
 	}
+	minLev := bigToFloat(mw[0], 1e3)
 	if minLev > maxLev {
 		perpCohortFetchErrors.WithLabelValues(venue, srcLeverageTerms, "parse").Inc()
 		return venueTerms{}, false
