@@ -6,11 +6,6 @@
  * series over the RSC wire without changing what the chart draws.
  */
 export function downsample(values: (number | null)[], target: number): number[] {
-  // Dense series carry nulls for empty Prom buckets. Sparkline-scale
-  // charts cannot usefully render a gap, so nulls are dropped: within a
-  // bucket the mean is taken over real samples only, and buckets with
-  // no sample at all are omitted (same behavior the pre-null code had
-  // for empty buckets).
   return downsampleOnGrid(values, target).filter((v): v is number => v != null);
 }
 

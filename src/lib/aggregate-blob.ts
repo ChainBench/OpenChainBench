@@ -31,15 +31,6 @@ import { overlayEditorial, slimBenchmarkForCache } from "@/lib/spec";
 // chains, products) only need card data — they never render editorial text
 // or metric panels. Stripping these fields drops the serialized aggregate
 // from ~4.3 MB to well under the 2 MB unstable_cache ceiling.
-//
-// Fields stripped beyond slimBenchmarkForCache (which already removes
-// 7d/30d series):
-//   - extras.seriesByRegion24h   (only used on bench detail pages)
-//   - metricPanels               (only used on bench detail pages)
-//   - seoIntro, faq, disclaimer  (editorial, bench detail only)
-//   - perChainExplainer          (bench detail + worker's sitemap.json handles sitemap)
-//   - findings, methodology      (bench detail only; required fields → [])
-//   - abstract                   (bench detail only; required field → "")
 export function slimForBlobAggregate(b: Benchmark): Benchmark {
   const base = slimBenchmarkForCache(b);
   // eslint-disable-next-line @typescript-eslint/no-unused-vars

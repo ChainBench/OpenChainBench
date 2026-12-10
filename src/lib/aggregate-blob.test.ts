@@ -4,7 +4,7 @@ import { slimForBlobAggregate } from "@/lib/aggregate-blob";
 import { MINI_CHART_POINTS } from "@/lib/downsample";
 import type { Benchmark, ProviderResult } from "@/types/benchmark";
 
-const POINTS_24H = 288;
+const POINTS_24H = 73;
 
 function r(slug: string, p50: number): ProviderResult {
   return {
