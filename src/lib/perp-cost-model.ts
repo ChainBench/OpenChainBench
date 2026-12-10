@@ -100,6 +100,12 @@ export function gainsStandardThresholdPct(leverage: number): number {
   );
 }
 
+type GainFee = { kind: "none" } | { kind: "papertradeHaircut" };
+
+type LiquidationPayout =
+  | { kind: "equityReturned" }
+  | { kind: "forfeit"; mints?: string };
+
 export type Venue = {
   id: string;
   name: string;
@@ -119,8 +125,7 @@ export type Venue = {
   chain: string;
   /** How a fill happens, which is why some rows carry no spread at all. */
   execution: "Order book" | "Oracle pool" | "House LP";
-  /** What the fee is charged on. */
-  charges: "notional" | "gain";
+  onGain: GainFee;
   src: Provenance;
   /** Taker fee, in bps of notional, per leg. */
   takerBps: number;
@@ -142,18 +147,7 @@ export type Venue = {
   maintenance: (leverage: number, maxLeverage: number, market: Market) => number;
   /** True when the fee is charged inside the liquidation trigger. */
   feeInTrigger: boolean;
-  /** True when the trigger is documented to leave equity behind. */
-  returnsEquity: boolean;
-  /**
-   * Set when losing on this venue mints the venue's own token to the loser.
-   *
-   * It is kept apart from returnsEquity because it is not equity: no margin
-   * comes back, and at launch the token cannot even be transferred, only
-   * staked. But "nothing comes back" is still the wrong sentence for a venue
-   * that hands the liquidated trader a claim on its revenue, so the row says
-   * both things rather than one.
-   */
-  mintsOnLoss?: string;
+  onLiquidation: LiquidationPayout;
   /**
    * When this row's figures were read, if not MEASURED_AT. Nova's were read a
    * day later, and claiming one date for figures gathered on two is the kind
@@ -170,7 +164,7 @@ export const VENUES: readonly Venue[] = [
     execution: "Oracle pool",
     name: "Gains",
     sub: "standard pair",
-    charges: "notional",
+    onGain: { kind: "none" },
     src: "chain",
     takerBps: 3.5,
     spreadBps: { BTC: 1.0, ETH: 1.0 },
@@ -178,7 +172,7 @@ export const VENUES: readonly Venue[] = [
     maxLeverage: { BTC: 200, ETH: 200 },
     maintenance: (lev) => (100 - gainsStandardThresholdPct(lev)) / 100 / lev,
     feeInTrigger: true,
-    returnsEquity: false,
+    onLiquidation: { kind: "forfeit" },
   },
   {
     // pairMinLeverage and pairMaxLeverage both read 500x, so this is a fixed
@@ -189,7 +183,7 @@ export const VENUES: readonly Venue[] = [
     execution: "Oracle pool",
     name: "Gains",
     sub: "x500 degen, fixed",
-    charges: "notional",
+    onGain: { kind: "none" },
     src: "chain",
     takerBps: 2.0,
     spreadBps: { BTC: 0, ETH: 0 },
@@ -197,7 +191,7 @@ export const VENUES: readonly Venue[] = [
     maxLeverage: { BTC: 500, ETH: 500 },
     maintenance: (lev) => 20 / 100 / lev,
     feeInTrigger: true,
-    returnsEquity: false,
+    onLiquidation: { kind: "forfeit" },
   },
   {
     // Nova runs the same gTrade contract as Gains at a different address, so
@@ -216,7 +210,7 @@ export const VENUES: readonly Venue[] = [
     execution: "Oracle pool",
     name: "Nova",
     sub: "standard pair",
-    charges: "notional",
+    onGain: { kind: "none" },
     src: "chain",
     takerBps: 5.0,
     spreadBps: { BTC: 0, ETH: 0 },
@@ -224,7 +218,7 @@ export const VENUES: readonly Venue[] = [
     maxLeverage: { BTC: 200, ETH: 200 },
     maintenance: (lev) => (100 - gainsStandardThresholdPct(lev)) / 100 / lev,
     feeInTrigger: true,
-    returnsEquity: false,
+    onLiquidation: { kind: "forfeit" },
     measuredAt: "2026-10-22",
   },
   {
@@ -238,7 +232,7 @@ export const VENUES: readonly Venue[] = [
     execution: "Oracle pool",
     name: "Nova",
     sub: "x500 degen, fixed, same terms as Gains",
-    charges: "notional",
+    onGain: { kind: "none" },
     src: "chain",
     takerBps: 2.0,
     spreadBps: { BTC: 0, ETH: 0 },
@@ -246,7 +240,7 @@ export const VENUES: readonly Venue[] = [
     maxLeverage: { BTC: 500, ETH: 500 },
     maintenance: (lev) => 20 / 100 / lev,
     feeInTrigger: true,
-    returnsEquity: false,
+    onLiquidation: { kind: "forfeit" },
     measuredAt: "2026-10-22",
   },
   {
@@ -256,7 +250,7 @@ export const VENUES: readonly Venue[] = [
     execution: "House LP",
     name: "Papertrade",
     sub: "charges on the gain",
-    charges: "gain",
+    onGain: { kind: "papertradeHaircut" },
     src: "api",
     takerBps: 0,
     spreadBps: { BTC: 0, ETH: 0 },
@@ -264,8 +258,7 @@ export const VENUES: readonly Venue[] = [
     maxLeverage: { BTC: 1000, ETH: 1000 },
     maintenance: (_lev, _mx, market) => PAPERTRADE.perMarket[market].bustBuffer,
     feeInTrigger: false,
-    returnsEquity: false,
-    mintsOnLoss: "mints PAPER, about 11 per $1 of loss basis",
+    onLiquidation: { kind: "forfeit", mints: "mints PAPER, about 11 per $1 of loss basis" },
     measuredAt: "2026-12-10",
   },
   {
@@ -275,7 +268,7 @@ export const VENUES: readonly Venue[] = [
     execution: "Order book",
     name: "Lighter",
     sub: "",
-    charges: "notional",
+    onGain: { kind: "none" },
     src: "api",
     takerBps: 0,
     spreadBps: { BTC: 0.0316, ETH: 0.2477 },
@@ -283,7 +276,7 @@ export const VENUES: readonly Venue[] = [
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.012,
     feeInTrigger: false,
-    returnsEquity: true,
+    onLiquidation: { kind: "equityReturned" },
   },
   {
     // Paradex publishes two taker tiers on the same market, and this row takes
@@ -302,7 +295,7 @@ export const VENUES: readonly Venue[] = [
     execution: "Order book",
     name: "Paradex",
     sub: "",
-    charges: "notional",
+    onGain: { kind: "none" },
     src: "api",
     takerBps: 0,
     spreadBps: { BTC: 0.8155, ETH: 1.1210 },
@@ -310,7 +303,7 @@ export const VENUES: readonly Venue[] = [
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.01,
     feeInTrigger: false,
-    returnsEquity: true,
+    onLiquidation: { kind: "equityReturned" },
   },
   {
     id: "extended",
@@ -319,7 +312,7 @@ export const VENUES: readonly Venue[] = [
     execution: "Order book",
     name: "Extended",
     sub: "",
-    charges: "notional",
+    onGain: { kind: "none" },
     src: "docs",
     takerBps: 2.5,
     spreadBps: { BTC: 0.0612, ETH: 0.2069 },
@@ -327,7 +320,7 @@ export const VENUES: readonly Venue[] = [
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.01,
     feeInTrigger: false,
-    returnsEquity: true,
+    onLiquidation: { kind: "equityReturned" },
   },
   {
     id: "edgex",
@@ -336,7 +329,7 @@ export const VENUES: readonly Venue[] = [
     execution: "Order book",
     name: "edgeX",
     sub: "",
-    charges: "notional",
+    onGain: { kind: "none" },
     src: "api",
     takerBps: 4.5,
     spreadBps: { BTC: 0.0183, ETH: 0.2062 },
@@ -344,7 +337,7 @@ export const VENUES: readonly Venue[] = [
     maxLeverage: { BTC: 100, ETH: 100 },
     maintenance: () => 0.005,
     feeInTrigger: false,
-    returnsEquity: true,
+    onLiquidation: { kind: "equityReturned" },
   },
   {
     id: "hyperliquid",
@@ -353,7 +346,7 @@ export const VENUES: readonly Venue[] = [
     execution: "Order book",
     name: "Hyperliquid",
     sub: "",
-    charges: "notional",
+    onGain: { kind: "none" },
     src: "docs",
     takerBps: 4.5,
     spreadBps: { BTC: 0.0612, ETH: 0.2066 },
@@ -361,7 +354,7 @@ export const VENUES: readonly Venue[] = [
     maxLeverage: { BTC: 40, ETH: 25 },
     maintenance: (_lev, mx) => 1 / (2 * mx),
     feeInTrigger: false,
-    returnsEquity: true,
+    onLiquidation: { kind: "equityReturned" },
   },
   {
     id: "dydx",
@@ -370,7 +363,7 @@ export const VENUES: readonly Venue[] = [
     execution: "Order book",
     name: "dYdX v4",
     sub: "",
-    charges: "notional",
+    onGain: { kind: "none" },
     src: "api",
     takerBps: 5,
     spreadBps: { BTC: 0.8495, ETH: 1.0255 },
@@ -378,7 +371,7 @@ export const VENUES: readonly Venue[] = [
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.012,
     feeInTrigger: false,
-    returnsEquity: true,
+    onLiquidation: { kind: "equityReturned" },
   },
   {
     // GMX publishes no leverage cap. Its 200x is 1 / 0.005, the leverage at
@@ -390,7 +383,7 @@ export const VENUES: readonly Venue[] = [
     execution: "Oracle pool",
     name: "GMX v2",
     sub: "implied cap",
-    charges: "notional",
+    onGain: { kind: "none" },
     src: "chain",
     takerBps: 6,
     spreadBps: { BTC: 0, ETH: 0 },
@@ -399,7 +392,7 @@ export const VENUES: readonly Venue[] = [
     impliedCap: true,
     maintenance: () => 0.005,
     feeInTrigger: false,
-    returnsEquity: true,
+    onLiquidation: { kind: "equityReturned" },
   },
 ];
 
@@ -425,6 +418,23 @@ export function venueLabel(venue: Venue): string {
 /** Taker fee plus half the quoted spread, as a fraction of notional, per leg. */
 export function feeLegFraction(venue: Venue, market: Market): number {
   return (venue.takerBps + venue.spreadBps[market] / 2) * BPS;
+}
+
+export function chargesOnGain(venue: Venue): boolean {
+  return venue.onGain.kind !== "none";
+}
+
+export function gainShareTaken(venue: Venue, market: Market, move: number): number {
+  switch (venue.onGain.kind) {
+    case "none":
+      return 0;
+    case "papertradeHaircut":
+      return 1 - papertradeKeep(market, move);
+    default: {
+      const unreachable: never = venue.onGain;
+      return unreachable;
+    }
+  }
 }
 
 export function maxLeverageOn(venue: Venue, market: Market): number {
@@ -522,8 +532,7 @@ export function computeCostModel({
     const open = isOpenAt(venue, market, leverage);
     const legFee = feeLegFraction(venue, market);
     const roundTrip = 2 * legFee * notional;
-    const cost =
-      venue.charges === "gain" ? rawGain * (1 - papertradeKeep(market, move)) : roundTrip;
+    const cost = roundTrip + rawGain * gainShareTaken(venue, market, move);
 
     let roomPct: number | null = null;
     let equityLeftPct = 0;
@@ -531,7 +540,7 @@ export function computeCostModel({
       const mm = venue.maintenance(leverage, mx, market);
       const room = (1 / leverage - mm - (venue.feeInTrigger ? 2 * legFee : 0)) * 100;
       roomPct = room > 0 ? room : null;
-      if (venue.returnsEquity && roomPct !== null) {
+      if (venue.onLiquidation.kind === "equityReturned" && roomPct !== null) {
         equityLeftPct = Math.max(0, Math.min(1, 1 - (roomPct / 100) * leverage));
       }
     }
@@ -545,7 +554,7 @@ export function computeCostModel({
       shareOfGain: rawGain > 0 ? cost / rawGain : 0,
       roomPct,
       equityLeftPct,
-      flatCost: venue.charges === "gain" ? 0 : roundTrip,
+      flatCost: roundTrip,
     };
   });
 
@@ -554,7 +563,7 @@ export function computeCostModel({
   const cheapest = live[0] ?? null;
   const dearest = live.length > 1 ? live[live.length - 1] : null;
   const papertrade = rows.find((r) => r.venue.id === "papertrade") ?? null;
-  const rival = live.find((r) => r.venue.charges === "notional") ?? null;
+  const rival = live.find((r) => !chargesOnGain(r.venue)) ?? null;
 
   return {
     margin,

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  chargesOnGain,
   computeCostModel,
   crossoverMove,
   feeLegFraction,
@@ -162,7 +163,7 @@ describe("the crossover", () => {
   test("one flip per notional venue, at the crossover", () => {
     const step = 1.002;
     for (const market of MARKETS) {
-      for (const rival of VENUES.filter((v) => v.charges === "notional")) {
+      for (const rival of VENUES.filter((v) => !chargesOnGain(v))) {
         const legFee = feeLegFraction(rival, market);
         const crossing = crossoverMove(market, legFee);
         let flips = 0;

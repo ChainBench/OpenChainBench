@@ -5,6 +5,7 @@ import { PerpCostChart, seriesColor } from "@/components/perp-cost-chart";
 import { ProviderLogo } from "@/components/provider-logo";
 import { getProviderRegistry, safeRegistryURL } from "@/data/provider-registry";
 import {
+  chargesOnGain,
   type CostRow,
   computeCostModel,
   feeLegFraction,
@@ -358,7 +359,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                 style={{
                   background: seriesColor(
                     row.venue.logoKey,
-                    row.venue.charges === "gain" ? 0 : i + 1,
+                    chargesOnGain(row.venue) ? 0 : i + 1,
                   ),
                 }}
               />
@@ -435,7 +436,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                       <VenueCell row={row} />
                     </td>
                     <td className={`${TD} hidden md:table-cell`}>
-                      {row.venue.charges === "gain" ? (
+                      {chargesOnGain(row.venue) ? (
                         <span className="text-ink-faint">no fee, no spread</span>
                       ) : (
                         <>
@@ -521,7 +522,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
               crossover, because it multiplies both costs equally. What leverage changes is which
               rival is open at all, and that moves the number a long way.
             </>
-          ) : model.live.some((r) => r.venue.charges === "gain") ? (
+          ) : model.live.some((r) => chargesOnGain(r.venue)) ? (
             <>
               <strong className="font-semibold text-ink">
                 Papertrade is the only venue open at {model.leverage}x
@@ -604,9 +605,10 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                             the token cannot be sold at launch. But a venue
                             that mints to the loser is not the same as one that
                             keeps everything, so the row says so. */}
-                        {row.venue.mintsOnLoss ? (
+                        {row.venue.onLiquidation.kind === "forfeit" &&
+                        row.venue.onLiquidation.mints ? (
                           <span className="mt-1 block text-[10px] text-ink-faint">
-                            {row.venue.mintsOnLoss}
+                            {row.venue.onLiquidation.mints}
                           </span>
                         ) : null}
                       </>
