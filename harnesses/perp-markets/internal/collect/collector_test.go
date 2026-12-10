@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"testing"
 	"time"
 
@@ -23,6 +24,13 @@ func (*scriptedSource) Kind() snapshot.VenueKind { return snapshot.VenueKindCex 
 
 func (s *scriptedSource) Markets(context.Context) ([]snapshot.Market, error) {
 	return s.markets, s.err
+}
+
+type hangingSource struct{ scriptedSource }
+
+func (*hangingSource) Markets(ctx context.Context) ([]snapshot.Market, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
 }
 
 type codeErr snapshot.FetchErrorCode
@@ -171,5 +179,22 @@ func TestPoll_EmptyBoard(t *testing.T) {
 	}
 	if len(failures) != 1 || failures[0] != snapshot.FetchErrorCodeDecode {
 		t.Fatalf("failures = %v, want one decode", failures)
+	}
+}
+
+func TestPoll_HungVenue(t *testing.T) {
+	t.Parallel()
+	clk := &clock{now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)}
+	var failures []snapshot.FetchErrorCode
+	src := &hangingSource{scriptedSource{name: "hyperliquid"}}
+	c := newTestCollector(clk, &failures, src)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	c.Poll(ctx, src)
+
+	want := []snapshot.FetchErrorCode{snapshot.FetchErrorCodeTimeout}
+	if !slices.Equal(failures, want) {
+		t.Fatalf("failures = %v, want %v from the fetch timeout", failures, want)
 	}
 }
