@@ -1644,6 +1644,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   },
   axiom: {
     url: "https://axiom.trade",
+    referralUrl: "https://axiom.trade/@opchbench",
     description:
       "Axiom is a Solana-native trading terminal expanding to Hyperliquid perps with a registered builder code, focused on advanced order types and pro-trader UX.",
     twitter: "@AxiomExchange",
