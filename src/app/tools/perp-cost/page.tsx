@@ -3,7 +3,7 @@ import Link from "next/link";
 import { PerpCostClient } from "@/components/perp-cost-client";
 import { buildBreadcrumbJsonLd, safeJsonLd } from "@/lib/jsonld";
 import { pageMetadata } from "@/lib/page-metadata";
-import { MEASURED_AT, NOT_SHOWN, VENUES } from "@/lib/perp-cost-model";
+import { MEASURED_AT, NOT_SHOWN, SPREADS_MEASURED_AT, VENUES } from "@/lib/perp-cost-model";
 import { SITE } from "@/data/site";
 
 const TITLE = "Perp leverage cost: fees, spread and liquidation";
@@ -82,13 +82,13 @@ export default function PerpCostToolPage() {
 
         <p className="mb-3">
           <strong className="font-semibold text-ink">Fees and spreads</strong> come from our own
-          perp-fees measurements, read on {MEASURED_AT}, except the few rows that carry a later
-          date of their own beside their provenance tag. Each spread is the{" "}
+          perp-fees measurements. Fees were read on {MEASURED_AT}, except the few rows that carry
+          a later date of their own beside their provenance tag. Each order-book spread is the{" "}
           <strong className="font-semibold text-ink">median of 10,080 readings</strong>, one a
-          minute over seven days, and half of it is charged per leg because a taker crosses half
-          the book. Readings at or below zero are dropped first: a crossed or empty book is the
-          reader failing rather than a tighter market, and Paradex produced 55 of them in that
-          window. Until 21 October each spread was instead a single tick, which is a sample of
+          minute over the seven days to {SPREADS_MEASURED_AT}, and half of it is charged per leg
+          because a taker crosses half the book. Readings at or below zero are dropped first: a
+          crossed or empty book is the reader failing rather than a tighter market, and Paradex
+          produced 195 of them in that window. Until 21 October each spread was instead a single tick, which is a sample of
           size one from a quantity that moves several-fold inside a minute, and it decided the
           whole figure on the two rows whose taker fee is zero. It also went wrong quietly: dYdX
           carried 8.4248 bps on BTC against a seven-day median of 0.8495, a value that never
