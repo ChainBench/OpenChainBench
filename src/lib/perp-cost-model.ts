@@ -553,6 +553,10 @@ function takerLegUsd(venue: Venue, notional: number): number {
   return venue.takerBps * BPS * Math.max(notional, venue.minFeeNotionalUsd ?? 0);
 }
 
+export function minTakerLegUsd(venue: Venue): number | null {
+  return venue.minFeeNotionalUsd ? venue.takerBps * BPS * venue.minFeeNotionalUsd : null;
+}
+
 function meetsMinimums(venue: Venue, margin: number, notional: number): boolean {
   return margin >= (venue.minMarginUsd ?? 0) && notional >= (venue.minNotionalUsd ?? 0);
 }
@@ -649,7 +653,8 @@ export type CostModel = {
  * Where Papertrade's haircut equals a notional-fee round trip.
  *
  * Both sides are proportional to notional, so it cancels: the crossover
- * depends only on the price move, never on the margin or the leverage. Solving
+ * depends only on the price move and the rival's fee per leg, which is a fixed rate
+ * until a minimum fee makes it larger on a small position. Solving
  * `move * (1 - keep(move)) = 2 * feeLeg` by bisection.
  */
 export function crossoverMove(market: Market, rivalFeeLeg: number): number {
@@ -699,18 +704,23 @@ export function computeCostModel({
     const cap = venue.maxNotionalUsd?.[market] ?? Infinity;
     const exceededCapUsd = offered && notional > cap ? cap : null;
     const fits = offered && exceededCapUsd === null;
-    const open = fits && meetsMinimums(venue, margin, notional);
     const takerLeg = takerLegUsd(venue, notional);
     const { roundTrip, openFee, cost } = tradeCost(venue, { market, margin, leverage, move });
     const legFee = roundTrip / (2 * notional);
     const flatCost = roundTrip + openFee;
     const openLegOutsideMargin = venue.feeInTrigger ? 0 : takerLeg;
+    const room = fits
+      ? (1 / leverage -
+          venue.maintenance(leverage, mx, market) -
+          (venue.feeInTrigger ? 2 * legFee : 0)) *
+        100
+      : 0;
+    const feesLeaveNoRoom = fits && venue.feeInTrigger && room <= 0;
+    const open = fits && meetsMinimums(venue, margin, notional) && !feesLeaveNoRoom;
 
     let roomPct: number | null = null;
     let equityLeftPct = 0;
     if (open) {
-      const mm = venue.maintenance(leverage, mx, market);
-      const room = (1 / leverage - mm - (venue.feeInTrigger ? 2 * legFee : 0)) * 100;
       roomPct = room > 0 ? room : null;
       if (venue.onLiquidation.kind === "equityReturned" && roomPct !== null) {
         equityLeftPct = Math.max(0, Math.min(1, 1 - (roomPct / 100) * leverage));
@@ -773,6 +783,10 @@ export function unavailableReason(row: CostRow, leverage: number): string {
     return `takes positions up to $${row.exceededCapUsd.toLocaleString("en-US")}`;
   }
   if (row.tooSmall) {
+    const minLeg = minTakerLegUsd(row.venue);
+    if (minLeg !== null) {
+      return `its minimum fee, $${minLeg.toFixed(2)} a leg, leaves no room on this margin`;
+    }
     return minMarginUsd
       ? `needs at least $${minMarginUsd} of margin`
       : `needs a position of at least $${minNotionalUsd}`;

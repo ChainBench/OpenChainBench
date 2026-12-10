@@ -137,7 +137,7 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
       }${
         flats.length > 0
           ? `${flats.length} venue${flats.length > 1 ? "s" : ""} charging on notional are flat lines.`
-          : "No notional-fee venue is open at this leverage."
+          : "No notional-fee venue is open for this trade."
       }${
         crossInRange && model.rival
           ? ` The curve crosses ${venueLabel(model.rival.venue)} at a ${(

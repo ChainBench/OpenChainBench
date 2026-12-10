@@ -11,6 +11,7 @@ import {
   LEVERAGE_RANGE,
   type Market,
   MARGIN_RANGE,
+  minTakerLegUsd,
   MOVE_RANGE,
   unavailableReason,
   venueLabel,
@@ -435,8 +436,8 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                           {bps(row.venue.takerBps)} + {bps(row.venue.spreadBps[market] / 2)} bps
                           <span className="block text-[10px] text-ink-faint">
                             {bps(leg)} bps a leg
-                            {row.venue.minFeeNotionalUsd
-                              ? `, at least $${(row.venue.takerBps * 1e-4 * row.venue.minFeeNotionalUsd).toFixed(2)}`
+                            {minTakerLegUsd(row.venue) !== null
+                              ? `, at least $${minTakerLegUsd(row.venue)?.toFixed(2)}`
                               : ""}
                             {row.venue.onGain.kind === "profitShare"
                               ? `, then ${row.venue.onGain.share * 100}% of the gain after slippage`
@@ -520,18 +521,20 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
               , a gain of{" "}
               {gainPct(((model.crossoverMove * model.notional) / model.margin) * 100)} on your
               margin. Below it Papertrade takes less; above it {model.rival.venue.name} does, and
-              the gap widens from there. Against this one rival the leverage does not move the
-              crossover, because it multiplies both costs equally. What leverage changes is which
-              rival is open at all, and that moves the number a long way.
+              the gap widens from there.{" "}
+              {model.notional < (model.rival.venue.minFeeNotionalUsd ?? 0)
+                ? `At this size ${model.rival.venue.name}'s minimum fee applies, so a larger position moves the crossover down until the fee is a plain rate again.`
+                : "Against this one rival the leverage does not move the crossover, because it multiplies both costs equally."}{" "}
+              What leverage changes is which rival is open at all, and that moves the number a long
+              way.
             </>
           ) : model.live.some((r) => r.venue.onGain.kind === "papertradeHaircut") ? (
             <>
               <strong className="font-semibold text-ink">
-                Papertrade is the only venue open at {model.leverage}x
+                No venue charging on notional is open for this trade
               </strong>
-              , so there is nothing charging on notional to cross over against. The figure above is
-              its haircut on the gain; drag the move and the share falls, but no ordering appears
-              until a second venue opens.
+              , so there is nothing for Papertrade to cross over against. The figure above is its
+              haircut on the gain; drag the move and the share falls.
             </>
           ) : (
             <>
