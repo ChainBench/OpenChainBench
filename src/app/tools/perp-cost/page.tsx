@@ -175,10 +175,12 @@ export default function PerpCostToolPage() {
         </p>
 
         <p className="mb-3">
-          <strong className="font-semibold text-ink">Excluded from every figure:</strong> funding,
-          borrowing, GMX&apos;s price impact, and the closing fee and spread charged at liquidation.
-          All of them move the real trigger closer than shown, and the longer a position is held the
-          more they matter. edgeX and GMX also tier their maintenance requirement by position size
+          <strong className="font-semibold text-ink">Excluded from every figure:</strong> funding
+          and GMX&apos;s price impact. The closing fee and spread charged at liquidation, and
+          borrowing, are excluded too, except in the expected result, which charges the round trip
+          at liquidation where the venue returns equity, and Gains&apos; and Nova&apos;s hourly
+          rates over the expected hold. All of them move the real trigger closer than shown,
+          and the longer a position is held the more they matter. edgeX and GMX also tier their maintenance requirement by position size
           and open interest; the base tier is used here. The model covers{" "}
           {VENUES.length} products across {new Set(VENUES.map((v) => v.name)).size} venues, on BTC
           and ETH only.

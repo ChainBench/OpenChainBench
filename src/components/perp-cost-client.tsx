@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { bps, Figure, pct, TD, TH, usd, VenueCell } from "@/components/perp-cost-cells";
 import { PerpCostChart, seriesColor } from "@/components/perp-cost-chart";
+import { PerpEvTable } from "@/components/perp-ev-table";
 import { ProviderLogo } from "@/components/provider-logo";
-import { getProviderRegistry, safeRegistryURL } from "@/data/provider-registry";
 import {
   chargesOnGain,
-  type CostRow,
   computeCostModel,
   feeLegFraction,
   LEVERAGE_RANGE,
@@ -16,24 +16,10 @@ import {
   unavailableReason,
   venueLabel,
 } from "@/lib/perp-cost-model";
-import { OutboundLink } from "@/components/outbound-link";
+import { computeEvModel } from "@/lib/perp-cost-ev";
 
 // ── Formatting ────────────────────────────────────────────────────────────
 
-function usd(value: number): string {
-  const magnitude = Math.abs(value);
-  const digits = magnitude < 100 ? 2 : 0;
-  return `${value < 0 ? "-" : ""}$${magnitude.toLocaleString("en-US", {
-    maximumFractionDigits: digits,
-  })}`;
-}
-
-function pct(value: number, digits = 2): string {
-  return `${value.toLocaleString("en-US", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  })}%`;
-}
 
 /**
  * A gain of 0.17% on margin must not round to "0%", and one of 1,000% must not
@@ -52,10 +38,6 @@ function gainPct(value: number): string {
 function shareOfGainLabel(share: number): string {
   if (share <= 1) return pct(share * 100, 1);
   return `${share.toLocaleString("en-US", { maximumFractionDigits: 1 })}x the gain`;
-}
-
-function bps(value: number): string {
-  return value.toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
 
 // ── Input handling ────────────────────────────────────────────────────────
@@ -79,11 +61,6 @@ const LEVERAGE_PICKS = [1, 10, 25, 40, 50, 100, 200, 500, 1000];
 // ── Shared class strings ──────────────────────────────────────────────────
 
 const LABEL = "block font-sans text-[10px] uppercase tracking-[0.16em] text-ink-faint mb-1.5";
-const TH =
-  "px-3 py-2.5 font-sans text-[10px] uppercase tracking-[0.12em] text-ink-faint font-medium text-right whitespace-nowrap";
-const TD = "px-3 py-3 text-right font-mono text-xs tabular-nums text-ink-soft";
-const TAG =
-  "inline-block rounded border border-rule px-1.5 py-px font-mono text-[10px] uppercase tracking-[0.08em] text-ink-faint";
 
 function numberInputClass(valid: boolean): string {
   return [
@@ -123,6 +100,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
     () => computeCostModel({ margin: margin.value, leverage: leverage.value, market, move }),
     [margin.value, leverage.value, market, move],
   );
+  const evModel = useMemo(() => computeEvModel(model), [model]);
 
   const inputsValid = margin.valid && leverage.valid;
   const widestShare = Math.max(...model.live.map((r) => r.shareOfGain), 1e-4);
@@ -608,7 +586,8 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                         {row.venue.onLiquidation.kind === "forfeit" &&
                         row.venue.onLiquidation.mints ? (
                           <span className="mt-1 block text-[10px] text-ink-faint">
-                            {row.venue.onLiquidation.mints}
+                            mints {row.venue.onLiquidation.mints.token}, about{" "}
+                            {Math.round(row.venue.onLiquidation.mints.perUsd)} per $1 of loss basis
                           </span>
                         ) : null}
                       </>
@@ -654,81 +633,9 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
           something is minted, because either sentence alone is misleading.
         </p>
       </section>
+
+      <PerpEvTable model={evModel} heading={H} />
     </div>
   );
 }
 
-function Figure({
-  k,
-  v,
-  s,
-  tone,
-}: {
-  k: string;
-  v: string;
-  s: string;
-  tone?: "good" | "bad";
-}) {
-  return (
-    <div>
-      <dt className="font-sans text-[10px] uppercase tracking-[0.14em] text-ink-faint">{k}</dt>
-      <dd
-        className={`font-mono text-lg font-semibold tabular-nums ${
-          tone === "good" ? "text-good" : tone === "bad" ? "text-bad" : "text-ink"
-        }`}
-      >
-        {v}
-      </dd>
-      <dd className="text-xs text-ink-faint">{s}</dd>
-    </div>
-  );
-}
-
-/**
- * Logo, name, what sets this product apart, and where it trades. `compact`
- * drops the chain and execution tags for the second table, which lists the
- * same venues a screen below and does not need to repeat them.
- */
-function VenueCell({
-  row,
-  muted = false,
-  compact = false,
-}: {
-  row: CostRow;
-  muted?: boolean;
-  compact?: boolean;
-}) {
-  const { venue } = row;
-  const site = safeRegistryURL(getProviderRegistry(venue.logoKey)?.url);
-  return (
-    <div className={`flex items-center gap-2.5 ${muted ? "opacity-70" : ""}`}>
-      <ProviderLogo slug={venue.logoKey} name={venue.name} size={compact ? 22 : 26} />
-      <div className="min-w-0">
-        <p className="whitespace-nowrap font-sans text-sm font-medium text-ink">
-          {site ? (
-            <OutboundLink
-              href={site}
-              target="_blank"
-              className="hover:underline"
-            >
-              {venue.name}
-            </OutboundLink>
-          ) : (
-            venue.name
-          )}
-          {venue.sub && (
-            <span className="ml-1.5 font-mono text-[11px] font-normal text-ink-faint">
-              {venue.sub}
-            </span>
-          )}
-        </p>
-        {!compact && (
-          <p className="mt-0.5 flex flex-wrap items-center gap-1">
-            <span className={TAG}>{venue.chain}</span>
-            <span className={TAG}>{venue.execution}</span>
-          </p>
-        )}
-      </div>
-    </div>
-  );
-}

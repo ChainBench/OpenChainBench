@@ -104,7 +104,7 @@ type GainFee = { kind: "none" } | { kind: "papertradeHaircut" };
 
 type LiquidationPayout =
   | { kind: "equityReturned" }
-  | { kind: "forfeit"; mints?: string };
+  | { kind: "forfeit"; mints?: { token: string; perUsd: number } };
 
 export type Venue = {
   id: string;
@@ -148,6 +148,7 @@ export type Venue = {
   /** True when the fee is charged inside the liquidation trigger. */
   feeInTrigger: boolean;
   onLiquidation: LiquidationPayout;
+  borrowPerHour: Record<Market, number> | null;
   /**
    * When this row's figures were read, if not MEASURED_AT. Nova's were read a
    * day later, and claiming one date for figures gathered on two is the kind
@@ -173,6 +174,7 @@ export const VENUES: readonly Venue[] = [
     maintenance: (lev) => (100 - gainsStandardThresholdPct(lev)) / 100 / lev,
     feeInTrigger: true,
     onLiquidation: { kind: "forfeit" },
+    borrowPerHour: { BTC: 2.28e-6, ETH: 3.42e-6 },
   },
   {
     // pairMinLeverage and pairMaxLeverage both read 500x, so this is a fixed
@@ -192,6 +194,7 @@ export const VENUES: readonly Venue[] = [
     maintenance: (lev) => 20 / 100 / lev,
     feeInTrigger: true,
     onLiquidation: { kind: "forfeit" },
+    borrowPerHour: { BTC: 5.36803e-5, ETH: 6.33552e-5 },
   },
   {
     // Nova runs the same gTrade contract as Gains at a different address, so
@@ -219,6 +222,7 @@ export const VENUES: readonly Venue[] = [
     maintenance: (lev) => (100 - gainsStandardThresholdPct(lev)) / 100 / lev,
     feeInTrigger: true,
     onLiquidation: { kind: "forfeit" },
+    borrowPerHour: { BTC: 0, ETH: 0 },
     measuredAt: "2026-10-22",
   },
   {
@@ -241,6 +245,7 @@ export const VENUES: readonly Venue[] = [
     maintenance: (lev) => 20 / 100 / lev,
     feeInTrigger: true,
     onLiquidation: { kind: "forfeit" },
+    borrowPerHour: { BTC: 0, ETH: 0 },
     measuredAt: "2026-10-22",
   },
   {
@@ -258,7 +263,8 @@ export const VENUES: readonly Venue[] = [
     maxLeverage: { BTC: 1000, ETH: 1000 },
     maintenance: (_lev, _mx, market) => PAPERTRADE.perMarket[market].bustBuffer,
     feeInTrigger: false,
-    onLiquidation: { kind: "forfeit", mints: "mints PAPER, about 11 per $1 of loss basis" },
+    onLiquidation: { kind: "forfeit", mints: { token: "PAPER", perUsd: 10.69 } },
+    borrowPerHour: { BTC: 0, ETH: 0 },
     measuredAt: "2026-12-10",
   },
   {
@@ -277,6 +283,7 @@ export const VENUES: readonly Venue[] = [
     maintenance: () => 0.012,
     feeInTrigger: false,
     onLiquidation: { kind: "equityReturned" },
+    borrowPerHour: { BTC: 0, ETH: 0 },
   },
   {
     // Paradex publishes two taker tiers on the same market, and this row takes
@@ -304,6 +311,7 @@ export const VENUES: readonly Venue[] = [
     maintenance: () => 0.01,
     feeInTrigger: false,
     onLiquidation: { kind: "equityReturned" },
+    borrowPerHour: { BTC: 0, ETH: 0 },
   },
   {
     id: "extended",
@@ -321,6 +329,7 @@ export const VENUES: readonly Venue[] = [
     maintenance: () => 0.01,
     feeInTrigger: false,
     onLiquidation: { kind: "equityReturned" },
+    borrowPerHour: { BTC: 0, ETH: 0 },
   },
   {
     id: "edgex",
@@ -338,6 +347,7 @@ export const VENUES: readonly Venue[] = [
     maintenance: () => 0.005,
     feeInTrigger: false,
     onLiquidation: { kind: "equityReturned" },
+    borrowPerHour: { BTC: 0, ETH: 0 },
   },
   {
     id: "hyperliquid",
@@ -355,6 +365,7 @@ export const VENUES: readonly Venue[] = [
     maintenance: (_lev, mx) => 1 / (2 * mx),
     feeInTrigger: false,
     onLiquidation: { kind: "equityReturned" },
+    borrowPerHour: { BTC: 0, ETH: 0 },
   },
   {
     id: "dydx",
@@ -372,6 +383,7 @@ export const VENUES: readonly Venue[] = [
     maintenance: () => 0.012,
     feeInTrigger: false,
     onLiquidation: { kind: "equityReturned" },
+    borrowPerHour: { BTC: 0, ETH: 0 },
   },
   {
     // GMX publishes no leverage cap. Its 200x is 1 / 0.005, the leverage at
@@ -393,6 +405,7 @@ export const VENUES: readonly Venue[] = [
     maintenance: () => 0.005,
     feeInTrigger: false,
     onLiquidation: { kind: "equityReturned" },
+    borrowPerHour: null,
   },
 ];
 
