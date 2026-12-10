@@ -47,9 +47,9 @@ const GMX_MARKET_LONG_TOKEN: Record<string, string> = {
   "0x70d95587d40A2caf56bd97485aB3Eec10Bee6336": "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1", // ETH → WETH
   "0x09400D9DB990D5ed3f35D7be61DfAEB900Af03C9": "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1", // SOL → WETH (synthetic)
   "0xC25cEf6061Cf5dE5eb761b50E4743c1F5D7E5407": "0x912CE59144191C1204E64559FE8253a0e49E6548", // ARB → ARB
-  "0x7f1fa204bb700853D36994DA19F830b6Ad18d232": "0xf97f4df75117a78c1A5a0DBb814Af92458539FB4", // LINK → LINK
+  "0x7f1fa204bb700853D36994DA19F830b6Ad18455C": "0xf97f4df75117a78c1A5a0DBb814Af92458539FB4", // LINK → LINK
   "0x6853EA96FF216fAb11D2d930CE3C508556A4bdc4": "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1", // DOGE → WETH (synthetic)
-  "0xD9535bB5f58A1a75032416F2dFe7880C30575a41": "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1", // XRP → WETH (synthetic)
+  "0x0CCB4fAa6f1F1B30911619f1184082aB4E25813c": "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1", // XRP → WETH (synthetic)
 };
 
 const WALLET_RE = /^0x[0-9a-fA-F]{40}$/;
@@ -93,6 +93,15 @@ let gainsFeeCache: {
   fundingPerSecPerCoin: Record<string, number>;
   ts: number;
 } | null = null;
+
+const NO_GAINS_RATES: Awaited<ReturnType<typeof fetchGainsFeeRates>> = {
+  coinRoundTrip: {},
+  perSide: {},
+  avgPerSide: 0,
+  borrowPerSecPerCoin: {},
+  avgBorrowPerSec: 0,
+  fundingPerSecPerCoin: {},
+};
 
 type RateCacheEntry = { rate: number; makerRate: number; note: string; ts: number };
 const rateCache: Partial<Record<string, RateCacheEntry>> = {};
@@ -1670,7 +1679,9 @@ export async function GET(req: Request) {
     ] = await Promise.all([
       resolveRate(venueA),
       resolveRate(venueB),
-      fetchGainsFeeRates(),
+      venueA === "gains" || venueB === "gains"
+        ? fetchGainsFeeRates()
+        : NO_GAINS_RATES,
       fetchDydxCarryRates().catch(() => ({ fundingPerSecPerCoin: {}, borrowPerSecPerCoin: {}, ts: 0 } as CarryRates)),
       fetchParadexCarryRates().catch(() => ({ fundingPerSecPerCoin: {}, borrowPerSecPerCoin: {}, ts: 0 } as CarryRates)),
       fetchGmxCarryRates().catch(() => GMX_CARRY_FALLBACK),

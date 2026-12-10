@@ -274,6 +274,21 @@ describe("fee compare on one market", () => {
     expect(body.simulated).toBeNull();
   });
 
+  test("a Gains outage leaves a pair without Gains answered", async () => {
+    const venues = globalThis.fetch;
+    globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) =>
+      String(input).includes("gains.trade")
+        ? Promise.resolve(new Response("", { status: 502 }))
+        : venues(input, init)) as typeof fetch;
+    const body = await compare({
+      venueA: "hyperliquid",
+      venueB: "dydx",
+      market: "BTC",
+      notional: "10000",
+    });
+    expect(body.simulated?.cheaperSlug).toBe("dydx");
+  });
+
   test("rejects a market outside the list", async () => {
     ip += 1;
     const res = await GET(new Request("http://localhost/api/fee-compare?market=DOGE", {
