@@ -61,6 +61,17 @@ function EvLine({ ev, rank }: { ev: EvRow; rank: number | null }) {
   );
 }
 
+function unreadBorrowing(rows: EvModel["rows"]): string {
+  const names = [
+    ...new Set(rows.filter((r) => r.parts.borrowing === null).map((r) => r.row.venue.name)),
+  ].sort((a, b) => a.localeCompare(b, "en"));
+  if (names.length === 0) return "";
+  const owners = names.map((name) => `${name}'s`).join(" and ");
+  return names.length === 1
+    ? `; ${owners} is not read, so its row leaves it out`
+    : `; ${owners} are not read, so their rows leave it out`;
+}
+
 export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" | "h3" }) {
   const H = heading;
   const { cost, rows } = model;
@@ -155,8 +166,7 @@ export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" 
         variance of the price; where the venue forfeits the margin, only the winning path pays
         it, since a liquidation takes the borrowing with the margin. The volatility is from the{" "}
         {REALIZED_VOLATILITY.window} to {READ_ON}, {pct(vol * 100, 1)} a year on {cost.market}.
-        Gains and Nova rates were read on the same day; GMX&apos;s and moon.com&apos;s are not
-        read, so their rows leave it out.
+        Gains and Nova rates were read on the same day{unreadBorrowing(rows)}.
         Funding is left out everywhere because it changes sign with the side that pays. PAPER minted
         on a liquidation is shown in tokens and counted as $0: it cannot be transferred and has no
         price. Liquidations are checked on discrete price updates and prices can gap, both of which

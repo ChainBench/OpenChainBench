@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Breadcrumb } from "@/components/breadcrumb";
 import { PerpCostClient } from "@/components/perp-cost-client";
 import { SITE } from "@/data/site";
 import { buildBreadcrumbJsonLd, safeJsonLd } from "@/lib/jsonld";
@@ -11,7 +12,7 @@ const TITLE = "500x and 1000x perps: cost and expected value";
 const DESCRIPTION =
   "Gains, Nova, Papertrade, Aster Shield and moon.com on the same 500x or 1000x BTC or ETH trade: what each takes from a win and what the trade is worth on average.";
 
-const LEVERAGE_PICKS = [HIGH_LEVERAGE_FLOOR, 1000];
+const LEVERAGES = [HIGH_LEVERAGE_FLOOR, 1000] as const;
 
 export const metadata: Metadata = pageMetadata({
   path: PATH,
@@ -25,7 +26,7 @@ export default function HighLeverageBenchPage() {
     "@graph": [
       buildBreadcrumbJsonLd([
         { name: "Home", item: SITE.url },
-        { name: "All benchmarks", item: `${SITE.url}/benchmarks` },
+        { name: "Benchmarks", item: `${SITE.url}/benchmarks` },
         { name: "High-leverage perps", item: `${SITE.url}${PATH}` },
       ]),
       {
@@ -50,12 +51,13 @@ export default function HighLeverageBenchPage() {
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
 
-      <p className="mb-3 font-sans text-[11px] uppercase tracking-[0.18em] text-ink-faint">
-        <Link href="/benchmarks" className="hover:text-ink">
-          Benchmarks
-        </Link>{" "}
-        · Perps
-      </p>
+      <Breadcrumb
+        items={[
+          { label: "Home", href: "/" },
+          { label: "Benchmarks", href: "/benchmarks" },
+          { label: "High-leverage perps" },
+        ]}
+      />
       <h1 className="display text-3xl leading-[1.05] text-ink sm:text-4xl">
         500x and 1000x: who leaves you the most
       </h1>
@@ -70,11 +72,12 @@ export default function HighLeverageBenchPage() {
         result of the trade.
       </p>
       <p className="mt-2 max-w-2xl text-sm text-ink-faint">
-        The liquidation distance behind those odds is read live in the{" "}
+        The{" "}
         <Link href="/benchmarks/perp-max-leverage-terms" className="underline">
           leverage terms benchmark
-        </Link>
-        . The same calculator across every leverage and the order-book venues is the{" "}
+        </Link>{" "}
+        reads the liquidation distance of Gains, Nova and Papertrade live; the figures here are
+        fixed on the date beside each row. The same calculator across every leverage and the order-book venues is the{" "}
         <Link href="/tools/perp-cost" className="underline">
           perp leverage cost tool
         </Link>
@@ -82,7 +85,7 @@ export default function HighLeverageBenchPage() {
       </p>
 
       <div className="mt-8">
-        <PerpCostClient venueSet="highLeverage" leveragePicks={LEVERAGE_PICKS} />
+        <PerpCostClient venueSet="highLeverage" leverages={LEVERAGES} />
       </div>
 
       <footer className="mt-10 border-t border-rule pt-6 text-[13px] leading-relaxed text-ink-faint">

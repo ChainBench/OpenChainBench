@@ -149,11 +149,11 @@ function Segmented<T extends string>({
 export function PerpCostClient({
   headingLevel = 2,
   venueSet = "all",
-  leveragePicks = LEVERAGE_PICKS,
+  leverages,
 }: {
   headingLevel?: 2 | 3;
   venueSet?: VenueSet;
-  leveragePicks?: readonly number[];
+  leverages?: readonly [number, ...number[]];
 } = {}) {
   const venues = VENUE_SETS[venueSet];
   // Compared numerically on purpose: MDX hands the attribute through as
@@ -161,7 +161,7 @@ export function PerpCostClient({
   // report ended up outlining eleven sections against a TOC of eight.
   const H = Number(headingLevel) === 3 ? "h3" : "h2";
   const [marginRaw, setMarginRaw] = useState(String(MARGIN_RANGE.default));
-  const [leverageRaw, setLeverageRaw] = useState(String(LEVERAGE_RANGE.default));
+  const [leverageRaw, setLeverageRaw] = useState(String(leverages?.[0] ?? LEVERAGE_RANGE.default));
   const [moveSlider, setMoveSlider] = useState<number>(MOVE_RANGE.default);
   const [market, setMarket] = useState<Market>("BTC");
   const [side, setSide] = useState<Side>("long");
@@ -216,23 +216,33 @@ export function PerpCostClient({
             />
           </div>
 
-          <div>
-            <label htmlFor="perp-cost-leverage" className={LABEL}>
-              Leverage
-            </label>
-            <input
+          {leverages ? (
+            <Segmented
               id="perp-cost-leverage"
-              type="number"
-              inputMode="numeric"
-              min={LEVERAGE_RANGE.min}
-              max={LEVERAGE_RANGE.max}
-              step={1}
+              label="Leverage"
+              options={leverages.map((lev) => ({ value: String(lev), label: `${lev}x` }))}
               value={leverageRaw}
-              aria-invalid={!leverage.valid}
-              onChange={(e) => setLeverageRaw(e.target.value)}
-              className={numberInputClass(leverage.valid)}
+              onChange={setLeverageRaw}
             />
-          </div>
+          ) : (
+            <div>
+              <label htmlFor="perp-cost-leverage" className={LABEL}>
+                Leverage
+              </label>
+              <input
+                id="perp-cost-leverage"
+                type="number"
+                inputMode="numeric"
+                min={LEVERAGE_RANGE.min}
+                max={LEVERAGE_RANGE.max}
+                step={1}
+                value={leverageRaw}
+                aria-invalid={!leverage.valid}
+                onChange={(e) => setLeverageRaw(e.target.value)}
+                className={numberInputClass(leverage.valid)}
+              />
+            </div>
+          )}
 
           <Segmented
             id="perp-cost-market"
@@ -251,11 +261,12 @@ export function PerpCostClient({
           />
         </div>
 
+        {!leverages && (
         <div className="mt-4 flex flex-wrap items-center gap-1.5">
           <span className="mr-1 font-sans text-[10px] uppercase tracking-[0.16em] text-ink-faint">
             Jump to
           </span>
-          {leveragePicks.map((lev) => (
+          {LEVERAGE_PICKS.map((lev) => (
             <button
               key={lev}
               type="button"
@@ -271,6 +282,7 @@ export function PerpCostClient({
             </button>
           ))}
         </div>
+        )}
 
         <div className="mt-5">
           <label htmlFor="perp-cost-move" className={LABEL}>
@@ -306,8 +318,9 @@ export function PerpCostClient({
 
         {!inputsValid && (
           <p role="status" className="mt-4 font-sans text-xs text-bad">
-            That value is outside the accepted range (margin $1 to $1,000,000,000, leverage 1x to
-            1000x), so every figure below is for {usd(model.margin)} at {model.leverage}x.
+            That value is outside the accepted range (margin $1 to $1,000,000,000
+            {leverages ? "" : ", leverage 1x to 1000x"}), so every figure below is for{" "}
+            {usd(model.margin)} at {model.leverage}x.
           </p>
         )}
       </section>

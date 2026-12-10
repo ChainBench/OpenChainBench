@@ -3,24 +3,50 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { computeCostModel } from "@/lib/perp-cost-model";
 import { CrossoverNote, PerpCostClient } from "./perp-cost-client";
 
+const firstTable = (html: string) =>
+  (html.match(/<table[\s\S]*?<\/table>/)?.[0] ?? "").replace(/<[^>]+>/g, " ");
+const leverageButtons = (html: string) =>
+  [...html.matchAll(/aria-pressed="(?:true|false)"[^>]*>(\d+)x</g)].map((m) => m[1]);
+const numberInputs = (html: string) => html.match(/type="number"/g)?.length ?? 0;
+const ORDER_BOOKS = ["Lighter", "Hyperliquid", "dYdX", "GMX", "Paradex", "edgeX", "Extended"];
+
 describe("PerpCostClient high-leverage set", () => {
   const html = renderToStaticMarkup(
-    <PerpCostClient venueSet="highLeverage" leveragePicks={[500, 1000]} />,
+    <PerpCostClient venueSet="highLeverage" leverages={[500, 1000]} />,
   );
-  const costTable = (html.match(/<table[\s\S]*?<\/table>/)?.[0] ?? "").replace(/<[^>]+>/g, " ");
+  const costTable = firstTable(html);
 
   test("lists the 500x and 1000x products and none of the order books", () => {
-    for (const name of ["Gains", "Nova", "BTC x1000", "Papertrade", "Aster", "moon.com"]) {
+    for (const name of [
+      "Gains",
+      "Nova",
+      "BTC x1000",
+      "Papertrade",
+      "Shield, 10% of the gain",
+      "Shield, flat fee",
+      "moon.com",
+    ]) {
       expect(costTable).toContain(name);
     }
-    for (const name of ["Lighter", "Hyperliquid", "dYdX", "GMX", "Paradex", "edgeX", "Extended"]) {
+    for (const name of ORDER_BOOKS) {
       expect(costTable).not.toContain(name);
     }
+    expect(html).not.toContain("GMX");
   });
 
-  test("offers only the 500x and 1000x jumps", () => {
-    const jumps = [...html.matchAll(/aria-pressed="(?:true|false)"[^>]*>(\d+)x</g)].map((m) => m[1]);
-    expect(jumps).toEqual(["500", "1000"]);
+  test("offers 500x and 1000x as the only leverages", () => {
+    expect(leverageButtons(html)).toEqual(["500", "1000"]);
+    expect(numberInputs(html)).toBe(1);
+  });
+});
+
+describe("PerpCostClient without a set", () => {
+  const html = renderToStaticMarkup(<PerpCostClient />);
+
+  test("lists every venue and keeps the free leverage field and its jumps", () => {
+    expect(firstTable(html)).toContain("Lighter");
+    expect(leverageButtons(html)).toEqual(["1", "10", "25", "40", "50", "100", "200", "500", "1000"]);
+    expect(numberInputs(html)).toBe(2);
   });
 });
 
