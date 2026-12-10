@@ -3,7 +3,7 @@ import Link from "next/link";
 import { PerpCostClient } from "@/components/perp-cost-client";
 import { buildBreadcrumbJsonLd, safeJsonLd } from "@/lib/jsonld";
 import { pageMetadata } from "@/lib/page-metadata";
-import { MEASURED_AT, NOT_SHOWN, VENUES } from "@/lib/perp-cost-model";
+import { MEASURED_AT, NOT_SHOWN, SPREADS_MEASURED_AT, VENUES } from "@/lib/perp-cost-model";
 import { SITE } from "@/data/site";
 
 const TITLE = "Perp leverage cost: fees, spread and liquidation";
@@ -82,17 +82,17 @@ export default function PerpCostToolPage() {
 
         <p className="mb-3">
           <strong className="font-semibold text-ink">Fees and spreads</strong> come from our own
-          perp-fees measurements, read on {MEASURED_AT}, except the few rows that carry a later
-          date of their own beside their provenance tag. Each spread is the{" "}
+          perp-fees measurements. Fees were read on {MEASURED_AT}, except the few rows that carry
+          a later date of their own beside their provenance tag. Each order-book spread is the{" "}
           <strong className="font-semibold text-ink">median of 10,080 readings</strong>, one a
-          minute over seven days, of what a $1,000 market order pays over the mid: half the
-          quoted spread plus any impact, charged on each leg. Readings at or below zero are
-          dropped first: a crossed or empty book is the reader failing rather than a tighter
-          market, and Paradex produced 55 of them in that window. Until 21 October each spread
-          was instead a single tick, which is a sample of size one from a quantity that moves
-          several-fold inside a minute, and it decided the whole figure on the two rows whose
-          taker fee is zero. It also went wrong quietly: dYdX carried 8.4248 bps on BTC against
-          a seven-day median of 0.8495, a value that never
+          minute over the seven days to {SPREADS_MEASURED_AT}, of what a $1,000 market order pays
+          over the mid: half the quoted spread plus any impact, charged on each leg. Readings at
+          or below zero are dropped first: a crossed or empty book is the reader failing rather
+          than a tighter market, and Paradex produced 195 of them in that window. Until 21
+          October each spread was instead a single tick, which is a sample of size one from a
+          quantity that moves several-fold inside a minute, and it decided the whole figure on
+          the two rows whose taker fee is zero. It also went wrong quietly: dYdX carried 8.4248
+          bps on BTC against a median of 0.8495 over the week to 21 October, a value that never
           occurred on the day the page said it was read.{" "}
           <strong className="font-semibold text-ink">Paradex</strong> also publishes two taker
           tiers on the same market: its <code className="font-mono text-xs">fee_config</code> reads
@@ -202,7 +202,10 @@ export default function PerpCostToolPage() {
           bps, so a small win there pays less than shown. Its bust buffer comes from <code className="font-mono text-xs">/state/trading</code>{" "}
           and is an offset before the zero-equity price, so the room is one over the leverage minus
           the buffer, not the buffer itself. The haircut uses a constant reference notional rather
-          than your position size, by design, so it does not vary with how much you trade.
+          than your position size, by design, so it does not vary with how much you trade. The
+          same endpoint caps an account&apos;s open positions at $10,000,000 in{" "}
+          <code className="font-mono text-xs">accountOiCapRaw</code>; this page applies the cap to
+          the one trade it prices, so a larger position is listed as too large to open.
         </p>
 
         <p className="mb-3">

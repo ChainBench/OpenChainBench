@@ -859,6 +859,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   },
   lighter: {
     url: "https://lighter.xyz",
+    referralUrl: "https://app.lighter.xyz/?referral=777340CR&source=openchainbench",
     description:
       "Onchain perp DEX with a fully onchain orderbook on a zkSync rollup. ZK proofs verify matching, no off-chain sequencer for trade execution.",
     twitter: "@Lighter_xyz",
@@ -1643,6 +1644,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   },
   axiom: {
     url: "https://axiom.trade",
+    referralUrl: "https://axiom.trade/@opchbench",
     description:
       "Axiom is a Solana-native trading terminal expanding to Hyperliquid perps with a registered builder code, focused on advanced order types and pro-trader UX.",
     twitter: "@AxiomExchange",
@@ -1825,6 +1827,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   },
   gmgn: {
     url: "https://gmgn.ai",
+    referralUrl: "https://gmgn.ai/?ref=hPVZNMvJ",
     description:
       "GMGN is a Solana and EVM memecoin trading terminal combining wallet tracking, smart money copy trading and a Telegram bot. It routes swaps through pump.fun and DEX pools with a configurable slippage and fee.",
     twitter: "@gmgnai",
