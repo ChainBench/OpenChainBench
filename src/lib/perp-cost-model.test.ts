@@ -195,7 +195,7 @@ describe("the crossover", () => {
   test("at 300x Papertrade's rival is Aster Shield's flat fee", () => {
     const model = computeCostModel({ margin: 1000, leverage: 300, market: "BTC", move: 0.002 });
     expect(model.live.map((r) => r.venue.id).sort()).toEqual(
-      ["aster-shield-flat", "aster-shield-profit", "papertrade"],
+      ["aster-shield-flat", "aster-shield-profit", "moon", "papertrade"],
     );
     expect(model.rival?.venue.id).toBe("aster-shield-flat");
     expect(model.crossoverMove).not.toBeNull();
@@ -212,6 +212,27 @@ describe("computeCostModel", () => {
     const eth = computeCostModel({ margin: 1000, leverage: 150, market: "ETH", move: 0.002 });
     const ethRow = eth.live.find((r) => r.venue.id === "aster-shield-profit");
     expect(ethRow?.roomPct).toBeCloseTo((0.7 / 150) * 100, 9);
+  });
+
+  test("moon.com charges its fee floor and is never crowned", () => {
+    const model = computeCostModel({ margin: 1000, leverage: 1000, market: "BTC", move: 0.0005 });
+    const moon = model.live.find((r) => r.venue.id === "moon");
+    expect(moon?.cost).toBeCloseTo(10 + 0.1 * 500, 6);
+    expect(moon?.flatCost).toBeCloseTo(10, 6);
+    expect(moon?.roomPct).toBeCloseTo(0.1, 9);
+    expect(model.live[0]?.venue.id).toBe("moon");
+    expect(model.cheapest?.venue.id).not.toBe("moon");
+    expect(model.unrankedAhead?.venue.id).toBe("moon");
+  });
+
+  test("a profitable lower-bound row is not a total loss", () => {
+    const model = computeCostModel({ margin: 1000, leverage: 1000, market: "BTC", move: 2e-5 });
+    expect(model.live[0]?.venue.id).toBe("moon");
+    expect(model.live[0]?.net).toBeGreaterThan(0);
+    expect(model.anyProfitable).toBe(false);
+    expect(model.everyOpenLoses).toBe(false);
+    const losing = computeCostModel({ margin: 1000, leverage: 50, market: "BTC", move: 1e-6 });
+    expect(losing.everyOpenLoses).toBe(true);
   });
 
   test("Aster Shield caps the profit and the position size", () => {
@@ -253,7 +274,8 @@ describe("computeCostModel", () => {
         for (let i = 1; i < model.live.length; i += 1) {
           expect(model.live[i].cost).toBeGreaterThanOrEqual(model.live[i - 1].cost - 1e-9);
         }
-        if (model.live.length > 0) expect(model.cheapest).toBe(model.live[0]);
+        const ranked = model.live.filter((r) => !r.venue.lowerBound);
+        expect(model.cheapest).toBe(ranked[0] ?? null);
         if (model.live.length <= 1) expect(model.dearest).toBeNull();
       }
     }

@@ -76,8 +76,8 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
   const costAt = (row: CostRow, move: number) =>
     tradeCost(row.venue, {
       market,
+      margin: model.margin,
       leverage: model.leverage,
-      notional: model.notional,
       move,
     }).cost;
 

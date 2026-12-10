@@ -1,4 +1,4 @@
-import { pct, TD, TH, usd, VenueCell } from "@/components/perp-cost-cells";
+import { pct, RankCell, ranksOf, TD, TH, usd, VenueCell } from "@/components/perp-cost-cells";
 import { type EvModel, type EvRow, REALIZED_VOLATILITY } from "@/lib/perp-cost-ev";
 const MINUTE = 1 / 60;
 
@@ -15,11 +15,11 @@ function holdLabel(hours: number): string {
   return `${Math.round(hours / 24)} days`;
 }
 
-function EvLine({ ev, rank }: { ev: EvRow; rank: number }) {
+function EvLine({ ev, rank }: { ev: EvRow; rank: number | null }) {
   const { parts } = ev;
   return (
     <tr className="border-b border-rule/60">
-      <td className="px-3 py-3 font-mono text-[11px] text-ink-faint">{rank}</td>
+      <RankCell rank={rank} />
       <td className="px-3 py-3 text-left">
         <VenueCell row={ev.row} compact />
       </td>
@@ -55,7 +55,8 @@ function EvLine({ ev, rank }: { ev: EvRow; rank: number }) {
 export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" | "h3" }) {
   const H = heading;
   const { cost, rows } = model;
-  const best = rows[0] ?? null;
+  const best = rows.find((r) => !r.row.venue.lowerBound) ?? null;
+  const ranks = ranksOf(rows.map((r) => r.row));
   const vol = REALIZED_VOLATILITY.annual[cost.market];
 
   return (
@@ -81,6 +82,9 @@ export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" 
             {best.row.venue.sub ? ` (${best.row.venue.sub})` : ""},{" "}
             <span className={best.ev < 0 ? "text-bad" : "text-good"}>{usd(best.ev)}</span> per
             trade on {usd(cost.margin)} of margin.
+            {rows[0] && rows[0] !== best
+              ? ` ${rows[0].row.venue.name} ranks above it only at its fee floor, a lower bound.`
+              : ""}
           </p>
         ) : null}
       </header>
@@ -123,7 +127,7 @@ export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" 
             </thead>
             <tbody>
               {rows.map((ev, i) => (
-                <EvLine key={ev.row.venue.id} ev={ev} rank={i + 1} />
+                <EvLine key={ev.row.venue.id} ev={ev} rank={ranks[i] ?? null} />
               ))}
             </tbody>
           </table>
@@ -141,8 +145,9 @@ export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" 
         rate over the expected hold, which with no drift is the move times the room over the
         variance of the price; where the venue forfeits the margin, only the winning path pays
         it, since a liquidation takes the borrowing with the margin. The volatility is from the{" "}
-        {REALIZED_VOLATILITY.window} to {READ_ON}, {pct(vol * 100, 1)} a year on {cost.market}. Gains and
-        Nova rates were read on the same day; GMX&apos;s is not read, so its row leaves it out.
+        {REALIZED_VOLATILITY.window} to {READ_ON}, {pct(vol * 100, 1)} a year on {cost.market}.
+        Gains and Nova rates were read on the same day; GMX&apos;s and moon.com&apos;s are not
+        read, so their rows leave it out.
         Funding is left out everywhere because it changes sign with the side that pays. PAPER minted
         on a liquidation is shown in tokens and counted as $0: it cannot be transferred and has no
         price. Liquidations are checked on discrete price updates and prices can gap, both of which

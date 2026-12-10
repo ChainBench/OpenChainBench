@@ -36,6 +36,18 @@ describe("PerpEvTable", () => {
     expect(html).toContain("PAPER");
   });
 
+  test("a lower-bound venue is never named best", () => {
+    const model = at(500);
+    expect(model.rows[0]?.row.venue.lowerBound).toBe(true);
+    const html = render(model);
+    expect(html).toContain(">Papertrade</strong>");
+    expect(html).not.toContain(">moon.com</strong>");
+    expect(html).toContain("moon.com ranks above it only at its fee floor, a lower bound.");
+    const rankCells = [...html.matchAll(/<tr[^>]*><td[^>]*>(.*?)<\/td>/g)].map((m) => m[1]);
+    expect(rankCells[0]).toContain("not ranked");
+    expect(rankCells.slice(1)).toEqual(rankCells.slice(1).map((_, i) => String(i + 1)));
+  });
+
   test("says why there is nothing to weigh when no venue is open", () => {
     const html = render({ ...at(500), rows: [] });
     expect(html).toContain("No venue in this set can open 500x on BTC");

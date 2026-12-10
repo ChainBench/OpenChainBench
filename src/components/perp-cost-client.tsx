@@ -1,7 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { bps, Figure, pct, TD, TH, usd, VenueCell } from "@/components/perp-cost-cells";
+import {
+  bps,
+  Figure,
+  pct,
+  RankCell,
+  ranksOf,
+  TD,
+  TH,
+  usd,
+  VenueCell,
+} from "@/components/perp-cost-cells";
 import { PerpCostChart, seriesColor } from "@/components/perp-cost-chart";
 import { PerpEvTable } from "@/components/perp-ev-table";
 import { ProviderLogo } from "@/components/provider-logo";
@@ -103,7 +113,8 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
 
   const inputsValid = margin.valid && leverage.valid;
   const widestShare = Math.max(...model.live.map((r) => r.shareOfGain), 1e-4);
-  const runnerUp = model.live[1] ?? null;
+  const runnerUp = model.live.filter((r) => !r.venue.lowerBound)[1] ?? null;
+  const ranks = ranksOf(model.live);
 
   return (
     <div className="space-y-5">
@@ -299,7 +310,15 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
           )}
         </div>
 
-        {!model.anyProfitable && model.cheapest && (
+        {model.unrankedAhead && model.cheapest && (
+          <p className="border-t border-rule px-5 py-3 text-sm text-ink-soft sm:px-6">
+            {venueLabel(model.unrankedAhead.venue)} shows{" "}
+            {usd(model.unrankedAhead.net)} net, above {model.cheapest.venue.name}, but only at its
+            fee floor: its full fee is not published, so it is not ranked.
+          </p>
+        )}
+
+        {model.everyOpenLoses && (
           <p className="border-t border-rule bg-bad/5 px-5 py-3 text-sm text-ink-soft sm:px-6">
             <strong className="font-semibold text-ink">At this move nothing is profitable.</strong>{" "}
             The fees exceed the gain on every open venue, so the ranking below is the order of the
@@ -398,20 +417,30 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
             </thead>
             <tbody>
               {model.live.map((row, i) => {
-                const crowned = i === 0 && row.net > 0;
+                const crowned = row === model.cheapest && row.net > 0;
                 const leg = feeLegFraction(row.venue, market) * 1e4;
                 return (
                   <tr
                     key={row.venue.id}
                     className={`border-b border-rule/60 ${crowned ? "bg-good/8" : ""}`}
                   >
-                    <td className="px-3 py-3 font-mono text-[11px] text-ink-faint">{i + 1}</td>
+                    <RankCell rank={ranks[i] ?? null} />
                     <td className="px-3 py-3 text-left">
                       <VenueCell row={row} />
                     </td>
                     <td className={`${TD} hidden md:table-cell`}>
                       {row.venue.onGain.kind === "papertradeHaircut" ? (
                         <span className="text-ink-faint">no fee, no spread</span>
+                      ) : row.venue.openFeeOfMargin ? (
+                        <>
+                          {pct(row.venue.openFeeOfMargin * 100, 0)} of margin
+                          <span className="block text-[10px] text-ink-faint">
+                            to open
+                            {row.venue.onGain.kind === "profitShare"
+                              ? `, then ${row.venue.onGain.share * 100}% of the gain`
+                              : ""}
+                          </span>
+                        </>
                       ) : (
                         <>
                           {bps(row.venue.takerBps)} + {bps(row.venue.spreadBps[market] / 2)} bps

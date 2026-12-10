@@ -44,9 +44,9 @@ describe("computeEvModel", () => {
           for (const ev of rows) {
             const { row } = ev;
             const forfeits = row.venue.onLiquidation.kind === "forfeit";
-            const openFeeOnTop = row.venue.feeInTrigger
-              ? 0
-              : row.venue.takerBps * 1e-4 * cost.notional;
+            const openFeeOnTop =
+              (row.venue.feeInTrigger ? 0 : row.venue.takerBps * 1e-4 * cost.notional) +
+              (row.venue.openFeeOfMargin ?? 0) * cost.margin;
             const rate = row.venue.borrowPerHour?.[market] ?? 0;
             const room = row.roomPct! / 100;
             const vol = REALIZED_VOLATILITY.annual[market];
