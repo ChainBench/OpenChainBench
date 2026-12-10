@@ -47,4 +47,27 @@ describe("RateComparisonCard", () => {
   test("states the saving in bps first", () => {
     expect(text(result)).toContain("cheaper by 1.10 bps ($1.10) on a");
   });
+
+  test("a venue without slippage leaves the other's total whole", () => {
+    const shown = text({
+      market: "BTC",
+      venueA: result.venueA,
+      venueB: { slug: "gmx-v2", name: "GMX", market: listed(5) },
+      simulated: {
+        notional: 10_000,
+        side: "buy",
+        aFees: 4.5,
+        bFees: 5,
+        aExecution: { status: "filled", slippageBps: 0.6, slippageUsd: 0.6 },
+        bExecution: { status: "unavailable", reason: "not_measured" },
+        includesSlippage: false,
+        saved: 0.1,
+        cheaperSlug: "hyperliquid",
+      },
+    });
+    expect(shown).toContain("5.10 bps $5.10 Fee 4.50 bps ($4.50)");
+    expect(shown).toContain("Slippage 0.60 bps ($0.60)");
+    expect(shown).toContain("5.00 bps $5.00 Fee 5.00 bps ($5.00)");
+    expect(shown).toContain("GMX counts its fee only, no slippage figure");
+  });
 });

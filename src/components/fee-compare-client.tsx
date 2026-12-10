@@ -361,12 +361,11 @@ type SideTrade = {
   notional: number;
   feeUsd: number;
   execution: Execution;
-  countsSlippage: boolean;
 };
 
 function tradeTotalUsd(trade: SideTrade): number {
   const { execution } = trade;
-  return trade.countsSlippage && execution.status === "filled"
+  return execution.status === "filled"
     ? trade.feeUsd + execution.slippageUsd
     : trade.feeUsd;
 }
@@ -407,11 +406,10 @@ function SlippageLine({ trade }: { trade: SideTrade }) {
     );
   }
   const bps = usdToBps(execution.slippageUsd, trade.notional);
-  const amount = `${fmtBps(bps)} bps (${fmtUsd(execution.slippageUsd)})`;
-  return trade.countsSlippage ? (
-    <p>Slippage {amount}</p>
-  ) : (
-    <p className="text-ink-faint">Slippage {amount}, not in the total</p>
+  return (
+    <p>
+      Slippage {fmtBps(bps)} bps ({fmtUsd(execution.slippageUsd)})
+    </p>
   );
 }
 
@@ -498,7 +496,8 @@ function TradeVerdict({
   ].flatMap((s) => (s.execution.status === "filled" ? [] : [s.venue.name]));
   const scope = simulated.includesSlippage
     ? "taker fee and slippage"
-    : `taker fee only: no slippage figure for ${unpriced.join(" or ")}`;
+    : `taker fee and slippage; ${unpriced.join(" and ")} counts its fee ` +
+      "only, no slippage figure";
   const cheap = savesACent(simulated)
     ? [a, b].find((v) => v.slug === simulated.cheaperSlug)
     : undefined;
@@ -594,13 +593,11 @@ export function RateComparisonCard({ result }: { result: FeeCompareResult }) {
   const aRate = sideRate(venueA, market);
   const bRate = sideRate(venueB, market);
   const { aWins, bWins, showBadge } = winners(aRate, bRate, result);
-  const countsSlippage = simulated?.includesSlippage ?? false;
   const aTrade = simulated
     ? {
         notional: simulated.notional,
         feeUsd: simulated.aFees,
         execution: simulated.aExecution,
-        countsSlippage,
       }
     : null;
   const bTrade = simulated
@@ -608,7 +605,6 @@ export function RateComparisonCard({ result }: { result: FeeCompareResult }) {
         notional: simulated.notional,
         feeUsd: simulated.bFees,
         execution: simulated.bExecution,
-        countsSlippage,
       }
     : null;
 
@@ -618,7 +614,7 @@ export function RateComparisonCard({ result }: { result: FeeCompareResult }) {
         <p className="font-bold text-sm text-ink">Trading cost</p>
         <p className="text-xs text-ink-faint mt-0.5">
           {simulated
-            ? `${simulated.includesSlippage ? "Taker fee plus slippage" : "Taker fee"} on a ${orderLabel(simulated, market)}`
+            ? `Taker fee plus slippage on a ${orderLabel(simulated, market)}`
             : `Taker rate on ${market}`}
         </p>
       </div>

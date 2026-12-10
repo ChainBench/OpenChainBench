@@ -1579,8 +1579,8 @@ async function simulateTrade(
   const aSlippage = filledSlippageUsd(aExecution);
   const bSlippage = filledSlippageUsd(bExecution);
   const includesSlippage = aSlippage !== null && bSlippage !== null;
-  const aCost = aFees + (includesSlippage ? aSlippage : 0);
-  const bCost = bFees + (includesSlippage ? bSlippage : 0);
+  const aCost = aFees + (aSlippage ?? 0);
+  const bCost = bFees + (bSlippage ?? 0);
   return {
     notional,
     side: trade.side,
