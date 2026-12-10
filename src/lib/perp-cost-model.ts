@@ -488,8 +488,7 @@ export type CostModel = {
  *
  * Both sides are proportional to notional, so it cancels: the crossover
  * depends only on the price move, never on the margin or the leverage. Solving
- * `move * (1 - keep(move)) = 2 * feeLeg` by bisection, since keep() is
- * monotone in move (asserted in the tests) and so the left side is too.
+ * `move * (1 - keep(move)) = 2 * feeLeg` by bisection.
  */
 export function crossoverMove(market: Market, rivalFeeLeg: number): number {
   let lo = 1e-7;
