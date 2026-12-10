@@ -1,22 +1,3 @@
-/**
- * What a leveraged perp trade costs, per venue, on one trade.
- *
- * Eleven of the twelve products here charge a share of NOTIONAL, twice, whether
- * trade wins or loses. Papertrade charges a share of the GAIN, once, and
- * nothing when there is no gain. No single fee rate can express both, which is
- * why this is a model and not a column: the ranking depends on how far the
- * price travels, and the page exists to show where it flips.
- *
- * Every parameter below carries its provenance in `src`, because they are not
- * equally solid: `api` was read from the venue's own endpoint, `chain` from its
- * contracts, `docs` derived from a documented rule rather than a published
- * field. Two venues were left out rather than guessed at, see NOT_SHOWN.
- *
- * Fees and spreads were read on MEASURED_AT. They are static here: making them
- * live needs a harness, and a stale number with a date beats a fresh number
- * with no method.
- */
-
 export type Market = "BTC" | "ETH";
 export type Provenance = "api" | "chain" | "docs";
 
@@ -32,6 +13,7 @@ export const LEVERAGE_RANGE = { min: 1, max: 1000, default: 500 } as const;
 export const MOVE_RANGE = { min: 1, max: 2000, default: 200 } as const;
 
 const BPS = 1e-4;
+const FIXED_LEVERAGE_SPAN = 0.01;
 
 // ── Papertrade ────────────────────────────────────────────────────────────
 // Its haircut is its own published formula. The reference notional is a
@@ -136,7 +118,7 @@ export type Venue = {
    */
   spreadBps: Record<Market, number>;
   minLeverage: number;
-  maxLeverage: Record<Market, number>;
+  maxLeverage: Partial<Record<Market, number>>;
   /**
    * True when the cap is not published but implied by the margin requirement
    * eating the whole margin, so it is a limit the venue approaches rather than
@@ -247,6 +229,25 @@ export const VENUES: readonly Venue[] = [
     onLiquidation: { kind: "forfeit" },
     borrowPerHour: { BTC: 0, ETH: 0 },
     measuredAt: "2026-10-22",
+  },
+  {
+    id: "nova-1000",
+    logoKey: "nova-markets",
+    chain: "Arbitrum",
+    execution: "Oracle pool",
+    name: "Nova",
+    sub: "BTC x1000, fixed",
+    onGain: { kind: "none" },
+    src: "chain",
+    takerBps: 1.0,
+    spreadBps: { BTC: 0, ETH: 0 },
+    minLeverage: 999.999,
+    maxLeverage: { BTC: 1000 },
+    maintenance: (lev) => 20 / 100 / lev,
+    feeInTrigger: true,
+    onLiquidation: { kind: "forfeit" },
+    borrowPerHour: { BTC: 0, ETH: 0 },
+    measuredAt: "2026-12-10",
   },
   {
     id: "papertrade",
@@ -450,13 +451,13 @@ export function gainShareTaken(venue: Venue, market: Market, move: number): numb
   }
 }
 
-export function maxLeverageOn(venue: Venue, market: Market): number {
-  return venue.maxLeverage[market];
+export function maxLeverageOn(venue: Venue, market: Market): number | null {
+  return venue.maxLeverage[market] ?? null;
 }
 
 export function isOpenAt(venue: Venue, market: Market, leverage: number): boolean {
   const mx = maxLeverageOn(venue, market);
-  if (leverage < venue.minLeverage) return false;
+  if (mx === null || leverage < venue.minLeverage) return false;
   return venue.impliedCap ? leverage < mx : leverage <= mx;
 }
 
@@ -539,8 +540,9 @@ export function computeCostModel({
   const notional = margin * leverage;
   const rawGain = move * notional;
 
-  const rows: CostRow[] = VENUES.map((venue) => {
+  const rows: CostRow[] = VENUES.flatMap((venue) => {
     const mx = maxLeverageOn(venue, market);
+    if (mx === null) return [];
     const open = isOpenAt(venue, market, leverage);
     const legFee = feeLegFraction(venue, market);
     const roundTrip = 2 * legFee * notional;
@@ -557,7 +559,7 @@ export function computeCostModel({
       }
     }
 
-    return {
+    const row: CostRow = {
       venue,
       open,
       maxLeverage: mx,
@@ -568,6 +570,7 @@ export function computeCostModel({
       equityLeftPct,
       flatCost: roundTrip,
     };
+    return [row];
   });
 
   const live = rows.filter((r) => r.open).sort((a, b) => b.net - a.net);
@@ -603,7 +606,9 @@ export function unavailableReason(row: CostRow, leverage: number): string {
   const { minLeverage, impliedCap } = row.venue;
   const mx = row.maxLeverage;
   if (leverage < minLeverage) {
-    return minLeverage === mx ? `fixed at ${minLeverage}x` : `starts at ${minLeverage}x`;
+    return mx - minLeverage < FIXED_LEVERAGE_SPAN
+      ? `fixed at ${mx}x`
+      : `starts at ${minLeverage}x`;
   }
   return impliedCap
     ? `no published cap; the margin requirement bites below ${mx}x`
