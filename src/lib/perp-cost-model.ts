@@ -2,10 +2,11 @@ export type Market = "BTC" | "ETH";
 export type Provenance = "api" | "chain" | "docs";
 
 /**
- * The day the fee, spread and maintenance figures below were read, for every
+ * The day the fee and maintenance figures below were read, for every
  * row that does not carry its own `measuredAt`.
  */
 export const MEASURED_AT = "2026-10-21";
+export const SPREADS_MEASURED_AT = "2026-12-10";
 
 export const MARGIN_RANGE = { min: 1, max: 1_000_000_000, default: 1000 } as const;
 export const LEVERAGE_RANGE = { min: 1, max: 1000, default: 500 } as const;
@@ -318,6 +319,7 @@ export const VENUES: readonly Venue[] = [
     feeInTrigger: false,
     onLiquidation: { kind: "forfeit", mints: { token: "PAPER", perUsd: 10.69 } },
     borrowPerHour: { BTC: 0, ETH: 0 },
+    maxNotionalUsd: { BTC: 10_000_000, ETH: 10_000_000 },
     measuredAt: "2026-12-10",
   },
   {
@@ -365,7 +367,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "api",
     takerBps: 0,
-    spreadBps: { BTC: 0.0316, ETH: 0.2477 },
+    spreadBps: { BTC: 0.2919, ETH: 0.3443 },
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.012,
@@ -393,7 +395,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "api",
     takerBps: 0,
-    spreadBps: { BTC: 0.8155, ETH: 1.1210 },
+    spreadBps: { BTC: 2.1407, ETH: 2.8223 },
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.01,
@@ -411,7 +413,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "docs",
     takerBps: 2.5,
-    spreadBps: { BTC: 0.0612, ETH: 0.2069 },
+    spreadBps: { BTC: 0.1069, ETH: 0.3532 },
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.01,
@@ -429,7 +431,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "api",
     takerBps: 4.5,
-    spreadBps: { BTC: 0.0183, ETH: 0.2062 },
+    spreadBps: { BTC: 0.2738, ETH: 0.3297 },
     minLeverage: 1,
     maxLeverage: { BTC: 100, ETH: 100 },
     maintenance: () => 0.005,
@@ -448,7 +450,7 @@ export const VENUES: readonly Venue[] = [
     src: "docs",
     takerBps: 4.5,
     minNotionalUsd: 10,
-    spreadBps: { BTC: 0.0612, ETH: 0.2066 },
+    spreadBps: { BTC: 0.1056, ETH: 0.3467 },
     minLeverage: 1,
     maxLeverage: { BTC: 40, ETH: 25 },
     maintenance: (_lev, mx) => 1 / (2 * mx),
@@ -466,7 +468,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "api",
     takerBps: 5,
-    spreadBps: { BTC: 0.8495, ETH: 1.0255 },
+    spreadBps: { BTC: 2.5793, ETH: 3.1514 },
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.012,
@@ -633,20 +635,28 @@ export type CostModel = {
   crossoverMove: number | null;
 };
 
+const CROSSOVER_SCAN = { from: 1e-7, to: 1, step: 1.0005, bisections: 60 } as const;
+
 /**
  * Where Papertrade's haircut equals a notional-fee round trip.
  *
  * Both sides are proportional to notional, so it cancels: the crossover
  * depends only on the price move and the rival's fee per leg, which is a fixed rate
- * until a minimum fee makes it larger on a small position. Solving
- * `move * (1 - keep(move)) = 2 * feeLeg` by bisection.
+ * until a minimum fee makes it larger on a small position. Returns the
+ * smallest move where `move * (1 - keep(move)) = 2 * feeLeg`.
  */
 export function crossoverMove(market: Market, rivalFeeLeg: number): number {
-  let lo = 1e-7;
-  let hi = 1;
-  for (let i = 0; i < 120; i += 1) {
+  const target = 2 * rivalFeeLeg;
+  const papertradeCost = (move: number) => move * (1 - papertradeKeep(market, move));
+  let lo: number = CROSSOVER_SCAN.from;
+  let hi = lo * CROSSOVER_SCAN.step;
+  while (hi < CROSSOVER_SCAN.to && papertradeCost(hi) < target) {
+    lo = hi;
+    hi *= CROSSOVER_SCAN.step;
+  }
+  for (let i = 0; i < CROSSOVER_SCAN.bisections; i += 1) {
     const mid = (lo + hi) / 2;
-    if (mid * (1 - papertradeKeep(market, mid)) < 2 * rivalFeeLeg) lo = mid;
+    if (papertradeCost(mid) < target) lo = mid;
     else hi = mid;
   }
   return (lo + hi) / 2;
