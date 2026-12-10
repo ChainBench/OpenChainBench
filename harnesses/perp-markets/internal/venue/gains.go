@@ -29,6 +29,15 @@ const (
 	gainsSecondsPerYear   = 365 * 24 * 60 * 60
 )
 
+func gainsCrypto(group string) bool {
+	switch group {
+	case "crypto", "altcoins", gainsDegenGroup:
+		return true
+	default:
+		return false
+	}
+}
+
 type Gains struct {
 	client     *http.Client
 	baseURL    string
@@ -178,7 +187,7 @@ func (g *Gains) market(
 	if err != nil {
 		return snapshot.Market{}, false, err
 	}
-	if p.To != gainsQuote || close == nil || tv.delisted(i) {
+	if p.To != gainsQuote || !gainsCrypto(group) || close == nil || tv.delisted(i) {
 		return snapshot.Market{}, false, nil
 	}
 	base := p.From

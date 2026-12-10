@@ -149,12 +149,16 @@ func TestRefresh_AllVenues(t *testing.T) {
 		`perp_markets_venue_markets{venue="hyperliquid"} 3`,
 		`perp_markets_venue_markets{venue="binance"} 4`,
 		`perp_markets_venue_markets{venue="bybit"} 4`,
+		`perp_markets_venue_filtered_markets{venue="gmx"} 0`,
 		fmt.Sprintf("perp_markets_last_publish_unix %g", float64(testNow.Unix())),
 		`perp_markets_fetch_errors_total{code="timeout",venue="bybit"} 0`,
 	} {
 		if !strings.Contains(metrics, want) {
 			t.Errorf("/metrics lacks %s", want)
 		}
+	}
+	if strings.Contains(metrics, `perp_markets_venue_filtered_markets{venue="bybit"}`) {
+		t.Error("/metrics filters bybit, want a reference venue published whole")
 	}
 }
 

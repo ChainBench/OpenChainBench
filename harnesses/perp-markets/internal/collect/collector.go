@@ -29,11 +29,21 @@ type Policy struct {
 }
 
 type Config struct {
-	Sources   []Source
-	Policy    Policy
-	Now       func() time.Time
-	Logger    *slog.Logger
-	OnFailure func(venue string, code snapshot.FetchErrorCode)
+	Sources    []Source
+	Policy     Policy
+	Now        func() time.Time
+	Logger     *slog.Logger
+	OnFailure  func(venue string, code snapshot.FetchErrorCode)
+	OnFiltered func(venue string, markets int)
+}
+
+type referenceSource struct{ Source }
+
+func Reference(src Source) Source { return referenceSource{src} }
+
+func isReference(src Source) bool {
+	_, ok := src.(referenceSource)
+	return ok
 }
 
 type Collector struct {
@@ -77,7 +87,10 @@ func encodable(markets []snapshot.Market) error {
 }
 
 func New(cfg Config) *Collector {
-	return &Collector{cfg: cfg, venues: make(map[string]venueState, len(cfg.Sources))}
+	return &Collector{
+		cfg:    cfg,
+		venues: make(map[string]venueState, len(cfg.Sources)),
+	}
 }
 
 func (c *Collector) Run(ctx context.Context, every time.Duration) {
@@ -161,14 +174,20 @@ func (c *Collector) Snapshot() snapshot.Snapshot {
 	now := c.cfg.Now()
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	known := c.knownCrypto(now)
 	venues := make([]snapshot.VenueStatus, 0, len(c.cfg.Sources))
 	markets := []snapshot.Market{}
 	for _, src := range c.cfg.Sources {
 		st := c.venues[src.Name()]
 		venues = append(venues, c.status(src, st, now))
-		if !st.asOf.IsZero() && now.Sub(st.asOf) <= c.cfg.Policy.DropAfter {
-			markets = append(markets, st.markets...)
+		rows := c.published(st, now)
+		if isReference(src) {
+			markets = append(markets, rows...)
+			continue
 		}
+		kept := keepKnown(rows, known)
+		c.cfg.OnFiltered(src.Name(), len(rows)-len(kept))
+		markets = append(markets, kept...)
 	}
 	slices.SortStableFunc(markets, func(a, b snapshot.Market) int {
 		return cmp.Or(
@@ -183,6 +202,36 @@ func (c *Collector) Snapshot() snapshot.Snapshot {
 		Venues:      venues,
 		Markets:     markets,
 	}
+}
+
+func (c *Collector) published(st venueState, now time.Time) []snapshot.Market {
+	if st.asOf.IsZero() || now.Sub(st.asOf) > c.cfg.Policy.DropAfter {
+		return nil
+	}
+	return st.markets
+}
+
+func (c *Collector) knownCrypto(now time.Time) map[string]bool {
+	known := make(map[string]bool)
+	for _, src := range c.cfg.Sources {
+		if !isReference(src) {
+			continue
+		}
+		for _, m := range c.published(c.venues[src.Name()], now) {
+			known[m.Symbol] = true
+		}
+	}
+	return known
+}
+
+func keepKnown(markets []snapshot.Market, known map[string]bool) []snapshot.Market {
+	kept := make([]snapshot.Market, 0, len(markets))
+	for _, m := range markets {
+		if known[m.Symbol] {
+			kept = append(kept, m)
+		}
+	}
+	return kept
 }
 
 func (c *Collector) status(src Source, st venueState, now time.Time) snapshot.VenueStatus {

@@ -10,6 +10,7 @@ type Metrics struct {
 	markets     *prometheus.GaugeVec
 	lastSuccess *prometheus.GaugeVec
 	stale       *prometheus.GaugeVec
+	filtered    *prometheus.GaugeVec
 	fetchErrors *prometheus.CounterVec
 	lastPublish prometheus.Gauge
 }
@@ -38,6 +39,10 @@ func NewMetrics(reg prometheus.Registerer, venues []string) *Metrics {
 			Name: "perp_markets_venue_stale",
 			Help: "1 when the venue's rows are older than the stale window or missing.",
 		}, []string{"venue"}),
+		filtered: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "perp_markets_venue_filtered_markets",
+			Help: "Markets left out because no fresh reference venue lists their symbol.",
+		}, []string{"venue"}),
 		fetchErrors: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "perp_markets_fetch_errors_total",
 			Help: "Failed venue reads by error code.",
@@ -47,7 +52,7 @@ func NewMetrics(reg prometheus.Registerer, venues []string) *Metrics {
 			Help: "Unix time of the snapshot last written to the file and served.",
 		}),
 	}
-	reg.MustRegister(m.markets, m.lastSuccess, m.stale, m.fetchErrors, m.lastPublish)
+	reg.MustRegister(m.markets, m.lastSuccess, m.stale, m.filtered, m.fetchErrors, m.lastPublish)
 	for _, venue := range venues {
 		for _, code := range fetchErrorCodes() {
 			m.fetchErrors.WithLabelValues(venue, string(code)).Add(0)
@@ -58,6 +63,10 @@ func NewMetrics(reg prometheus.Registerer, venues []string) *Metrics {
 
 func (m *Metrics) FetchFailed(venue string, code snapshot.FetchErrorCode) {
 	m.fetchErrors.WithLabelValues(venue, string(code)).Inc()
+}
+
+func (m *Metrics) MarketsFiltered(venue string, markets int) {
+	m.filtered.WithLabelValues(venue).Set(float64(markets))
 }
 
 func (m *Metrics) Observe(s snapshot.Snapshot) {

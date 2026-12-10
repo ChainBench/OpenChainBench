@@ -35,7 +35,7 @@ Or `docker build -t perp-markets . && docker run -p 2112:2112 -v $PWD/out:/data/
 | ostium | dex | subgraph `pairs` (POST, Ostium's builder endpoint), `PricePublish/latest-prices` | 24h volume |
 | jupiter | dex | `jlp-info`, then `market-stats` and `pool-info` for each of its 3 markets | top of book |
 
-Only USDT-margined perpetuals in trading status are listed. Dated futures, USDC perpetuals and Binance's stock perpetuals (`TRADIFI_PERPETUAL`) are left out. Hyperliquid's delisted assets are left out.
+Only USDT-margined perpetuals in trading status are listed. Dated futures, USDC perpetuals, Binance's stock perpetuals (`TRADIFI_PERPETUAL`) and Bybit's stock, ETF, forex and commodity perpetuals (a `symbolType` other than empty or `innovation`) are left out. Hyperliquid's delisted assets are left out.
 
 On the order-book DEXes:
 
@@ -44,7 +44,7 @@ On the order-book DEXes:
 - Paradex: USDC-settled perpetuals only; options and spot are not read.
 - Aster: USDT perpetuals in `TRADING` status, without the `pre-launch` ones. The USD1, USDC and U-margined markets are left out.
 
-Lighter, dYdX and Paradex list stock, FX and commodity perpetuals next to crypto, and they are kept.
+Only crypto perpetuals are published. Venues that flag their non-crypto markets filter them themselves (see each venue below). Hyperliquid, Binance, Bybit, OKX, Bitget, Gate, KuCoin, Extended and Backpack are the reference: every symbol they list is crypto. The other venues (Lighter, dYdX, Paradex, Aster, Orderly, MEXC and the pool venues) keep only the symbols a reference venue lists in its current rows (read within `DROP_AFTER`), so Lighter's `TSLA` or `XAU` leave the snapshot. Until a reference venue has answered, those venues publish no rows. `perp_markets_venue_filtered_markets{venue}` counts the rows each of them leaves out.
 
 Extended, Orderly and Backpack settle in USD or USDC, so their USDC perpetuals are listed. Left out:
 
@@ -55,11 +55,12 @@ Extended, Orderly and Backpack settle in USD or USDC, so their USDC perpetuals a
 
 The five other CEXs also list stocks, indices, metals and commodities. Only crypto perpetuals are kept, by each venue's own flag: OKX `instCategory` 1, Bitget `isRwa` NO, Gate an empty `contract_type`, KuCoin `assetClass` CRYPTO, MEXC `type` 1 without the `STOCK_USDT` suffix. Pre-market contracts are left out (OKX `ruleType` pre_market, Gate `is_pre_market`, KuCoin `marketStage` PRE_MARKET, MEXC `preMarket`), and so are inverse contracts, Gate contracts in delisting, Bitget contracts whose status is not `normal`, and MEXC tickers absent from `contract/detail`.
 
-On the pool venues (USDC-settled, the pool is the counterparty), only pairs quoted in USD are listed, so `USD/JPY` or `DAX/EUR` are left out. Also left out: Gains pairs delisted through a max leverage below 1x, Gains and Ostium pairs without a price in the venue's feed, GMX swap-only and unlisted pools, and Jupiter's Beta markets (an order book run by GUM, not the JLP pool). Only the Arbitrum deployments of Gains and GMX are read.
+On the pool venues (USDC-settled, the pool is the counterparty), only pairs quoted in USD are listed, so `USD/JPY` or `DAX/EUR` are left out. Also left out: Gains pairs delisted through a max leverage below 1x, Gains and Ostium pairs outside the venue's own crypto groups (Gains `crypto`, `altcoins`, `crypto-degen`; Ostium `crypto`, so Ostium's `SPX` index is not taken for the SPX6900 token), Gains and Ostium pairs without a price in the venue's feed, GMX swap-only and unlisted pools, and Jupiter's Beta markets (an order book run by GUM, not the JLP pool). Only the Arbitrum deployments of Gains and GMX are read.
 
 ## What a row means
 
 - `symbol` is the canonical base shared across venues. `1000PEPE`, `kPEPE` and `SHIB1000` resolve to `PEPE` and `SHIB` with `unitsPerContract` 1000.
+- A coin listed under another ticker resolves to the name most venues use: `RNDR` to `RENDER`, `LUNA2` to `LUNA`, `NEIROCTO` to `NEIRO`, `FILECOIN` to `FIL`. The table is `aliases` in `internal/symbol/canonical.go`; a pair enters it only when no venue lists both names and their prices match.
 - `markUsd` and `book` are the price of one canonical token, i.e. the venue price divided by `unitsPerContract`.
 - `openInterestUsd` counts one side. Bybit's `openInterestValue` counts both sides, so the harness reads `singleOpenInterestValue`. Hyperliquid's contract count times the mark price gives the same quantity, and so do Lighter's `open_interest`, dYdX's `openInterest`, Orderly's and Backpack's base-unit open interest times the mark; Extended's `openInterest` is already in USD. Lighter's `open_interest_usd` and Paradex's `open_interest` count both sides, so the harness halves Paradex and ignores Lighter's USD figure. Gate's ticker `total_size` counts both sides too (it is always even, twice `position_size`), so the harness reads `position_size`, the long side, times `quanto_multiplier` and the mark. OKX `oiUsd`, Bitget `holdingAmount`, KuCoin `openInterest` and MEXC `holdVol` are one side: their counts in lots are often odd, which a long-plus-short total never is.
 - dYdX publishes no mark price: its oracle price, which it margins on, is the mark.
@@ -92,6 +93,7 @@ An unparsable number fails the whole venue read, so a format change upstream sho
   - `perp_markets_venue_markets{venue}`
   - `perp_markets_venue_last_success_unix{venue}`
   - `perp_markets_venue_stale{venue}`
+  - `perp_markets_venue_filtered_markets{venue}`
   - `perp_markets_fetch_errors_total{venue,code}`
 
 ## Contract

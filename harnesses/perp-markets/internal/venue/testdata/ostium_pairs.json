@@ -2,58 +2,76 @@
  "data": {
   "pairs": [
    {
-    "brokerPremium": "951293760",
     "from": "BTC",
+    "to": "USD",
+    "group": {
+     "name": "crypto"
+    },
+    "brokerPremium": "951293760",
     "isNegativeRolloverAllowed": true,
     "lastRolloverLongPure": "162065972",
     "longOI": "955555643112303362",
-    "shortOI": "258568008553961174",
-    "to": "USD"
+    "shortOI": "258568008553961174"
    },
    {
-    "brokerPremium": "951293760",
     "from": "ETH",
+    "to": "USD",
+    "group": {
+     "name": "crypto"
+    },
+    "brokerPremium": "951293760",
     "isNegativeRolloverAllowed": true,
     "lastRolloverLongPure": "-7031250",
     "longOI": "15511881752039407235",
-    "shortOI": "16484096016654651172",
-    "to": "USD"
+    "shortOI": "16484096016654651172"
    },
    {
-    "brokerPremium": "951293760",
     "from": "NVDA",
+    "to": "USD",
+    "group": {
+     "name": "stocks"
+    },
+    "brokerPremium": "951293760",
     "isNegativeRolloverAllowed": true,
     "lastRolloverLongPure": "334670429",
     "longOI": "154459385011984255833",
-    "shortOI": "171813822644909612",
-    "to": "USD"
+    "shortOI": "171813822644909612"
    },
    {
-    "brokerPremium": "951293760",
     "from": "MSFT",
+    "to": "USD",
+    "group": {
+     "name": "stocks"
+    },
+    "brokerPremium": "951293760",
     "isNegativeRolloverAllowed": true,
     "lastRolloverLongPure": "334670429",
     "longOI": "7123960722810862578",
-    "shortOI": "0",
-    "to": "USD"
+    "shortOI": "0"
    },
    {
-    "brokerPremium": "951293760",
     "from": "USD",
+    "to": "JPY",
+    "group": {
+     "name": "forex"
+    },
+    "brokerPremium": "951293760",
     "isNegativeRolloverAllowed": true,
     "lastRolloverLongPure": "-260984480",
     "longOI": "322853882061505730928",
-    "shortOI": "5224310545429592586473",
-    "to": "JPY"
+    "shortOI": "5224310545429592586473"
    },
    {
-    "brokerPremium": "951293760",
     "from": "XAU",
+    "to": "USD",
+    "group": {
+     "name": "commodities"
+    },
+    "brokerPremium": "951293760",
     "isNegativeRolloverAllowed": true,
     "lastRolloverLongPure": "351004888",
     "longOI": "249378594844319061212",
-    "shortOI": "10945679405486908993",
-    "to": "USD"
+    "shortOI": "10945679405486908993"
    }
   ]
  }

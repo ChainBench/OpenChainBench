@@ -136,6 +136,9 @@ func TestBybitMarkets(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := bySymbol(t, markets)
+	if _, ok := got["AAPLUSDT"]; ok {
+		t.Error("AAPLUSDT published, want stock perpetuals (symbolType stock) left out")
+	}
 	if len(got) != 4 {
 		t.Fatalf(
 			"got %d markets %v, want the four USDT perpetuals across both instrument pages",
