@@ -355,7 +355,7 @@ function AggregatePanel({
                 <>
                   <dt>samples</dt>
                   <dd className="text-right text-ink-soft">
-                    {Math.round(details.sampleSize).toLocaleString()}
+                    {Math.round(details.sampleSize).toLocaleString("en-US")}
                     {details.sampleSize < 100 && (
                       <span
                         className="ml-1 text-amber-400/80"
