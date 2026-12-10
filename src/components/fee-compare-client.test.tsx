@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { RateComparisonCard, Results } from "./fee-compare-client";
+import {
+  FeeCompareClient,
+  RateComparisonCard,
+  Results,
+} from "./fee-compare-client";
 
 type Result = ComponentProps<typeof RateComparisonCard>["result"];
 
@@ -150,5 +154,19 @@ describe("Results", () => {
       'href="/api/fee-compare?venueA=dydx&amp;venueB=paradex&amp;market=ETH' +
         '&amp;notional=250000&amp;side=sell"',
     );
+  });
+});
+
+describe("FeeCompareClient", () => {
+  test("shows the trading cost card before any comparison", () => {
+    const shown = renderToStaticMarkup(
+      <FeeCompareClient initialVenueB="entropy" />,
+    )
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ");
+    expect(shown).toContain("Trading cost");
+    expect(shown).toContain("Hyperliquid – bps $– Fee – Slippage –");
+    expect(shown).toContain("EntropyIO – bps $– Fee – Slippage –");
+    expect(shown).toContain("Press Compare to price this order");
   });
 });
