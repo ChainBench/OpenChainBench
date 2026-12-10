@@ -54,7 +54,7 @@ export default function PerpCostToolPage() {
         What a leveraged trade actually costs you
       </h1>
       <p className="mt-4 max-w-2xl text-base leading-snug text-ink-soft">
-        Eleven of the twelve products below charge a share of your <em>notional</em>, twice, whether you
+        Twelve of the thirteen products below charge a share of your <em>notional</em>, twice, whether you
         win or lose. Papertrade charges a share of your <em>gain</em>, once, and nothing if there is
         no gain. No single fee rate can hold both, so this computes what each one takes from the
         same trade. Drag the price move: the order changes, and where it changes is the answer.
@@ -138,7 +138,10 @@ export default function PerpCostToolPage() {
           neighbouring figure would have put Nova at 5.5 bps and looked right beside the identical
           thresholds. The x500 degen pairs are the same product on both, 0.0200% a leg at a flat 80%
           threshold, which is why that row says so. Read on 2026-10-22, a day after the rest of this
-          page, and both Nova rows carry that date beside their provenance tag.
+          page, and both Nova rows carry that date beside their provenance tag. Nova also lists a
+          BTC-only x1000 pair, index 458 in the same registry: its group bounds read 999.999x to
+          1000x, its fee group 0.0100% a leg, no spread, and the same flat 80% threshold. Read on
+          10 December; no ETH pair runs at that leverage.
         </p>
 
         <p className="mb-3">

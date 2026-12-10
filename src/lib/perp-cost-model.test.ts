@@ -83,8 +83,9 @@ describe("gainsStandardThresholdPct", () => {
 describe("every venue holds across its whole leverage range", () => {
   for (const market of MARKETS) {
     for (const venue of VENUES) {
+      const mx = maxLeverageOn(venue, market);
+      if (mx === null) continue;
       test(`${venue.id} on ${market}`, () => {
-        const mx = maxLeverageOn(venue, market);
         expect(mx).toBeGreaterThan(0);
         expect(venue.minLeverage).toBeGreaterThan(0);
         expect(venue.minLeverage).toBeLessThanOrEqual(mx);
@@ -122,6 +123,15 @@ describe("isOpenAt", () => {
     expect(isOpenAt(gmx, "BTC", 200)).toBe(false);
     expect(isOpenAt(dydx, "BTC", 50)).toBe(true);
     expect(isOpenAt(dydx, "BTC", 50.1)).toBe(false);
+  });
+
+  test("Nova x1000 opens at 1000x on BTC and is absent on ETH", () => {
+    const nova = VENUES.find((v) => v.id === "nova-1000")!;
+    expect(isOpenAt(nova, "BTC", 999)).toBe(false);
+    expect(isOpenAt(nova, "BTC", 1000)).toBe(true);
+    const eth = computeCostModel({ margin: 1000, leverage: 1000, market: "ETH", move: 0.002 });
+    const ids = [...eth.live, ...eth.unavailable].map((r) => r.venue.id);
+    expect(ids).not.toContain("nova-1000");
   });
 
   test("a fixed leverage product is open at exactly one leverage", () => {
@@ -209,7 +219,8 @@ describe("computeCostModel", () => {
     for (const market of MARKETS) {
       for (const leverage of [1, 10, 40, 50, 200, 300, 500, 1000]) {
         const model = computeCostModel({ margin: 1000, leverage, market, move: 0.002 });
-        expect(model.live.length + model.unavailable.length).toBe(VENUES.length);
+        const listed = VENUES.filter((v) => maxLeverageOn(v, market) !== null);
+        expect(model.live.length + model.unavailable.length).toBe(listed.length);
         for (let i = 1; i < model.live.length; i += 1) {
           expect(model.live[i].cost).toBeGreaterThanOrEqual(model.live[i - 1].cost - 1e-9);
         }
