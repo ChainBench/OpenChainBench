@@ -1,0 +1,181 @@
+# OpenChainBench. Bench 317
+
+slug: perp-high-leverage-ev
+number: "317"
+title: "500x and 1000x perps: expected result of one trade"
+seo_title: "500x and 1000x perps: Papertrade, Gains, Nova, Aster, moon.com by expected value"
+seo_description: "What one 500x or 1000x BTC or ETH trade is worth on average at Papertrade, Gains, Nova, Aster Shield and moon.com, take-profit or liquidation, fees and forfeited margin included."
+subtitle: "Expected result of one long on $1,000 of margin that closes at its take-profit or at liquidation, whichever the price reaches first, as a share of the margin. Every venue's liquidation distance, fee and borrowing rate enter the same formula. The selector sets the leverage and the take-profit; the default puts each product at its own maximum with a 0.2 percent take-profit."
+category: Trading
+status: live
+metric: Expected result
+unit: pct
+higher_is_better: true
+row_noun: { one: product, many: products }
+zero_is_a_value: true
+ledger_reliability: false
+
+dimensions:
+  kind:
+    - { value: BTC, label: BTC }
+    - { value: ETH, label: ETH }
+  bucket:
+    - { value: all, label: "Each at its max, TP 0.2%" }
+    - { value: 500x-tp010, label: "500x, TP 0.1%" }
+    - { value: 500x-tp020, label: "500x, TP 0.2%" }
+    - { value: 500x-tp050, label: "500x, TP 0.5%" }
+    - { value: 1000x-tp010, label: "1000x, TP 0.1%" }
+    - { value: 1000x-tp020, label: "1000x, TP 0.2%" }
+    - { value: 1000x-tp050, label: "1000x, TP 0.5%" }
+
+dimension_labels:
+  kind: Market
+  bucket: Leverage and take-profit
+
+aggregate_filters:
+  kind: BTC
+
+disclaimer: |
+  An expected value under a price with no drift, not a forecast. Gains, Nova and Papertrade liquidation terms and gTrade fees are read live; Aster Shield, moon.com, the Papertrade haircut curve, the Gains borrowing curve and the volatility are fixed figures read on 2026-12-10. moon.com publishes only its fee floor, so its row is a lower bound and is not ranked. PAPER minted on a loss is counted as zero dollars.
+
+seo_intro: |
+  A venue that offers 1000x is selling a bet that closes in minutes. The price
+  either reaches the take-profit or the liquidation first, and with no drift
+  the odds of each are fixed by the two distances alone: the take-profit is
+  hit first with probability room / (room + move). Before any cost every
+  venue breaks even on average. What separates them is what each one takes
+  on the way: a fee on notional paid whether the trade wins or loses, a share
+  of the gain paid only on a win, the part of the margin a liquidation keeps
+  beyond the price move, and borrowing while the position is open.
+
+  This bench puts the five venues that open BTC or ETH at 500x or more on that
+  one formula, at the same margin, leverage and take-profit, and publishes the
+  result as a share of the margin. A figure of minus 25 percent means that on
+  average a quarter of the margin is gone per trade.
+
+abstract: |
+  For each product the harness computes the expected result of one long on
+  $1,000 of margin, opened at the selected leverage and closed at the selected
+  take-profit or at liquidation. With room r, the adverse move to liquidation,
+  and take-profit move m, both a share of price:
+
+      P(take-profit first) = r / (r + m)
+      expected result = - P x (cost of the win)
+                        - (1 - P) x (fees still due on a liquidation)
+                        - (1 - P) x (margin - notional x r)
+                        - borrowing rate x notional x expected hours open
+
+  The price term cancels: the gain on a win times its probability equals the
+  loss of r on a liquidation times its probability. Every venue in the bench
+  forfeits the whole margin on liquidation, so the third line is the margin a
+  liquidation takes beyond the price move. The cost of the win is the round
+  trip of taker fee and half spread, plus any opening fee and share of the
+  gain, capped where the venue caps the profit.
+
+  The room is the one the leverage terms benchmark publishes, re-read every 5
+  minutes, and the per-trade costs are those of the perp leverage cost tool,
+  computed by the same formulas and checked against it to 1e-9 on every
+  product, market, leverage and take-profit shown.
+
+methodology:
+  - "Cadence: every 5 minutes, on the perp-cohort-stats sweep, in the same pass that reads the leverage terms. Every series is cleared each tick, so a product that stops offering a leverage stops publishing it."
+  - "Trade: $1,000 of margin, long, at 500x or 1000x, with a take-profit 0.1, 0.2 or 0.5 percent above entry. The default view puts each product at its own maximum leverage with a 0.2 percent take-profit, which is not like for like. A product that cannot open the selected leverage is absent from that view."
+  - "Probability: with no drift the price is a martingale, so the chance it reaches the take-profit before the liquidation is r / (r + m), where r is the room to liquidation and m the take-profit move. Expected hours open come from the same model and a fixed annual volatility of 81.47 percent on BTC and 87.41 percent on ETH, 30 days of hourly Hyperliquid closes to 2026-12-10. They only enter the borrowing term."
+  - "Gains and Nova: room, leverage bounds and the fee per leg read live by eth_call on each Arbitrum diamond, as in the leverage terms benchmark. Products: the x500 degen pairs on both, fixed at 500x, and Nova's BTC x1000 pair 458, fixed at 1000x. The fee sits inside the liquidation trigger, so a liquidation costs nothing beyond the margin. Gains x500 adds its borrowing curve, a rate per block that scales with open interest, read on 2026-12-10; Nova's reads zero."
+  - "Papertrade: room and maximum leverage read live from exchange.papertrade.xyz/state/trading. It charges no fee on notional and takes its haircut from the gain: a 0.2 bps deadband, a holdback band between 0.75 and 6 bps, then (1 - 10%) / (1 + 1/(m x 15,000) + 100,000/(10^6 x m x k)) with k 814.598 on BTC and 483.979 on ETH, and a 2 percent win fee. Those constants were read on 2026-12-10."
+  - "Aster Shield: two rows for its two fee modes, 10 percent of the gain after slippage or 0.03 percent of notional a leg, with a minimum slippage of 1 bps a leg on BTC and 2.5 on ETH. A liquidation takes 70 percent of the margin up to 500x and 65 percent above, from its public simple/symbols endpoint on 2026-12-10, not polled. Profit is capped at $80,000 a position. Whether the remainder of the margin reaches the trader is not verified; this bench counts it as forfeited."
+  - "moon.com: 1 percent of the margin to open and at least 10 percent of the gain, its documented floor. Its full fee curve is only published to its own app, so the row is a lower bound and is not ranked. Liquidation at the full margin."
+  - "Excluded: funding, which changes sign with the side that pays, and jumps and discrete oracle updates, which move the real trigger a little closer than the room used here. PAPER minted on a Papertrade loss is counted as zero dollars: it cannot be transferred and has no price."
+
+source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/perp-cohort-stats
+
+prometheus:
+  window: 24h
+  expected_freshness_seconds: 1800
+
+faq:
+  - q: "Why is every figure negative?"
+    a: "Because with no drift in the price the trade breaks even before costs, so what is left is the costs. The bench answers which venue takes the least from the same bet, not whether the bet is worth taking."
+  - q: "Why does the order change with the take-profit?"
+    a: "Because Papertrade and Aster's profit mode charge on the gain while Gains, Nova and Aster's flat mode charge on notional. A small take-profit makes the gain small, so a share of it is cheap; a large one makes the notional fee the cheaper of the two."
+  - q: "Where can I run my own numbers?"
+    a: "The perp leverage cost tool at /tools/perp-cost takes any margin, leverage, side and price move on the same products and shows each term separately."
+
+providers:
+  - slug: papertrade
+    name: Papertrade
+    tag: House sided perps on HyperEVM, haircut on the gain, hard bust
+    confidence_tier: onchain
+    formula: "Room = 1/leverage - bust buffer, the buffer from /state/trading. Cost of a win = gain x (1 - keep(move)), keep from the haircut curve above. Liquidation forfeits the margin."
+    queries:
+      p50: perp_high_leverage_ev_pct{product="papertrade",bucket="all"}
+      success: clamp_max(count(perp_high_leverage_ev_pct{product="papertrade",bucket="all"}), 1)
+      sample_size: count_over_time(perp_high_leverage_ev_pct{product="papertrade",bucket="all"}[24h])
+      series: perp_high_leverage_ev_pct{product="papertrade",bucket="all"}
+
+  - slug: gains
+    name: Gains x500
+    tag: Synthetic perps on Arbitrum, degen pairs fixed at 500x
+    confidence_tier: onchain
+    formula: "Room = (threshold - 2 x fee x leverage) / leverage, read on chain. Cost of a win = 2 x fee x notional. Borrowing from the x500 curve while the position is open."
+    queries:
+      p50: perp_high_leverage_ev_pct{product="gains-x500",bucket="all"}
+      success: clamp_max(count(perp_high_leverage_ev_pct{product="gains-x500",bucket="all"}), 1)
+      sample_size: count_over_time(perp_high_leverage_ev_pct{product="gains-x500",bucket="all"}[24h])
+      series: perp_high_leverage_ev_pct{product="gains-x500",bucket="all"}
+
+  - slug: nova
+    name: Nova x500
+    tag: The gTrade contract at a different address, degen pairs fixed at 500x
+    confidence_tier: onchain
+    formula: "The same read and formula as Gains x500 on Nova's diamond. No borrowing."
+    queries:
+      p50: perp_high_leverage_ev_pct{product="nova-x500",bucket="all"}
+      success: clamp_max(count(perp_high_leverage_ev_pct{product="nova-x500",bucket="all"}), 1)
+      sample_size: count_over_time(perp_high_leverage_ev_pct{product="nova-x500",bucket="all"}[24h])
+      series: perp_high_leverage_ev_pct{product="nova-x500",bucket="all"}
+
+  - slug: nova-x1000
+    name: Nova BTC x1000
+    tag: Nova pair 458, BTC only, fixed at 1000x
+    confidence_tier: onchain
+    formula: "The same read and formula on pair 458, 0.01 percent a leg, 80 percent threshold. BTC only."
+    queries:
+      p50: perp_high_leverage_ev_pct{product="nova-x1000",bucket="all"}
+      success: clamp_max(count(perp_high_leverage_ev_pct{product="nova-x1000",bucket="all"}), 1)
+      sample_size: count_over_time(perp_high_leverage_ev_pct{product="nova-x1000",bucket="all"}[24h])
+      series: perp_high_leverage_ev_pct{product="nova-x1000",bucket="all"}
+
+  - slug: aster-shield-profit
+    name: Aster Shield, profit mode
+    tag: Off-chain mark price engine, 10 percent of the gain
+    confidence_tier: published
+    formula: "Room = lost rate / leverage. Cost of a win = slippage both legs + 10 percent of the gain after it, capped at $80,000 of profit. Parameters read 2026-12-10."
+    queries:
+      p50: perp_high_leverage_ev_pct{product="aster-shield-profit",bucket="all"}
+      success: clamp_max(count(perp_high_leverage_ev_pct{product="aster-shield-profit",bucket="all"}), 1)
+      sample_size: count_over_time(perp_high_leverage_ev_pct{product="aster-shield-profit",bucket="all"}[24h])
+      series: perp_high_leverage_ev_pct{product="aster-shield-profit",bucket="all"}
+
+  - slug: aster-shield-flat
+    name: Aster Shield, flat fee
+    tag: Off-chain mark price engine, 0.03 percent a leg
+    confidence_tier: published
+    formula: "Room = lost rate / leverage. Cost of a win = (0.03 percent + slippage) on both legs. Parameters read 2026-12-10."
+    queries:
+      p50: perp_high_leverage_ev_pct{product="aster-shield-flat",bucket="all"}
+      success: clamp_max(count(perp_high_leverage_ev_pct{product="aster-shield-flat",bucket="all"}), 1)
+      sample_size: count_over_time(perp_high_leverage_ev_pct{product="aster-shield-flat",bucket="all"}[24h])
+      series: perp_high_leverage_ev_pct{product="aster-shield-flat",bucket="all"}
+
+  - slug: moon
+    name: moon.com
+    tag: House perps, fee floor only, a lower bound
+    confidence_tier: estimate
+    formula: "Room = 1/leverage. Cost of a win = 1 percent of margin + 10 percent of the gain, the documented floor. Not ranked: the full fee is not published."
+    queries:
+      p50: perp_high_leverage_ev_pct{product="moon",bucket="all"}
+      success: clamp_max(count(perp_high_leverage_ev_pct{product="moon",bucket="all"}), 1)
+      sample_size: count_over_time(perp_high_leverage_ev_pct{product="moon",bucket="all"}[24h])
+      series: perp_high_leverage_ev_pct{product="moon",bucket="all"}
+      ranked: vector(0)

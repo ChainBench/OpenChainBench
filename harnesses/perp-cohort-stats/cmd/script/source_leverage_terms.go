@@ -181,6 +181,7 @@ func (s *LeverageTermsSource) Fetch() (*SourceResult, error) {
 	all = append(all, s.fetchPapertrade()...)
 	all = append(all, s.fetchHyperliquid()...)
 	all = append(all, s.fetchDydx()...)
+	publishHighLeverageEV(all)
 
 	// A venue can offer several products on the same market, and Gains does:
 	// its standard pair runs 1.1x to 200x while its degen pair is fixed at
