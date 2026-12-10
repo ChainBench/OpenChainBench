@@ -1,4 +1,4 @@
-import { pct, TD, TH, usd, VenueCell } from "@/components/perp-cost-cells";
+import { pct, RankCell, ranksOf, TD, TH, usd, VenueCell } from "@/components/perp-cost-cells";
 import { type EvModel, type EvRow, REALIZED_VOLATILITY } from "@/lib/perp-cost-ev";
 const MINUTE = 1 / 60;
 
@@ -15,11 +15,11 @@ function holdLabel(hours: number): string {
   return `${Math.round(hours / 24)} days`;
 }
 
-function EvLine({ ev, rank }: { ev: EvRow; rank: number }) {
+function EvLine({ ev, rank }: { ev: EvRow; rank: number | null }) {
   const { parts } = ev;
   return (
     <tr className="border-b border-rule/60">
-      <td className="px-3 py-3 font-mono text-[11px] text-ink-faint">{rank}</td>
+      <RankCell rank={rank} />
       <td className="px-3 py-3 text-left">
         <VenueCell row={ev.row} compact />
       </td>
@@ -56,6 +56,7 @@ export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" 
   const H = heading;
   const { cost, rows } = model;
   const best = rows.find((r) => !r.row.venue.lowerBound) ?? null;
+  const ranks = ranksOf(rows.map((r) => r.row));
   const vol = REALIZED_VOLATILITY.annual[cost.market];
 
   return (
@@ -126,7 +127,7 @@ export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" 
             </thead>
             <tbody>
               {rows.map((ev, i) => (
-                <EvLine key={ev.row.venue.id} ev={ev} rank={i + 1} />
+                <EvLine key={ev.row.venue.id} ev={ev} rank={ranks[i] ?? null} />
               ))}
             </tbody>
           </table>
