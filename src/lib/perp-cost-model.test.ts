@@ -179,7 +179,7 @@ describe("the crossover", () => {
   test("it does not move with the margin or the leverage, only the move", () => {
     const rival = VENUES.find((v) => v.id === "gains-degen")!;
     const direct = crossoverMove("BTC", feeLegFraction(rival, "BTC"));
-    for (const margin of [1, 1000, 1e6]) {
+    for (const margin of [10, 1000, 1e6]) {
       const model = computeCostModel({ margin, leverage: 500, market: "BTC", move: 0.002 });
       expect(model.rival?.venue.id).toBe("gains-degen");
       expect(model.crossoverMove!).toBeCloseTo(direct, 12);
@@ -314,6 +314,23 @@ describe("computeCostModel", () => {
     const open = computeCostModel({ margin: 2, leverage: 5, market: "BTC", move: 0.002 });
     expect(open.live.some((r) => r.venue.id === "hyperliquid")).toBe(true);
     expect(open.unavailable.some((r) => r.venue.id === "gains-degen" && r.tooSmall)).toBe(false);
+  });
+
+  test("Papertrade needs $10 of margin and a $500 position to open", () => {
+    const reasonAt = (margin: number, leverage: number) => {
+      const model = computeCostModel({ margin, leverage, market: "BTC", move: 0.002 });
+      const row = model.unavailable.find((r) => r.venue.id === "papertrade");
+      return row ? unavailableReason(row, leverage) : "open";
+    };
+    expect(reasonAt(9, 100)).toBe("needs at least $10 of margin");
+    expect(reasonAt(20, 10)).toBe("needs a position of at least $500");
+    expect(reasonAt(10, 50)).toBe("open");
+  });
+
+  test("a GMX round trip pays one fee of each tier", () => {
+    const model = computeCostModel({ margin: 1000, leverage: 10, market: "BTC", move: 0.002 });
+    const gmx = model.live.find((r) => r.venue.id === "gmx")!;
+    expect(gmx.flatCost).toBeCloseTo(10, 9);
   });
 
   // Checked against the figures the Python harness produced off chain.

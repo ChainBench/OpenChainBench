@@ -102,7 +102,9 @@ export default function PerpCostToolPage() {
           <strong className="font-semibold text-ink">Papertrade</strong> quotes one price and
           charges nothing to cross it, and <strong className="font-semibold text-ink">GMX v2</strong>{" "}
           has no book at all, so what a taker pays there is price impact against the pool, which
-          this page excludes. <strong className="font-semibold text-ink">Maintenance
+          this page excludes. Its position fee, read on 10 December, is 0.0400% on a trade that
+          rebalances the pool and 0.0600% on one that does not; an open and its close normally
+          fall one on each side, so the row carries 0.0500% a leg. <strong className="font-semibold text-ink">Maintenance
           requirements</strong> are marked by provenance in the liquidation column:{" "}
           <ProvenanceTag>api</ProvenanceTag> read from the venue&apos;s own endpoint,{" "}
           <ProvenanceTag>chain</ProvenanceTag> read from its contracts,{" "}
@@ -220,12 +222,13 @@ export default function PerpCostToolPage() {
           <code className="font-mono text-xs">minPositionSizeUsd</code>, read from each one&apos;s{" "}
           <code className="font-mono text-xs">trading-variables</code> on 10 December, so a leg
           costs at least $0.10 on Gains, $0.63 on Nova&apos;s standard pair, $1.00 on its x500 pair
-          and $0.05 on its x1000 pair. Aster Shield needs 5 USDT of margin and Hyperliquid a
+          and $0.05 on its x1000 pair. Aster Shield needs 5 USDT of margin, Papertrade $10 of
+          margin and a position of $500, and Hyperliquid a
           position of $10 to open, and the gTrade contract behind Gains and Nova refuses a margin
           under five times the pair&apos;s{" "}
           <code className="font-mono text-xs">pairMinFeeUsd</code>: $3.125 on Nova&apos;s standard
           pair and $5 on its x500 pair. Below that the row is listed as too small. The order books
-          other than Hyperliquid, Papertrade and moon.com publish no minimum this page could read.
+          other than Hyperliquid, and moon.com, publish no minimum this page could read.
         </p>
 
         <p className="mb-3">
