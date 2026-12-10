@@ -191,6 +191,10 @@ const ASTER_SHIELD: Omit<Venue, "id" | "sub" | "onGain" | "takerBps"> = {
   measuredAt: "2026-12-10",
 };
 
+function fromHalfSpreadBps(halfSpread: Record<Market, number>): Record<Market, number> {
+  return { BTC: 2 * halfSpread.BTC, ETH: 2 * halfSpread.ETH };
+}
+
 export const VENUES: readonly Venue[] = [
   {
     id: "gains-std",
@@ -370,7 +374,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "api",
     takerBps: 0,
-    spreadBps: { BTC: 0.2919, ETH: 0.3443 },
+    spreadBps: fromHalfSpreadBps({ BTC: 0.2919, ETH: 0.3443 }),
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.012,
@@ -398,7 +402,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "api",
     takerBps: 0,
-    spreadBps: { BTC: 2.1407, ETH: 2.8223 },
+    spreadBps: fromHalfSpreadBps({ BTC: 2.1407, ETH: 2.8223 }),
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.01,
@@ -416,7 +420,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "docs",
     takerBps: 2.5,
-    spreadBps: { BTC: 0.1069, ETH: 0.3532 },
+    spreadBps: fromHalfSpreadBps({ BTC: 0.1069, ETH: 0.3532 }),
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.01,
@@ -434,7 +438,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "api",
     takerBps: 4.5,
-    spreadBps: { BTC: 0.2738, ETH: 0.3297 },
+    spreadBps: fromHalfSpreadBps({ BTC: 0.2738, ETH: 0.3297 }),
     minLeverage: 1,
     maxLeverage: { BTC: 100, ETH: 100 },
     maintenance: () => 0.005,
@@ -453,7 +457,7 @@ export const VENUES: readonly Venue[] = [
     src: "docs",
     takerBps: 4.5,
     minNotionalUsd: 10,
-    spreadBps: { BTC: 0.1056, ETH: 0.3467 },
+    spreadBps: fromHalfSpreadBps({ BTC: 0.1056, ETH: 0.3467 }),
     minLeverage: 1,
     maxLeverage: { BTC: 40, ETH: 25 },
     maintenance: (_lev, mx) => 1 / (2 * mx),
@@ -471,7 +475,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "api",
     takerBps: 5,
-    spreadBps: { BTC: 2.5793, ETH: 3.1514 },
+    spreadBps: fromHalfSpreadBps({ BTC: 2.5793, ETH: 3.1514 }),
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.012,

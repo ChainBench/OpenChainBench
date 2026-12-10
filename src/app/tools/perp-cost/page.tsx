@@ -83,10 +83,10 @@ export default function PerpCostToolPage() {
         <p className="mb-3">
           <strong className="font-semibold text-ink">Fees and spreads</strong> come from our own
           perp-fees measurements. Fees were read on {MEASURED_AT}, except the few rows that carry
-          a later date of their own beside their provenance tag. Each order-book spread is the{" "}
-          <strong className="font-semibold text-ink">median of 10,080 readings</strong>, one a
-          minute over the seven days to {SPREADS_MEASURED_AT}, and half of it is charged per leg
-          because a taker crosses half the book. Readings at or below zero are dropped first: a
+          a later date of their own beside their provenance tag. On an order book each leg pays
+          the <strong className="font-semibold text-ink">median of 10,080 readings</strong>, one
+          a minute over the seven days to {SPREADS_MEASURED_AT}, of what a $1,000 taker order
+          pays above the mid price: half the book, plus its own impact. Readings at or below zero are dropped first: a
           crossed or empty book is the reader failing rather than a tighter market, and Paradex
           produced 195 of them in that window. Until 21 October each spread was instead a single tick, which is a sample of
           size one from a quantity that moves several-fold inside a minute, and it decided the

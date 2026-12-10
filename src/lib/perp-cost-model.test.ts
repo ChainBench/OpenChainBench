@@ -338,6 +338,12 @@ describe("computeCostModel", () => {
     expect(model.live.some((r) => r.shareOfGain > 1)).toBe(true);
   });
 
+  test("an order-book leg pays the measured half-spread once", () => {
+    const model = computeCostModel({ margin: 1000, leverage: 50, market: "BTC", move: 0.002 });
+    const lighter = model.live.find((r) => r.venue.id === "lighter");
+    expect(lighter?.cost).toBeCloseTo(2 * 0.2919e-4 * 50_000, 9);
+  });
+
   test("a sub-deadband win on Papertrade nets zero rather than a negative", () => {
     const model = computeCostModel({ margin: 1000, leverage: 500, market: "BTC", move: 1e-6 });
     const papertrade = model.live.find((r) => r.venue.id === "papertrade")!;
