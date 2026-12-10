@@ -380,6 +380,7 @@ const RAW: Record<string, string> = {
   stellarexpert: "/logos/stellarexpert.png",
   jupiter: "/logos/jupiter.png",
   papertrade: "/logos/papertrade.svg",
+  moon: "/logos/moon.png",
   raydium: "/logos/raydium.svg",
   openocean: "/logos/openocean.png",
   cow: "/logos/cow.png",
