@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { bps, Figure, pct, TD, TH, usd, VenueCell } from "@/components/perp-cost-cells";
 import { PerpCostChart, seriesColor } from "@/components/perp-cost-chart";
+import { PerpEvTable } from "@/components/perp-ev-table";
 import { ProviderLogo } from "@/components/provider-logo";
 import {
   chargesOnGain,
@@ -15,6 +16,7 @@ import {
   unavailableReason,
   venueLabel,
 } from "@/lib/perp-cost-model";
+import { computeEvModel } from "@/lib/perp-cost-ev";
 
 // ── Formatting ────────────────────────────────────────────────────────────
 
@@ -98,6 +100,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
     () => computeCostModel({ margin: margin.value, leverage: leverage.value, market, move }),
     [margin.value, leverage.value, market, move],
   );
+  const evModel = useMemo(() => computeEvModel(model), [model]);
 
   const inputsValid = margin.valid && leverage.valid;
   const widestShare = Math.max(...model.live.map((r) => r.shareOfGain), 1e-4);
@@ -583,7 +586,8 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                         {row.venue.onLiquidation.kind === "forfeit" &&
                         row.venue.onLiquidation.mints ? (
                           <span className="mt-1 block text-[10px] text-ink-faint">
-                            {row.venue.onLiquidation.mints}
+                            mints {row.venue.onLiquidation.mints.token}, about{" "}
+                            {Math.round(row.venue.onLiquidation.mints.perUsd)} per $1 of loss basis
                           </span>
                         ) : null}
                       </>
@@ -629,6 +633,8 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
           something is minted, because either sentence alone is misleading.
         </p>
       </section>
+
+      <PerpEvTable model={evModel} heading={H} />
     </div>
   );
 }

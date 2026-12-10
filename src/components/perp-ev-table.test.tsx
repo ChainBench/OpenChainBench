@@ -1,0 +1,44 @@
+import { describe, expect, test } from "bun:test";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
+import { computeEvModel, type EvModel } from "@/lib/perp-cost-ev";
+import { computeCostModel } from "@/lib/perp-cost-model";
+import { PerpEvTable } from "./perp-ev-table";
+
+const router = {
+  back() {},
+  forward() {},
+  refresh() {},
+  push() {},
+  replace() {},
+  prefetch() {},
+  bfcacheId: "test",
+};
+
+const render = (model: EvModel) =>
+  renderToStaticMarkup(
+    <AppRouterContext.Provider value={router}>
+      <PerpEvTable model={model} heading="h2" />
+    </AppRouterContext.Provider>,
+  );
+
+const at = (leverage: number) =>
+  computeEvModel(computeCostModel({ margin: 1000, leverage, market: "BTC", move: 2e-3 }));
+
+describe("PerpEvTable", () => {
+  test("names the best venue and lists every open one, best first", () => {
+    const model = at(500);
+    const html = render(model);
+    expect(html).toContain("Best expected result at 500x on BTC");
+    const order = model.rows.map((r) => html.indexOf(`>${r.row.venue.name}<`));
+    expect(order.every((pos) => pos > 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(html).toContain("PAPER");
+  });
+
+  test("says why there is nothing to weigh when no venue is open", () => {
+    const html = render({ ...at(500), rows: [] });
+    expect(html).toContain("No venue in this set can open 500x on BTC");
+    expect(html).not.toContain("<table");
+  });
+});
