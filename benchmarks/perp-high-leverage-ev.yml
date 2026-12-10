@@ -36,7 +36,7 @@ aggregate_filters:
   kind: BTC
 
 disclaimer: |
-  An expected value under a price with no drift, not a forecast. Gains, Nova and Papertrade liquidation terms and gTrade fees are read live; Aster Shield, moon.com, the Papertrade haircut curve, the Gains borrowing curve and the volatility are fixed figures read on 2026-12-10. moon.com publishes only its fee floor, so its row is a lower bound and is not ranked. PAPER minted on a loss is counted as zero dollars.
+  An expected value under a price with no drift, not a forecast. Gains, Nova and Papertrade liquidation terms, gTrade fees and the two Papertrade haircut multipliers are read live; Aster Shield, moon.com, the rest of the Papertrade haircut curve, the Gains borrowing curve and the volatility are fixed figures read on 2026-12-10. moon.com publishes only its fee floor, so its row is a lower bound and is not ranked. PAPER minted on a loss is counted as zero dollars.
 
 seo_intro: |
   A venue that offers 1000x is selling a bet that closes in minutes. The price
@@ -74,15 +74,16 @@ abstract: |
 
   The room is the one the leverage terms benchmark publishes, re-read every 5
   minutes, and the per-trade costs are those of the perp leverage cost tool,
-  computed by the same formulas and checked against it to 1e-9 on every
-  product, market, leverage and take-profit shown.
+  computed by the same formulas from one shared parameter file and checked
+  against vectors the tool generates, to 1e-9, on every product, market,
+  leverage and take-profit shown.
 
 methodology:
   - "Cadence: every 5 minutes, on the perp-cohort-stats sweep, in the same pass that reads the leverage terms. Every series is cleared each tick, so a product that stops offering a leverage stops publishing it."
   - "Trade: $1,000 of margin, long, at 500x or 1000x, with a take-profit 0.1, 0.2 or 0.5 percent above entry. The default view puts each product at its own maximum leverage with a 0.2 percent take-profit, which is not like for like. A product that cannot open the selected leverage is absent from that view."
   - "Probability: with no drift the price is a martingale, so the chance it reaches the take-profit before the liquidation is r / (r + m), where r is the room to liquidation and m the take-profit move. Expected hours open come from the same model and a fixed annual volatility of 81.47 percent on BTC and 87.41 percent on ETH, 30 days of hourly Hyperliquid closes to 2026-12-10. They only enter the borrowing term."
   - "Gains and Nova: room, leverage bounds and the fee per leg read live by eth_call on each Arbitrum diamond, as in the leverage terms benchmark. Products: the x500 degen pairs on both, fixed at 500x, and Nova's BTC x1000 pair 458, fixed at 1000x. The fee sits inside the liquidation trigger, so a liquidation costs nothing beyond the margin. Gains x500 adds its borrowing curve, a rate per block that scales with open interest, read on 2026-12-10; Nova's reads zero."
-  - "Papertrade: room and maximum leverage read live from exchange.papertrade.xyz/state/trading. It charges no fee on notional and takes its haircut from the gain: a 0.2 bps deadband, a holdback band between 0.75 and 6 bps, then (1 - 10%) / (1 + 1/(m x 15,000) + 100,000/(10^6 x m x k)) with k 814.598 on BTC and 483.979 on ETH, and a 2 percent win fee. Those constants were read on 2026-12-10."
+  - "Papertrade: room and maximum leverage read live from exchange.papertrade.xyz/state/trading. It charges no fee on notional and takes its haircut from the gain: a 0.2 bps deadband, a holdback band between 0.75 and 6 bps, then (1 - 10%) / (1 + 1/(m x r) + 100,000/(10^6 x m x k)), and a 2 percent win fee. r and k are read live each sweep (15,000 and 814.598 on BTC on 2026-12-10); the other constants were read on 2026-12-10."
   - "Aster Shield: two rows for its two fee modes, 10 percent of the gain after slippage or 0.03 percent of notional a leg, with a minimum slippage of 1 bps a leg on BTC and 2.5 on ETH. A liquidation takes 70 percent of the margin up to 500x and 65 percent above, from its public simple/symbols endpoint on 2026-12-10, not polled. Profit is capped at $80,000 a position. Whether the remainder of the margin reaches the trader is not verified; this bench counts it as forfeited."
   - "moon.com: 1 percent of the margin to open and at least 10 percent of the gain, its documented floor. Its full fee curve is only published to its own app, so the row is a lower bound and is not ranked. Liquidation at the full margin."
   - "Excluded: funding, which changes sign with the side that pays, and jumps and discrete oracle updates, which move the real trigger a little closer than the room used here. PAPER minted on a Papertrade loss is counted as zero dollars: it cannot be transferred and has no price."

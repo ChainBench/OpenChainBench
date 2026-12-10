@@ -1,11 +1,12 @@
+import params from "@/data/perp-high-leverage-params.json";
 import { borrowPerHourAt, type CostModel, type CostRow, type Market } from "@/lib/perp-cost-model";
 
 const HOURS_PER_YEAR = 24 * 365;
 
 export const REALIZED_VOLATILITY = {
-  measuredAt: "2026-12-10",
+  measuredAt: params.readOn,
   window: "30 days of hourly Hyperliquid closes",
-  annual: { BTC: 0.8147, ETH: 0.8741 },
+  annual: params.realizedVolatility,
 } as const satisfies {
   measuredAt: string;
   window: string;

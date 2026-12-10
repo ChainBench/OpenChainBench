@@ -89,7 +89,8 @@ func papertradeVenue(t *testing.T, raw string) venueTerms {
 		t.Fatalf("papertrade fixture rejected")
 	}
 	return venueTerms{venue: "papertrade", market: sym, maxLev: lev,
-		maintenance: func(float64) float64 { return buf }, forfeitsAll: true}
+		maintenance: func(float64) float64 { return buf }, forfeitsAll: true,
+		haircut: papertradeCurveOf(ptTuple(t, raw))}
 }
 
 // TestGainsScaleCalibration is the anchor: the standard pair must read as the

@@ -21,6 +21,8 @@ import {
   REGION_LABEL,
   pickSeries,
   panelSeriesCacheKey,
+  seriesUrl,
+  seriesViewQuery,
   mean,
   type Range,
   type LineWithColor,
@@ -50,6 +52,8 @@ type Props = {
    *  none of them, and reported "no time-series data emitted for this range
    *  yet" while the data sat in Prometheus the whole time. */
   tier?: string;
+  kind?: string;
+  bucket?: string;
   fees?: FeesView;
   /** Optional controlled exclusion set shared with the other chart views
    *  (ranked-bar, distribution, donut). Lets the reader hide a dominant
@@ -115,6 +119,8 @@ export function TimeSeriesChart({
   region: regionProp,
   chain: chainProp,
   tier: tierProp,
+  kind: kindProp,
+  bucket: bucketProp,
   fees: feesProp,
   excluded: controlledExcluded,
   onToggleExclude,
@@ -189,6 +195,20 @@ export function TimeSeriesChart({
   // Probed on demand after 30d confirms data. null = not yet probed, {} = probed+empty.
   const [lazySeries90d, setLazySeries90d] = useState<Record<string, (number | null)[]> | null>(null);
   const [lazySeries1y, setLazySeries1y] = useState<Record<string, (number | null)[]> | null>(null);
+  const viewQuery = seriesViewQuery({
+    region: regionProp,
+    chain: chainProp,
+    kind: kindProp,
+    bucket: bucketProp,
+    tier: tierProp,
+    fees: feesProp,
+  });
+  const [probedViewQuery, setProbedViewQuery] = useState(viewQuery);
+  if (probedViewQuery !== viewQuery) {
+    setProbedViewQuery(viewQuery);
+    setLazySeries90d(null);
+    setLazySeries1y(null);
+  }
   // Declared early so effects below can guard on it without TDZ issues.
   const panelActive = !!seriesOverride;
   // Per-panel lazy series, keyed by panel id AND by the filters the series
@@ -211,7 +231,7 @@ export function TimeSeriesChart({
   const [lazyPanel90d, setLazyPanel90d] = useState<Record<string, Record<string, (number | null)[]>>>({});
   const [lazyPanel1y, setLazyPanel1y] = useState<Record<string, Record<string, (number | null)[]>>>({});
   const panelCacheKey = activePanelId
-    ? panelSeriesCacheKey(activePanelId, chainProp, regionProp, tierProp)
+    ? panelSeriesCacheKey(activePanelId, chainProp, regionProp, tierProp, kindProp, bucketProp)
     : null;
 
   // Pre-fetch 7d AND 30d in the background as soon as the chart mounts,
@@ -232,19 +252,9 @@ export function TimeSeriesChart({
     // backfill; every chart that mounted in that window cached `{}` and
     // never refetched.
     const done: Record<"7d" | "30d", boolean> = { "7d": false, "30d": false };
-    const buildQs = (range: "7d" | "30d") => {
-      const qs = new URLSearchParams({ range, raw: "1" });
-      if (regionProp && regionProp !== "all") qs.set("region", regionProp);
-      if (chainProp && chainProp !== "all") qs.set("chain", chainProp);
-      // No "all" sentinel here: the headline tier arrives as undefined and
-      // the route's own default picks it, so anything set is a real choice.
-      if (tierProp) qs.set("tier", tierProp);
-      if (feesProp) qs.set("fees", feesProp);
-      return qs.toString();
-    };
     const fetchOne = (range: "7d" | "30d", attempt = 0) => {
       if (cancelled || done[range]) return;
-      fetch(`/api/series/${benchmark.slug}?${buildQs(range)}`)
+      fetch(seriesUrl(benchmark.slug, range, viewQuery))
         .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
         .then((data: { providers: { slug: string; values: (number | null)[] }[] }) => {
           if (cancelled) return;
@@ -274,7 +284,7 @@ export function TimeSeriesChart({
     return () => {
       cancelled = true;
     };
-  }, [regionProp, chainProp, tierProp, feesProp, benchmark.slug]);
+  }, [viewQuery, benchmark.slug]);
 
   // Probe 90d after 30d confirms data. Uses a slug ref so a benchmark change
   // resets the probe even if lazySeries30d stays non-null briefly.
@@ -283,15 +293,11 @@ export function TimeSeriesChart({
     if (panelActive) return;
     if (lazySeries30d === null || Object.keys(lazySeries30d).length === 0) return;
     if (lazySeries90d !== null) return;
-    if (probed90dSlugRef.current === benchmark.slug) return;
-    probed90dSlugRef.current = benchmark.slug;
+    const probeKey = `${benchmark.slug}?${viewQuery}`;
+    if (probed90dSlugRef.current === probeKey) return;
+    probed90dSlugRef.current = probeKey;
     let cancelled = false;
-    const qs = new URLSearchParams({ range: "90d", raw: "1" });
-    if (regionProp && regionProp !== "all") qs.set("region", regionProp);
-    if (chainProp && chainProp !== "all") qs.set("chain", chainProp);
-    if (tierProp) qs.set("tier", tierProp);
-    if (feesProp) qs.set("fees", feesProp);
-    fetch(`/api/series/${benchmark.slug}?${qs.toString()}`)
+    fetch(seriesUrl(benchmark.slug, "90d", viewQuery))
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then((data: { providers: { slug: string; values: (number | null)[] }[] }) => {
         if (cancelled) return;
@@ -304,7 +310,7 @@ export function TimeSeriesChart({
         setLazySeries90d({});
       });
     return () => { cancelled = true; };
-  }, [panelActive, lazySeries30d, lazySeries90d, benchmark.slug, regionProp, chainProp, tierProp, feesProp]);
+  }, [panelActive, lazySeries30d, lazySeries90d, benchmark.slug, viewQuery]);
 
   // Probe 1y after 90d confirms data.
   const probed1ySlugRef = useRef<string | null>(null);
@@ -312,15 +318,11 @@ export function TimeSeriesChart({
     if (panelActive) return;
     if (lazySeries90d === null || Object.keys(lazySeries90d).length === 0) return;
     if (lazySeries1y !== null) return;
-    if (probed1ySlugRef.current === benchmark.slug) return;
-    probed1ySlugRef.current = benchmark.slug;
+    const probeKey = `${benchmark.slug}?${viewQuery}`;
+    if (probed1ySlugRef.current === probeKey) return;
+    probed1ySlugRef.current = probeKey;
     let cancelled = false;
-    const qs = new URLSearchParams({ range: "1y", raw: "1" });
-    if (regionProp && regionProp !== "all") qs.set("region", regionProp);
-    if (chainProp && chainProp !== "all") qs.set("chain", chainProp);
-    if (tierProp) qs.set("tier", tierProp);
-    if (feesProp) qs.set("fees", feesProp);
-    fetch(`/api/series/${benchmark.slug}?${qs.toString()}`)
+    fetch(seriesUrl(benchmark.slug, "1y", viewQuery))
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then((data: { providers: { slug: string; values: (number | null)[] }[] }) => {
         if (cancelled) return;
@@ -333,7 +335,7 @@ export function TimeSeriesChart({
         setLazySeries1y({});
       });
     return () => { cancelled = true; };
-  }, [panelActive, lazySeries90d, lazySeries1y, benchmark.slug, regionProp, chainProp, tierProp, feesProp]);
+  }, [panelActive, lazySeries90d, lazySeries1y, benchmark.slug, viewQuery]);
 
   // Panel-scoped lazy fetch. Runs when the active panel id changes and the
   // parent did NOT ship the panel's own 7d/30d series inline (the common
@@ -352,19 +354,9 @@ export function TimeSeriesChart({
       "7d": !need7d,
       "30d": !need30d,
     };
-    const buildQs = (range: "7d" | "30d") => {
-      const qs = new URLSearchParams({ range, panel: activePanelId, raw: "1" });
-      if (regionProp && regionProp !== "all") qs.set("region", regionProp);
-      if (chainProp && chainProp !== "all") qs.set("chain", chainProp);
-      // No "all" sentinel here: the headline tier arrives as undefined and
-      // the route's own default picks it, so anything set is a real choice.
-      if (tierProp) qs.set("tier", tierProp);
-      if (feesProp) qs.set("fees", feesProp);
-      return qs.toString();
-    };
     const fetchOne = (range: "7d" | "30d", attempt = 0) => {
       if (cancelled || done[range]) return;
-      fetch(`/api/series/${benchmark.slug}?${buildQs(range)}`)
+      fetch(seriesUrl(benchmark.slug, range, viewQuery, activePanelId))
         .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
         .then((data: { providers: { slug: string; values: (number | null)[] }[] }) => {
           if (cancelled) return;
@@ -400,7 +392,7 @@ export function TimeSeriesChart({
     // them for its "already cached?" guard, but re-triggering when the
     // maps mutate would deadloop with the setState calls inside.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activePanelId, regionProp, chainProp, tierProp, feesProp, benchmark.slug, seriesOverride7d, seriesOverride30d]);
+  }, [activePanelId, viewQuery, benchmark.slug, seriesOverride7d, seriesOverride30d]);
 
   // Lazy fetch for 90d / 1y panel series. These are Prom-backed (not
   // archive-backed) so the fetch goes to /api/series?panel=<id>&range=90d.
@@ -412,19 +404,9 @@ export function TimeSeriesChart({
     const need1y = !lazyPanel1y[panelCacheKey];
     if (!need90d && !need1y) return;
     let cancelled = false;
-    const buildQs = (r: "90d" | "1y") => {
-      const qs = new URLSearchParams({ range: r, panel: activePanelId, raw: "1" });
-      if (regionProp && regionProp !== "all") qs.set("region", regionProp);
-      if (chainProp && chainProp !== "all") qs.set("chain", chainProp);
-      // No "all" sentinel here: the headline tier arrives as undefined and
-      // the route's own default picks it, so anything set is a real choice.
-      if (tierProp) qs.set("tier", tierProp);
-      if (feesProp) qs.set("fees", feesProp);
-      return qs.toString();
-    };
     const fetchOne = (r: "90d" | "1y") => {
       if (cancelled) return;
-      fetch(`/api/series/${benchmark.slug}?${buildQs(r)}`)
+      fetch(seriesUrl(benchmark.slug, r, viewQuery, activePanelId))
         .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
         .then((data: { providers: { slug: string; values: (number | null)[] }[] }) => {
           if (cancelled) return;
@@ -443,7 +425,7 @@ export function TimeSeriesChart({
     if (need1y) fetchOne("1y");
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activePanelId, regionProp, chainProp, tierProp, feesProp, benchmark.slug]);
+  }, [activePanelId, viewQuery, benchmark.slug]);
 
   const panelLazy7d = panelCacheKey ? lazyPanel7d[panelCacheKey] : undefined;
   const panelLazy30d = panelCacheKey ? lazyPanel30d[panelCacheKey] : undefined;

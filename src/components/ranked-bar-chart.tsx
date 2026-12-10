@@ -6,6 +6,7 @@ import { FootnoteMark } from "@/components/provider-footnotes";
 import { fmtHeadline, fmtUnit } from "@/lib/format";
 import { buildProviderColors } from "@/lib/series-colors";
 import { MIN_DISPLAY_SUCCESS_PCT } from "@/lib/provider-filters";
+import { isNegativeField } from "@/lib/views";
 import { notRankedHeading, notRankedReason, rankedSlugs } from "@/lib/citation";
 import { NotRankedDivider } from "@/components/not-ranked-divider";
 import { useChartExclusion } from "@/hooks/use-chart-exclusion";
@@ -86,8 +87,9 @@ export function RankedBarChart({
     // here: drop rows whose headline metric is zero so the ranked-bar
     // surface doesn't open with a long stack of empty bars that tie at
     // the bottom (or, when lower-is-better, falsely lead the ranking).
+    const negative = isNegativeField(benchmark.results);
     const scored = benchmark.results.filter(
-      (r) => (r.ms.p50 > 0 || r.ms.p90 > 0 || r.ms.p99 > 0 || (r.ms.mean ?? 0) > 0) &&
+      (r) => (negative ? r.ms.p50 < 0 : r.ms.p50 > 0 || r.ms.p90 > 0 || r.ms.p99 > 0 || (r.ms.mean ?? 0) > 0) &&
         (r.successRate ?? 100) >= MIN_DISPLAY_SUCCESS_PCT &&
         // Unranked rows are excluded from the RANKING, which is what this
         // surface is. The ledger below keeps them, in its labelled block,
@@ -128,9 +130,10 @@ export function RankedBarChart({
 
   // The bar scale recomputes from visible rows only - excluding the
   // tail outliers gives the remaining bars more room to breathe.
+  const magnitude = isNegativeField(benchmark.results) ? (v: number) => -v : (v: number) => v;
   const visibleValues = rows
     .filter((r) => !excluded.has(r.slug))
-    .map((r) => r.value);
+    .map((r) => magnitude(r.value));
   const maxV = Math.max(...visibleValues, 1);
   const minV = Math.min(...visibleValues.filter((v) => v > 0), maxV);
 
@@ -143,7 +146,8 @@ export function RankedBarChart({
   const EPS = 1e-6;
   const useLog = maxV / Math.max(minV, EPS) > 50;
 
-  const project = (v: number) => {
+  const project = (value: number) => {
+    const v = magnitude(value);
     if (!useLog) return Math.max(0, v) / maxV;
     if (v <= 0) return 0;
     const lo = Math.log10(Math.max(minV / 2, EPS));

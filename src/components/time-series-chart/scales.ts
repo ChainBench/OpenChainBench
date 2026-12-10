@@ -295,6 +295,42 @@ export function panelSeriesCacheKey(
   chain?: string,
   region?: string,
   tier?: string,
+  kind?: string,
+  bucket?: string,
 ): string {
-  return `${panelId}|${chain ?? ""}|${region ?? ""}|${tier ?? ""}`;
+  return `${panelId}|${chain ?? ""}|${region ?? ""}|${tier ?? ""}|${kind ?? ""}|${bucket ?? ""}`;
+}
+
+export type SeriesView = {
+  region?: string;
+  chain?: string;
+  kind?: string;
+  bucket?: string;
+  tier?: string;
+  fees?: string;
+};
+
+const SLICE_DIMENSIONS = ["region", "chain", "kind", "bucket"] as const;
+
+export function seriesViewQuery(view: SeriesView): string {
+  const qs = new URLSearchParams();
+  for (const dim of SLICE_DIMENSIONS) {
+    const value = view[dim];
+    if (value && value !== "all") qs.set(dim, value);
+  }
+  if (view.tier) qs.set("tier", view.tier);
+  if (view.fees) qs.set("fees", view.fees);
+  return qs.toString();
+}
+
+export function seriesUrl(
+  slug: string,
+  range: string,
+  viewQuery: string,
+  panelId?: string,
+): string {
+  const qs = new URLSearchParams({ range, raw: "1" });
+  if (panelId) qs.set("panel", panelId);
+  for (const [k, v] of new URLSearchParams(viewQuery)) qs.set(k, v);
+  return `/api/series/${slug}?${qs.toString()}`;
 }

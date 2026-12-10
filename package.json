@@ -18,8 +18,9 @@
     "spec:dry-run": "tsx scripts/dry-run-spec.ts",
     "rpc-hub:dry-run": "tsx scripts/dry-run-rpc-hub.ts",
     "status-page": "tsx scripts/build-status-page.ts",
+    "perp-cost:harness": "tsx scripts/sync-perp-cost-params.ts",
     "check": "pnpm validate && pnpm check:generated && pnpm check:code",
-    "check:generated": "pnpm contract:crm --check && pnpm status-page --check",
+    "check:generated": "pnpm contract:crm --check && pnpm status-page --check && pnpm perp-cost:harness --check",
     "check:code": "pnpm typecheck && pnpm lint && pnpm test",
     "worker": "tsx worker/index.ts"
   },

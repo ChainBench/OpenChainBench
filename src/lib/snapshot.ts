@@ -33,6 +33,7 @@
  */
 
 import { after } from "next/server";
+import { liveResults } from "@/lib/provider-filters";
 import { z } from "zod";
 import { ProviderVenueType } from "@/lib/spec-schema";
 import type {
@@ -278,9 +279,7 @@ export function writeSnapshot(slug: string, payload: SnapshotPayload): void {
         // Compare actual live coverage, not array length: the rendered
         // bench pads `results` with an "unavailable" row for every
         // declared provider, so lengths are always equal by construction.
-        const liveCount = (rs: ProviderResult[]) =>
-          rs.filter((r) => r.availability !== "unavailable" && r.ms.p50 > 0)
-            .length;
+        const liveCount = (rs: ProviderResult[]) => liveResults(rs).length;
         const newLive = liveCount(payload.results);
         const oldLive = liveCount(existing.payload.results);
         if (existing.ageMs < SNAPSHOT_GUARD_WINDOW_MS && oldLive > newLive) {

@@ -1,88 +1,209 @@
 package main
 
 import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"os"
 	"strings"
 	"testing"
+
+	"github.com/prometheus/client_golang/prometheus"
+	dto "github.com/prometheus/client_model/go"
 )
 
-func gtradeTerms(venue, market string, lev, thresholdPct, feePct float64) venueTerms {
-	return venueTerms{
-		venue: venue, market: market, maxLev: lev, minLev: lev,
-		maintenance: func(l float64) float64 { return (100 - thresholdPct) / 100 / l },
-		costPerLeg:  feePct, forfeitsAll: true,
+func gtradeDegen(t *testing.T, venue, market string, pair int64, lev, feePerLeg float64) venueTerms {
+	t.Helper()
+	v := gainsVenue(t, degenLiqParams, lev, feePerLeg)
+	v.venue, v.market, v.pair, v.minLev = venue, market, pair, lev
+	return v
+}
+
+func fixtureHighLeverageTerms(t *testing.T) []venueTerms {
+	t.Helper()
+	standard := gainsVenue(t, stdLiqParams, 200, 0.035)
+	standard.minLev = 1.1
+	return []venueTerms{
+		standard,
+		gtradeDegen(t, "gains", "BTC", 300, 500, 0.02),
+		gtradeDegen(t, "gains", "ETH", 313, 500, 0.02),
+		gtradeDegen(t, "nova", "BTC", 300, 500, 0.02),
+		gtradeDegen(t, "nova", "ETH", 313, 500, 0.02),
+		gtradeDegen(t, "nova", "BTC", 458, 1000, 0.01),
+		papertradeVenue(t, ptBTCInstrument),
+		papertradeVenue(t, ptETHInstrument),
 	}
 }
 
-func fixtureHighLeverageTerms() []venueTerms {
-	papertrade := func(market string, buffer float64) venueTerms {
-		return venueTerms{
-			venue: "papertrade", market: market, maxLev: 1000, minLev: 1,
-			maintenance: func(float64) float64 { return buffer }, forfeitsAll: true,
+func productsByKey(terms []venueTerms) map[string]highLeverageProduct {
+	out := map[string]highLeverageProduct{}
+	for _, p := range highLeverageProducts(terms) {
+		out[p.id+"|"+p.market] = p
+	}
+	return out
+}
+
+func published(id, market, bucket string) (float64, bool) {
+	ch := make(chan prometheus.Metric, 256)
+	perpHighLeverageEVPct.Collect(ch)
+	close(ch)
+	want := map[string]string{"product": id, "kind": market, "bucket": bucket}
+	for m := range ch {
+		var d dto.Metric
+		if err := m.Write(&d); err != nil {
+			continue
+		}
+		match := true
+		for _, l := range d.GetLabel() {
+			match = match && want[l.GetName()] == l.GetValue()
+		}
+		if match {
+			return d.GetGauge().GetValue(), true
 		}
 	}
-	return []venueTerms{
-		gtradeTerms("gains", "BTC", 500, 80, 0.02),
-		gtradeTerms("gains", "ETH", 500, 80, 0.02),
-		gtradeTerms("gains", "BTC", 200, 75, 0.035),
-		gtradeTerms("nova", "BTC", 500, 80, 0.02),
-		gtradeTerms("nova", "ETH", 500, 80, 0.02),
-		gtradeTerms("nova", "BTC", 1000, 80, 0.01),
-		papertrade("BTC", 476_041_580_087_574/1e18),
-		papertrade("ETH", 481_304_050_180_130/1e18),
+	return 0, false
+}
+
+type evVector struct {
+	Product  string  `json:"product"`
+	Market   string  `json:"market"`
+	Leverage float64 `json:"leverage"`
+	Move     float64 `json:"move"`
+	RoomPct  float64 `json:"roomPct"`
+	EvPct    float64 `json:"evPct"`
+}
+
+func TestHighLeverageEV_Vectors(t *testing.T) {
+	raw, err := os.ReadFile("testdata/perp_cost_ev_vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vectors []evVector
+	if err := json.Unmarshal(raw, &vectors); err != nil {
+		t.Fatal(err)
+	}
+	if len(vectors) == 0 {
+		t.Fatal("no vectors")
+	}
+	products := productsByKey(fixtureHighLeverageTerms(t))
+	for _, v := range vectors {
+		p, ok := products[v.Product+"|"+v.Market]
+		if !ok {
+			t.Fatalf("%s %s: product missing", v.Product, v.Market)
+		}
+		room := v.RoomPct / 100
+		p.roomAt = func(float64) (float64, bool) { return room, true }
+		got, ok := p.expectedResultPct(v.Leverage, v.Move)
+		if !ok {
+			t.Fatalf("%s %s %.0fx: not open", v.Product, v.Market, v.Leverage)
+		}
+		approx(t, v.Product+" "+v.Market, got, v.EvPct, 1e-9)
 	}
 }
 
-func TestHighLeverageEV_MatchesPerpCostTool(t *testing.T) {
+func TestPublishHighLeverageEV_Buckets(t *testing.T) {
+	terms := fixtureHighLeverageTerms(t)
+	products := productsByKey(terms)
+	publishHighLeverageEV(terms)
 	cases := []struct {
-		id, market string
-		lev, move  float64
-		want       float64
+		id, market, bucket string
+		lev, move          float64
 	}{
-		{"papertrade", "BTC", 500, 0.002, -22.290305559406587},
-		{"gains-x500", "BTC", 500, 0.002, -32.5365306782399},
-		{"nova-x500", "ETH", 500, 0.001, -29.09090909090909},
-		{"aster-shield-profit", "BTC", 500, 0.002, -25.474294117647066},
-		{"aster-shield-flat", "ETH", 1000, 0.005, -70.20862831858406},
-		{"moon", "BTC", 1000, 0.002, -7.666666666666668},
-		{"nova-x1000", "BTC", 1000, 0.002, -35.38461538461538},
-		{"papertrade", "ETH", 1000, 0.005, -51.46546708650337},
-	}
-	products := map[string]highLeverageProduct{}
-	for _, p := range highLeverageProducts(fixtureHighLeverageTerms()) {
-		products[p.id+"|"+p.market] = p
+		{"aster-shield-flat", "ETH", "all", 1001, 0.002},
+		{"papertrade", "BTC", "all", 1000, 0.002},
+		{"papertrade", "BTC", "500x-tp050", 500, 0.005},
+		{"nova-x1000", "BTC", "1000x-tp010", 1000, 0.001},
+		{"gains-x500", "ETH", "500x-tp020", 500, 0.002},
 	}
 	for _, c := range cases {
-		p, ok := products[c.id+"|"+c.market]
+		want, _ := products[c.id+"|"+c.market].expectedResultPct(c.lev, c.move)
+		got, ok := published(c.id, c.market, c.bucket)
 		if !ok {
-			t.Fatalf("%s %s: product missing", c.id, c.market)
+			t.Errorf("%s %s %s: not published", c.id, c.market, c.bucket)
+			continue
 		}
-		got, ok := p.expectedResultPct(c.lev, c.move)
-		if !ok {
-			t.Fatalf("%s %s %.0fx: not open", c.id, c.market, c.lev)
-		}
-		approx(t, c.id+" "+c.market, got, c.want, 1e-9)
+		approx(t, c.id+" "+c.market+" "+c.bucket, got, want, 1e-12)
 	}
 }
 
 func TestPublishHighLeverageEV_OnlyOpenProducts(t *testing.T) {
-	publishHighLeverageEV(fixtureHighLeverageTerms())
-	published := func(key string) bool {
-		parts := strings.Split(key, "|")
-		return perpHighLeverageEVPct.DeleteLabelValues(parts...)
-	}
-	for _, key := range []string{
-		"gains-x500|BTC|500x-tp020", "gains-x500|BTC|all", "nova-x1000|BTC|1000x-tp010",
-		"aster-shield-flat|ETH|all", "moon|ETH|1000x-tp050", "papertrade|ETH|500x-tp010",
+	publishHighLeverageEV(fixtureHighLeverageTerms(t))
+	for _, key := range [][3]string{
+		{"gains-x500", "BTC", "500x-tp020"}, {"nova-x1000", "BTC", "1000x-tp010"},
+		{"aster-shield-flat", "ETH", "all"}, {"moon", "ETH", "1000x-tp050"}, {"papertrade", "ETH", "500x-tp010"},
 	} {
-		if !published(key) {
-			t.Errorf("%s: not published", key)
+		if _, ok := published(key[0], key[1], key[2]); !ok {
+			t.Errorf("%v: not published", key)
 		}
 	}
-	for _, key := range []string{
-		"gains-x500|BTC|1000x-tp020", "nova-x1000|BTC|500x-tp020", "gains-x200|BTC|all", "nova-x1000|ETH|all",
+	for _, key := range [][3]string{
+		{"gains-x500", "BTC", "1000x-tp020"}, {"nova-x1000", "BTC", "500x-tp020"}, {"gains-x200", "BTC", "all"},
 	} {
-		if published(key) {
-			t.Errorf("%s: published for a product that cannot open there", key)
+		if _, ok := published(key[0], key[1], key[2]); ok {
+			t.Errorf("%v: published for a product that cannot open there", key)
 		}
+	}
+}
+
+func TestPublishHighLeverageEV_ClearsDroppedProducts(t *testing.T) {
+	terms := fixtureHighLeverageTerms(t)
+	publishHighLeverageEV(terms)
+	var withoutGains []venueTerms
+	for _, v := range terms {
+		if v.venue != "gains" {
+			withoutGains = append(withoutGains, v)
+		}
+	}
+	publishHighLeverageEV(withoutGains)
+	if _, ok := published("gains-x500", "BTC", "all"); ok {
+		t.Error("gains-x500 BTC still published after its read failed")
+	}
+	if _, ok := published("nova-x500", "BTC", "all"); !ok {
+		t.Error("nova-x500 BTC dropped with gains")
+	}
+}
+
+func TestHighLeverageEV_ProductNameFollowsPair(t *testing.T) {
+	raised := gtradeDegen(t, "gains", "BTC", 300, 750, 0.02)
+	standard := gainsVenue(t, stdLiqParams, 500, 0.035)
+	standard.minLev = 1.1
+	publishHighLeverageEV([]venueTerms{raised, standard})
+	if _, ok := published("gains-x500", "BTC", "all"); !ok {
+		t.Error("degen pair at 750x left the gains-x500 series")
+	}
+	if _, ok := published("gains-x500", "BTC", "500x-tp020"); ok {
+		t.Error("standard pair published under the degen product")
+	}
+}
+
+func TestHighLeverageEV_PapertradeHaircutIsRead(t *testing.T) {
+	read := papertradeVenue(t, ptBTCInstrument)
+	richer := read
+	richer.haircut.positionMultiplier *= 10
+	evAt := func(v venueTerms) float64 {
+		ev, _ := productsByKey([]venueTerms{v})["papertrade|BTC"].expectedResultPct(500, 0.002)
+		return ev
+	}
+	if evAt(richer) <= evAt(read) {
+		t.Errorf("a larger position multiplier should leave more of the gain: %.4f vs %.4f", evAt(richer), evAt(read))
+	}
+	unread := read
+	unread.haircut = papertradeCurve{}
+	if _, ok := productsByKey([]venueTerms{unread})["papertrade|BTC"]; ok {
+		t.Error("papertrade published without its haircut curve")
+	}
+}
+
+func TestDecodeLeverageTermsBody_RejectsErrorStatus(t *testing.T) {
+	resp := &http.Response{StatusCode: http.StatusServiceUnavailable, Body: io.NopCloser(strings.NewReader(`{"instruments":[]}`))}
+	var st struct {
+		Instruments [][]json.RawMessage `json:"instruments"`
+	}
+	err := decodeLeverageTermsBody(resp, &st)
+	if err == nil {
+		t.Fatal("a 503 decoded as an empty instrument list")
+	}
+	if got := leverageTermsErrorLabel(err); got != "server_error" {
+		t.Errorf("label = %q, want server_error", got)
 	}
 }
