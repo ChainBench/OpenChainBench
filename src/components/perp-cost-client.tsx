@@ -29,7 +29,9 @@ import {
   MOVE_RANGE,
   type Side,
   unavailableReason,
+  VENUE_SETS,
   venueLabel,
+  type VenueSet,
 } from "@/lib/perp-cost-model";
 import { computeEvModel } from "@/lib/perp-cost-ev";
 
@@ -144,7 +146,16 @@ function Segmented<T extends string>({
  *  three section headings have to sit under the article's own H2s, or the
  *  page outlines more sections than its table of contents lists. Default 2
  *  keeps the standalone tool page unchanged. */
-export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = {}) {
+export function PerpCostClient({
+  headingLevel = 2,
+  venueSet = "all",
+  leveragePicks = LEVERAGE_PICKS,
+}: {
+  headingLevel?: 2 | 3;
+  venueSet?: VenueSet;
+  leveragePicks?: readonly number[];
+} = {}) {
+  const venues = VENUE_SETS[venueSet];
   // Compared numerically on purpose: MDX hands the attribute through as
   // written and a strict === 3 silently fell back to h2, which is how the
   // report ended up outlining eleven sections against a TOC of eight.
@@ -167,8 +178,11 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
 
   const model = useMemo(
     () =>
-      computeCostModel({ margin: margin.value, leverage: leverage.value, market, move, side }),
-    [margin.value, leverage.value, market, move, side],
+      computeCostModel(
+        { margin: margin.value, leverage: leverage.value, market, move, side },
+        venues,
+      ),
+    [margin.value, leverage.value, market, move, side, venues],
   );
   const evModel = useMemo(() => computeEvModel(model), [model]);
 
@@ -241,7 +255,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
           <span className="mr-1 font-sans text-[10px] uppercase tracking-[0.16em] text-ink-faint">
             Jump to
           </span>
-          {LEVERAGE_PICKS.map((lev) => (
+          {leveragePicks.map((lev) => (
             <button
               key={lev}
               type="button"

@@ -1,7 +1,28 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { computeCostModel } from "@/lib/perp-cost-model";
-import { CrossoverNote } from "./perp-cost-client";
+import { CrossoverNote, PerpCostClient } from "./perp-cost-client";
+
+describe("PerpCostClient high-leverage set", () => {
+  const html = renderToStaticMarkup(
+    <PerpCostClient venueSet="highLeverage" leveragePicks={[500, 1000]} />,
+  );
+  const costTable = (html.match(/<table[\s\S]*?<\/table>/)?.[0] ?? "").replace(/<[^>]+>/g, " ");
+
+  test("lists the 500x and 1000x products and none of the order books", () => {
+    for (const name of ["Gains", "Nova", "BTC x1000", "Papertrade", "Aster", "moon.com"]) {
+      expect(costTable).toContain(name);
+    }
+    for (const name of ["Lighter", "Hyperliquid", "dYdX", "GMX", "Paradex", "edgeX", "Extended"]) {
+      expect(costTable).not.toContain(name);
+    }
+  });
+
+  test("offers only the 500x and 1000x jumps", () => {
+    const jumps = [...html.matchAll(/aria-pressed="(?:true|false)"[^>]*>(\d+)x</g)].map((m) => m[1]);
+    expect(jumps).toEqual(["500", "1000"]);
+  });
+});
 
 const noteFor = (margin: number) =>
   renderToStaticMarkup(

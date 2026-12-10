@@ -1,0 +1,111 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { PerpCostClient } from "@/components/perp-cost-client";
+import { SITE } from "@/data/site";
+import { buildBreadcrumbJsonLd, safeJsonLd } from "@/lib/jsonld";
+import { pageMetadata } from "@/lib/page-metadata";
+import { HIGH_LEVERAGE_FLOOR, NOT_SHOWN } from "@/lib/perp-cost-model";
+
+const PATH = "/benchmarks/high-leverage";
+const TITLE = "500x and 1000x perps: cost and expected value";
+const DESCRIPTION =
+  "Gains, Nova, Papertrade, Aster Shield and moon.com on the same 500x or 1000x BTC or ETH trade: what each takes from a win and what the trade is worth on average.";
+
+const LEVERAGE_PICKS = [HIGH_LEVERAGE_FLOOR, 1000];
+
+export const metadata: Metadata = pageMetadata({
+  path: PATH,
+  title: TITLE,
+  description: DESCRIPTION,
+});
+
+export default function HighLeverageBenchPage() {
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      buildBreadcrumbJsonLd([
+        { name: "Home", item: SITE.url },
+        { name: "All benchmarks", item: `${SITE.url}/benchmarks` },
+        { name: "High-leverage perps", item: `${SITE.url}${PATH}` },
+      ]),
+      {
+        "@type": "WebApplication",
+        "@id": `${SITE.url}${PATH}#app`,
+        name: "High-leverage perp cost and expected value",
+        url: `${SITE.url}${PATH}`,
+        applicationCategory: "FinanceApplication",
+        operatingSystem: "Web",
+        offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+        description: DESCRIPTION,
+        publisher: { "@id": `${SITE.url}/#org` },
+      },
+    ],
+  };
+
+  return (
+    <article className="mx-auto max-w-[920px] px-4 py-10 sm:px-6 sm:py-14">
+      <script
+        type="application/ld+json"
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: serialized via safeJsonLd
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
+      />
+
+      <p className="mb-3 font-sans text-[11px] uppercase tracking-[0.18em] text-ink-faint">
+        <Link href="/benchmarks" className="hover:text-ink">
+          Benchmarks
+        </Link>{" "}
+        · Perps
+      </p>
+      <h1 className="display text-3xl leading-[1.05] text-ink sm:text-4xl">
+        500x and 1000x: who leaves you the most
+      </h1>
+      <p className="mt-4 max-w-2xl text-base leading-snug text-ink-soft">
+        Only the products that open a BTC or ETH position at {HIGH_LEVERAGE_FLOOR}x or more are
+        here: Gains and Nova on their fixed x500 pairs, Nova&apos;s BTC x1000 pair, Papertrade,
+        Aster Shield in both fee modes, and moon.com. At 1000x a 0.1% move against you is the whole
+        margin, so how a venue charges matters more than the leverage it advertises. A fee on
+        notional is paid on every trade, won or lost; a fee on the gain is paid only when you win.
+        Pick 500x or 1000x and drag the price move: the first table ranks what each product leaves
+        you on a win, the last one weighs the win against the liquidation and gives the expected
+        result of the trade.
+      </p>
+      <p className="mt-2 max-w-2xl text-sm text-ink-faint">
+        The liquidation distance behind those odds is read live in the{" "}
+        <Link href="/benchmarks/perp-max-leverage-terms" className="underline">
+          leverage terms benchmark
+        </Link>
+        . The same calculator across every leverage and the order-book venues is the{" "}
+        <Link href="/tools/perp-cost" className="underline">
+          perp leverage cost tool
+        </Link>
+        .
+      </p>
+
+      <div className="mt-8">
+        <PerpCostClient venueSet="highLeverage" leveragePicks={LEVERAGE_PICKS} />
+      </div>
+
+      <footer className="mt-10 border-t border-rule pt-6 text-[13px] leading-relaxed text-ink-faint">
+        <h2 className="display mb-3 text-lg text-ink">How these numbers were read</h2>
+        <p className="mb-3">
+          Every fee, threshold and cap is the one the{" "}
+          <Link href="/tools/perp-cost" className="underline">
+            perp leverage cost tool
+          </Link>{" "}
+          uses, read on chain or from each venue&apos;s public API on the date shown beside each
+          row. Its page gives the source of every figure. moon.com publishes only its fee floor,
+          so its row is a lower bound and is not ranked.
+        </p>
+        <p className="mb-3">
+          <strong className="font-semibold text-ink">Not shown.</strong>{" "}
+          {NOT_SHOWN.map((v, i) => (
+            <span key={v.name}>
+              {i > 0 ? " " : ""}
+              {v.name}: {v.reason}.
+            </span>
+          ))}
+        </p>
+      </footer>
+    </article>
+  );
+}
