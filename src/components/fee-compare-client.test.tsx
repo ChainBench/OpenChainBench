@@ -14,21 +14,23 @@ const listed = (takerBps: number) => ({
   source: "venue API",
 });
 
+const bothFilled: NonNullable<Result["simulated"]> = {
+  notional: 10_000,
+  side: "buy",
+  aFees: 4.5,
+  bFees: 5,
+  aExecution: { status: "filled", slippageBps: 0.6, slippageUsd: 0.6 },
+  bExecution: { status: "filled", slippageBps: 1.2, slippageUsd: 1.2 },
+  includesSlippage: true,
+  saved: 1.1,
+  cheaperSlug: "hyperliquid",
+};
+
 const result: Result = {
   market: "BTC",
   venueA: { slug: "hyperliquid", name: "Hyperliquid", market: listed(4.5) },
   venueB: { slug: "dydx", name: "dYdX v4", market: listed(5) },
-  simulated: {
-    notional: 10_000,
-    side: "buy",
-    aFees: 4.5,
-    bFees: 5,
-    aExecution: { status: "filled", slippageBps: 0.6, slippageUsd: 0.6 },
-    bExecution: { status: "filled", slippageBps: 1.2, slippageUsd: 1.2 },
-    includesSlippage: true,
-    saved: 1.1,
-    cheaperSlug: "hyperliquid",
-  },
+  simulated: bothFilled,
 };
 
 const text = (r: Result) =>
@@ -59,16 +61,37 @@ describe("RateComparisonCard", () => {
         aFees: 4.5,
         bFees: 5,
         aExecution: { status: "filled", slippageBps: 0.6, slippageUsd: 0.6 },
-        bExecution: { status: "unavailable", reason: "not_measured" },
+        bExecution: { status: "unavailable", reason: "impact_unreachable" },
         includesSlippage: false,
-        saved: 0.1,
-        cheaperSlug: "hyperliquid",
+        saved: 0,
+        cheaperSlug: null,
       },
     });
     expect(shown).toContain("5.10 bps $5.10 Fee 4.50 bps ($4.50)");
     expect(shown).toContain("Slippage 0.60 bps ($0.60)");
     expect(shown).toContain("5.00 bps $5.00 Fee 5.00 bps ($5.00)");
     expect(shown).toContain("No verdict: slippage could not be priced");
+    expect(shown).toContain("GMX: Price impact did not load");
+    expect(shown).not.toContain("Cheaper");
+  });
+
+  test("a negative price impact reads as a price improvement", () => {
+    const shown = text({
+      ...result,
+      venueB: { slug: "gmx-v2", name: "GMX", market: listed(5) },
+      simulated: {
+        ...bothFilled,
+        bExecution: {
+          status: "filled",
+          slippageBps: -0.47,
+          slippageUsd: -0.47,
+        },
+        saved: 0.43,
+        cheaperSlug: "gmx-v2",
+      },
+    });
+    expect(shown).toContain("4.53 bps $4.53 Fee 5.00 bps ($5.00)");
+    expect(shown).toContain("Price improvement 0.47 bps ($0.47)");
   });
 
   const thin = { status: "too_thin" as const, fillableUsd: 4004 };

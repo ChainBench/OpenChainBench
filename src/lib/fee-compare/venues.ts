@@ -38,10 +38,15 @@ const gainsVars = z.object({
   fees: z.array(z.object({ totalPositionSizeFeeP: decimal })),
 });
 
+export function isGainsPair(market: Market) {
+  const ticker = isoTicker(market);
+  return (pair: { from: string; to: string }) =>
+    pair.from === ticker && pair.to === "USD";
+}
+
 export async function gainsRate(market: Market): Promise<MarketRate> {
   const vars = await getJson(GAINS_VARS_URL, gainsVars);
-  const ticker = isoTicker(market);
-  const pair = vars.pairs.find((p) => p.from === ticker && p.to === "USD");
+  const pair = vars.pairs.find(isGainsPair(market));
   if (!pair) return UNLISTED;
   const fee = vars.fees[pair.feeIndex];
   if (!fee) throw new Error(`Gains fee tier ${pair.feeIndex} missing`);

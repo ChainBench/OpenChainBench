@@ -18,7 +18,7 @@ export type DataStoreRead = { kind: keyof typeof GETTERS; key: string };
 
 const rpcBatch = z.array(z.object({ id: z.number(), result: z.string() }));
 
-export function word(hex: string): string {
+function word(hex: string): string {
   return hex.replace(/^0x/, "").toLowerCase().padStart(WORD_HEX, "0");
 }
 
@@ -68,7 +68,10 @@ export async function readDataStore(
   return reads.map((r, id) => {
     const answer = answers.find((a) => a.id === id);
     if (!answer) throw new Error(`no DataStore answer for ${r.key}`);
-    const value = BigInt(answer.result === "0x" ? 0 : answer.result);
+    if (answer.result === "0x") {
+      throw new Error(`DataStore has no code at ${GMX_DATASTORE}`);
+    }
+    const value = BigInt(answer.result);
     return r.kind === "int" ? BigInt.asIntN(INT_BITS, value) : value;
   });
 }

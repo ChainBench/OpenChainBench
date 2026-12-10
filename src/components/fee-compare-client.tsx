@@ -387,6 +387,8 @@ function slippageUnavailableNote(reason: Unavailable["reason"]): string {
       return "Order book crossed at the moment of the request";
     case "venue_unreachable":
       return "Order book did not load";
+    case "impact_unreachable":
+      return "Price impact did not load";
   }
 }
 
@@ -406,10 +408,12 @@ function SlippageLine({ trade }: { trade: SideTrade }) {
       </p>
     );
   }
-  const bps = usdToBps(execution.slippageUsd, trade.notional);
+  const usd = execution.slippageUsd;
+  const bps = usdToBps(Math.abs(usd), trade.notional);
   return (
     <p>
-      Slippage {fmtBps(bps)} bps ({fmtUsd(execution.slippageUsd)})
+      {usd < 0 ? "Price improvement" : "Slippage"} {fmtBps(bps)} bps (
+      {fmtUsd(Math.abs(usd))})
     </p>
   );
 }
@@ -754,12 +758,14 @@ function Results({
       {result.simulated && (
         <p className="text-[11px] text-ink-faint px-1 leading-relaxed">
           Cost of one market order of that size: the taker fee plus the
-          slippage of walking each venue&apos;s live order book at the moment
-          you compare, measured from the mid price. Gains and GMX have no
-          order book: their slippage is the spread and price impact their
-          contracts add to the oracle price, which GMX settles when the
-          position closes. Funding and borrowing are
-          not included: they depend on how long the position stays open.
+          slippage, measured from the mid price at the moment you compare.
+          On order book venues the slippage comes from walking the live book.
+          Gains and GMX have no order book: their slippage is the spread and
+          price impact their contracts add to the oracle price, and it turns
+          into a price improvement when the order narrows the gap between
+          longs and shorts. GMX charges that price impact when the position
+          closes, not when it opens. Funding and borrowing are not included:
+          they depend on how long the position stays open.
         </p>
       )}
     </div>

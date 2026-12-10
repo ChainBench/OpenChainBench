@@ -88,7 +88,7 @@ const BOOK_SOURCES: Readonly<Partial<Record<string, BookSources>>> = {
   edgex: { full: edgexBook },
 };
 
-type OracleExecution = (symbol: string, trade: Trade) => Promise<Execution>;
+type OracleExecution = (market: Market, trade: Trade) => Promise<Execution>;
 
 const ORACLE_EXECUTIONS: Readonly<Partial<Record<string, OracleExecution>>> = {
   gains: gainsExecution,
@@ -119,33 +119,49 @@ const TRANSIENT: ReadonlySet<string> = new Set([
   "venue_unreachable",
   "empty_book",
   "crossed_book",
+  "impact_unreachable",
 ]);
 
+type Measured = { venue: string; market: Market; rate: ListedRate };
+
 export async function marketExecution(
-  venue: string,
-  rate: ListedRate,
+  measured: Measured,
   trade: Trade,
 ): Promise<Execution> {
-  const first = await measureExecution(venue, rate, trade);
+  const first = await measureExecution(measured, trade);
   if (first.status !== "unavailable" || !TRANSIENT.has(first.reason)) {
     return first;
   }
-  return measureExecution(venue, rate, trade);
+  return measureExecution(measured, trade);
+}
+
+async function oracleExecution(
+  oracle: OracleExecution,
+  market: Market,
+  trade: Trade,
+): Promise<Execution> {
+  const execution = await oracle(market, trade);
+  const finite =
+    execution.status !== "filled" || Number.isFinite(execution.slippageUsd);
+  if (!finite) {
+    throw new Error(`price impact on ${market} is not a number`);
+  }
+  return execution;
 }
 
 async function measureExecution(
-  venue: string,
-  rate: ListedRate,
+  { venue, market, rate }: Measured,
   trade: Trade,
 ): Promise<Execution> {
   const oracle = ORACLE_EXECUTIONS[venue];
   const sources = BOOK_SOURCES[venue];
   try {
-    if (oracle) return await oracle(rate.symbol, trade);
+    if (oracle) return await oracleExecution(oracle, market, trade);
     if (!sources) return { status: "unavailable", reason: "not_measured" };
     return await walkDeeper(venue, sources, rate.symbol, trade);
   } catch (err) {
     console.error("[fee-compare] execution", venue, rate.symbol, err);
-    return { status: "unavailable", reason: "venue_unreachable" };
+    const reason = oracle ? "impact_unreachable" : "venue_unreachable";
+    return { status: "unavailable", reason };
   }
 }

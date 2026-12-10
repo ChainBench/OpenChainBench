@@ -18,6 +18,7 @@ export type Execution =
       status: "unavailable";
       reason:
         | "venue_unreachable"
+        | "impact_unreachable"
         | "empty_book"
         | "crossed_book"
         | "not_measured";

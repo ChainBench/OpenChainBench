@@ -10,6 +10,7 @@ import {
   gmxAverageRate,
   HL_API,
   type Execution,
+  type Market,
   type MarketRate,
   marketExecution,
   marketRate,
@@ -18,6 +19,7 @@ import {
   type TradeSide,
   recentTradesQuery,
 } from "@/lib/fee-compare";
+import { dataStoreKey, readDataStore } from "@/lib/fee-compare/gmx-datastore";
 
 export const runtime = "nodejs";
 export const maxDuration = 50;
@@ -34,8 +36,6 @@ const ENTROPY_FALLBACK_TAKER = HL_TIER0_TAKER * HIP3_GROWTH_MODE_MULTIPLIER;
 const ENTROPY_FALLBACK_MAKER = HL_TIER0_MAKER * HIP3_GROWTH_MODE_MULTIPLIER;
 
 // GMX v2 on Arbitrum
-const ARB_RPC = "https://arb1.arbitrum.io/rpc";
-const GMX_DATASTORE = "0xFD70de6b91282D8017aA4E741e9Ae325CAb992d8";
 // GMX typical utilization assumption for base borrowing factor
 const GMX_AVG_UTILIZATION = 0.4;
 
@@ -533,87 +533,8 @@ async function fetchEntropyRate(): Promise<{ rate: number; makerRate: number; no
 
 // ── GMX v2 carry rates ─────────────────────────────────────────────────
 
-// Compute keccak256("BORROWING_FACTOR") constant (abi.encode of string)
-function gmxBorrowingFactorBaseKey(): string {
-  // abi.encode(string "BORROWING_FACTOR"):
-  // [0..31]  = offset = 0x20 (32)
-  // [32..63] = length = 0x10 (16)
-  // [64..95] = "BORROWING_FACTOR" padded to 32 bytes
-  const enc = new Uint8Array(96);
-  enc[31] = 0x20;
-  enc[63] = 0x10;
-  const content = Buffer.from("BORROWING_FACTOR", "utf8");
-  enc.set(content, 64);
-  return "0x" + keccak256(Array.from(enc));
-}
-
-function computeBorrowingFactorKey(marketAddr: string, isLong: boolean): string {
-  const baseKey = gmxBorrowingFactorBaseKey();
-  // abi.encode(bytes32, address, bool) = 96 bytes
-  const enc = new Uint8Array(96);
-  // bytes32 at [0..31]
-  const factorBytes = Buffer.from(baseKey.replace("0x", ""), "hex");
-  enc.set(factorBytes, 0);
-  // address padded to 32: 12 leading zero bytes + 20 addr bytes at [32..63]
-  const addrBytes = Buffer.from(marketAddr.replace("0x", "").toLowerCase(), "hex");
-  enc.set(addrBytes, 44);
-  // bool padded to 32: [95] = 0 or 1
-  enc[95] = isLong ? 1 : 0;
-  return "0x" + keccak256(Array.from(enc));
-}
-
-// keccak256(abi.encode(string)) — shared by all GMX DataStore key bases
-function gmxStringBase(str: string): string {
-  const enc = new Uint8Array(96);
-  enc[31] = 0x20; // offset = 32
-  enc[63] = str.length;
-  Buffer.from(str, "utf8").copy(Buffer.from(enc.buffer), 64);
-  return keccak256(Array.from(enc));
-}
-
-// keccak256(abi.encode(FUNDING_FACTOR, market))
-function computeFundingFactorKey(marketAddr: string): string {
-  const base = gmxStringBase("FUNDING_FACTOR");
-  // abi.encode(bytes32, address) = 64 bytes
-  const enc = new Uint8Array(64);
-  Buffer.from(base, "hex").copy(Buffer.from(enc.buffer), 0);
-  Buffer.from(marketAddr.replace("0x", "").toLowerCase(), "hex").copy(Buffer.from(enc.buffer), 44);
-  return "0x" + keccak256(Array.from(enc));
-}
-
-// keccak256(abi.encode(OPEN_INTEREST, market, collateralToken, isLong))
-function computeOpenInterestKey(marketAddr: string, collateralToken: string, isLong: boolean): string {
-  const base = gmxStringBase("OPEN_INTEREST");
-  // abi.encode(bytes32, address, address, bool) = 128 bytes
-  const enc = new Uint8Array(128);
-  Buffer.from(base, "hex").copy(Buffer.from(enc.buffer), 0);
-  Buffer.from(marketAddr.replace("0x", "").toLowerCase(), "hex").copy(Buffer.from(enc.buffer), 44);
-  Buffer.from(collateralToken.replace("0x", "").toLowerCase(), "hex").copy(Buffer.from(enc.buffer), 76);
-  enc[127] = isLong ? 1 : 0;
-  return "0x" + keccak256(Array.from(enc));
-}
-
-async function ethCallGetUint(contract: string, storageKey: string): Promise<bigint> {
-  // getUint(bytes32): selector = first 4 bytes of keccak256("getUint(bytes32)")
-  const selectorHash = keccak256(Array.from(Buffer.from("getUint(bytes32)", "utf8")));
-  const selector = selectorHash.slice(0, 8); // 4 bytes = 8 hex chars
-  const keyHex = storageKey.replace("0x", "").padStart(64, "0");
-  const calldata = "0x" + selector + keyHex;
-
-  const res = await fetch(ARB_RPC, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "eth_call",
-      params: [{ to: contract, data: calldata }, "latest"],
-    }),
-    signal: AbortSignal.timeout(8000),
-  });
-  const body = (await res.json()) as { result?: string; error?: unknown };
-  if (!body.result || body.result === "0x") return BigInt(0);
-  return BigInt(body.result);
+function readUints(keys: ReadonlyArray<string>): Promise<bigint[]> {
+  return readDataStore(keys.map((key) => ({ kind: "uint", key })));
 }
 
 const GMX_CARRY_FALLBACK: CarryRates = {
@@ -643,8 +564,9 @@ async function fetchGmxCarryRates(): Promise<CarryRates> {
     const marketEntries = Object.entries(GMX_MARKETS);
     const results = await Promise.allSettled(
       marketEntries.map(async ([market, coin]) => {
-        const key = computeBorrowingFactorKey(market, true);
-        const raw = await ethCallGetUint(GMX_DATASTORE, key);
+        const [raw = BigInt(0)] = await readUints([
+          dataStoreKey("BORROWING_FACTOR", market, true),
+        ]);
         // borrowingFactor is in 1e30 precision; apply average utilization
         const perSec = (Number(raw) / 1e30) * GMX_AVG_UTILIZATION;
         return { coin, perSec };
@@ -678,13 +600,20 @@ async function fetchGmxCarryRates(): Promise<CarryRates> {
         const longToken = GMX_MARKET_LONG_TOKEN[marketAddr];
         if (!longToken) return null;
 
-        const [fundingFactorRaw, longsOILong, longsOIShort, shortsOIShort, shortsOILong] = await Promise.all([
-          ethCallGetUint(GMX_DATASTORE, computeFundingFactorKey(marketAddr)),
-          // OI is tracked per collateral token; sum both to get total side OI
-          ethCallGetUint(GMX_DATASTORE, computeOpenInterestKey(marketAddr, longToken, true)),
-          ethCallGetUint(GMX_DATASTORE, computeOpenInterestKey(marketAddr, USDC_ARB, true)),
-          ethCallGetUint(GMX_DATASTORE, computeOpenInterestKey(marketAddr, USDC_ARB, false)),
-          ethCallGetUint(GMX_DATASTORE, computeOpenInterestKey(marketAddr, longToken, false)),
+        const interest = (collateral: string, long: boolean) =>
+          dataStoreKey("OPEN_INTEREST", marketAddr, collateral, long);
+        const [
+          fundingFactorRaw = BigInt(0),
+          longsOILong = BigInt(0),
+          longsOIShort = BigInt(0),
+          shortsOIShort = BigInt(0),
+          shortsOILong = BigInt(0),
+        ] = await readUints([
+          dataStoreKey("FUNDING_FACTOR", marketAddr),
+          interest(longToken, true),
+          interest(USDC_ARB, true),
+          interest(USDC_ARB, false),
+          interest(longToken, false),
         ]);
 
         const longsOI = longsOILong + longsOIShort;
@@ -1564,14 +1493,15 @@ function filledCost(fees: number, execution: Execution): number | null {
 }
 
 async function simulateTrade(
+  market: Market,
   trade: { side: TradeSide; sizeUsd: number },
   [a, b]: [SimulatedSide, SimulatedSide],
 ) {
   if (trade.sizeUsd <= 0) return null;
   if (a.rate.status !== "listed" || b.rate.status !== "listed") return null;
   const [aExecution, bExecution] = await Promise.all([
-    marketExecution(a.slug, a.rate, trade),
-    marketExecution(b.slug, b.rate, trade),
+    marketExecution({ venue: a.slug, market, rate: a.rate }, trade),
+    marketExecution({ venue: b.slug, market, rate: b.rate }, trade),
   ]);
   const notional = trade.sizeUsd;
   const aFees = (notional * a.rate.takerBps) / 10000;
@@ -2146,7 +2076,8 @@ export async function GET(req: Request) {
       }
     }
 
-    const simulated = await simulateTrade({ side, sizeUsd: simNotional }, [
+    const trade = { side, sizeUsd: simNotional };
+    const simulated = await simulateTrade(market, trade, [
       { slug: venueA, rate: marketA },
       { slug: venueB, rate: marketB },
     ]);
