@@ -1,4 +1,5 @@
 import { entropyRate } from "./entropy";
+import { gainsExecution } from "./gains-execution";
 import { gmxRate } from "./gmx";
 import {
   hyperliquidAggregatedBook,
@@ -86,6 +87,12 @@ const BOOK_SOURCES: Readonly<Partial<Record<string, BookSources>>> = {
   edgex: { full: edgexBook },
 };
 
+type OracleExecution = (symbol: string, trade: Trade) => Promise<Execution>;
+
+const ORACLE_EXECUTIONS: Readonly<Partial<Record<string, OracleExecution>>> = {
+  gains: gainsExecution,
+};
+
 async function walkDeeper(
   venue: string,
   { full, deeper }: BookSources,
@@ -111,12 +118,14 @@ export async function marketExecution(
   rate: ListedRate,
   trade: Trade,
 ): Promise<Execution> {
+  const oracle = ORACLE_EXECUTIONS[venue];
   const sources = BOOK_SOURCES[venue];
-  if (!sources) return { status: "unavailable", reason: "not_measured" };
   try {
+    if (oracle) return await oracle(rate.symbol, trade);
+    if (!sources) return { status: "unavailable", reason: "not_measured" };
     return await walkDeeper(venue, sources, rate.symbol, trade);
   } catch (err) {
-    console.error("[fee-compare] order book", venue, rate.symbol, err);
+    console.error("[fee-compare] execution", venue, rate.symbol, err);
     return { status: "unavailable", reason: "venue_unreachable" };
   }
 }

@@ -1,0 +1,302 @@
+{
+ "variables": {
+  "pairs": [
+   {
+    "from": "BTC",
+    "to": "USD",
+    "spreadP": "100000000",
+    "feeIndex": "13"
+   },
+   {
+    "from": "SOL",
+    "to": "USD",
+    "spreadP": "0",
+    "feeIndex": "11"
+   },
+   {
+    "from": "NVDA",
+    "to": "USD",
+    "spreadP": "400000000",
+    "feeIndex": "3"
+   },
+   {
+    "from": "XAU",
+    "to": "USD",
+    "spreadP": "0",
+    "feeIndex": "13"
+   }
+  ],
+  "fees": [
+   {
+    "totalPositionSizeFeeP": "600000000"
+   },
+   {
+    "totalPositionSizeFeeP": "120000000"
+   },
+   {
+    "totalPositionSizeFeeP": "500000000"
+   },
+   {
+    "totalPositionSizeFeeP": "400000000"
+   },
+   {
+    "totalPositionSizeFeeP": "300000000"
+   },
+   {
+    "totalPositionSizeFeeP": "500000000"
+   },
+   {
+    "totalPositionSizeFeeP": "500000000"
+   },
+   {
+    "totalPositionSizeFeeP": "500000000"
+   },
+   {
+    "totalPositionSizeFeeP": "160000000"
+   },
+   {
+    "totalPositionSizeFeeP": "200000000"
+   },
+   {
+    "totalPositionSizeFeeP": "200000000"
+   },
+   {
+    "totalPositionSizeFeeP": "500000000"
+   },
+   {
+    "totalPositionSizeFeeP": "400000000"
+   },
+   {
+    "totalPositionSizeFeeP": "350000000"
+   }
+  ],
+  "pairInfos": {
+   "pairDepthBands": [
+    {
+     "aboveSlot1": "0",
+     "aboveSlot2": "0",
+     "belowSlot1": "0",
+     "belowSlot2": "0"
+    },
+    {
+     "aboveSlot1": "1263313121598940935498748378476530128548934436578463738237803642348439437438",
+     "aboveSlot2": "17668686329825462445675320737630468156359141726728299480742891270113211319108",
+     "belowSlot1": "1263313121598940935498748378476530128548934436578463738237803642348431256988",
+     "belowSlot2": "17668686329825462445675320737630468156359141726728299480742891270113211319108"
+    },
+    {
+     "aboveSlot1": "1060122635670254647992234744394638192973284326478302171243706342916074356828",
+     "aboveSlot2": "17668686329825462445675320737630468156358996338137847849702704820502860923600",
+     "belowSlot1": "1060122635670254647992234744394638192973284326478302171243706342916077753783",
+     "belowSlot2": "17668686329825462445675320737630468156358996338137847849702704820502860923600"
+    },
+    {
+     "aboveSlot1": "1060122635670254647992234744394638192973284326478302171243706342916096393558",
+     "aboveSlot2": "17668686329825462445675320737630468156358996338137847849702704820502860923600",
+     "belowSlot1": "1060122635670254647992234744394638192973284326478302171243706342916099960938",
+     "belowSlot2": "17668686329825462445675320737630468156358996338137847849702704820502860923600"
+    }
+   ],
+   "pairFactors": [
+    {
+     "protectionCloseFactor": "10000000000",
+     "protectionCloseFactorBlocks": "750",
+     "cumulativeFactor": "10000000000",
+     "exemptOnOpen": false,
+     "exemptAfterProtectionCloseFactor": false
+    },
+    {
+     "protectionCloseFactor": "10000000000",
+     "protectionCloseFactorBlocks": "750",
+     "cumulativeFactor": "3000000000",
+     "exemptOnOpen": false,
+     "exemptAfterProtectionCloseFactor": false
+    },
+    {
+     "protectionCloseFactor": "10000000000",
+     "protectionCloseFactorBlocks": "750",
+     "cumulativeFactor": "0",
+     "exemptOnOpen": false,
+     "exemptAfterProtectionCloseFactor": false
+    },
+    {
+     "protectionCloseFactor": "10000000000",
+     "protectionCloseFactorBlocks": "750",
+     "cumulativeFactor": "0",
+     "exemptOnOpen": false,
+     "exemptAfterProtectionCloseFactor": false
+    }
+   ]
+  },
+  "depthBandsMapping": {
+   "slot1": "5300613178351273239961173721973190964866421632391510856218531714580286013440",
+   "slot2": "88343431649127312228376603688152340781794981690689239248513524102514304618000"
+  },
+  "oiWindowsSettings": {
+   "startTs": 1704401556,
+   "windowsDuration": 90,
+   "windowsCount": 4
+  },
+  "oiWindows": [
+   {},
+   {
+    "1027308": {
+     "oiLongUsd": "3581395419008000000000",
+     "oiShortUsd": 0
+    }
+   },
+   {},
+   {}
+  ],
+  "collaterals": [
+   {
+    "symbol": "DAI",
+    "pairSkewDepths": [
+     "238550000000000000000",
+     "19197820000000000000000",
+     "0",
+     "0"
+    ],
+    "pairOis": [
+     {
+      "token": {
+       "oiLongToken": "0",
+       "oiShortToken": "0"
+      }
+     },
+     {
+      "token": {
+       "oiLongToken": "0",
+       "oiShortToken": "0"
+      }
+     },
+     {
+      "token": {
+       "oiLongToken": "0",
+       "oiShortToken": "0"
+      }
+     },
+     {
+      "token": {
+       "oiLongToken": "0",
+       "oiShortToken": "0"
+      }
+     }
+    ]
+   },
+   {
+    "symbol": "WETH",
+    "pairSkewDepths": [
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    "pairOis": [
+     {
+      "token": {
+       "oiLongToken": "0",
+       "oiShortToken": "48686075553"
+      }
+     },
+     {
+      "token": {
+       "oiLongToken": "0",
+       "oiShortToken": "0"
+      }
+     },
+     {
+      "token": {
+       "oiLongToken": "0",
+       "oiShortToken": "0"
+      }
+     },
+     {
+      "token": {
+       "oiLongToken": "0",
+       "oiShortToken": "0"
+      }
+     }
+    ]
+   },
+   {
+    "symbol": "USDC",
+    "pairSkewDepths": [
+     "398000000000000000000",
+     "38980000000000000000000",
+     "0",
+     "17894000000000000000000"
+    ],
+    "pairOis": [
+     {
+      "token": {
+       "oiLongToken": "2391802527978159935",
+       "oiShortToken": "2604481329235193768"
+      }
+     },
+     {
+      "token": {
+       "oiLongToken": "242215879664907620540",
+       "oiShortToken": "116847426413335641092"
+      }
+     },
+     {
+      "token": {
+       "oiLongToken": "100980651200037312366",
+       "oiShortToken": "2845722540237312972"
+      }
+     },
+     {
+      "token": {
+       "oiLongToken": "27787891701257122865",
+       "oiShortToken": "17053916469780209991"
+      }
+     }
+    ]
+   },
+   {
+    "symbol": "GNS",
+    "pairSkewDepths": [
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    "pairOis": [
+     {
+      "token": {
+       "oiLongToken": "4538807568154511302",
+       "oiShortToken": "0"
+      }
+     },
+     {
+      "token": {
+       "oiLongToken": "0",
+       "oiShortToken": "0"
+      }
+     },
+     {
+      "token": {
+       "oiLongToken": "0",
+       "oiShortToken": "0"
+      }
+     },
+     {
+      "token": {
+       "oiLongToken": "0",
+       "oiShortToken": "0"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "prices": {
+  "closes": [
+   50466.735,
+   62.245058,
+   132.88945,
+   3840.136
+  ]
+ }
+}
