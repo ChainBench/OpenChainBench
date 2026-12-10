@@ -248,8 +248,9 @@ export const VENUES: readonly Venue[] = [
   },
   {
     // Nova runs the same gTrade contract as Gains at a different address, so
-    // the thresholds, the leverage bounds and the degen pair's fee are
-    // identical and only the standard pair's pricing differs. Read on chain
+    // the thresholds, the standard pair's leverage bounds and the degen
+    // pair's fee are identical and only the standard pair's pricing differs.
+    // Read on chain
     // 2026-10-22: pairMaxLeverage 200000, pairMinLeverage 1100, liquidation
     // params 90/75 between 25x and 60x, fee index 11 giving 0.050% a leg.
     //
