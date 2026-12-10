@@ -44,6 +44,7 @@ export const PAPERTRADE = {
   rateMultiplier: 15_000,
   referenceNotional: 1e5,
   deadband: 0.2 * BPS,
+  holdback: { bandStart: 0.75 * BPS, bandEnd: 6 * BPS, amplitude: 3.597, tailExponent: 2 },
   winFee: 0.02,
   perMarket: {
     BTC: { positionMultiplier: 814.598, bustBuffer: 476_041_580_087_574 / 1e18 },
@@ -51,13 +52,21 @@ export const PAPERTRADE = {
   },
 } as const;
 
+function papertradeHoldback(move: number): number {
+  const { bandStart, bandEnd, amplitude, tailExponent } = PAPERTRADE.holdback;
+  if (move <= bandStart || move >= bandEnd) return 0;
+  const width = bandEnd - bandStart;
+  const u = (move - bandStart) / width;
+  return amplitude * width * u ** 2 * (1 - u) ** tailExponent;
+}
+
 /**
- * The fraction of a winning move Papertrade hands back, after its haircut and
- * its 2% win fee. Zero at or below the deadband, and it approaches
- * (1 - baseRate) * (1 - winFee) from below as the move grows.
+ * The fraction of a winning move Papertrade hands back, after its deadband,
+ * its holdback, its haircut and its 2% win fee. Zero at or below the deadband,
+ * and it approaches (1 - baseRate) * (1 - winFee) from below as the move grows.
  */
 export function papertradeKeep(market: Market, move: number): number {
-  const m = move - PAPERTRADE.deadband;
+  const m = move - PAPERTRADE.deadband - papertradeHoldback(move);
   if (!(m > 0)) return 0;
   const { positionMultiplier } = PAPERTRADE.perMarket[market];
   const scale =
@@ -65,7 +74,7 @@ export function papertradeKeep(market: Market, move: number): number {
     (1 +
       1 / (m * PAPERTRADE.rateMultiplier) +
       PAPERTRADE.referenceNotional / (1e6 * m * positionMultiplier));
-  return scale * (1 - PAPERTRADE.winFee);
+  return (m / move) * scale * (1 - PAPERTRADE.winFee);
 }
 
 // ── Gains ─────────────────────────────────────────────────────────────────
@@ -256,27 +265,8 @@ export const VENUES: readonly Venue[] = [
     maintenance: (_lev, _mx, market) => PAPERTRADE.perMarket[market].bustBuffer,
     feeInTrigger: false,
     returnsEquity: false,
-    // Losing is the only thing that mints PAPER: its docs are explicit that
-    // "PAPER mints to your account whenever you close a trade at a loss or get
-    // liquidated. Nothing else mints PAPER."
-    //
-    // The rate is published in full, in PaperTokenomics. Below a $2M tracked
-    // LP it is a flat 100 PAPER per dollar of mint basis; at or above it the
-    // rate is flatRate * (S / (S + H))^2 with S = tailDecayScaleUsd = $120M
-    // and H = tailProgressUsd, a high-water-mark of cumulative LP gain past
-    // the threshold that never decreases. H is not published as a field, so
-    // it is taken from the peak of the venue's own daily tracked-LP series,
-    // $104.89M, giving H = $102.89M and a rate of 100 * (120/222.9)^2 = 29.0.
-    // Their own worked example, H = $100M giving 29.8, lands beside it.
-    //
-    // An earlier version of this line said 54 to 99, read as the daily change
-    // in paperSupply over the daily change in traderPnl. That is an upper
-    // bound and not the rate: the mint basis is gross realised loss, while
-    // traderPnl is net of everything the winners took, so the denominator was
-    // too small. At 29 a dollar the last day's mint implies $4.12M of gross
-    // losses against a $2.20M net move, a ratio of 1.87, which is the shape
-    // you would expect.
-    mintsOnLoss: "mints PAPER, about 29 per $1 of loss basis",
+    mintsOnLoss: "mints PAPER, about 11 per $1 of loss basis",
+    measuredAt: "2026-12-10",
   },
   {
     id: "lighter",

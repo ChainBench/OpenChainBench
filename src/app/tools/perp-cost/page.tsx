@@ -149,8 +149,15 @@ export default function PerpCostToolPage() {
             x positionMultiplier))
           </code>
           , with baseRate 10%, rateMultiplier 15,000, referenceNotional $100,000 and
-          positionMultiplier 814.598 on BTC and 483.979 on ETH, then a 0.2 bps deadband and a 2% win
-          fee. Its bust buffer comes from <code className="font-mono text-xs">/state/trading</code>{" "}
+          positionMultiplier 814.598 on BTC and 483.979 on ETH, read again on 10 December. Before the
+          scale, the move is cut by a 0.2 bps deadband and, between 0.75 and 6 bps, by a holdback of{" "}
+          <code className="font-mono text-xs [overflow-wrap:anywhere]">
+            3.597 x width x u^2 x (1 - u)^2
+          </code>{" "}
+          that peaks at about 1.2 bps, and the gain itself is measured at that smaller move. A 2%
+          win fee comes off last. This is the standard curve; on weekends and other quiet hours the
+          venue switches to an off-hours curve that holds back up to about 2 bps between 0.3 and 10
+          bps, so a small win there pays less than shown. Its bust buffer comes from <code className="font-mono text-xs">/state/trading</code>{" "}
           and is an offset before the zero-equity price, so the room is one over the leverage minus
           the buffer, not the buffer itself. The haircut uses a constant reference notional rather
           than your position size, by design, so it does not vary with how much you trade.
