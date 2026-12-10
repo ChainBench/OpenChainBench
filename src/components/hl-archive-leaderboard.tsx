@@ -151,7 +151,7 @@ function Leaderboard({
                   {fmtUnit(r.fees_usd, "usd")}
                 </td>
                 <td className="py-2.5 px-3 text-right text-ink-soft whitespace-nowrap hidden md:table-cell">
-                  {r.fills > 0 ? r.fills.toLocaleString() : "-"}
+                  {r.fills > 0 ? r.fills.toLocaleString("en-US") : "-"}
                 </td>
               </tr>
             );

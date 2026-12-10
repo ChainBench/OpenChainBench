@@ -1015,7 +1015,7 @@ function Row({
             {!isMuted && r.archiveDepth && r.archiveDepth.supportedBlocks.length > 0 && (
               <Hint
                 label={`Archive support: this provider returns non-pruned eth_getBalance at (head - N) for N in [${r.archiveDepth.supportedBlocks
-                  .map((b) => b.toLocaleString())
+                  .map((b) => b.toLocaleString("en-US"))
                   .join(", ")}] blocks. Depth set = {300 (Geth default pruned), 7,200 (~24h), 216,000 (~30d), 1,296,000 (~6mo), 5,000,000 (genesis-era full archive)}. Wall-clock windows shorter on sub-second-block chains.`}
               >
                 <span
