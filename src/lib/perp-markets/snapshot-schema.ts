@@ -29,7 +29,6 @@ const carrySchema = z
     longRate: z.number(),
     shortRate: z.number(),
   })
-  .strict()
   .meta({ id: "Carry" });
 
 const bookTopSchema = z
