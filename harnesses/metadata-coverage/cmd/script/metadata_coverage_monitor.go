@@ -85,7 +85,7 @@ var (
 	// 30 per chain: at Solana's share of the workers that is a few
 	// minutes of backlog, so a check stays close to the token's launch.
 	tokenQueue     = newFairQueue(30)
-	metadataClient = &http.Client{Timeout: 10 * time.Second}
+	metadataClient = &http.Client{Timeout: 10 * time.Second, Transport: directTransport()}
 )
 
 // ============================================================================
