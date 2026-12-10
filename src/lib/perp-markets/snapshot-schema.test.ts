@@ -20,10 +20,23 @@ describe("perp-markets snapshot contract", () => {
     expect(snapshot.markets.filter((m) => !listed.has(m.venue))).toEqual([]);
   });
 
-  test("a field the site does not know is refused", () => {
-    const raw = harnessSnapshot() as { markets: Record<string, unknown>[] };
-    const [first, ...rest] = raw.markets;
-    const drifted = { ...raw, markets: [{ ...first, oi: 1 }, ...rest] };
-    expect(snapshotSchema.safeParse(drifted).success).toBe(false);
+  test("a field added by a newer harness is dropped, not refused", () => {
+    const raw = harnessSnapshot() as {
+      venues: Record<string, unknown>[];
+      markets: Record<string, unknown>[];
+    };
+    const [venue, ...venues] = raw.venues;
+    const [market, ...markets] = raw.markets;
+    const funding = { ...(market.funding as object), cap: 0.02 };
+    const newer = {
+      ...raw,
+      region: "eu",
+      venues: [{ ...venue, uptime: 1 }, ...venues],
+      markets: [{ ...market, oi: 1, funding }, ...markets],
+    };
+
+    const parsed = snapshotSchema.parse(newer);
+
+    expect(parsed).toEqual(snapshotSchema.parse(harnessSnapshot()));
   });
 });
