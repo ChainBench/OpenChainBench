@@ -16,7 +16,7 @@ describe("PerpCostClient high-leverage set", () => {
   );
   const costTable = firstTable(html);
 
-  test("lists the 500x and 1000x products and none of the order books", () => {
+  test("lists the 500x and 1000x products only", () => {
     for (const name of [
       "Gains",
       "Nova",
@@ -43,7 +43,7 @@ describe("PerpCostClient high-leverage set", () => {
 describe("PerpCostClient without a set", () => {
   const html = renderToStaticMarkup(<PerpCostClient />);
 
-  test("lists every venue and keeps the free leverage field and its jumps", () => {
+  test("keeps every venue and the free leverage field", () => {
     expect(firstTable(html)).toContain("Lighter");
     expect(leverageButtons(html)).toEqual(["1", "10", "25", "40", "50", "100", "200", "500", "1000"]);
     expect(numberInputs(html)).toBe(2);

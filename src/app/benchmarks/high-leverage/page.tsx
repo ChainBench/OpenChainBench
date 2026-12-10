@@ -47,7 +47,6 @@ export default function HighLeverageBenchPage() {
     <article className="mx-auto max-w-[920px] px-4 py-10 sm:px-6 sm:py-14">
       <script
         type="application/ld+json"
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: serialized via safeJsonLd
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
 

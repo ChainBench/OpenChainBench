@@ -140,6 +140,70 @@ function Segmented<T extends string>({
   );
 }
 
+function FreeLeverageField({
+  raw,
+  valid,
+  onChange,
+}: {
+  raw: string;
+  valid: boolean;
+  onChange: (raw: string) => void;
+}) {
+  return (
+    <div>
+      <label htmlFor="perp-cost-leverage" className={LABEL}>
+        Leverage
+      </label>
+      <input
+        id="perp-cost-leverage"
+        type="number"
+        inputMode="numeric"
+        min={LEVERAGE_RANGE.min}
+        max={LEVERAGE_RANGE.max}
+        step={1}
+        value={raw}
+        aria-invalid={!valid}
+        onChange={(e) => onChange(e.target.value)}
+        className={numberInputClass(valid)}
+      />
+    </div>
+  );
+}
+
+function LeverageJumps({
+  leverage,
+  onPick,
+}: {
+  leverage: { valid: boolean; value: number };
+  onPick: (raw: string) => void;
+}) {
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-1.5">
+      <span className="mr-1 font-sans text-[10px] uppercase tracking-[0.16em] text-ink-faint">
+        Jump to
+      </span>
+      {LEVERAGE_PICKS.map((lev) => {
+        const active = leverage.valid && leverage.value === lev;
+        return (
+          <button
+            key={lev}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onPick(String(lev))}
+            className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] transition-colors ${
+              active
+                ? "border-accent bg-accent text-white"
+                : "border-rule text-ink-faint hover:border-rule-strong hover:text-ink"
+            }`}
+          >
+            {lev}x
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 // ── Component ─────────────────────────────────────────────────────────────
 
 /** `headingLevel` exists for embedding: dropped inside a report the tool's
@@ -225,23 +289,7 @@ export function PerpCostClient({
               onChange={setLeverageRaw}
             />
           ) : (
-            <div>
-              <label htmlFor="perp-cost-leverage" className={LABEL}>
-                Leverage
-              </label>
-              <input
-                id="perp-cost-leverage"
-                type="number"
-                inputMode="numeric"
-                min={LEVERAGE_RANGE.min}
-                max={LEVERAGE_RANGE.max}
-                step={1}
-                value={leverageRaw}
-                aria-invalid={!leverage.valid}
-                onChange={(e) => setLeverageRaw(e.target.value)}
-                className={numberInputClass(leverage.valid)}
-              />
-            </div>
+            <FreeLeverageField raw={leverageRaw} valid={leverage.valid} onChange={setLeverageRaw} />
           )}
 
           <Segmented
@@ -261,28 +309,7 @@ export function PerpCostClient({
           />
         </div>
 
-        {!leverages && (
-        <div className="mt-4 flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 font-sans text-[10px] uppercase tracking-[0.16em] text-ink-faint">
-            Jump to
-          </span>
-          {LEVERAGE_PICKS.map((lev) => (
-            <button
-              key={lev}
-              type="button"
-              aria-pressed={leverage.valid && leverage.value === lev}
-              onClick={() => setLeverageRaw(String(lev))}
-              className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] transition-colors ${
-                leverage.valid && leverage.value === lev
-                  ? "border-accent bg-accent text-white"
-                  : "border-rule text-ink-faint hover:border-rule-strong hover:text-ink"
-              }`}
-            >
-              {lev}x
-            </button>
-          ))}
-        </div>
-        )}
+        {!leverages && <LeverageJumps leverage={leverage} onPick={setLeverageRaw} />}
 
         <div className="mt-5">
           <label htmlFor="perp-cost-move" className={LABEL}>
