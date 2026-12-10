@@ -30,7 +30,6 @@
     "venues",
     "markets"
   ],
-  "additionalProperties": false,
   "definitions": {
     "VenueStatus": {
       "type": "object",
@@ -58,8 +57,7 @@
         "venue",
         "kind",
         "stale"
-      ],
-      "additionalProperties": false
+      ]
     },
     "VenueKind": {
       "type": "string",
@@ -125,8 +123,7 @@
         "venueSymbol",
         "unitsPerContract",
         "markUsd"
-      ],
-      "additionalProperties": false
+      ]
     },
     "BookTop": {
       "type": "object",
@@ -143,8 +140,7 @@
       "required": [
         "bidUsd",
         "askUsd"
-      ],
-      "additionalProperties": false
+      ]
     },
     "OpenInterestSplit": {
       "type": "object",
@@ -161,8 +157,7 @@
       "required": [
         "longUsd",
         "shortUsd"
-      ],
-      "additionalProperties": false
+      ]
     },
     "Funding": {
       "type": "object",
@@ -183,8 +178,7 @@
       "required": [
         "rate",
         "intervalHours"
-      ],
-      "additionalProperties": false
+      ]
     }
   },
   "title": "Snapshot"
