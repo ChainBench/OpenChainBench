@@ -2,10 +2,11 @@
 
 import { brandColor } from "@/lib/brand";
 import {
+  chargesOnGain,
   type CostModel,
+  gainShareTaken,
   type Market,
   MOVE_RANGE,
-  papertradeKeep,
   venueLabel,
 } from "@/lib/perp-cost-model";
 import { lineColor } from "@/lib/series-colors";
@@ -66,11 +67,11 @@ export function seriesColor(logoKey: string, i: number): string {
  * dragging the slider moves the marker across a chart that holds still.
  */
 export function PerpCostChart({ model, market }: { model: CostModel; market: Market }) {
-  const papertrade = model.live.find((r) => r.venue.charges === "gain") ?? null;
-  const flats = model.live.filter((r) => r.venue.charges === "notional");
+  const papertrade = model.live.find((r) => chargesOnGain(r.venue)) ?? null;
+  const flats = model.live.filter((r) => !chargesOnGain(r.venue));
 
   const gainCostAt = (move: number) =>
-    move * model.notional * (1 - papertradeKeep(market, move));
+    papertrade ? move * model.notional * gainShareTaken(papertrade.venue, market, move) : 0;
   const flatMax = flats.length > 0 ? Math.max(...flats.map((r) => r.cost)) : 0;
 
   /**
@@ -269,7 +270,7 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
             cx={nowX}
             cy={y(row.cost)}
             r={3}
-            fill={colorOf(row.venue.logoKey, row.venue.charges === "gain" ? 0 : i + 1)}
+            fill={colorOf(row.venue.logoKey, chargesOnGain(row.venue) ? 0 : i + 1)}
           />
         ))}
         <text
