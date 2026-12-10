@@ -39,7 +39,7 @@ const TOOLS: Array<{
   {
     href: "/fee-compare",
     name: "Perp fee comparison",
-    what: "What one market order of a given size costs on any two perp venues: the taker fee plus the slippage on each live order book.",
+    what: "What one market order of a given size costs on any two perp venues: the taker fee plus the slippage.",
     input: "Two venues, asset, size, side",
   },
   {

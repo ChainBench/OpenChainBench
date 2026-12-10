@@ -75,6 +75,9 @@ let entropyBuilderBps: string | null;
 let gainsVariables: unknown;
 let gainsPricesDown: boolean;
 let arbitrumDown: boolean;
+let dataStoreHasCode: boolean;
+let gmxEthPrice: unknown;
+let oracleStateReads: number;
 let hlBook: unknown;
 let hlBookFailures: number;
 let hlBookBySigFigs: Record<number, unknown>;
@@ -167,7 +170,7 @@ function dataStoreAnswers(calls: RpcCall[]) {
   const values: Record<string, string> = gmxEth.dataStore;
   return Response.json(
     calls.flatMap(({ id, params: [{ data }] }) => {
-      const value = values[`0x${data.slice(10)}`];
+      const value = dataStoreHasCode ? values[`0x${data.slice(10)}`] : "0x";
       return value === undefined ? [] : [{ jsonrpc: "2.0", id, result: value }];
     }),
   );
@@ -181,7 +184,9 @@ function gmxFake(url: string, init?: RequestInit): Response | null {
     return Response.json({ tokens: [{ address: ARBITRUM_WETH, decimals: 18 }] });
   }
   if (url === `${GMX_API}/prices/tickers`) {
-    return Response.json([{ tokenAddress: ARBITRUM_WETH, ...gmxEth.ethPrice }]);
+    oracleStateReads += 1;
+    const price = gmxEthPrice as object;
+    return Response.json([{ tokenAddress: ARBITRUM_WETH, ...price }]);
   }
   if (url === GMX_SUBSQUID) {
     return Response.json({ data: { tradeActions: [GMX_FIVE_BPS_TRADE] } });
@@ -207,6 +212,9 @@ function fakeVenues() {
   };
   gainsPricesDown = false;
   arbitrumDown = false;
+  dataStoreHasCode = true;
+  gmxEthPrice = gmxEth.ethPrice;
+  oracleStateReads = 0;
   hlBook = { levels: [[level("99.9", "1000")], [level("100.1", "1000")]] };
   hlBookFailures = 0;
   hlBookBySigFigs = {};
@@ -231,6 +239,7 @@ function fakeVenues() {
       return Response.json(gainsVariables);
     }
     if (url === GAINS_PRICES_URL) {
+      oracleStateReads += 1;
       return gainsPricesDown
         ? new Response("", { status: 502 })
         : Response.json(gainsSnapshot.prices);
@@ -628,7 +637,7 @@ describe("slippage on a trade of the chosen size", () => {
     });
     expect(body.simulated?.bExecution).toEqual({
       status: "unavailable",
-      reason: "venue_unreachable",
+      reason: "impact_unreachable",
     });
   });
 
@@ -643,9 +652,59 @@ describe("slippage on a trade of the chosen size", () => {
     });
     expect(body.simulated?.bExecution).toEqual({
       status: "unavailable",
-      reason: "venue_unreachable",
+      reason: "impact_unreachable",
     });
     expect(body.simulated?.includesSlippage).toBe(false);
+  });
+
+  test.each([
+    ["GMX without DataStore code", "gmx-v2", "ETH", () => {
+      dataStoreHasCode = false;
+    }],
+    ["GMX at a zero price", "gmx-v2", "ETH", () => {
+      gmxEthPrice = { minPrice: "0", maxPrice: "0" };
+    }],
+    ["Gains without USDC skew", "gains", "BTC", () => {
+      const vars = gainsSnapshotNow();
+      gainsVariables = { ...vars, collaterals: [] };
+    }],
+    ["Gains with empty OI windows", "gains", "BTC", () => {
+      const vars = gainsSnapshotNow();
+      gainsVariables = {
+        ...vars,
+        oiWindowsSettings: { ...vars.oiWindowsSettings, windowsDuration: 0 },
+      };
+    }],
+  ] as const)(
+    "%s is no slippage figure",
+    async (_, venue, market, corrupt) => {
+      hlDexes[NATIVE] = ETH_AND_BTC;
+      corrupt();
+      const body = await compare({
+        venueA: "hyperliquid",
+        venueB: venue,
+        market,
+        notional: "10000",
+      });
+      expect(body.simulated?.bExecution).toEqual({
+        status: "unavailable",
+        reason: "impact_unreachable",
+      });
+    },
+  );
+
+  test("oracle state is read once for repeated comparisons", async () => {
+    hlDexes[NATIVE] = ETH_AND_BTC;
+    gainsVariables = gainsSnapshotNow();
+    const ask = (venueB: string, market: string) =>
+      compare({ venueA: "hyperliquid", venueB, market, notional: "10000" });
+    await ask("gmx-v2", "ETH");
+    await ask("gains", "BTC");
+    const reads = oracleStateReads;
+    await ask("gmx-v2", "ETH");
+    await ask("gains", "BTC");
+    expect(reads).toBe(2);
+    expect(oracleStateReads).toBe(reads);
   });
 
   test("an order book that fails twice names no winner", async () => {

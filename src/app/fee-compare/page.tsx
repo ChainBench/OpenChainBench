@@ -10,7 +10,7 @@ export const metadata: Metadata = pageMetadata({
   path: "/fee-compare",
   title: "Perp DEX fee comparison: taker rates for any two venues",
   description:
-    "Taker fee plus order book slippage between any two perp DEXs, for one asset and the trade size you pick.",
+    "Taker fee plus slippage between any two perp DEXs, for one asset and the trade size you pick.",
 });
 
 const VALID_VENUES = new Set(["hyperliquid", "gains", "dydx", "gmx-v2", "paradex", "edgex", "entropy"]);
@@ -69,8 +69,9 @@ export default async function FeeComparePage({
       </h1>
       <p className="mt-4 max-w-2xl text-base text-ink-soft leading-snug">
         Pick two venues, an asset, a trade size and a side to see what one
-        market order costs on each: the taker fee plus the slippage on the
-        venue&apos;s live order book.
+        market order costs on each: the taker fee plus the slippage, from the
+        venue&apos;s live order book or, for Gains and GMX, from the price
+        impact their contracts add to the oracle price.
       </p>
       <p className="mt-2 text-sm text-ink-faint">
         No API key required. Rates fetched live from public endpoints. The

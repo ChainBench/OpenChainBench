@@ -1,13 +1,12 @@
 import { z } from "zod";
-import { decimal, getJson } from "./http";
+import { cachedFor, decimal, getJson } from "./http";
 import { marketAddress } from "./gmx";
 import {
   type DataStoreRead,
   dataStoreKey,
   readDataStore,
-  word,
 } from "./gmx-datastore";
-import { BPS } from "./markets";
+import { BPS, type Market } from "./markets";
 import type { Execution, TradeSide } from "./orderbook";
 
 const GMX_API = "https://arbitrum-api.gmxinfra.io";
@@ -15,6 +14,8 @@ const USD_DECIMALS = 30;
 const FACTOR_PRECISION = 1e30;
 const TOKEN_BALANCE_FLAG = "USE_OPEN_INTEREST_IN_TOKENS_FOR_BALANCE";
 const ZERO = BigInt(0);
+const STATE_TTL_MS = 30_000;
+const price = decimal.pipe(z.number().positive());
 
 const gmxMarkets = z.object({
   markets: z.array(
@@ -30,7 +31,7 @@ const gmxTokens = z.object({
   tokens: z.array(z.object({ address: z.string(), decimals: z.number() })),
 });
 const gmxTickers = z.array(
-  z.object({ tokenAddress: z.string(), minPrice: decimal, maxPrice: decimal }),
+  z.object({ tokenAddress: z.string(), minPrice: price, maxPrice: price }),
 );
 
 type Impact = { factor: number; exponent: number };
@@ -132,14 +133,16 @@ async function marketTokens(address: string) {
     getJson(`${GMX_API}/tokens`, gmxTokens),
     getJson(`${GMX_API}/prices/tickers`, gmxTickers),
   ]);
-  const same = (a: string) => (b: string) =>
+  const sameAddress = (a: string, b: string) =>
     a.toLowerCase() === b.toLowerCase();
-  const market = markets.find((m) => same(address)(m.marketToken));
-  if (!market) return null;
-  const isIndex = same(market.indexToken);
-  const token = tokens.find((t) => isIndex(t.address));
-  const ticker = tickers.find((t) => isIndex(t.tokenAddress));
-  if (!token || !ticker) return null;
+  const market = markets.find((m) => sameAddress(address, m.marketToken));
+  if (!market) throw new Error(`GMX does not list market ${address}`);
+  const { indexToken } = market;
+  const token = tokens.find((t) => sameAddress(indexToken, t.address));
+  const ticker = tickers.find((t) => sameAddress(indexToken, t.tokenAddress));
+  if (!token || !ticker) {
+    throw new Error(`GMX has no token or price for ${indexToken}`);
+  }
   const scale = 10 ** (USD_DECIMALS - token.decimals);
   return {
     market,
@@ -149,7 +152,7 @@ async function marketTokens(address: string) {
   };
 }
 
-type Tokens = NonNullable<Awaited<ReturnType<typeof marketTokens>>>;
+type Tokens = Awaited<ReturnType<typeof marketTokens>>;
 
 function uint(key: string): DataStoreRead {
   return { kind: "uint", key };
@@ -178,7 +181,7 @@ function stateReads({ market }: Tokens): DataStoreRead[] {
   ];
 }
 
-function float(value: bigint = ZERO): number {
+function fromFactor(value: bigint = ZERO): number {
   return Number(value) / FACTOR_PRECISION;
 }
 
@@ -187,7 +190,7 @@ async function virtualInventory(id: bigint, inTokens: boolean) {
   const name = inTokens
     ? "VIRTUAL_INVENTORY_FOR_POSITIONS_IN_TOKENS"
     : "VIRTUAL_INVENTORY_FOR_POSITIONS";
-  const key = dataStoreKey(name, word(id.toString(16)));
+  const key = dataStoreKey(name, id.toString(16));
   const [inventory = ZERO] = await readDataStore([{ kind: "int", key }]);
   return inventory;
 }
@@ -200,7 +203,7 @@ async function marketState(tokens: Tokens): Promise<GmxMarketState> {
   const inTokens = flag !== ZERO;
   const mid = (tokens.minPrice + tokens.maxPrice) / 2;
   const toUsd = (v: bigint = ZERO) =>
-    inTokens ? (Number(v) / 10 ** tokens.decimals) * mid : float(v);
+    inTokens ? (Number(v) / 10 ** tokens.decimals) * mid : fromFactor(v);
   const sum = (a = ZERO, b = ZERO) => a + b;
   const inventory = await virtualInventory(virtualId, inTokens);
   return {
@@ -210,23 +213,24 @@ async function marketState(tokens: Tokens): Promise<GmxMarketState> {
     shortOiUsd: toUsd(inTokens ? sum(st1, st2) : sum(su1, su2)),
     virtualInventoryUsd: inventory === null ? null : toUsd(inventory),
     balanceInTokens: inTokens,
-    positive: { factor: float(fPos), exponent: float(ePos) },
-    negative: { factor: float(fNeg), exponent: float(eNeg) },
-    maxPositiveFactor: float(mPos),
-    maxNegativeFactor: float(mNeg),
+    positive: { factor: fromFactor(fPos), exponent: fromFactor(ePos) },
+    negative: { factor: fromFactor(fNeg), exponent: fromFactor(eNeg) },
+    maxPositiveFactor: fromFactor(mPos),
+    maxNegativeFactor: fromFactor(mNeg),
   };
 }
 
+const gmxMarketState = cachedFor(STATE_TTL_MS, async (address) =>
+  marketState(await marketTokens(address)),
+);
+
 export async function gmxExecution(
-  symbol: string,
+  market: Market,
   trade: { side: TradeSide; sizeUsd: number },
 ): Promise<Execution> {
-  const address = marketAddress(symbol.replace(/\/USD$/, ""));
-  const tokens = address === null ? null : await marketTokens(address);
-  if (tokens === null) {
-    return { status: "unavailable", reason: "venue_unreachable" };
-  }
-  const costBps = gmxOpeningCostBps(await marketState(tokens), {
+  const address = marketAddress(market);
+  if (address === null) throw new Error(`GMX lists no ${market} market`);
+  const costBps = gmxOpeningCostBps(await gmxMarketState(address), {
     long: trade.side === "buy",
     sizeUsd: trade.sizeUsd,
   });

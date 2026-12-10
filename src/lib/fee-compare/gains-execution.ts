@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { decimal, getJson } from "./http";
-import { BPS } from "./markets";
+import { cachedFor, decimal, getJson } from "./http";
+import { BPS, type Market } from "./markets";
 import type { Execution, TradeSide } from "./orderbook";
-import { GAINS_VARS_URL } from "./venues";
+import { GAINS_VARS_URL, isGainsPair } from "./venues";
 
 const GAINS_PRICES_URL = "https://backend-pricing.eu.gains.trade/charts";
 const PERCENT_PRECISION = 1e10;
@@ -17,6 +17,8 @@ const BAND_MASK = BigInt(0xffff);
 const TOTAL_DEPTH_MASK = BigInt(0xffffffff);
 const SKEW_DIVIDER = 2;
 const SETTLEMENT_COLLATERAL = "USDC";
+const MAX_OI_WINDOWS = 100;
+const STATE_TTL_MS = 30_000;
 
 const slot = z.string().transform((s) => BigInt(s));
 const oiWindow = z.object({ oiLongUsd: decimal, oiShortUsd: decimal });
@@ -41,8 +43,8 @@ const gainsImpactVars = z.object({
   depthBandsMapping: z.object({ slot1: slot, slot2: slot }),
   oiWindowsSettings: z.object({
     startTs: decimal,
-    windowsDuration: decimal,
-    windowsCount: decimal,
+    windowsDuration: decimal.pipe(z.number().positive()),
+    windowsCount: decimal.pipe(z.number().int().positive().max(MAX_OI_WINDOWS)),
   }),
   oiWindows: z.array(z.record(z.string(), oiWindow)),
   collaterals: z.array(
@@ -115,7 +117,8 @@ function activeOiUsd(
   nowS: number,
 ): number {
   const { startTs, windowsDuration, windowsCount } = vars.oiWindowsSettings;
-  const windows = vars.oiWindows[pairIndex] ?? {};
+  const windows = vars.oiWindows[pairIndex];
+  if (!windows) throw new Error(`Gains pair ${pairIndex} has no OI windows`);
   const current = Math.floor((nowS - startTs) / windowsDuration);
   let total = 0;
   for (let id = current - windowsCount + 1; id <= current; id++) {
@@ -132,7 +135,10 @@ function volumeImpactP(
 ): number {
   const factors = vars.pairInfos.pairFactors[pairIndex];
   const slots = vars.pairInfos.pairDepthBands[pairIndex];
-  if (!factors || !slots || factors.exemptOnOpen) return 0;
+  if (!factors || !slots) {
+    throw new Error(`Gains pair ${pairIndex} has no depth bands or factors`);
+  }
+  if (factors.exemptOnOpen) return 0;
   const bands = trade.long
     ? depthBands(slots.aboveSlot1, slots.aboveSlot2)
     : depthBands(slots.belowSlot1, slots.belowSlot2);
@@ -153,9 +159,13 @@ function skewImpactP(
   const collateral = vars.collaterals.find(
     (c) => c.symbol === SETTLEMENT_COLLATERAL,
   );
-  const depth = (collateral?.pairSkewDepths[pairIndex] ?? 0) / TOKEN_PRECISION;
+  const rawDepth = collateral?.pairSkewDepths[pairIndex];
   const oi = collateral?.pairOis[pairIndex]?.token;
-  if (depth === 0 || !oi) return 0;
+  if (rawDepth === undefined || !oi) {
+    throw new Error(`Gains has no USDC skew for pair ${pairIndex}`);
+  }
+  const depth = rawDepth / TOKEN_PRECISION;
+  if (depth === 0) return 0;
   const netSkew = (oi.oiLongToken - oi.oiShortToken) / TOKEN_PRECISION;
   const signedSize = trade.long ? trade.sizeToken : -trade.sizeToken;
   return (netSkew + signedSize / 2) / depth / SKEW_DIVIDER;
@@ -179,18 +189,22 @@ function gainsOpeningCostBps(
   return (halfSpreadP + volumeP + direction * skewP) * PERCENT;
 }
 
-export async function gainsExecution(
-  symbol: string,
-  trade: { side: TradeSide; sizeUsd: number },
-): Promise<Execution> {
-  const [vars, prices] = await Promise.all([
+const gainsState = cachedFor(STATE_TTL_MS, () =>
+  Promise.all([
     getJson(GAINS_VARS_URL, gainsImpactVars),
     getJson(GAINS_PRICES_URL, gainsPrices),
-  ]);
-  const pairIndex = vars.pairs.findIndex((p) => `${p.from}/${p.to}` === symbol);
+  ]),
+);
+
+export async function gainsExecution(
+  market: Market,
+  trade: { side: TradeSide; sizeUsd: number },
+): Promise<Execution> {
+  const [vars, prices] = await gainsState(GAINS_VARS_URL);
+  const pairIndex = vars.pairs.findIndex(isGainsPair(market));
   const price = prices.closes[pairIndex];
   if (pairIndex < 0 || price === undefined || price === null) {
-    return { status: "unavailable", reason: "venue_unreachable" };
+    throw new Error(`Gains has no price for ${market}`);
   }
   const costBps = gainsOpeningCostBps(vars, pairIndex, {
     long: trade.side === "buy",
