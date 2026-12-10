@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
-import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
+import { CollapsibleCard } from "@/components/collapsible-card";
+import { MethodologyBullets } from "@/components/methodology-bullets";
 import { OutboundLink } from "@/components/outbound-link";
 import { SITE } from "@/data/site";
-import type { Market } from "@/lib/fee-compare/markets";
 
 const SOURCE_REF = "dev";
-const SAMPLE_SIZE_USD = "10000";
-const SAMPLE_SIDE = "buy";
 
 type VenueMethod = {
   name: string;
@@ -51,7 +50,7 @@ const VENUE_METHODS: ReadonlyArray<VenueMethod> = [
   {
     name: "GMX",
     fee: "The average position fee paid on the last 50 GMX trades in that market with USDC collateral, from the GMX Subsquid indexer. A trade charged more than 1% is left out of the average.",
-    slippage: "GMX has no order book. The gap between GMX's oracle min and max price, plus the price impact computed from the market's long and short open interest and its impact factors, read from the GMX DataStore contract on Arbitrum and capped as the contract caps it. GMX charges that impact when the position closes.",
+    slippage: "GMX has no order book. Half the gap between GMX's oracle min and max price, plus the price impact computed from the market's long and short open interest and its impact factors, read from the GMX DataStore contract on Arbitrum and capped as the contract caps it. GMX charges that impact when the position closes.",
     endpoints: ["gmx.squids.live", "arbitrum-api.gmxinfra.io", "arb1.arbitrum.io/rpc (DataStore 0xFD70…992d8)"],
     code: [
       "src/lib/fee-compare/gmx.ts",
@@ -75,6 +74,13 @@ const VENUE_METHODS: ReadonlyArray<VenueMethod> = [
   },
 ];
 
+const COST_DEFINITION: ReadonlyArray<string> = [
+  "Cost is the taker fee plus the slippage of one market order that opens a position, in bps of the trade size and in dollars.",
+  "The fee is the base rate a new account pays: volume tiers, staking and referral discounts are not applied. Two parts are averages of what traders recently paid instead: GMX's position fee and EntropyIO's builder fee.",
+  "Slippage is measured from the mid price at the moment you compare.",
+  "Not counted: closing the position, except GMX's price impact which GMX charges at close, and funding or borrowing.",
+];
+
 const BOOK_WALK_STEPS: ReadonlyArray<string> = [
   "Levels with a price or size that is zero, negative or not a number are dropped.",
   "The mid price is the average of the best bid and the best ask. An empty book, or a crossed one where the best bid is above the best ask, is not priced.",
@@ -85,7 +91,7 @@ const BOOK_WALK_STEPS: ReadonlyArray<string> = [
 
 const RUNTIME_RULES: ReadonlyArray<string> = [
   "Order books are read again on every comparison. Fee rates are kept for one hour per venue and market; a failed read is retried after one minute. Gains and GMX contract state is kept for 30 seconds.",
-  "Each request to a venue times out after 8 seconds. An unreachable venue, or an empty or crossed book, is retried once.",
+  "Each request to a venue times out after 8 seconds. A failed order book or price impact read, or an empty or crossed book, is retried once.",
   "Every response is checked against a schema before use. A venue that cannot be read shows as unavailable, never as a guessed number.",
 ];
 
@@ -93,66 +99,19 @@ function sourceUrl(path: string, view: "blob" | "tree" = "blob"): string {
   return `${SITE.github}/${view}/${SOURCE_REF}/${path}`;
 }
 
-function rawJsonUrl(venueA: string, venueB: string, market: Market): string {
-  const params = new URLSearchParams({
-    venueA,
-    venueB,
-    market,
-    notional: SAMPLE_SIZE_USD,
-    side: SAMPLE_SIDE,
-  });
-  return `/api/fee-compare?${params}`;
-}
-
 function SourceLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <OutboundLink className="lnk inline break-all" href={href}>
       {children}
+      <span className="sr-only"> on GitHub</span>
       <ArrowUpRight size={12} strokeWidth={2} className="inline ml-0.5" />
     </OutboundLink>
   );
 }
 
-function MethodSection({
-  id,
-  title,
-  open = false,
-  children,
-}: {
-  id: string;
-  title: string;
-  open?: boolean;
-  children: ReactNode;
-}) {
+function CardText({ children }: { children: ReactNode }) {
   return (
-    <details id={id} open={open} className="group card-soft px-5 py-1">
-      <summary className="flex cursor-pointer items-center justify-between gap-4 py-3 list-none">
-        <h2 className="label-mono text-ink">{title}</h2>
-        <ChevronDown
-          size={16}
-          strokeWidth={2}
-          className="shrink-0 text-ink-muted transition-transform group-open:rotate-180"
-        />
-      </summary>
-      <div className="pb-4 pt-1 text-sm leading-relaxed text-ink-soft">
-        {children}
-      </div>
-    </details>
-  );
-}
-
-function Bullets({ items }: { items: ReadonlyArray<string> }) {
-  return (
-    <ul className="space-y-2">
-      {items.map((item) => (
-        <li key={item} className="flex gap-2.5 break-words">
-          <span aria-hidden className="text-ink-faint select-none">
-            &middot;
-          </span>
-          <span>{item}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="text-sm leading-relaxed text-ink-soft">{children}</div>
   );
 }
 
@@ -193,73 +152,66 @@ function VenueSources({ venue }: { venue: VenueMethod }) {
   );
 }
 
-export function FeeCompareMethod({
-  venueA,
-  venueB,
-  market,
-}: {
-  venueA: string;
-  venueB: string;
-  market: Market;
-}) {
+export function FeeCompareMethod() {
   return (
     <section aria-label="How the comparison is computed" className="mt-10 space-y-3">
-      <MethodSection id="methodology" title="Methodology" open>
-        <p>
-          Every number above comes from the venue itself: its public API, its
-          indexer or its contracts on chain, read by the open source code
-          linked below. The only rate written into the code is dYdX&apos;s
-          published fee schedule.
-        </p>
-        <div className="mt-3">
-          <Bullets
-            items={[
-              "Cost is the taker fee plus the slippage of one market order that opens a position, in bps of the trade size and in dollars.",
-              "The fee is the base rate a new account pays. Volume tiers, staking and referral discounts are not applied.",
-              "Slippage is measured from the mid price at the moment you compare.",
-              "Not counted: closing the position, except GMX's price impact which GMX charges at close, and funding or borrowing.",
-            ]}
-          />
-        </div>
-        <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 font-mono text-xs">
-          <a className="lnk inline" href={rawJsonUrl(venueA, venueB, market)}>
-            Raw API response for this pair
-          </a>
-          <SourceLink href={sourceUrl("src/lib/fee-compare", "tree")}>
-            Comparator source code
-          </SourceLink>
-          <SourceLink href={sourceUrl("src/app/api/fee-compare/route.ts")}>
-            API route
-          </SourceLink>
-        </p>
-      </MethodSection>
+      <CollapsibleCard id="methodology" title="Methodology" open>
+        <CardText>
+          <p>
+            Every rate and cost the comparator shows comes from the venue
+            itself: its public API, its indexer or its contracts on chain,
+            read by the comparator code linked below. The only rate written
+            into that code is dYdX&apos;s published fee schedule.
+          </p>
+          <MethodologyBullets bullets={COST_DEFINITION} />
+          <p className="mt-4">
+            Under each result, a link opens the API response it was computed
+            from. The page reads <code>venueA.market</code>,{" "}
+            <code>venueB.market</code> and <code>simulated</code>;{" "}
+            <code>rateBps</code> and <code>rateNote</code> belong to the
+            API&apos;s wallet history comparison and are not shown here.
+          </p>
+          <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 font-mono text-xs">
+            <SourceLink href={sourceUrl("src/lib/fee-compare", "tree")}>
+              Comparator source code
+            </SourceLink>
+            <SourceLink href={sourceUrl("src/app/api/fee-compare/route.ts")}>
+              API route
+            </SourceLink>
+          </p>
+        </CardText>
+      </CollapsibleCard>
 
-      <MethodSection
+      <CollapsibleCard
         id="venue-sources"
         title={`Where each venue's numbers come from (${VENUE_METHODS.length} venues)`}
       >
-        <div className="space-y-3">
-          {VENUE_METHODS.map((venue) => (
-            <VenueSources key={venue.name} venue={venue} />
-          ))}
-        </div>
-      </MethodSection>
+        <CardText>
+          <div className="space-y-3">
+            {VENUE_METHODS.map((venue) => (
+              <VenueSources key={venue.name} venue={venue} />
+            ))}
+          </div>
+        </CardText>
+      </CollapsibleCard>
 
-      <MethodSection id="book-walk" title="How order book slippage is computed">
-        <ol className="list-decimal space-y-2 pl-5">
-          {BOOK_WALK_STEPS.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
-        <p className="mt-3 font-mono text-xs">
-          <SourceLink href={sourceUrl("src/lib/fee-compare/orderbook.ts")}>
-            orderbook.ts
-          </SourceLink>
-        </p>
-      </MethodSection>
+      <CollapsibleCard id="book-walk" title="How order book slippage is computed">
+        <CardText>
+          <ol className="list-decimal space-y-2 pl-5">
+            {BOOK_WALK_STEPS.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <p className="mt-3 font-mono text-xs">
+            <SourceLink href={sourceUrl("src/lib/fee-compare/orderbook.ts")}>
+              orderbook.ts
+            </SourceLink>
+          </p>
+        </CardText>
+      </CollapsibleCard>
 
-      <MethodSection id="freshness" title="Freshness, retries and failures">
-        <Bullets items={RUNTIME_RULES} />
+      <CollapsibleCard id="freshness" title="Freshness, retries and failures">
+        <MethodologyBullets bullets={RUNTIME_RULES} />
         <p className="mt-3 font-mono text-xs">
           <SourceLink href={sourceUrl("src/lib/fee-compare/index.ts")}>
             index.ts
@@ -269,7 +221,7 @@ export function FeeCompareMethod({
             http.ts
           </SourceLink>
         </p>
-      </MethodSection>
+      </CollapsibleCard>
     </section>
   );
 }

@@ -745,7 +745,20 @@ export function RateComparisonCard({
   );
 }
 
-function Results({
+function apiResponseUrl(result: FeeCompareResult): string {
+  const params = new URLSearchParams({
+    venueA: result.venueA.slug,
+    venueB: result.venueB.slug,
+    market: result.market,
+  });
+  if (result.simulated) {
+    params.set("notional", String(result.simulated.notional));
+    params.set("side", result.simulated.side);
+  }
+  return `/api/fee-compare?${params}`;
+}
+
+export function Results({
   result,
   onRetry,
 }: {
@@ -768,6 +781,16 @@ function Results({
           they depend on how long the position stays open.
         </p>
       )}
+      <p className="px-1 font-mono text-[11px]">
+        <a
+          className="lnk inline"
+          href={apiResponseUrl(result)}
+          target="_blank"
+          rel="noopener"
+        >
+          API response for this comparison (JSON)
+        </a>
+      </p>
     </div>
   );
 }

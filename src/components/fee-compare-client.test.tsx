@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { RateComparisonCard } from "./fee-compare-client";
+import { RateComparisonCard, Results } from "./fee-compare-client";
 
 type Result = ComponentProps<typeof RateComparisonCard>["result"];
 
@@ -129,6 +129,26 @@ describe("RateComparisonCard", () => {
     expect(text(withBooks({ ...thin, fillableUsd: 900 }))).toContain(
       "Neither visible book can fill a $10,000 BTC long: " +
         "Hyperliquid holds $4,004, dYdX v4 holds $900.",
+    );
+  });
+});
+
+describe("Results", () => {
+  test("links the API response of the comparison shown", () => {
+    const markup = renderToStaticMarkup(
+      <Results
+        result={{
+          market: "ETH",
+          venueA: { slug: "dydx", name: "dYdX v4", market: listed(5) },
+          venueB: { slug: "paradex", name: "Paradex", market: listed(2) },
+          simulated: { ...bothFilled, notional: 250_000, side: "sell" },
+        }}
+        onRetry={() => {}}
+      />,
+    );
+    expect(markup).toContain(
+      'href="/api/fee-compare?venueA=dydx&amp;venueB=paradex&amp;market=ETH' +
+        '&amp;notional=250000&amp;side=sell"',
     );
   });
 });

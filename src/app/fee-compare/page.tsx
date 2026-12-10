@@ -75,7 +75,9 @@ export default async function FeeComparePage({
         impact their contracts add to the oracle price.
       </p>
       <p className="mt-2 text-sm text-ink-faint">
-        No API key required. Rates fetched live from public endpoints. The
+        No API key required. Order books are read live on every comparison;
+        fee rates come from each venue&apos;s public endpoints, refreshed
+        every hour, except dYdX&apos;s published schedule. The
         cohort-wide ranking (taker fee plus spread plus impact, 24 h average)
         is on the{" "}
         <Link href="/perps" className="underline">
@@ -92,11 +94,7 @@ export default async function FeeComparePage({
         />
       </div>
 
-      <FeeCompareMethod
-        venueA={initialVenueA}
-        venueB={initialVenueB}
-        market={initialMarket}
-      />
+      <FeeCompareMethod />
     </article>
   );
 }
