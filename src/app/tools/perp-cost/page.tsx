@@ -248,8 +248,12 @@ export default function PerpCostToolPage() {
           borrowing, are excluded too, except in the expected result, which charges the round trip
           at liquidation where the venue returns equity, and Gains&apos; and Nova&apos;s hourly
           rates over the expected hold. All of them move the real trigger closer than shown,
-          and the longer a position is held the more they matter. edgeX and GMX also tier their maintenance requirement by position size
-          and open interest; the base tier is used here. The model covers{" "}
+          and the longer a position is held the more they matter. Gains&apos; x500 rate is the
+          pair&apos;s floor until the position alone passes 17.1% of the pair&apos;s $3M
+          open-interest cap on BTC ($513,000) or 18.5% on ETH ($555,000); above that the trade is
+          the heavier side and its rate grows with its size, up to 70% of the cap ($2.1M). edgeX
+          and GMX also tier their maintenance requirement by position size and open interest; the
+          base tier is used here. The model covers{" "}
           {VENUES.length} products across {new Set(VENUES.map((v) => v.name)).size} venues, on BTC
           and ETH only.
         </p>

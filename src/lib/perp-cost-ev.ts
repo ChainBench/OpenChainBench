@@ -1,4 +1,4 @@
-import type { CostModel, CostRow, Market } from "@/lib/perp-cost-model";
+import { borrowPerHourAt, type CostModel, type CostRow, type Market } from "@/lib/perp-cost-model";
 
 const HOURS_PER_YEAR = 24 * 365;
 
@@ -63,7 +63,7 @@ function evRow(row: CostRow, cost: CostModel, volatility: number): EvRow | null 
   const holdHours = expectedHoldHours(move, room, volatility);
   const payout = row.venue.onLiquidation;
   const forfeits = payout.kind === "forfeit";
-  const rate = row.venue.borrowPerHour?.[market] ?? null;
+  const rate = borrowPerHourAt(row.venue, market, notional);
   const borrowedHours = forfeits
     ? pTakeProfit * expectedHoldToTakeProfitHours(move, room, volatility)
     : holdHours;

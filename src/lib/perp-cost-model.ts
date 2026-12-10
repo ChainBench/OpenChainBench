@@ -18,10 +18,10 @@ const GTRADE_MIN_OPENING_FEES = 5;
 const GMX_POSITION_FEE_BPS = { rebalancingLeg: 4, unbalancingLeg: 6 } as const;
 const FIXED_LEVERAGE_SPAN = 0.01;
 const ARBITRUM_BLOCKS_PER_HOUR = 13_500;
-const GAINS_DEGEN_BORROW_PER_BLOCK = {
-  BTC: 3.7278e-9,
-  ETH: 4.39967e-9,
-} as const;
+const GAINS_DEGEN_MAX_OI_USD = 3_000_000;
+const GAINS_DEGEN_BORROW_CAP_SHARE = 0.7;
+const GAINS_DEGEN_FEE_PER_BLOCK = { BTC: 2.18e-8, ETH: 2.3782e-8 } as const;
+const GAINS_DEGEN_BORROW_FLOOR_SHARE = { BTC: 0.171, ETH: 0.185 } as const;
 
 // ── Papertrade ────────────────────────────────────────────────────────────
 // Its haircut is its own published formula. The reference notional is a
@@ -123,6 +123,22 @@ function asterShieldBand(market: Market, leverage: number): AsterShieldBand | un
 type BookTier = readonly [notionalUsd: number, bps: number];
 type BookTiers = readonly [BookTier, ...BookTier[]];
 
+type NetOiBorrowing = {
+  perHourAtMaxOi: number;
+  maxOiUsd: number;
+  floorShare: number;
+  capShare: number;
+};
+
+function gainsDegenBorrowing(market: Market): NetOiBorrowing {
+  return {
+    perHourAtMaxOi: GAINS_DEGEN_FEE_PER_BLOCK[market] * ARBITRUM_BLOCKS_PER_HOUR,
+    maxOiUsd: GAINS_DEGEN_MAX_OI_USD,
+    floorShare: GAINS_DEGEN_BORROW_FLOOR_SHARE[market],
+    capShare: GAINS_DEGEN_BORROW_CAP_SHARE,
+  };
+}
+
 export type Venue = {
   id: string;
   name: string;
@@ -173,7 +189,7 @@ export type Venue = {
   /** True when the fee is charged inside the liquidation trigger. */
   feeInTrigger: boolean;
   onLiquidation: LiquidationPayout;
-  borrowPerHour: Record<Market, number> | null;
+  borrowPerHour: Record<Market, number | NetOiBorrowing> | null;
   /**
    * When this row's figures were read, if not MEASURED_AT. Nova's were read a
    * day later, and claiming one date for figures gathered on two is the kind
@@ -240,10 +256,7 @@ export const VENUES: readonly Venue[] = [
     maintenance: (lev) => 20 / 100 / lev,
     feeInTrigger: true,
     onLiquidation: { kind: "forfeit" },
-    borrowPerHour: {
-      BTC: GAINS_DEGEN_BORROW_PER_BLOCK.BTC * ARBITRUM_BLOCKS_PER_HOUR,
-      ETH: GAINS_DEGEN_BORROW_PER_BLOCK.ETH * ARBITRUM_BLOCKS_PER_HOUR,
-    },
+    borrowPerHour: { BTC: gainsDegenBorrowing("BTC"), ETH: gainsDegenBorrowing("ETH") },
     measuredAt: "2026-12-10",
   },
   {
@@ -574,6 +587,14 @@ export function halfSpreadBpsAt(venue: Venue, market: Market, notional: number):
   const [lowSize, lowBps] = spread[i - 1];
   const [highSize, highBps] = spread[i];
   return lowBps + ((notional - lowSize) / (highSize - lowSize)) * (highBps - lowBps);
+}
+
+export function borrowPerHourAt(venue: Venue, market: Market, notional: number): number | null {
+  const rate = venue.borrowPerHour?.[market];
+  if (rate === undefined) return null;
+  if (typeof rate === "number") return rate;
+  const share = Math.min(Math.max(notional / rate.maxOiUsd, rate.floorShare), rate.capShare);
+  return rate.perHourAtMaxOi * share;
 }
 
 /** Taker fee plus half the quoted spread, as a fraction of notional, per leg. */
