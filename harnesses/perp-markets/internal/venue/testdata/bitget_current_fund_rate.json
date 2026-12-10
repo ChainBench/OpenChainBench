@@ -1,0 +1,47 @@
+{
+ "code": "00000",
+ "msg": "success",
+ "requestTime": 1796730573219,
+ "data": [
+  {
+   "symbol": "BTCUSDT",
+   "fundingRate": "0.000017",
+   "fundingRateInterval": "8",
+   "nextUpdate": "1796745600000",
+   "minFundingRate": "-0.003",
+   "maxFundingRate": "0.003"
+  },
+  {
+   "symbol": "ETHUSDT",
+   "fundingRate": "0.000021",
+   "fundingRateInterval": "8",
+   "nextUpdate": "1796745600000",
+   "minFundingRate": "-0.003",
+   "maxFundingRate": "0.003"
+  },
+  {
+   "symbol": "1000BONKUSDT",
+   "fundingRate": "-0.000312",
+   "fundingRateInterval": "4",
+   "nextUpdate": "1796731200000",
+   "minFundingRate": "-0.0132",
+   "maxFundingRate": "0.0132"
+  },
+  {
+   "symbol": "BIGTIMEUSDT",
+   "fundingRate": "0.000013",
+   "fundingRateInterval": "1",
+   "nextUpdate": "1796731200000",
+   "minFundingRate": "-0.02",
+   "maxFundingRate": "0.02"
+  },
+  {
+   "symbol": "AAPLUSDT",
+   "fundingRate": "0",
+   "fundingRateInterval": "8",
+   "nextUpdate": "1796745600000",
+   "minFundingRate": "-0.01",
+   "maxFundingRate": "0.01"
+  }
+ ]
+}

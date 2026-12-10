@@ -158,24 +158,11 @@ func (b *Bybit) get(ctx context.Context, path string, result any) error {
 		return err
 	}
 	if env.RetCode != 0 {
-		code := snapshot.FetchErrorCodeUpstreamStatus
+		code := strconv.Itoa(env.RetCode)
 		if bybitRateLimited(env.RetCode) {
-			code = snapshot.FetchErrorCodeRateLimited
+			return rateLimitError(b.Name(), path, code, env.RetMsg)
 		}
-		return &FetchError{
-			Code: code,
-			Err:  &bybitRetError{Path: path, RetCode: env.RetCode, RetMsg: env.RetMsg},
-		}
+		return apiError(b.Name(), path, code, env.RetMsg)
 	}
 	return nil
-}
-
-type bybitRetError struct {
-	Path    string
-	RetCode int
-	RetMsg  string
-}
-
-func (e *bybitRetError) Error() string {
-	return "bybit " + e.Path + ": retCode " + strconv.Itoa(e.RetCode) + " " + e.RetMsg
 }
