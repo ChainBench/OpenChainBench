@@ -1,6 +1,9 @@
 package symbol
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestResolve(t *testing.T) {
 	t.Parallel()
@@ -29,6 +32,7 @@ func TestResolve(t *testing.T) {
 		{"AI16Z", "AI16Z", 1},
 		{"KAITO", "KAITO", 1},
 		{"0G", "0G", 1},
+		{"1" + strings.Repeat("0", 309) + "X", "1" + strings.Repeat("0", 309) + "X", 1},
 	}
 	for _, c := range cases {
 		t.Run(c.base, func(t *testing.T) {
