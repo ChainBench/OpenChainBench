@@ -31,10 +31,8 @@ const (
 
 // How long a session may stay quiet before it is dropped and redialled.
 //
-// On 2026-12-01 at about 12:50 UTC the connection died without a close
-// frame. The read had no deadline and the dialer turns TCP keep-alive off,
-// so it blocked for nine days: the process stayed up, no token was queued
-// and every provider on bench 004 froze.
+// Without a read deadline, a connection that dies without a close frame
+// blocks the reader for good while the process still looks healthy.
 //
 // The feed normally sends many messages a second, so a minute without any
 // means the socket is dead. The second limit covers a socket that still
@@ -195,7 +193,7 @@ func runMobulaPulseMonitor(config *Config, stopChan <-chan struct{}) {
 // closes. gotToken reports whether the feed delivered at least one new token.
 func pulseFeederSession(wsURL string, limits pulseLimits, config *Config, stopChan <-chan struct{}) (gotToken bool, err error) {
 	headers := map[string][]string{"Authorization": {config.MobulaAPIKey}}
-	dialer := getProxyDialer()
+	dialer := directWSDialer()
 	conn, _, err := dialer.Dial(wsURL, headers)
 	if err != nil {
 		return false, fmt.Errorf("dial: %w", err)
