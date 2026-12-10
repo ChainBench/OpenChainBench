@@ -79,16 +79,16 @@ type serializedStreamEvent struct {
 }
 
 type serializedTrade struct {
-	Maker         string    `json:"maker"`
-	IsBuy         flexBool  `json:"isBuy"`
-	PriceUSD      flexFloat `json:"priceUsd"`
-	QuotePriceUSD flexFloat `json:"quotePriceUsd"`
-	VolumeUSD     flexFloat `json:"volumeUsd"`
+	Maker         flexString `json:"maker"`
+	IsBuy         flexBool   `json:"isBuy"`
+	PriceUSD      flexFloat  `json:"priceUsd"`
+	QuotePriceUSD flexFloat  `json:"quotePriceUsd"`
+	VolumeUSD     flexFloat  `json:"volumeUsd"`
 }
 
 func (t serializedTrade) report() tradeReport {
-	prices := []float64{float64(t.PriceUSD), float64(t.QuotePriceUSD)}
-	return newTradeReport(prices, float64(t.VolumeUSD), t.Maker, "", t.IsBuy.side())
+	prices := []flexFloat{t.PriceUSD, t.QuotePriceUSD}
+	return newTradeReport(prices, t.VolumeUSD, t.Maker, flexString{}, t.IsBuy.side())
 }
 
 // serializedResolveToken asks Serialized which side of the pool it treats

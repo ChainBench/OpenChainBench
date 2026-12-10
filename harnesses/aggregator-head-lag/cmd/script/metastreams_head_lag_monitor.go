@@ -70,13 +70,13 @@ type metastreamsTrade struct {
 	Timestamp       int64           `json:"timestamp"` // spot.trades: ms, block time rounded to the second
 	TxHash          string          `json:"txHash"`    // spot.fastSwaps' name for transactionHash
 	Removed         bool            `json:"removed"`   // spot.fastSwaps re-sends a reorged-out swap with this set
-	Dex             string          `json:"dex"`
-	Sender          string          `json:"sender"`
+	Dex             flexString      `json:"dex"`
+	Sender          flexString      `json:"sender"`
 	Trade           json.RawMessage `json:"trade"`
 }
 
 type metastreamsTradeFields struct {
-	Side        string           `json:"side"`
+	Side        flexString       `json:"side"`
 	Price       metastreamsPrice `json:"price"`
 	Token0Price metastreamsPrice `json:"token0Price"`
 	Token1Price metastreamsPrice `json:"token1Price"`
@@ -88,12 +88,15 @@ type metastreamsPrice struct {
 }
 
 func (t metastreamsTrade) report() tradeReport {
+	if len(t.Trade) == 0 {
+		return newTradeReport(nil, 0, t.Sender, t.Dex, flexString{})
+	}
 	var f metastreamsTradeFields
 	if json.Unmarshal(t.Trade, &f) != nil {
-		return newTradeReport(nil, 0, t.Sender, t.Dex, "")
+		return tradeReport{undecodable: true}
 	}
-	prices := []float64{float64(f.Price.USD), float64(f.Token0Price.USD), float64(f.Token1Price.USD)}
-	return newTradeReport(prices, float64(f.Value.USD), t.Sender, t.Dex, f.Side)
+	prices := []flexFloat{f.Price.USD, f.Token0Price.USD, f.Token1Price.USD}
+	return newTradeReport(prices, f.Value.USD, t.Sender, t.Dex, f.Side)
 }
 
 type metastreamsFrame struct {

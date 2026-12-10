@@ -10,11 +10,15 @@ const (
 	router = "0x13f4ea83d0bd40e75c8222255bc855a974568dd4"
 )
 
+func testReport(prices []flexFloat, value flexFloat, maker, venue, side string) tradeReport {
+	return newTradeReport(prices, value, flexString{text: maker}, flexString{text: venue}, flexString{text: side})
+}
+
 func pancakePeers(at time.Time) []reportObs {
 	return []reportObs{
-		{aggregator: "okx", at: at, report: newTradeReport([]float64{449.7, 0.9995}, 100, signer, "PancakeSwap V3", "buy")},
-		{aggregator: "birdeye", at: at, report: newTradeReport([]float64{449.8}, 100.5, signer, "PancakeSwap", "buy")},
-		{aggregator: "metastreams", at: at, report: newTradeReport([]float64{449.6}, 99.8, signer, "pancake_v3", "buy")},
+		{aggregator: "okx", at: at, report: testReport([]flexFloat{449.7, 0.9995}, 100, signer, "PancakeSwap V3", "buy")},
+		{aggregator: "birdeye", at: at, report: testReport([]flexFloat{449.8}, 100.5, signer, "PancakeSwap", "buy")},
+		{aggregator: "metastreams", at: at, report: testReport([]flexFloat{449.6}, 99.8, signer, "pancake_v3", "buy")},
 	}
 }
 
@@ -26,21 +30,21 @@ func TestTradeVerdictJudge(t *testing.T) {
 		trust  rejection
 		want   rejection
 	}{
-		{"complete", newTradeReport([]float64{450}, 100.2, signer, "PancakeSwap V3", "sell"), "", reportComplete},
-		{"stable leg only", newTradeReport([]float64{1.0001}, 100.2, signer, "PancakeSwap", "buy"), "", rejectPriceUncorroborated},
-		{"volatile leg off by 10%", newTradeReport([]float64{495, 1.0001}, 100.2, signer, "PancakeSwap", "buy"), "", rejectPriceUncorroborated},
-		{"price 5% low", newTradeReport([]float64{427}, 100.2, signer, "PancakeSwap", "buy"), "", rejectPriceUncorroborated},
-		{"no price", newTradeReport([]float64{0}, 100.2, signer, "PancakeSwap", "buy"), "", rejectMissingPrice},
-		{"no value", newTradeReport([]float64{450}, 0, signer, "PancakeSwap", "buy"), "", rejectMissingValue},
-		{"zero address maker", newTradeReport([]float64{450}, 100.2, zeroEVMAddress, "PancakeSwap", "buy"), "", rejectMissingMaker},
-		{"no venue", newTradeReport([]float64{450}, 100.2, signer, "", "buy"), "", rejectMissingVenue},
-		{"no side", newTradeReport([]float64{450}, 100.2, signer, "PancakeSwap", ""), "", rejectMissingSide},
-		{"other venue", newTradeReport([]float64{450}, 100.2, signer, "Uniswap V3", "buy"), "", rejectVenueMismatch},
-		{"value off by 5%", newTradeReport([]float64{450}, 105, signer, "PancakeSwap", "buy"), "", rejectValueUncorroborated},
-		{"price off by 5%", newTradeReport([]float64{472}, 100.2, signer, "PancakeSwap", "buy"), "", rejectPriceUncorroborated},
-		{"maker not audited yet", newTradeReport([]float64{450}, 100.2, signer, "PancakeSwap", "buy"), rejectMakerUnverified, rejectMakerUnverified},
-		{"maker failed the audit", newTradeReport([]float64{450}, 100.2, router, "PancakeSwap", "buy"), rejectMakerNotSigner, rejectMakerNotSigner},
-		{"missing venue reported before maker", newTradeReport([]float64{450}, 100.2, router, "", "buy"), rejectMakerNotSigner, rejectMissingVenue},
+		{"complete", testReport([]flexFloat{450}, 100.2, signer, "PancakeSwap V3", "sell"), "", reportComplete},
+		{"stable leg only", testReport([]flexFloat{1.0001}, 100.2, signer, "PancakeSwap", "buy"), "", rejectPriceUncorroborated},
+		{"volatile leg off by 10%", testReport([]flexFloat{495, 1.0001}, 100.2, signer, "PancakeSwap", "buy"), "", rejectPriceUncorroborated},
+		{"price 5% low", testReport([]flexFloat{427}, 100.2, signer, "PancakeSwap", "buy"), "", rejectPriceUncorroborated},
+		{"no price", testReport([]flexFloat{0}, 100.2, signer, "PancakeSwap", "buy"), "", rejectMissingPrice},
+		{"no value", testReport([]flexFloat{450}, 0, signer, "PancakeSwap", "buy"), "", rejectMissingValue},
+		{"zero address maker", testReport([]flexFloat{450}, 100.2, zeroEVMAddress, "PancakeSwap", "buy"), "", rejectMissingMaker},
+		{"no venue", testReport([]flexFloat{450}, 100.2, signer, "", "buy"), "", rejectMissingVenue},
+		{"no side", testReport([]flexFloat{450}, 100.2, signer, "PancakeSwap", ""), "", rejectMissingSide},
+		{"other venue", testReport([]flexFloat{450}, 100.2, signer, "Uniswap V3", "buy"), "", rejectVenueMismatch},
+		{"value off by 5%", testReport([]flexFloat{450}, 105, signer, "PancakeSwap", "buy"), "", rejectValueUncorroborated},
+		{"price off by 5%", testReport([]flexFloat{472}, 100.2, signer, "PancakeSwap", "buy"), "", rejectPriceUncorroborated},
+		{"maker not audited yet", testReport([]flexFloat{450}, 100.2, signer, "PancakeSwap", "buy"), rejectMakerUnverified, rejectMakerUnverified},
+		{"maker failed the audit", testReport([]flexFloat{450}, 100.2, router, "PancakeSwap", "buy"), rejectMakerNotSigner, rejectMakerNotSigner},
+		{"missing venue reported before maker", testReport([]flexFloat{450}, 100.2, router, "", "buy"), rejectMakerNotSigner, rejectMissingVenue},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -53,7 +57,7 @@ func TestTradeVerdictJudge(t *testing.T) {
 	}
 }
 
-func TestPoolVenuesAcceptTheDEXOfEachBenchPool(t *testing.T) {
+func TestPoolVenues(t *testing.T) {
 	cases := []struct {
 		chain, venue string
 		want         bool
