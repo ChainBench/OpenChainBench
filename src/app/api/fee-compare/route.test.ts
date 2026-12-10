@@ -3,6 +3,7 @@ import { isolateEnv } from "@/test/env";
 import { quietConsole } from "@/test/quiet-console";
 import type { Execution, MarketRate } from "@/lib/fee-compare";
 import gainsSnapshot from "./fixtures/gains-snapshot.json";
+import gmxEth from "./fixtures/gmx-eth-snapshot.json";
 import { GET } from "./route";
 
 const muted = quietConsole();
@@ -19,6 +20,27 @@ const GAINS_BTC_FEE = { totalPositionSizeFeeP: "350000000" };
 const GAINS_XAU_PAIR = { from: "XAU", to: "USD", feeIndex: "0" };
 const GAINS_PRICES_URL = "https://backend-pricing.eu.gains.trade/charts";
 const GAINS_SNAPSHOT_WINDOW = 1027310;
+const GMX_API = "https://arbitrum-api.gmxinfra.io";
+const ARBITRUM_RPC = "https://arb1.arbitrum.io/rpc";
+const GMX_SUBSQUID =
+  "https://gmx.squids.live/gmx-synthetics-arbitrum:prod/api/graphql";
+const GMX_ETH_MARKET = "0x70d95587d40A2caf56bd97485aB3Eec10Bee6336";
+const ARBITRUM_WETH = "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1";
+const ARBITRUM_USDC = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831";
+const GMX_ETH_LISTING = {
+  marketToken: GMX_ETH_MARKET,
+  indexToken: ARBITRUM_WETH,
+  longToken: ARBITRUM_WETH,
+  shortToken: ARBITRUM_USDC,
+};
+const GMX_FIVE_BPS_TRADE = {
+  sizeDeltaUsd: `10000${"0".repeat(30)}`,
+  positionFeeAmount: "5000000",
+};
+const ETH_AND_BTC = [
+  { universe: [{ name: "BTC" }, { name: "ETH" }] },
+  [{ dayNtlVlm: "900" }, { dayNtlVlm: "900" }],
+];
 const SOL_AND_BTC = [
   { universe: [{ name: "BTC" }, { name: "SOL" }] },
   [{ dayNtlVlm: "900" }, { dayNtlVlm: "900" }],
@@ -52,6 +74,7 @@ let edgexContracts: unknown[];
 let entropyBuilderBps: string | null;
 let gainsVariables: unknown;
 let gainsPricesDown: boolean;
+let arbitrumDown: boolean;
 let hlBook: unknown;
 let hlBookBySigFigs: Record<number, unknown>;
 let dydxBook: unknown;
@@ -133,6 +156,38 @@ function hyperliquidInfo(body: { type: string; dex?: string; nSigFigs?: number }
   }
 }
 
+type RpcCall = { id: number; params: [{ data: string }] };
+
+function dataStoreAnswers(calls: RpcCall[]) {
+  const values: Record<string, string> = gmxEth.dataStore;
+  return Response.json(
+    calls.flatMap(({ id, params: [{ data }] }) => {
+      const value = values[`0x${data.slice(10)}`];
+      return value === undefined ? [] : [{ jsonrpc: "2.0", id, result: value }];
+    }),
+  );
+}
+
+function gmxFake(url: string, init?: RequestInit): Response | null {
+  if (url === `${GMX_API}/markets`) {
+    return Response.json({ markets: [GMX_ETH_LISTING] });
+  }
+  if (url === `${GMX_API}/tokens`) {
+    return Response.json({ tokens: [{ address: ARBITRUM_WETH, decimals: 18 }] });
+  }
+  if (url === `${GMX_API}/prices/tickers`) {
+    return Response.json([{ tokenAddress: ARBITRUM_WETH, ...gmxEth.ethPrice }]);
+  }
+  if (url === GMX_SUBSQUID) {
+    return Response.json({ data: { tradeActions: [GMX_FIVE_BPS_TRADE] } });
+  }
+  if (url === ARBITRUM_RPC && Array.isArray(JSON.parse(String(init?.body)))) {
+    if (arbitrumDown) return new Response("", { status: 503 });
+    return dataStoreAnswers(JSON.parse(String(init?.body)) as RpcCall[]);
+  }
+  return null;
+}
+
 function fakeVenues() {
   hlRequests = [];
   hlDexes = { [NATIVE]: NATIVE_BTC };
@@ -146,6 +201,7 @@ function fakeVenues() {
     collaterals: [],
   };
   gainsPricesDown = false;
+  arbitrumDown = false;
   hlBook ={ levels: [[level("99.9", "1000")], [level("100.1", "1000")]] };
   hlBookBySigFigs = {};
   dydxBook = {
@@ -163,6 +219,8 @@ function fakeVenues() {
         JSON.parse(String(init?.body)) as { type: string; dex?: string; nSigFigs?: number },
       );
     }
+    const gmx = gmxFake(url, init);
+    if (gmx) return gmx;
     if (url.includes("gains.trade/trading-variables")) {
       return Response.json(gainsVariables);
     }
@@ -530,6 +588,43 @@ describe("slippage on a trade of the chosen size", () => {
       }
     },
   );
+
+  test.each([
+    ["buy", "10000", 2.986808],
+    ["sell", "1000000", 2.326992],
+  ] as const)(
+    "GMX ETH %s of $%s pays its price impact and oracle spread",
+    async (side, notional, bps) => {
+      hlDexes[NATIVE] = ETH_AND_BTC;
+      const body = await compare({
+        venueA: "hyperliquid",
+        venueB: "gmx-v2",
+        market: "ETH",
+        side,
+        notional,
+      });
+      const execution = body.simulated?.bExecution;
+      expect(execution?.status).toBe("filled");
+      if (execution?.status === "filled") {
+        expect(execution.slippageBps).toBeCloseTo(bps, 4);
+      }
+    },
+  );
+
+  test("GMX state that does not load is not a zero slippage", async () => {
+    hlDexes[NATIVE] = ETH_AND_BTC;
+    arbitrumDown = true;
+    const body = await compare({
+      venueA: "hyperliquid",
+      venueB: "gmx-v2",
+      market: "ETH",
+      notional: "10000",
+    });
+    expect(body.simulated?.bExecution).toEqual({
+      status: "unavailable",
+      reason: "venue_unreachable",
+    });
+  });
 
   test("a Gains price feed that fails is not a zero slippage", async () => {
     gainsVariables = gainsSnapshotNow();
