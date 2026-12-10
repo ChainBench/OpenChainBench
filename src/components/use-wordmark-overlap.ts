@@ -2,13 +2,12 @@ import { useEffect, useRef } from "react";
 
 const CHROME_SELECTOR = ".site-rail, .site-rail-edge, .site-topbar";
 const LAYOUT_ONLY = new Set(["HTML", "BODY", "MAIN"]);
-const REPLACED = new Set(["IMG", "CANVAS", "VIDEO", "INPUT", "BUTTON"]);
+const REPLACED = new Set(["IMG", "CANVAS", "VIDEO", "INPUT"]);
 const PROBE_STEP_PX = 24;
 const PROBE_ROW_PX = 10;
 const CLEARANCE_PX = 20;
 
 function paintsSomething(el: Element): boolean {
-  if (LAYOUT_ONLY.has(el.tagName)) return false;
   if (el instanceof SVGElement || REPLACED.has(el.tagName)) return true;
   const hasText = Array.from(el.childNodes).some(
     (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
@@ -23,10 +22,11 @@ function paintsSomething(el: Element): boolean {
 }
 
 function contentAt(x: number, y: number): boolean {
-  const hit = document
-    .elementsFromPoint(x, y)
-    .find((el) => !el.closest(CHROME_SELECTOR));
-  return hit !== undefined && paintsSomething(hit);
+  for (const el of document.elementsFromPoint(x, y)) {
+    if (LAYOUT_ONLY.has(el.tagName)) return false;
+    if (!el.closest(CHROME_SELECTOR) && paintsSomething(el)) return true;
+  }
+  return false;
 }
 
 function contentUnder(r: DOMRect): boolean {
@@ -60,12 +60,13 @@ export function useWordmarkOverlap(pathname: string) {
       if (!frame) frame = requestAnimationFrame(sync);
     };
     sync();
+    const layout = new ResizeObserver(schedule);
+    layout.observe(document.body);
     window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
     return () => {
       cancelAnimationFrame(frame);
+      layout.disconnect();
       window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
     };
   }, [pathname]);
 
