@@ -1821,6 +1821,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   },
   gmgn: {
     url: "https://gmgn.ai",
+    referralUrl: "https://gmgn.ai/?ref=hPVZNMvJ",
     description:
       "GMGN is a Solana and EVM memecoin trading terminal combining wallet tracking, smart money copy trading and a Telegram bot. It routes swaps through pump.fun and DEX pools with a configurable slippage and fee.",
     twitter: "@gmgnai",
