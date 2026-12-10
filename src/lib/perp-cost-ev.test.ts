@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import {
   computeEvModel,
   expectedHoldHours,
+  expectedHoldToTakeProfitHours,
+  REALIZED_VOLATILITY,
   takeProfitProbability,
 } from "@/lib/perp-cost-ev";
 import { computeCostModel, LEVERAGE_RANGE, type Market } from "@/lib/perp-cost-model";
@@ -19,6 +21,18 @@ describe("barrier", () => {
     const seconds = expectedHoldHours(0.001, 0.0009, 0.6) * 3600;
     expect(seconds).toBeCloseTo(78.84, 1);
   });
+
+  test("the holds to each barrier, weighted by their chances, add up to the hold", () => {
+    const [move, room, vol] = [0.001, 0.0009, 0.6];
+    const p = takeProfitProbability(move, room);
+    const toTakeProfit = expectedHoldToTakeProfitHours(move, room, vol);
+    const toLiquidation = expectedHoldToTakeProfitHours(room, move, vol);
+    expect(p * toTakeProfit + (1 - p) * toLiquidation).toBeCloseTo(
+      expectedHoldHours(move, room, vol),
+      12,
+    );
+    expect(toTakeProfit).toBeGreaterThan(toLiquidation);
+  });
 });
 
 describe("computeEvModel", () => {
@@ -29,15 +43,21 @@ describe("computeEvModel", () => {
           const { cost, rows } = evAt({ margin: 1000, leverage, market, move });
           for (const ev of rows) {
             const { row } = ev;
-            const borrow = -(ev.parts.borrowing ?? 0);
+            const forfeits = row.venue.onLiquidation.kind === "forfeit";
             const openFeeOnTop = row.venue.feeInTrigger
               ? 0
               : row.venue.takerBps * 1e-4 * cost.notional;
-            const win = cost.rawGain - row.cost - borrow;
-            const lose =
-              row.venue.onLiquidation.kind === "forfeit"
-                ? -cost.margin - openFeeOnTop - borrow
-                : -(cost.margin * (1 - row.equityLeftPct)) - row.flatCost - borrow;
+            const rate = row.venue.borrowPerHour?.[market] ?? 0;
+            const room = row.roomPct! / 100;
+            const vol = REALIZED_VOLATILITY.annual[market];
+            const borrowToWin =
+              rate * cost.notional * expectedHoldToTakeProfitHours(move, room, vol);
+            const borrowToLose =
+              rate * cost.notional * expectedHoldToTakeProfitHours(room, move, vol);
+            const win = cost.rawGain - row.cost - borrowToWin;
+            const lose = forfeits
+              ? -cost.margin - openFeeOnTop
+              : -(cost.margin * (1 - row.equityLeftPct)) - row.flatCost - borrowToLose;
             const direct = ev.pTakeProfit * win + (1 - ev.pTakeProfit) * lose;
             expect(ev.ev).toBeCloseTo(direct, 6);
           }
@@ -46,13 +66,6 @@ describe("computeEvModel", () => {
     }
   });
 
-  test("Gains x500 borrowing costs 2.68% of margin an hour on BTC", () => {
-    const { rows } = evAt({ margin: 1000, leverage: 500, market: "BTC", move: 2e-3 });
-    const degen = rows.find((r) => r.row.venue.id === "gains-degen");
-    expect(degen).toBeDefined();
-    const perHour = -(degen?.parts.borrowing ?? 0) / (degen?.holdHours ?? 1) / 1000;
-    expect(perHour).toBeCloseTo(0.0268, 4);
-  });
 
   test("liquidation mints PAPER on the whole margin", () => {
     const { rows } = evAt({ margin: 1000, leverage: 1000, market: "BTC", move: 2e-3 });

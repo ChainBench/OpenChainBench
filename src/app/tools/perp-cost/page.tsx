@@ -128,8 +128,8 @@ export default function PerpCostToolPage() {
         <p className="mb-3">
           <strong className="font-semibold text-ink">Nova</strong>, Arbitrum diamond{" "}
           <code className="font-mono text-xs">0x1410FA3F…34f3</code>: the same five reads on a
-          deployment of the same gTrade contract, so the thresholds, the leverage bounds and the
-          pair indices are identical to Gains and only the pricing differs. Its standard pair reads
+          deployment of the same gTrade contract, so the thresholds and the leverage bounds of its
+          standard and x500 pairs are identical to Gains and only the pricing differs. Its standard pair reads
           a <strong className="font-semibold text-ink">0.0500% taker a leg and no spread at all</strong>,
           against Gains&apos; 0.0350% with a 0.0100% spread, which is 5.0 bps a leg against 4.0 once
           the half-spread is counted on both sides. Word 7 of{" "}
@@ -138,8 +138,9 @@ export default function PerpCostToolPage() {
           neighbouring figure would have put Nova at 5.5 bps and looked right beside the identical
           thresholds. The x500 degen pairs are the same product on both, 0.0200% a leg at a flat 80%
           threshold, which is why that row says so. Read on 2026-10-22, a day after the rest of this
-          page, and both Nova rows carry that date beside their provenance tag. Nova also lists a
-          BTC-only x1000 pair, index 458 in the same registry: its group bounds read 999.999x to
+          page, and the standard and x500 rows carry that date beside their provenance tag. Nova
+          also lists a BTC-only x1000 pair, index 458 in its own registry, where Gains lists a
+          stock at that index: its group bounds read 999.999x to
           1000x, its fee group 0.0100% a leg, no spread, and the same flat 80% threshold. Read on
           10 December; no ETH pair runs at that leverage.
         </p>
@@ -195,10 +196,11 @@ export default function PerpCostToolPage() {
         </p>
 
         <p className="mb-3">
-          <strong className="font-semibold text-ink">Excluded from every figure:</strong> funding,
-          GMX&apos;s price impact, and the closing fee and spread charged at liquidation. Borrowing
-          is excluded too, except in the expected result, which charges Gains&apos; and Nova&apos;s
-          hourly rates over the expected hold. All of them move the real trigger closer than shown,
+          <strong className="font-semibold text-ink">Excluded from every figure:</strong> funding
+          and GMX&apos;s price impact. The closing fee and spread charged at liquidation, and
+          borrowing, are excluded too, except in the expected result, which charges the round trip
+          at liquidation where the venue returns equity, and Gains&apos; and Nova&apos;s hourly
+          rates over the expected hold. All of them move the real trigger closer than shown,
           and the longer a position is held the more they matter. edgeX and GMX also tier their maintenance requirement by position size
           and open interest; the base tier is used here. The model covers{" "}
           {VENUES.length} products across {new Set(VENUES.map((v) => v.name)).size} venues, on BTC

@@ -25,6 +25,14 @@ export function expectedHoldHours(
   return ((move * room) / annualVolatility ** 2) * HOURS_PER_YEAR;
 }
 
+export function expectedHoldToTakeProfitHours(
+  move: number,
+  room: number,
+  annualVolatility: number,
+): number {
+  return ((move * move + 2 * move * room) / (3 * annualVolatility ** 2)) * HOURS_PER_YEAR;
+}
+
 type EvParts = {
   fees: number;
   liquidation: number;
@@ -59,11 +67,14 @@ function evRow(row: CostRow, cost: CostModel, volatility: number): EvRow | null 
   const rate = row.venue.borrowPerHour?.[market] ?? null;
   const openFeeOutsideMargin = row.venue.feeInTrigger ? 0 : row.venue.takerBps * BPS * notional;
   const feesWhenLiquidated = forfeits ? openFeeOutsideMargin : row.flatCost;
+  const borrowedHours = forfeits
+    ? pTakeProfit * expectedHoldToTakeProfitHours(move, room, volatility)
+    : holdHours;
 
   const parts: EvParts = {
     fees: -(pTakeProfit * row.cost + pLiquidated * feesWhenLiquidated),
     liquidation: forfeits ? -pLiquidated * (margin - notional * room) : 0,
-    borrowing: rate === null ? null : -rate * notional * holdHours,
+    borrowing: rate === null ? null : -rate * notional * borrowedHours,
   };
   const ev = parts.fees + parts.liquidation + (parts.borrowing ?? 0);
   const mints = payout.kind === "forfeit" ? payout.mints : undefined;
