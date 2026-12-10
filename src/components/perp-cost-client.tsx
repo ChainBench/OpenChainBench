@@ -140,15 +140,40 @@ function Segmented<T extends string>({
   );
 }
 
-function FreeLeverageField({
+type Leverages = readonly [number, ...number[]];
+
+function initialLeverage(leverages: Leverages | undefined): string {
+  return String(leverages ? leverages[0] : LEVERAGE_RANGE.default);
+}
+
+function acceptedRange(leverages: Leverages | undefined): string {
+  return leverages
+    ? "margin $1 to $1,000,000,000"
+    : "margin $1 to $1,000,000,000, leverage 1x to 1000x";
+}
+
+function LeverageControl({
+  leverages,
   raw,
   valid,
   onChange,
 }: {
+  leverages: Leverages | undefined;
   raw: string;
   valid: boolean;
   onChange: (raw: string) => void;
 }) {
+  if (leverages) {
+    return (
+      <Segmented
+        id="perp-cost-leverage"
+        label="Leverage"
+        options={leverages.map((lev) => ({ value: String(lev), label: `${lev}x` }))}
+        value={raw}
+        onChange={onChange}
+      />
+    );
+  }
   return (
     <div>
       <label htmlFor="perp-cost-leverage" className={LABEL}>
@@ -217,7 +242,7 @@ export function PerpCostClient({
 }: {
   headingLevel?: 2 | 3;
   venueSet?: VenueSet;
-  leverages?: readonly [number, ...number[]];
+  leverages?: Leverages;
 } = {}) {
   const venues = VENUE_SETS[venueSet];
   // Compared numerically on purpose: MDX hands the attribute through as
@@ -225,7 +250,7 @@ export function PerpCostClient({
   // report ended up outlining eleven sections against a TOC of eight.
   const H = Number(headingLevel) === 3 ? "h3" : "h2";
   const [marginRaw, setMarginRaw] = useState(String(MARGIN_RANGE.default));
-  const [leverageRaw, setLeverageRaw] = useState(String(leverages?.[0] ?? LEVERAGE_RANGE.default));
+  const [leverageRaw, setLeverageRaw] = useState(initialLeverage(leverages));
   const [moveSlider, setMoveSlider] = useState<number>(MOVE_RANGE.default);
   const [market, setMarket] = useState<Market>("BTC");
   const [side, setSide] = useState<Side>("long");
@@ -280,17 +305,12 @@ export function PerpCostClient({
             />
           </div>
 
-          {leverages ? (
-            <Segmented
-              id="perp-cost-leverage"
-              label="Leverage"
-              options={leverages.map((lev) => ({ value: String(lev), label: `${lev}x` }))}
-              value={leverageRaw}
-              onChange={setLeverageRaw}
-            />
-          ) : (
-            <FreeLeverageField raw={leverageRaw} valid={leverage.valid} onChange={setLeverageRaw} />
-          )}
+          <LeverageControl
+            leverages={leverages}
+            raw={leverageRaw}
+            valid={leverage.valid}
+            onChange={setLeverageRaw}
+          />
 
           <Segmented
             id="perp-cost-market"
@@ -345,9 +365,8 @@ export function PerpCostClient({
 
         {!inputsValid && (
           <p role="status" className="mt-4 font-sans text-xs text-bad">
-            That value is outside the accepted range (margin $1 to $1,000,000,000
-            {leverages ? "" : ", leverage 1x to 1000x"}), so every figure below is for{" "}
-            {usd(model.margin)} at {model.leverage}x.
+            That value is outside the accepted range ({acceptedRange(leverages)}), so every figure
+            below is for {usd(model.margin)} at {model.leverage}x.
           </p>
         )}
       </section>
