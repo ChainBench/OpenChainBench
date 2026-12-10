@@ -498,9 +498,12 @@ function savesACent(simulated: SimulatedTrade): boolean {
   return simulated.saved >= MIN_SAVING_USD;
 }
 
+function orderText(notional: number, side: TradeSide, market: Market) {
+  return `${fmtUsd(notional)} ${market} ${SIDE_LABELS[side].toLowerCase()}`;
+}
+
 function orderLabel(simulated: SimulatedTrade, market: Market): string {
-  const side = SIDE_LABELS[simulated.side].toLowerCase();
-  return `${fmtUsd(simulated.notional)} ${market} ${side}`;
+  return orderText(simulated.notional, simulated.side, market);
 }
 
 type VerdictProps = {
@@ -698,16 +701,13 @@ export function RateComparisonCard({
     : null;
 
   return (
-    <div className="card-soft rounded-2xl overflow-hidden">
-      <div className="px-5 py-4 border-b border-ink/8">
-        <p className="font-bold text-sm text-ink">Trading cost</p>
-        <p className="text-xs text-ink-faint mt-0.5">
-          {simulated
-            ? `Taker fee plus slippage on a ${orderLabel(simulated, market)}`
-            : `Taker rate on ${market}`}
-        </p>
-      </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+    <CostCard
+      subtitle={
+        simulated
+          ? `Taker fee plus slippage on a ${orderLabel(simulated, market)}`
+          : `Taker rate on ${market}`
+      }
+      sideA={
         <RateSide
           venue={venueA}
           rate={aRate}
@@ -715,13 +715,8 @@ export function RateComparisonCard({
           wins={aWins}
           showBadge={showBadge}
         />
-        <div className="flex flex-col items-center justify-center px-1.5 sm:px-3">
-          <div className="w-px flex-1 bg-ink/10" />
-          <div className="rounded-full border border-ink/15 bg-paper px-2.5 py-1 my-2">
-            <span className="font-mono text-[11px] font-bold text-ink-faint">VS</span>
-          </div>
-          <div className="w-px flex-1 bg-ink/10" />
-        </div>
+      }
+      sideB={
         <RateSide
           venue={venueB}
           rate={bRate}
@@ -729,8 +724,8 @@ export function RateComparisonCard({
           wins={bWins}
           showBadge={showBadge}
         />
-      </div>
-      <div className="border-t border-ink/8 px-5 py-3">
+      }
+      footer={
         <RateVerdict
           a={venueA}
           b={venueB}
@@ -740,8 +735,130 @@ export function RateComparisonCard({
           market={market}
           onRetry={onRetry}
         />
+      }
+    />
+  );
+}
+
+function CostCard({
+  subtitle,
+  sideA,
+  sideB,
+  footer,
+}: {
+  subtitle: string;
+  sideA: ReactNode;
+  sideB: ReactNode;
+  footer: ReactNode;
+}) {
+  return (
+    <div className="card-soft rounded-2xl overflow-hidden">
+      <div className="px-5 py-4 border-b border-ink/8">
+        <p className="font-bold text-sm text-ink">Trading cost</p>
+        <p className="text-xs text-ink-faint mt-0.5">{subtitle}</p>
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        {sideA}
+        <div className="flex flex-col items-center justify-center px-1.5 sm:px-3">
+          <div className="w-px flex-1 bg-ink/10" />
+          <div className="rounded-full border border-ink/15 bg-paper px-2.5 py-1 my-2">
+            <span className="font-mono text-[11px] font-bold text-ink-faint">VS</span>
+          </div>
+          <div className="w-px flex-1 bg-ink/10" />
+        </div>
+        {sideB}
+      </div>
+      <div className="border-t border-ink/8 px-5 py-3">{footer}</div>
+    </div>
+  );
+}
+
+function PendingSide({
+  slug,
+  loading,
+}: {
+  slug: VenueSlug;
+  loading: boolean;
+}) {
+  const venue = COMPARABLE_VENUES.find((v) => v.slug === slug);
+  return (
+    <div className="min-w-0 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <VenueLogo slug={slug} size={20} />
+        <p className="font-bold text-sm text-ink">{venue?.name ?? slug}</p>
+      </div>
+      <div className={`text-ink-faint ${loading ? "animate-pulse" : ""}`}>
+        <p
+          className={
+            "font-mono text-2xl sm:text-3xl font-extrabold " +
+            "leading-none tracking-tight"
+          }
+        >
+          –<span className="text-lg font-semibold ml-1">bps</span>
+        </p>
+        <div className="font-mono text-xs mt-1.5 space-y-0.5">
+          <p className="text-sm">$–</p>
+          <p>Fee –</p>
+          <p>Slippage –</p>
+        </div>
       </div>
     </div>
+  );
+}
+
+type PendingOrder = {
+  venueA: VenueSlug;
+  venueB: VenueSlug;
+  market: Market;
+  sizeUsd: number | null;
+  side: TradeSide;
+};
+
+function PendingFooter({
+  loading,
+  error,
+}: {
+  loading: boolean;
+  error: string | null;
+}) {
+  if (error) {
+    return (
+      <p role="alert" className="flex items-center gap-2 text-xs text-red-400">
+        <AlertCircle size={14} className="shrink-0" />
+        {error}
+      </p>
+    );
+  }
+  return (
+    <p className="text-xs text-ink-faint">
+      {loading
+        ? "Reading both order books..."
+        : "Press Compare to price this order on both venues."}
+    </p>
+  );
+}
+
+function PendingCostCard({
+  order,
+  loading,
+  error,
+}: {
+  order: PendingOrder;
+  loading: boolean;
+  error: string | null;
+}) {
+  const { venueA, venueB, market, sizeUsd, side } = order;
+  return (
+    <CostCard
+      subtitle={
+        sizeUsd === null
+          ? `Taker fee plus slippage on one ${market} market order`
+          : `Taker fee plus slippage on a ${orderText(sizeUsd, side, market)}`
+      }
+      sideA={<PendingSide slug={venueA} loading={loading} />}
+      sideB={<PendingSide slug={venueB} loading={loading} />}
+      footer={<PendingFooter loading={loading} error={error} />}
+    />
   );
 }
 
@@ -941,18 +1058,20 @@ export function FeeCompareClient({
         </div>
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-xl border border-red-400/30 bg-red-400/8 px-4 py-3 text-sm text-red-400"
-        >
-          <AlertCircle size={14} className="shrink-0" />
-          {error}
-        </div>
-      )}
-
-      {result && (
+      {result ? (
         <Results result={result} onRetry={() => !loading && compare()} />
+      ) : (
+        <PendingCostCard
+          order={{
+            venueA,
+            venueB,
+            market,
+            sizeUsd: parseSizeUsd(size),
+            side,
+          }}
+          loading={loading}
+          error={error}
+        />
       )}
     </div>
   );
