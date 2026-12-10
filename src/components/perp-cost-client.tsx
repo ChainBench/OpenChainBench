@@ -148,7 +148,7 @@ export function PerpCostClient({
         <div
           className={`grid gap-5 ${
             leverages
-              ? "sm:grid-cols-[10rem_auto_auto_auto] sm:justify-start"
+              ? "sm:grid-cols-4"
               : "sm:grid-cols-[1fr_1fr_auto_auto]"
           }`}
         >
