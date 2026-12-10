@@ -494,7 +494,12 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                         {/* Rows read on a different day than the rest carry
                             their own date, so the footer's single date is not
                             quietly claimed for them. */}
-                        {row.venue.measuredAt ? ` · ${row.venue.measuredAt}` : ""}
+                        {row.venue.measuredAt ? (
+                          <>
+                            {" "}
+                            <span className="whitespace-nowrap">· {row.venue.measuredAt}</span>
+                          </>
+                        ) : null}
                       </span>
                     </td>
                   </tr>
