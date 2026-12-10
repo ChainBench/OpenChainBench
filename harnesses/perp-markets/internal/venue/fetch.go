@@ -37,8 +37,39 @@ type httpStatusError struct {
 
 func (e *httpStatusError) Error() string { return fmt.Sprintf("GET %s: HTTP %d", e.URL, e.Status) }
 
+type RejectedError struct {
+	Venue  string
+	Path   string
+	Status string
+}
+
+func (e *RejectedError) Error() string {
+	return fmt.Sprintf("%s %s: status %q", e.Venue, e.Path, e.Status)
+}
+
+func rejected(venue, path, status string) error {
+	return &FetchError{
+		Code: snapshot.FetchErrorCodeUpstreamStatus,
+		Err:  &RejectedError{Venue: venue, Path: path, Status: status},
+	}
+}
+
 func decodeError(format string, args ...any) error {
 	return &FetchError{Code: snapshot.FetchErrorCodeDecode, Err: fmt.Errorf(format, args...)}
+}
+
+type read struct {
+	path string
+	out  any
+}
+
+func getEach(ctx context.Context, client *http.Client, baseURL string, reads []read) error {
+	for _, r := range reads {
+		if err := getJSON(ctx, client, baseURL+r.path, r.out); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func getJSON(ctx context.Context, client *http.Client, url string, out any) error {
