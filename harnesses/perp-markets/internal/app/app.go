@@ -45,9 +45,9 @@ type App struct {
 }
 
 func New(cfg Config, logger *slog.Logger) *App {
+	srcs := sources(venue.NewClient(), cfg.Upstream)
 	reg := prometheus.NewRegistry()
-	metrics := health.NewMetrics(reg)
-	client := venue.NewClient()
+	metrics := health.NewMetrics(reg, venueNames(srcs))
 	publisher := publish.NewPublisher(cfg.SnapshotFile)
 	mux := http.NewServeMux()
 	mux.Handle("GET /metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
@@ -56,7 +56,7 @@ func New(cfg Config, logger *slog.Logger) *App {
 		cfg:    cfg,
 		logger: logger,
 		collector: collect.New(collect.Config{
-			Sources:   sources(client, cfg.Upstream),
+			Sources:   srcs,
 			Policy:    cfg.Policy,
 			Now:       cfg.Now,
 			Logger:    logger,
@@ -66,6 +66,14 @@ func New(cfg Config, logger *slog.Logger) *App {
 		publisher: publisher,
 		handler:   mux,
 	}
+}
+
+func venueNames(srcs []collect.Source) []string {
+	names := make([]string, 0, len(srcs))
+	for _, src := range srcs {
+		names = append(names, src.Name())
+	}
+	return names
 }
 
 func (a *App) Refresh(ctx context.Context) error {
