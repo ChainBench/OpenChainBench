@@ -193,6 +193,24 @@ describe("the crossover", () => {
     }
   });
 
+  test("the crossover is Papertrade's first crossing", () => {
+    const cases = [
+      ["BTC", 2.4],
+      ["ETH", 2.7],
+    ] as const;
+    for (const [market, roundTripBps] of cases) {
+      const roundTrip = roundTripBps * 1e-4;
+      const crossing = crossoverMove(market, roundTrip / 2);
+      const cost = (move: number) => move * (1 - papertradeKeep(market, move));
+      let costlierBelow = 0;
+      for (let move = 1e-7; move < crossing * 0.999; move *= 1.001) {
+        if (cost(move) >= roundTrip) costlierBelow += 1;
+      }
+      expect(costlierBelow).toBe(0);
+      expect(cost(crossing)).toBeCloseTo(roundTrip, 9);
+    }
+  });
+
   test("at 300x Papertrade's rival is Aster Shield's flat fee", () => {
     const model = computeCostModel({ margin: 1000, leverage: 300, market: "BTC", move: 0.002 });
     expect(model.live.map((r) => r.venue.id).sort()).toEqual(
