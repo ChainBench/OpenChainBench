@@ -5,7 +5,7 @@ import { MethodologyBullets } from "@/components/methodology-bullets";
 import { OutboundLink } from "@/components/outbound-link";
 import { SITE } from "@/data/site";
 
-const SOURCE_REF = "dev";
+const LOCAL_SOURCE_REF = "dev";
 
 type VenueMethod = {
   name: string;
@@ -96,7 +96,8 @@ const RUNTIME_RULES: ReadonlyArray<string> = [
 ];
 
 function sourceUrl(path: string, view: "blob" | "tree" = "blob"): string {
-  return `${SITE.github}/${view}/${SOURCE_REF}/${path}`;
+  const ref = process.env.VERCEL_GIT_COMMIT_SHA || LOCAL_SOURCE_REF;
+  return `${SITE.github}/${view}/${ref}/${path}`;
 }
 
 function SourceLink({ href, children }: { href: string; children: ReactNode }) {
