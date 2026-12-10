@@ -22,7 +22,7 @@ describe("barrier", () => {
     expect(seconds).toBeCloseTo(78.84, 1);
   });
 
-  test("the holds to each barrier, weighted by their chances, add up to the hold", () => {
+  test("weighted barrier holds sum to the hold", () => {
     const [move, room, vol] = [0.001, 0.0009, 0.6];
     const p = takeProfitProbability(move, room);
     const toTakeProfit = expectedHoldToTakeProfitHours(move, room, vol);
