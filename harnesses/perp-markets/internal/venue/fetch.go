@@ -30,12 +30,12 @@ func (e *FetchError) Unwrap() error { return e.Err }
 
 func (e *FetchError) FetchCode() snapshot.FetchErrorCode { return e.Code }
 
-type StatusError struct {
+type httpStatusError struct {
 	URL    string
 	Status int
 }
 
-func (e *StatusError) Error() string { return fmt.Sprintf("GET %s: HTTP %d", e.URL, e.Status) }
+func (e *httpStatusError) Error() string { return fmt.Sprintf("GET %s: HTTP %d", e.URL, e.Status) }
 
 func decodeError(format string, args ...any) error {
 	return &FetchError{Code: snapshot.FetchErrorCodeDecode, Err: fmt.Errorf(format, args...)}
@@ -88,12 +88,12 @@ func statusError(url string, status int) error {
 	case status == http.StatusTooManyRequests || status == http.StatusTeapot:
 		return &FetchError{
 			Code: snapshot.FetchErrorCodeRateLimited,
-			Err:  &StatusError{URL: url, Status: status},
+			Err:  &httpStatusError{URL: url, Status: status},
 		}
 	case status < 200 || status >= 300:
 		return &FetchError{
 			Code: snapshot.FetchErrorCodeUpstreamStatus,
-			Err:  &StatusError{URL: url, Status: status},
+			Err:  &httpStatusError{URL: url, Status: status},
 		}
 	default:
 		return nil
