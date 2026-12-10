@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { fetchPerpByAssetMatrix, fetchPerpCohort, NOTIONAL_NOT_COMPARABLE, perpVolumeLead, perpVolumeRanking } from "@/lib/perp-stats";
 import { PerpHubTabs } from "@/components/perp-hub-tabs";
+import { PerpSummaryCard } from "@/components/perp-summary-card";
+import { PerpFundingArbLink } from "@/components/perp-funding-arb-link";
 import { pageMetadata } from "@/lib/page-metadata";
 import { safeJsonLd, buildBreadcrumbJsonLd, buildFaqPageJsonLd } from "@/lib/jsonld";
 import { SITE } from "@/data/site";
@@ -343,6 +345,7 @@ export default async function PerpsHubPage() {
             </span>
             <span className="text-ink">Compare fees for your wallet</span>
           </Link>
+          <PerpFundingArbLink />
           <Link
             href="/perps/leaderboard"
             className="inline-flex items-center gap-1.5 rounded-full border border-teal-500/30 bg-teal-500/10 px-3 py-1 hover:bg-teal-500/15"
@@ -382,7 +385,7 @@ export default async function PerpsHubPage() {
             Leaderboard: {rankedOnVolume} venues by 30-day volume
           </h2>
           <section className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-            <SummaryCard
+            <PerpSummaryCard
               label="Tracked venues"
               value={
                 cohort.totals.trackedVenues > 0
@@ -392,17 +395,17 @@ export default async function PerpsHubPage() {
               accent="#14b8a6"
               tip="Venues with at least a 30 day volume sample in the current cohort run."
             />
-            <SummaryCard
+            <PerpSummaryCard
               label="Cohort volume 30d"
               value={fmtUSD(cohort.totals.cohortVolume30d)}
               tip="Sum of 30 day notional traded across every venue with a live sample."
             />
-            <SummaryCard
+            <PerpSummaryCard
               label="Cohort open interest"
               value={fmtUSD(cohort.totals.cohortOpenInterest)}
               tip="Sum of outstanding position notional across every venue with a live sample."
             />
-            <SummaryCard
+            <PerpSummaryCard
               label="Avg funding ETH 24h"
               value={fmtBpsSigned(cohort.totals.avgFunding24hEth)}
               tip="Cohort average of the 24 hour normalized funding cost on ETH (bench perp-funding). Negative means longs are paid to hold."
@@ -554,41 +557,6 @@ export default async function PerpsHubPage() {
         </p>
       </footer>
     </article>
-  );
-}
-
-function SummaryCard({
-  label,
-  value,
-  accent,
-  tip,
-}: {
-  label: string;
-  value: string;
-  accent?: string;
-  tip?: string;
-}) {
-  return (
-    <div
-      className="card-soft rounded-lg p-3 sm:p-4 border border-ink/15"
-      title={tip}
-    >
-      <p
-        className="label-mono text-[10px] text-ink-faint mb-1 flex items-center gap-1.5"
-        style={{ fontFamily: "var(--font-mono, monospace)" }}
-      >
-        {accent && (
-          <span
-            className="inline-block w-2 h-2 rounded-full"
-            style={{ background: accent }}
-          />
-        )}
-        {label}
-      </p>
-      <p className="text-lg sm:text-2xl font-semibold tabular-nums leading-tight">
-        {value}
-      </p>
-    </div>
   );
 }
 
