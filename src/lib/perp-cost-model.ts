@@ -114,6 +114,9 @@ function asterShieldBand(market: Market, leverage: number): AsterShieldBand | un
   return ASTER_SHIELD_BANDS[market].find(({ upTo }) => leverage <= upTo);
 }
 
+type BookTier = readonly [notionalUsd: number, bps: number];
+type BookTiers = readonly [BookTier, ...BookTier[]];
+
 export type Venue = {
   id: string;
   name: string;
@@ -146,11 +149,11 @@ export type Venue = {
   maxProfitUsd?: (market: Market, leverage: number) => number;
   /**
    * What a taker pays over the mid on each leg, in bps: half the quoted
-   * spread. The order-book rows carry perp_fees_spread_bps as read, which is
-   * already half the spread plus impact at 1,000 USD. Gains' 0.0100% on-chain
-   * pair spread therefore enters as 0.5.
+   * spread. The order-book rows carry perp_fees_spread_bps_tier as read, half
+   * the spread plus impact at each trade size. Gains' 0.0100% on-chain pair
+   * spread therefore enters as 0.5.
    */
-  halfSpreadBps: Record<Market, number>;
+  halfSpreadBps: Record<Market, number | BookTiers>;
   minLeverage: number;
   maxLeverage: Partial<Record<Market, number>>;
   /**
@@ -371,7 +374,10 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "api",
     takerBps: 0,
-    halfSpreadBps: { BTC: 0.2919, ETH: 0.3443 },
+    halfSpreadBps: {
+      BTC: [[1e3, 0.2919], [1e4, 0.4395], [1e5, 1.017]],
+      ETH: [[1e3, 0.3443], [1e4, 0.4687], [1e5, 1.0578], [1e6, 2.6611]],
+    },
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.012,
@@ -399,7 +405,10 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "api",
     takerBps: 0,
-    halfSpreadBps: { BTC: 2.1407, ETH: 2.8223 },
+    halfSpreadBps: {
+      BTC: [[1e3, 2.1407], [1e4, 2.2724], [1e5, 2.8897]],
+      ETH: [[1e3, 2.8223], [1e4, 2.9703], [1e5, 4.8031]],
+    },
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.01,
@@ -417,7 +426,10 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "docs",
     takerBps: 2.5,
-    halfSpreadBps: { BTC: 0.1069, ETH: 0.3532 },
+    halfSpreadBps: {
+      BTC: [[1e3, 0.1069], [1e4, 0.108], [1e5, 0.2803], [1e6, 3.1819]],
+      ETH: [[1e3, 0.3532], [1e4, 0.6964], [1e5, 2.9747], [1e6, 7.6846]],
+    },
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.01,
@@ -435,7 +447,10 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "api",
     takerBps: 4.5,
-    halfSpreadBps: { BTC: 0.2738, ETH: 0.3297 },
+    halfSpreadBps: {
+      BTC: [[1e3, 0.2738], [1e4, 0.4241], [1e5, 0.4667], [1e6, 0.7257]],
+      ETH: [[1e3, 0.3297], [1e4, 0.6922], [1e5, 0.728], [1e6, 0.8506]],
+    },
     minLeverage: 1,
     maxLeverage: { BTC: 100, ETH: 100 },
     maintenance: () => 0.005,
@@ -454,7 +469,10 @@ export const VENUES: readonly Venue[] = [
     src: "docs",
     takerBps: 4.5,
     minNotionalUsd: 10,
-    halfSpreadBps: { BTC: 0.1056, ETH: 0.3467 },
+    halfSpreadBps: {
+      BTC: [[1e3, 0.1056], [1e4, 0.1063], [1e5, 0.1148], [1e6, 1.5834]],
+      ETH: [[1e3, 0.3467], [1e4, 0.3475], [1e5, 0.3572], [1e6, 1.9207]],
+    },
     minLeverage: 1,
     maxLeverage: { BTC: 40, ETH: 25 },
     maintenance: (_lev, mx) => 1 / (2 * mx),
@@ -472,7 +490,10 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "api",
     takerBps: 5,
-    halfSpreadBps: { BTC: 2.5793, ETH: 3.1514 },
+    halfSpreadBps: {
+      BTC: [[1e3, 2.5793], [1e4, 2.7777], [1e5, 7.8835], [1e6, 12.6285]],
+      ETH: [[1e3, 3.1514], [1e4, 3.213], [1e5, 8.6502], [1e6, 14.2035]],
+    },
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.012,
@@ -528,9 +549,25 @@ export function venueLabel(venue: Venue): string {
   return venue.sub ? `${venue.name} ${venue.sub}` : venue.name;
 }
 
+function measuredUpToUsd(venue: Venue, market: Market): number {
+  const spread = venue.halfSpreadBps[market];
+  return typeof spread === "number" ? Infinity : spread[spread.length - 1][0];
+}
+
+export function halfSpreadBpsAt(venue: Venue, market: Market, notional: number): number {
+  const spread = venue.halfSpreadBps[market];
+  if (typeof spread === "number") return spread;
+  const i = spread.findIndex(([size]) => notional <= size);
+  if (i === -1) return spread[spread.length - 1][1];
+  if (i === 0) return spread[0][1];
+  const [lowSize, lowBps] = spread[i - 1];
+  const [highSize, highBps] = spread[i];
+  return lowBps + ((notional - lowSize) / (highSize - lowSize)) * (highBps - lowBps);
+}
+
 /** Taker fee plus half the quoted spread, as a fraction of notional, per leg. */
-export function feeLegFraction(venue: Venue, market: Market): number {
-  return (venue.takerBps + venue.halfSpreadBps[market]) * BPS;
+export function feeLegFraction(venue: Venue, market: Market, notional: number): number {
+  return (venue.takerBps + halfSpreadBpsAt(venue, market, notional)) * BPS;
 }
 
 function takerLegUsd(venue: Venue, notional: number): number {
@@ -591,6 +628,7 @@ export type CostRow = {
   tooSmall: boolean;
   /** The position cap this trade exceeds, or null when it fits. */
   exceededCapUsd: number | null;
+  unmeasuredAboveUsd: number | null;
   maxLeverage: number;
   /** What the venue takes, in dollars, on this trade. */
   cost: number;
@@ -663,7 +701,7 @@ export function tradeCost(
   { market, margin, leverage, move }: { market: Market; margin: number; leverage: number; move: number },
 ): { roundTrip: number; openFee: number; cost: number } {
   const notional = margin * leverage;
-  const halfSpreadUsd = venue.halfSpreadBps[market] * BPS * notional;
+  const halfSpreadUsd = halfSpreadBpsAt(venue, market, notional) * BPS * notional;
   const roundTrip = 2 * (takerLegUsd(venue, notional) + halfSpreadUsd);
   const openFee = (venue.openFeeOfMargin ?? 0) * margin;
   const rawGain = move * notional;
@@ -683,7 +721,10 @@ function costRow(venue: Venue, input: CostInput): CostRow | null {
   const offered = isOpenAt(venue, market, leverage);
   const cap = venue.maxNotionalUsd?.[market] ?? Infinity;
   const exceededCapUsd = offered && notional > cap ? cap : null;
-  const fits = offered && exceededCapUsd === null;
+  const measuredUpTo = measuredUpToUsd(venue, market);
+  const unmeasuredAboveUsd =
+    offered && exceededCapUsd === null && notional > measuredUpTo ? measuredUpTo : null;
+  const fits = offered && exceededCapUsd === null && unmeasuredAboveUsd === null;
   const takerLeg = takerLegUsd(venue, notional);
   const { roundTrip, openFee, cost } = tradeCost(venue, input);
   const legFee = roundTrip / (2 * notional);
@@ -707,6 +748,7 @@ function costRow(venue: Venue, input: CostInput): CostRow | null {
     open,
     tooSmall: fits && !open,
     exceededCapUsd,
+    unmeasuredAboveUsd,
     maxLeverage: mx,
     cost,
     net: rawGain - cost,
@@ -774,6 +816,9 @@ export function unavailableReason(row: CostRow, leverage: number): string {
   const { minLeverage, impliedCap, minNotionalUsd } = row.venue;
   if (row.exceededCapUsd !== null) {
     return `takes positions up to $${row.exceededCapUsd.toLocaleString("en-US")}`;
+  }
+  if (row.unmeasuredAboveUsd !== null) {
+    return `its order book was read up to $${row.unmeasuredAboveUsd.toLocaleString("en-US")} a trade`;
   }
   if (row.tooSmall) {
     const minMargin = minMarginOf(row.venue);

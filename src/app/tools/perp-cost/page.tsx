@@ -85,8 +85,12 @@ export default function PerpCostToolPage() {
           perp-fees measurements. Fees were read on {MEASURED_AT}, except the few rows that carry
           a later date of their own beside their provenance tag. Each order-book spread is the{" "}
           <strong className="font-semibold text-ink">median of 10,080 readings</strong>, one a
-          minute over the seven days to {SPREADS_MEASURED_AT}, of what a $1,000 market order pays
-          over the mid: half the quoted spread plus any impact, charged on each leg. Readings at
+          minute over the seven days to {SPREADS_MEASURED_AT}, of what a market order of $1,000,
+          $10,000, $100,000 and $1,000,000 pays over the mid: half the quoted spread plus the
+          impact of its size, charged on each leg. A trade between two of those sizes is priced on
+          the straight line between them. A size the visible book could not fill in 95% of the
+          minutes is not used, so a venue leaves the table above the largest size it filled:
+          $100,000 for Paradex, and for Lighter on BTC. Readings at
           or below zero are dropped first: a crossed or empty book is the reader failing rather
           than a tighter market, and Paradex produced 195 of them in that window. Until 21
           October each spread was instead a single tick, which is a sample of size one from a
