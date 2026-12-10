@@ -21,7 +21,6 @@ const fundingSchema = z
     intervalHours: z.number().positive(),
     nextFundingAt: z.iso.datetime().optional(),
   })
-  .strict()
   .meta({ id: "Funding" });
 
 const bookTopSchema = z
@@ -29,7 +28,6 @@ const bookTopSchema = z
     bidUsd: positiveUsd,
     askUsd: positiveUsd,
   })
-  .strict()
   .meta({ id: "BookTop" });
 
 const openInterestSplitSchema = z
@@ -37,7 +35,6 @@ const openInterestSplitSchema = z
     longUsd: usd,
     shortUsd: usd,
   })
-  .strict()
   .meta({ id: "OpenInterestSplit" });
 
 const marketSchema = z
@@ -53,7 +50,6 @@ const marketSchema = z
     volume24hUsd: usd.optional(),
     funding: fundingSchema.optional(),
   })
-  .strict()
   .meta({ id: "Market" });
 
 const venueStatusSchema = z
@@ -64,7 +60,6 @@ const venueStatusSchema = z
     asOf: z.iso.datetime().optional(),
     lastError: fetchErrorCodeSchema.optional(),
   })
-  .strict()
   .meta({ id: "VenueStatus" });
 
 export const snapshotSchema = z
@@ -73,5 +68,4 @@ export const snapshotSchema = z
     generatedAt: z.iso.datetime(),
     venues: z.array(venueStatusSchema),
     markets: z.array(marketSchema),
-  })
-  .strict();
+  });

@@ -161,6 +161,7 @@ func TestBybit_RetCode(t *testing.T) {
 		want snapshot.FetchErrorCode
 	}{
 		{`{"retCode":10006,"retMsg":"Too many visits"}`, snapshot.FetchErrorCodeRateLimited},
+		{`{"retCode":10018,"retMsg":"IP rate limit"}`, snapshot.FetchErrorCodeRateLimited},
 		{`{"retCode":10001,"retMsg":"params error"}`, snapshot.FetchErrorCodeUpstreamStatus},
 	}
 	for _, c := range cases {
@@ -206,6 +207,7 @@ func TestFetchErrorCodes(t *testing.T) {
 		body   string
 		slow   bool
 		moved  bool
+		closed bool
 		want   snapshot.FetchErrorCode
 	}{
 		{name: "429", status: http.StatusTooManyRequests, want: snapshot.FetchErrorCodeRateLimited},
@@ -223,6 +225,7 @@ func TestFetchErrorCodes(t *testing.T) {
 		},
 		{name: "slow", slow: true, want: snapshot.FetchErrorCodeTimeout},
 		{name: "redirect", moved: true, want: snapshot.FetchErrorCodeUpstreamStatus},
+		{name: "connection refused", closed: true, want: snapshot.FetchErrorCodeUnreachable},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -246,6 +249,9 @@ func TestFetchErrorCodes(t *testing.T) {
 				}),
 			)
 			t.Cleanup(srv.Close)
+			if c.closed {
+				srv.Close()
+			}
 			ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 			defer cancel()
 			var out any
@@ -275,6 +281,69 @@ func TestHyperliquid_UnparsableNumber(t *testing.T) {
 			var fe *FetchError
 			if !errors.As(err, &fe) || fe.Code != snapshot.FetchErrorCodeDecode {
 				t.Fatalf("err = %v, want decode", err)
+			}
+		})
+	}
+}
+
+type marketLister interface {
+	Markets(ctx context.Context) ([]snapshot.Market, error)
+}
+
+func TestUnparsableRow_FailsVenue(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name   string
+		venue  func(*http.Client, string) marketLister
+		bodies map[string]string
+	}{
+		{
+			name: "binance",
+			venue: func(c *http.Client, u string) marketLister {
+				return NewBinance(c, u)
+			},
+			bodies: map[string]string{
+				"/fapi/v1/exchangeInfo": `{"symbols":[{"symbol":"BTCUSDT","baseAsset":"BTC",` +
+					`"quoteAsset":"USDT","contractType":"PERPETUAL","status":"TRADING"}]}`,
+				"/fapi/v1/premiumIndex": `[{"symbol":"BTCUSDT","markPrice":"NaN",` +
+					`"lastFundingRate":"0.0001"}]`,
+				"/fapi/v1/fundingInfo":       `[]`,
+				"/fapi/v1/ticker/24hr":       `[]`,
+				"/fapi/v1/ticker/bookTicker": `[]`,
+			},
+		},
+		{
+			name: "bybit",
+			venue: func(c *http.Client, u string) marketLister {
+				return NewBybit(c, u)
+			},
+			bodies: map[string]string{
+				"/v5/market/instruments-info": `{"retCode":0,"result":{"list":[` +
+					`{"symbol":"BTCUSDT","baseCoin":"BTC","quoteCoin":"USDT",` +
+					`"contractType":"LinearPerpetual",` +
+					`"status":"Trading"}]}}`,
+				"/v5/market/tickers": `{"retCode":0,"result":{"list":[` +
+					`{"symbol":"BTCUSDT","markPrice":"NaN"}]}}`,
+			},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			serve := func(w http.ResponseWriter, r *http.Request) {
+				body, ok := c.bodies[r.URL.Path]
+				if !ok {
+					http.NotFound(w, r)
+					return
+				}
+				_, _ = w.Write([]byte(body))
+			}
+			srv := httptest.NewServer(http.HandlerFunc(serve))
+			t.Cleanup(srv.Close)
+			_, err := c.venue(srv.Client(), srv.URL).Markets(context.Background())
+			var fe *FetchError
+			if !errors.As(err, &fe) || fe.Code != snapshot.FetchErrorCodeDecode {
+				t.Fatalf("err = %v, want decode for the whole venue", err)
 			}
 		})
 	}
