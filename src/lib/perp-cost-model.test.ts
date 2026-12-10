@@ -116,7 +116,7 @@ describe("every venue holds across its whole leverage range", () => {
 
 describe("order-book spread", () => {
   const PRICE_TICK = { BTC: 1, ETH: 0.1 } as const;
-  const MEASURED_WINDOW_HIGH = { BTC: 85_000, ETH: 2_500 } as const;
+  const MEASURED_WINDOW_HIGH = { BTC: 60_000, ETH: 1_700 } as const;
 
   test("a taker pays at least half a price tick on each leg", () => {
     for (const id of ["hyperliquid", "extended"]) {
