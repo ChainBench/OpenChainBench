@@ -139,10 +139,11 @@ export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" 
         venues that forfeit the whole margin.{" "}
         <strong className="font-semibold text-ink">Borrowing</strong> is the venue&apos;s hourly
         rate over the expected hold, which with no drift is the move times the room over the
-        variance; the variance is the {REALIZED_VOLATILITY.window} to{" "}
-        {READ_ON}, {pct(vol * 100, 1)} a year on {cost.market}. Gains and
-        Nova rates were read on the same day; GMX&apos;s and moon.com&apos;s are not read, so
-        their rows leave it out.
+        variance of the price; where the venue forfeits the margin, only the winning path pays
+        it, since a liquidation takes the borrowing with the margin. The volatility is from the{" "}
+        {REALIZED_VOLATILITY.window} to {READ_ON}, {pct(vol * 100, 1)} a year on {cost.market}.
+        Gains and Nova rates were read on the same day; GMX&apos;s and moon.com&apos;s are not
+        read, so their rows leave it out.
         Funding is left out everywhere because it changes sign with the side that pays. PAPER minted
         on a liquidation is shown in tokens and counted as $0: it cannot be transferred and has no
         price. Liquidations are checked on discrete price updates and prices can gap, both of which

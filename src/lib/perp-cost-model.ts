@@ -110,24 +110,25 @@ type LiquidationPayout =
   | { kind: "equityReturned" }
   | { kind: "forfeit"; mints?: { token: string; perUsd: number } };
 
-const ASTER_SHIELD_LOST_RATE: Record<Market, readonly (readonly [number, number])[]> = {
+type AsterShieldBand = { upTo: number; lostRate: number; maxProfitUsd: number };
+
+const ASTER_SHIELD_BANDS: Record<Market, readonly AsterShieldBand[]> = {
   BTC: [
-    [20, 0.8],
-    [200, 0.75],
-    [500, 0.7],
-    [1001, 0.65],
+    { upTo: 20, lostRate: 0.8, maxProfitUsd: 120_000 },
+    { upTo: 200, lostRate: 0.75, maxProfitUsd: 100_000 },
+    { upTo: 500, lostRate: 0.7, maxProfitUsd: 80_000 },
+    { upTo: 1001, lostRate: 0.65, maxProfitUsd: 80_000 },
   ],
   ETH: [
-    [20, 0.8],
-    [100, 0.75],
-    [500, 0.7],
-    [1001, 0.65],
+    { upTo: 20, lostRate: 0.8, maxProfitUsd: 100_000 },
+    { upTo: 100, lostRate: 0.75, maxProfitUsd: 80_000 },
+    { upTo: 500, lostRate: 0.7, maxProfitUsd: 80_000 },
+    { upTo: 1001, lostRate: 0.65, maxProfitUsd: 80_000 },
   ],
 };
 
-function asterShieldLostRate(market: Market, leverage: number): number {
-  const band = ASTER_SHIELD_LOST_RATE[market].find(([cap]) => leverage <= cap);
-  return band ? band[1] : 0;
+function asterShieldBand(market: Market, leverage: number): AsterShieldBand | undefined {
+  return ASTER_SHIELD_BANDS[market].find(({ upTo }) => leverage <= upTo);
 }
 
 export type Venue = {
@@ -155,6 +156,8 @@ export type Venue = {
   takerBps: number;
   openFeeOfMargin?: number;
   lowerBound?: true;
+  maxNotionalUsd?: Record<Market, number>;
+  maxProfitUsd?: (market: Market, leverage: number) => number;
   /**
    * The FULL quoted book spread in bps, halved per leg below because a taker
    * crosses half the book. Gains' 0.0100% on-chain pair spread therefore
@@ -192,10 +195,12 @@ const ASTER_SHIELD: Omit<Venue, "id" | "sub" | "onGain" | "takerBps"> = {
   spreadBps: { BTC: 2, ETH: 5 },
   minLeverage: 10,
   maxLeverage: { BTC: 1001, ETH: 1001 },
-  maintenance: (lev, _mx, market) => (1 - asterShieldLostRate(market, lev)) / lev,
+  maintenance: (lev, _mx, market) => (1 - (asterShieldBand(market, lev)?.lostRate ?? 0)) / lev,
   feeInTrigger: false,
   onLiquidation: { kind: "forfeit" },
   borrowPerHour: { BTC: 0, ETH: 0 },
+  maxNotionalUsd: { BTC: 8_000_000, ETH: 5_000_000 },
+  maxProfitUsd: (market, lev) => asterShieldBand(market, lev)?.maxProfitUsd ?? Infinity,
   measuredAt: "2026-12-10",
 };
 
@@ -571,6 +576,8 @@ export function isOpenAt(venue: Venue, market: Market, leverage: number): boolea
 export type CostRow = {
   venue: Venue;
   open: boolean;
+  /** The position cap this trade exceeds, or null when it fits. */
+  exceededCapUsd: number | null;
   maxLeverage: number;
   /** What the venue takes, in dollars, on this trade. */
   cost: number;
@@ -620,8 +627,7 @@ export type CostModel = {
  *
  * Both sides are proportional to notional, so it cancels: the crossover
  * depends only on the price move, never on the margin or the leverage. Solving
- * `move * (1 - keep(move)) = 2 * feeLeg` by bisection, since keep() is
- * monotone in move (asserted in the tests) and so the left side is too.
+ * `move * (1 - keep(move)) = 2 * feeLeg` by bisection.
  */
 export function crossoverMove(market: Market, rivalFeeLeg: number): number {
   let lo = 1e-7;
@@ -632,6 +638,19 @@ export function crossoverMove(market: Market, rivalFeeLeg: number): number {
     else hi = mid;
   }
   return (lo + hi) / 2;
+}
+
+export function tradeCost(
+  venue: Venue,
+  { market, margin, leverage, move }: { market: Market; margin: number; leverage: number; move: number },
+): { roundTrip: number; openFee: number; cost: number } {
+  const notional = margin * leverage;
+  const roundTrip = 2 * feeLegFraction(venue, market) * notional;
+  const openFee = (venue.openFeeOfMargin ?? 0) * margin;
+  const rawGain = move * notional;
+  const fees = roundTrip + openFee + gainFee(venue, market, move, { rawGain, roundTrip });
+  const maxProfit = venue.maxProfitUsd?.(market, leverage) ?? Infinity;
+  return { roundTrip, openFee, cost: fees + Math.max(0, rawGain - fees - maxProfit) };
 }
 
 export function computeCostModel({
@@ -652,12 +671,13 @@ export function computeCostModel({
   const rows: CostRow[] = VENUES.flatMap((venue) => {
     const mx = maxLeverageOn(venue, market);
     if (mx === null) return [];
-    const open = isOpenAt(venue, market, leverage);
+    const offered = isOpenAt(venue, market, leverage);
+    const cap = venue.maxNotionalUsd?.[market] ?? Infinity;
+    const exceededCapUsd = offered && notional > cap ? cap : null;
+    const open = offered && exceededCapUsd === null;
     const legFee = feeLegFraction(venue, market);
-    const roundTrip = 2 * legFee * notional;
-    const openFee = (venue.openFeeOfMargin ?? 0) * margin;
+    const { roundTrip, openFee, cost } = tradeCost(venue, { market, margin, leverage, move });
     const flatCost = roundTrip + openFee;
-    const cost = flatCost + gainFee(venue, market, move, { rawGain, roundTrip });
     const openLegOutsideMargin = venue.feeInTrigger ? 0 : venue.takerBps * BPS * notional;
 
     let roomPct: number | null = null;
@@ -674,6 +694,7 @@ export function computeCostModel({
     const row: CostRow = {
       venue,
       open,
+      exceededCapUsd,
       maxLeverage: mx,
       cost,
       net: rawGain - cost,
@@ -719,6 +740,9 @@ export function computeCostModel({
  */
 export function unavailableReason(row: CostRow, leverage: number): string {
   const { minLeverage, impliedCap } = row.venue;
+  if (row.exceededCapUsd !== null) {
+    return `takes positions up to $${row.exceededCapUsd.toLocaleString("en-US")}`;
+  }
   const mx = row.maxLeverage;
   if (leverage < minLeverage) {
     return mx - minLeverage < FIXED_LEVERAGE_SPAN
