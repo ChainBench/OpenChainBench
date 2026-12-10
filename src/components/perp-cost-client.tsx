@@ -6,7 +6,6 @@ import { PerpCostChart, seriesColor } from "@/components/perp-cost-chart";
 import { PerpEvTable } from "@/components/perp-ev-table";
 import { ProviderLogo } from "@/components/provider-logo";
 import {
-  chargesOnGain,
   computeCostModel,
   feeLegFraction,
   LEVERAGE_RANGE,
@@ -335,10 +334,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                 aria-hidden="true"
                 className="h-0.5 w-4 shrink-0 rounded"
                 style={{
-                  background: seriesColor(
-                    row.venue.logoKey,
-                    chargesOnGain(row.venue) ? 0 : i + 1,
-                  ),
+                  background: seriesColor(row, i),
                 }}
               />
               <ProviderLogo slug={row.venue.logoKey} name={row.venue.name} size={18} />
@@ -422,7 +418,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                           <span className="block text-[10px] text-ink-faint">
                             {bps(leg)} bps a leg
                             {row.venue.onGain.kind === "profitShare"
-                              ? `, then ${row.venue.onGain.share * 100}% of the gain`
+                              ? `, then ${row.venue.onGain.share * 100}% of the gain after slippage`
                               : ""}
                           </span>
                         </>
@@ -479,7 +475,9 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                       look like an error state. */}
                   <td colSpan={5} className="px-3 py-3 text-left font-mono text-xs text-ink-faint">
                     <span className="mr-2 rounded border border-rule px-2 py-0.5 text-[11px]">
-                      not offered at {model.leverage}x
+                      {row.exceededCapUsd !== null
+                        ? "too large to open"
+                        : `not offered at ${model.leverage}x`}
                     </span>
                     {unavailableReason(row, model.leverage)}
                   </td>

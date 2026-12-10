@@ -214,6 +214,23 @@ describe("computeCostModel", () => {
     expect(ethRow?.roomPct).toBeCloseTo((0.7 / 150) * 100, 9);
   });
 
+  test("Aster Shield keeps no more than its profit cap and refuses a position over its size", () => {
+    const big = computeCostModel({ margin: 10_000, leverage: 500, market: "BTC", move: 0.02 });
+    const shield = big.live.find((r) => r.venue.id === "aster-shield-profit");
+    expect(shield?.net).toBeCloseTo(80_000, 6);
+    expect(shield?.cost).toBeCloseTo(big.rawGain - 80_000, 6);
+
+    const over = computeCostModel({ margin: 100_000, leverage: 500, market: "BTC", move: 0.002 });
+    const refused = over.unavailable.find((r) => r.venue.id === "aster-shield-profit");
+    expect(refused?.exceededCapUsd).toBe(8_000_000);
+    expect(refused && unavailableReason(refused, 500)).toBe("takes positions up to $8,000,000");
+    expect(over.live.some((r) => r.venue.id.startsWith("aster"))).toBe(false);
+
+    const eth = computeCostModel({ margin: 20_000, leverage: 300, market: "ETH", move: 0.002 });
+    const ethRow = eth.unavailable.find((r) => r.venue.id === "aster-shield-flat");
+    expect(ethRow?.exceededCapUsd).toBe(5_000_000);
+  });
+
   // Checked against the figures the Python harness produced off chain.
   test("the reference position reproduces the measured values", () => {
     const model = computeCostModel({ margin: 1000, leverage: 500, market: "BTC", move: 0.002 });
