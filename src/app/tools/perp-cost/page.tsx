@@ -220,9 +220,11 @@ export default function PerpCostToolPage() {
           <code className="font-mono text-xs">trading-variables</code> on 10 December, so a leg
           costs at least $0.10 on Gains, $0.63 on Nova&apos;s standard pair, $1.00 on its x500 pair
           and $0.05 on its x1000 pair. Aster Shield needs 5 USDT of margin and Hyperliquid a
-          position of $10 to open; below that the row is listed as too small, as is a Gains or Nova
-          row whose minimum fee would leave no room before liquidation. The order books other
-          than Hyperliquid, Papertrade and moon.com publish no minimum this page could read.
+          position of $10 to open, and the gTrade contract behind Gains and Nova refuses a margin
+          under five times the pair&apos;s{" "}
+          <code className="font-mono text-xs">pairMinFeeUsd</code>: $3.125 on Nova&apos;s standard
+          pair and $5 on its x500 pair. Below that the row is listed as too small. The order books
+          other than Hyperliquid, Papertrade and moon.com publish no minimum this page could read.
         </p>
 
         <p className="mb-3">

@@ -258,20 +258,20 @@ describe("computeCostModel", () => {
         (r) => r.venue.id === id,
       )?.cost;
     expect(cost(1, 10, "gains-std")).toBeCloseTo(2 * (0.00035 * 285.715 + 0.00005 * 10), 9);
-    expect(cost(2, 100, "nova-std")).toBeCloseTo(2 * 0.625, 9);
+    expect(cost(4, 100, "nova-std")).toBeCloseTo(2 * 0.625, 9);
     expect(cost(1, 1000, "nova-1000")).toBeCloseTo(2 * 0.0001 * 1000, 9);
   });
 
-  test("a fee floor that eats the margin is too small", () => {
-    const model = computeCostModel({ margin: 1, leverage: 100, market: "BTC", move: 0.002 });
-    const nova = model.unavailable.find((r) => r.venue.id === "nova-std");
+  test("gTrade refuses a margin under five minimum fees", () => {
+    const at = (margin: number, leverage: number) =>
+      computeCostModel({ margin, leverage, market: "BTC", move: 0.002 });
+    const nova = at(3.12, 100).unavailable.find((r) => r.venue.id === "nova-std");
     expect(nova?.tooSmall).toBe(true);
-    expect(nova && unavailableReason(nova, 100)).toBe(
-      "its minimum fee, $0.63 a leg, leaves no room on this margin",
-    );
-    const degen = computeCostModel({ margin: 1, leverage: 500, market: "BTC", move: 0.002 });
-    expect(degen.unavailable.find((r) => r.venue.id === "nova-degen")?.tooSmall).toBe(true);
-    expect(degen.live.some((r) => r.venue.id === "gains-degen")).toBe(true);
+    expect(nova && unavailableReason(nova, 100)).toBe("needs at least $3.125 of margin");
+    expect(at(3.13, 100).live.some((r) => r.venue.id === "nova-std")).toBe(true);
+    expect(at(4.99, 500).unavailable.find((r) => r.venue.id === "nova-degen")?.tooSmall).toBe(true);
+    expect(at(5, 500).live.some((r) => r.venue.id === "nova-degen")).toBe(true);
+    expect(at(1, 500).live.some((r) => r.venue.id === "gains-degen")).toBe(true);
   });
 
   test("every open row has room before liquidation, at any margin", () => {

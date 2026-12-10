@@ -32,6 +32,7 @@ export const LEVERAGE_RANGE = { min: 1, max: 1000, default: 500 } as const;
 export const MOVE_RANGE = { min: 1, max: 2000, default: 200 } as const;
 
 const BPS = 1e-4;
+const GTRADE_MIN_OPENING_FEES = 5;
 const FIXED_LEVERAGE_SPAN = 0.01;
 
 // ── Papertrade ────────────────────────────────────────────────────────────
@@ -557,8 +558,14 @@ export function minTakerLegUsd(venue: Venue): number | null {
   return venue.minFeeNotionalUsd ? venue.takerBps * BPS * venue.minFeeNotionalUsd : null;
 }
 
+function minMarginOf(venue: Venue): number {
+  const minLeg = minTakerLegUsd(venue);
+  const gtradeMin = minLeg === null ? 0 : GTRADE_MIN_OPENING_FEES * minLeg;
+  return Math.max(venue.minMarginUsd ?? 0, gtradeMin);
+}
+
 function meetsMinimums(venue: Venue, margin: number, notional: number): boolean {
-  return margin >= (venue.minMarginUsd ?? 0) && notional >= (venue.minNotionalUsd ?? 0);
+  return margin >= minMarginOf(venue) && notional >= (venue.minNotionalUsd ?? 0);
 }
 
 export function chargesOnGain(venue: Venue): boolean {
@@ -699,18 +706,13 @@ function costRow(venue: Venue, input: CostInput): CostRow | null {
   const legFee = roundTrip / (2 * notional);
   const flatCost = roundTrip + openFee;
   const openLegOutsideMargin = venue.feeInTrigger ? 0 : takerLeg;
-  const room = fits
-    ? (1 / leverage -
-        venue.maintenance(leverage, mx, market) -
-        (venue.feeInTrigger ? 2 * legFee : 0)) *
-      100
-    : 0;
-  const feesLeaveNoRoom = fits && venue.feeInTrigger && room <= 0;
-  const open = fits && meetsMinimums(venue, margin, notional) && !feesLeaveNoRoom;
+  const open = fits && meetsMinimums(venue, margin, notional);
 
   let roomPct: number | null = null;
   let equityLeftPct = 0;
   if (open) {
+    const mm = venue.maintenance(leverage, mx, market);
+    const room = (1 / leverage - mm - (venue.feeInTrigger ? 2 * legFee : 0)) * 100;
     roomPct = room > 0 ? room : null;
     if (venue.onLiquidation.kind === "equityReturned" && roomPct !== null) {
       equityLeftPct = Math.max(0, Math.min(1, 1 - (roomPct / 100) * leverage));
@@ -786,17 +788,14 @@ export function computeCostModel({
  * minimum first said "fixed at 1.1x" for a venue that was in fact capped.
  */
 export function unavailableReason(row: CostRow, leverage: number): string {
-  const { minLeverage, impliedCap, minMarginUsd, minNotionalUsd } = row.venue;
+  const { minLeverage, impliedCap, minNotionalUsd } = row.venue;
   if (row.exceededCapUsd !== null) {
     return `takes positions up to $${row.exceededCapUsd.toLocaleString("en-US")}`;
   }
   if (row.tooSmall) {
-    const minLeg = minTakerLegUsd(row.venue);
-    if (minLeg !== null) {
-      return `its minimum fee, $${minLeg.toFixed(2)} a leg, leaves no room on this margin`;
-    }
-    return minMarginUsd
-      ? `needs at least $${minMarginUsd} of margin`
+    const minMargin = minMarginOf(row.venue);
+    return minMargin > 0
+      ? `needs at least $${Number(minMargin.toFixed(3))} of margin`
       : `needs a position of at least $${minNotionalUsd}`;
   }
   const mx = row.maxLeverage;
