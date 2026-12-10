@@ -38,6 +38,11 @@ describe("PerpCostClient high-leverage set", () => {
     expect(leverageButtons(html)).toEqual(["500", "1000"]);
     expect(numberInputs(html)).toBe(1);
   });
+
+  test("starts at the first leverage offered", () => {
+    expect(html).toMatch(/aria-pressed="true"[^>]*>500x</);
+    expect(html).toMatch(/aria-pressed="false"[^>]*>1000x</);
+  });
 });
 
 describe("PerpCostClient without a set", () => {
