@@ -682,6 +682,58 @@ export function tradeCost(
   return { roundTrip, openFee, cost: fees + Math.max(0, rawGain - fees - maxProfit) };
 }
 
+type CostInput = { margin: number; leverage: number; market: Market; move: number };
+
+function costRow(venue: Venue, input: CostInput): CostRow | null {
+  const { margin, leverage, market, move } = input;
+  const mx = maxLeverageOn(venue, market);
+  if (mx === null) return null;
+  const notional = margin * leverage;
+  const rawGain = move * notional;
+  const offered = isOpenAt(venue, market, leverage);
+  const cap = venue.maxNotionalUsd?.[market] ?? Infinity;
+  const exceededCapUsd = offered && notional > cap ? cap : null;
+  const fits = offered && exceededCapUsd === null;
+  const takerLeg = takerLegUsd(venue, notional);
+  const { roundTrip, openFee, cost } = tradeCost(venue, input);
+  const legFee = roundTrip / (2 * notional);
+  const flatCost = roundTrip + openFee;
+  const openLegOutsideMargin = venue.feeInTrigger ? 0 : takerLeg;
+  const room = fits
+    ? (1 / leverage -
+        venue.maintenance(leverage, mx, market) -
+        (venue.feeInTrigger ? 2 * legFee : 0)) *
+      100
+    : 0;
+  const feesLeaveNoRoom = fits && venue.feeInTrigger && room <= 0;
+  const open = fits && meetsMinimums(venue, margin, notional) && !feesLeaveNoRoom;
+
+  let roomPct: number | null = null;
+  let equityLeftPct = 0;
+  if (open) {
+    roomPct = room > 0 ? room : null;
+    if (venue.onLiquidation.kind === "equityReturned" && roomPct !== null) {
+      equityLeftPct = Math.max(0, Math.min(1, 1 - (roomPct / 100) * leverage));
+    }
+  }
+
+  return {
+    venue,
+    open,
+    tooSmall: fits && !open,
+    exceededCapUsd,
+    maxLeverage: mx,
+    cost,
+    net: rawGain - cost,
+    shareOfGain: rawGain > 0 ? cost / rawGain : 0,
+    roomPct,
+    equityLeftPct,
+    flatCost,
+    feesIfLiquidated:
+      venue.onLiquidation.kind === "forfeit" ? openLegOutsideMargin + openFee : flatCost,
+  };
+}
+
 export function computeCostModel({
   margin,
   leverage,
@@ -697,53 +749,9 @@ export function computeCostModel({
   const notional = margin * leverage;
   const rawGain = move * notional;
 
-  const rows: CostRow[] = VENUES.flatMap((venue) => {
-    const mx = maxLeverageOn(venue, market);
-    if (mx === null) return [];
-    const offered = isOpenAt(venue, market, leverage);
-    const cap = venue.maxNotionalUsd?.[market] ?? Infinity;
-    const exceededCapUsd = offered && notional > cap ? cap : null;
-    const fits = offered && exceededCapUsd === null;
-    const takerLeg = takerLegUsd(venue, notional);
-    const { roundTrip, openFee, cost } = tradeCost(venue, { market, margin, leverage, move });
-    const legFee = roundTrip / (2 * notional);
-    const flatCost = roundTrip + openFee;
-    const openLegOutsideMargin = venue.feeInTrigger ? 0 : takerLeg;
-    const room = fits
-      ? (1 / leverage -
-          venue.maintenance(leverage, mx, market) -
-          (venue.feeInTrigger ? 2 * legFee : 0)) *
-        100
-      : 0;
-    const feesLeaveNoRoom = fits && venue.feeInTrigger && room <= 0;
-    const open = fits && meetsMinimums(venue, margin, notional) && !feesLeaveNoRoom;
-
-    let roomPct: number | null = null;
-    let equityLeftPct = 0;
-    if (open) {
-      roomPct = room > 0 ? room : null;
-      if (venue.onLiquidation.kind === "equityReturned" && roomPct !== null) {
-        equityLeftPct = Math.max(0, Math.min(1, 1 - (roomPct / 100) * leverage));
-      }
-    }
-
-    const row: CostRow = {
-      venue,
-      open,
-      tooSmall: fits && !open,
-      exceededCapUsd,
-      maxLeverage: mx,
-      cost,
-      net: rawGain - cost,
-      shareOfGain: rawGain > 0 ? cost / rawGain : 0,
-      roomPct,
-      equityLeftPct,
-      flatCost,
-      feesIfLiquidated:
-        venue.onLiquidation.kind === "forfeit" ? openLegOutsideMargin + openFee : flatCost,
-    };
-    return [row];
-  });
+  const rows = VENUES.map((venue) => costRow(venue, { margin, leverage, market, move })).filter(
+    (r): r is CostRow => r !== null,
+  );
 
   const live = rows.filter((r) => r.open).sort((a, b) => b.net - a.net);
   const unavailable = rows.filter((r) => !r.open);
