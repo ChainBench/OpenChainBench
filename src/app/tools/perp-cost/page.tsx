@@ -138,8 +138,9 @@ export default function PerpCostToolPage() {
           <code className="font-mono text-xs">pairs()</code> is the pair spread at 1e10 and reads
           zero on Nova, so the row carries zero rather than Gains&apos; value: copying the
           neighbouring figure would have put Nova at 5.5 bps and looked right beside the identical
-          thresholds. The x500 degen pairs are the same product on both, 0.0200% a leg at a flat 80%
-          threshold, which is why that row says so. Read on 2026-10-22, a day after the rest of this
+          thresholds. The x500 degen pairs share a 0.0200% fee a leg and a flat 80% threshold, but
+          not their minimum fee, minimum margin or borrowing rate, so the two rows can differ on a
+          small position or over a long hold. Read on 2026-10-22, a day after the rest of this
           page, and the standard and x500 rows carry that date beside their provenance tag. Nova
           also lists a BTC-only x1000 pair, index 458 in its own registry, where Gains lists a
           stock at that index: its group bounds read 999.999x to
@@ -223,8 +224,9 @@ export default function PerpCostToolPage() {
           position of $10 to open, and the gTrade contract behind Gains and Nova refuses a margin
           under five times the pair&apos;s{" "}
           <code className="font-mono text-xs">pairMinFeeUsd</code>: $3.125 on Nova&apos;s standard
-          pair and $5 on its x500 pair. Below that the row is listed as too small. The order books
-          other than Hyperliquid, Papertrade and moon.com publish no minimum this page could read.
+          pair and $5 on its x500 pair. Below that the row is listed as too small. Papertrade,
+          moon.com and the order books other than Hyperliquid publish no minimum this page could
+          read, so their rows apply none.
         </p>
 
         <p className="mb-3">

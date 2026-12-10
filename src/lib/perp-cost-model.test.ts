@@ -156,6 +156,14 @@ describe("unavailableReason", () => {
     const at10 = computeCostModel({ margin: 1000, leverage: 10, market: "BTC", move: 0.002 });
     const low = new Map(at10.unavailable.map((r) => [r.venue.id, unavailableReason(r, 10)]));
     expect(low.get("gains-degen")).toBe("fixed at 500x");
+
+    const at1000 = computeCostModel({ margin: 1000, leverage: 1000, market: "BTC", move: 0.002 });
+    const high = new Map(
+      at1000.unavailable.map((r) => [r.venue.id, unavailableReason(r, 1000)]),
+    );
+    expect(high.get("gains-degen")).toBe("fixed at 500x");
+    expect(high.get("nova-degen")).toBe("fixed at 500x");
+    expect(high.get("edgex")).toBe("caps at 100x");
   });
 });
 

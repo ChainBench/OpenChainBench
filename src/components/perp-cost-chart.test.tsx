@@ -14,4 +14,18 @@ describe("PerpCostChart", () => {
     expect(strokes).toHaveLength(model.live.length);
     expect(new Set(strokes).size).toBe(strokes.length);
   });
+
+  test("shows a crossover below 0.001% as non-zero", () => {
+    const model = computeCostModel({ margin: 1000, leverage: 40, market: "BTC", move: 0.002 });
+    const html = renderToStaticMarkup(<PerpCostChart model={model} market="BTC" />);
+    expect(model.rival?.venue.id).toBe("lighter");
+    expect(html).toContain("crosses at 0.0003%</text>");
+    expect(html).toContain("crosses Lighter at a 0.0003% move.");
+  });
+
+  test("keeps three decimals for an ordinary crossover", () => {
+    const model = computeCostModel({ margin: 1000, leverage: 500, market: "BTC", move: 0.002 });
+    const html = renderToStaticMarkup(<PerpCostChart model={model} market="BTC" />);
+    expect(html).toContain("crosses at 0.195%</text>");
+  });
 });
