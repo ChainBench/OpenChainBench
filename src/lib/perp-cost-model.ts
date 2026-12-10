@@ -520,7 +520,7 @@ export function chargesOnGain(venue: Venue): boolean {
   return venue.onGain.kind !== "none";
 }
 
-export function gainFee(
+function gainFee(
   venue: Venue,
   market: Market,
   move: number,

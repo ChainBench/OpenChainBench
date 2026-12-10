@@ -214,7 +214,7 @@ describe("computeCostModel", () => {
     expect(ethRow?.roomPct).toBeCloseTo((0.7 / 150) * 100, 9);
   });
 
-  test("Aster Shield keeps no more than its profit cap and refuses a position over its size", () => {
+  test("Aster Shield caps the profit and the position size", () => {
     const big = computeCostModel({ margin: 10_000, leverage: 500, market: "BTC", move: 0.02 });
     const shield = big.live.find((r) => r.venue.id === "aster-shield-profit");
     expect(shield?.net).toBeCloseTo(80_000, 6);
