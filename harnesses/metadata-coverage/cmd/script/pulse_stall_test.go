@@ -54,7 +54,7 @@ func runPulseSession(t *testing.T, url string, limits pulseLimits) (bool, error)
 	}
 }
 
-// The 2026-12-01 failure: tokens flow, then the open socket goes silent.
+// Tokens flow, then the open socket goes silent.
 func TestPulseSessionEndsWhenSocketGoesSilent(t *testing.T) {
 	url := pulseTestServer(t, func(c *websocket.Conn, _ <-chan struct{}) {
 		_ = c.WriteMessage(websocket.TextMessage, []byte(`{"type":"new-token","payload":{"token":{"source":"not-a-launchpad","token":{"address":"a","chainId":"evm:56"}}}}`))

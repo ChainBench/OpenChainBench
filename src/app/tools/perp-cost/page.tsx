@@ -141,11 +141,12 @@ export default function PerpCostToolPage() {
           <code className="font-mono text-xs">pairs()</code> is the pair spread at 1e10 and reads
           zero on Nova, so the row carries zero rather than Gains&apos; value: copying the
           neighbouring figure would have put Nova at 5.5 bps and looked right beside the identical
-          thresholds. The x500 degen pairs share 0.0200% a leg and a flat 80% threshold, but not
-          the minimum position: $5,000 on Nova against $500 on Gains. Read on 2026-10-22, a day
-          after the rest of this page, and the standard and x500 rows carry that date beside
-          their provenance tag. Nova also lists a BTC-only x1000 pair, index 458 in its own
-          registry, where Gains lists a stock at that index: its group bounds read 999.999x to
+          thresholds. The x500 degen pairs share a 0.0200% fee a leg and a flat 80% threshold, but
+          not their minimum fee, minimum margin or borrowing rate, so the two rows can differ on a
+          small position or over a long hold. Read on 2026-10-22, a day after the rest of this
+          page, and the standard and x500 rows carry that date beside their provenance tag. Nova
+          also lists a BTC-only x1000 pair, index 458 in its own registry, where Gains lists a
+          stock at that index: its group bounds read 999.999x to
           1000x, its fee group 0.0100% a leg, no spread, and the same flat 80% threshold. Read on
           10 December; no ETH pair runs at that leverage.
         </p>

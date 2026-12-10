@@ -1,5 +1,6 @@
 "use client";
 
+import { movePct } from "@/components/perp-cost-cells";
 import { brandColor } from "@/lib/brand";
 import {
   chargesOnGain,
@@ -140,158 +141,167 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
           : "No notional-fee venue is open for this trade."
       }${
         crossInRange && model.rival
-          ? ` The curve crosses ${venueLabel(model.rival.venue)} at a ${(
-              model.crossoverMove! * 100
-            ).toFixed(3)}% move.`
+          ? ` The curve crosses ${venueLabel(model.rival.venue)} at a ${movePct(
+              model.crossoverMove!,
+            )} move.`
           : ""
       }`
     : "Cost of the trade as the price move grows. Every open venue charges on notional, so every line is flat.";
 
   return (
     <figure className="m-0">
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        width="100%"
-        role="img"
-        aria-label={summary}
-        style={{ height: "auto", display: "block", overflow: "visible" }}
+      <div
+        className="overflow-x-auto"
+        tabIndex={0}
+        role="region"
+        aria-label="Cost of the trade as the price move grows"
       >
-        {/* Horizontal guides and the dollar scale */}
-        {yTicks.map((t, i) => (
-          <g key={`y${i}`}>
-            <line
-              x1={PAD.left}
-              x2={PAD.left + PLOT.w}
-              y1={y(t)}
-              y2={y(t)}
-              stroke="var(--color-rule)"
-              strokeWidth={i === 0 ? 1 : 0.8}
-              strokeDasharray={i === 0 ? undefined : "3 4"}
-            />
-            <text
-              x={PAD.left - 8}
-              y={y(t) + 3.5}
-              textAnchor="end"
-              fontSize={10}
-              fontFamily="var(--font-mono)"
-              fill="var(--color-ink-faint)"
-            >
-              {compactUsd(t)}
-            </text>
-          </g>
-        ))}
-
-        {/* The price move scale */}
-        {xTicks.map((t) => (
-          <text
-            key={`x${t}`}
-            x={x(t)}
-            y={PAD.top + PLOT.h + 16}
-            textAnchor={t === 0 ? "start" : t >= xMax ? "end" : "middle"}
-            fontSize={10}
-            fontFamily="var(--font-mono)"
-            fill="var(--color-ink-faint)"
+        <div className="min-w-[560px]">
+          <svg
+            viewBox={`0 0 ${W} ${H}`}
+            width="100%"
+            role="img"
+            aria-label={summary}
+            style={{ height: "auto", display: "block", overflow: "visible" }}
           >
-            {(t * 100).toFixed(t === 0 ? 0 : xTickDigits)}%
-          </text>
-        ))}
-        {/* One flat line per notional-fee venue. The cheapest is the one the
-            crossover is measured against, so it is the only labelled line. */}
-        {[...flats, ...otherGainRows].map((row) => {
-          const isRival = model.rival !== null && row.venue.id === model.rival.venue.id;
-          const color = colorOf(row);
-          return (
-            <g key={row.venue.id}>
-              <path
-                d={pathOf(row)}
-                fill="none"
-                stroke={color}
-                strokeWidth={isRival ? 2 : 1}
-                strokeOpacity={isRival ? 1 : 0.38}
-              />
-              {isRival && (
+            {/* Horizontal guides and the dollar scale */}
+            {yTicks.map((t, i) => (
+              <g key={`y${i}`}>
+                <line
+                  x1={PAD.left}
+                  x2={PAD.left + PLOT.w}
+                  y1={y(t)}
+                  y2={y(t)}
+                  stroke="var(--color-rule)"
+                  strokeWidth={i === 0 ? 1 : 0.8}
+                  strokeDasharray={i === 0 ? undefined : "3 4"}
+                />
                 <text
-                  x={PAD.left + PLOT.w - 4}
-                  y={y(row.cost) - 7}
+                  x={PAD.left - 8}
+                  y={y(t) + 3.5}
                   textAnchor="end"
-                  fontSize={11}
+                  fontSize={10}
                   fontFamily="var(--font-mono)"
-                  fill={color}
+                  fill="var(--color-ink-faint)"
                 >
-                  {venueLabel(row.venue)} {compactUsd(row.cost)}
+                  {compactUsd(t)}
                 </text>
-              )}
-            </g>
-          );
-        })}
+              </g>
+            ))}
 
-        {/* The gain fee */}
-        {papertrade && (
-          <path d={pathOf(papertrade)} fill="none" stroke={colorOf(papertrade)} strokeWidth={2.4} />
-        )}
+            {/* The price move scale */}
+            {xTicks.map((t) => (
+              <text
+                key={`x${t}`}
+                x={x(t)}
+                y={PAD.top + PLOT.h + 16}
+                textAnchor={t === 0 ? "start" : t >= xMax ? "end" : "middle"}
+                fontSize={10}
+                fontFamily="var(--font-mono)"
+                fill="var(--color-ink-faint)"
+              >
+                {(t * 100).toFixed(t === 0 ? 0 : xTickDigits)}%
+              </text>
+            ))}
+            {/* One flat line per notional-fee venue. The cheapest is the one the
+                crossover is measured against, so it is the only labelled line. */}
+            {[...flats, ...otherGainRows].map((row) => {
+              const isRival = model.rival !== null && row.venue.id === model.rival.venue.id;
+              const color = colorOf(row);
+              return (
+                <g key={row.venue.id}>
+                  <path
+                    d={pathOf(row)}
+                    fill="none"
+                    stroke={color}
+                    strokeWidth={isRival ? 2 : 1}
+                    strokeOpacity={isRival ? 1 : 0.38}
+                  />
+                  {isRival && (
+                    <text
+                      x={PAD.left + PLOT.w - 4}
+                      y={y(row.cost) - 7}
+                      textAnchor="end"
+                      fontSize={11}
+                      fontFamily="var(--font-mono)"
+                      fill={color}
+                    >
+                      {venueLabel(row.venue)} {compactUsd(row.cost)}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
 
-        {/* Where they cross */}
-        {crossInRange && crossX !== null && crossY !== null && (
-          <g>
+            {/* The gain fee */}
+            {papertrade && (
+              <path d={pathOf(papertrade)} fill="none" stroke={colorOf(papertrade)} strokeWidth={2.4} />
+            )}
+
+            {/* Where they cross */}
+            {crossInRange && crossX !== null && crossY !== null && (
+              <g>
+                <line
+                  x1={crossX}
+                  x2={crossX}
+                  y1={PAD.top}
+                  y2={PAD.top + PLOT.h}
+                  stroke="var(--color-ink-faint)"
+                  strokeWidth={1}
+                  strokeDasharray="2 3"
+                />
+                <circle cx={crossX} cy={crossY} r={4.5} fill="var(--color-paper)" />
+                <circle
+                  cx={crossX}
+                  cy={crossY}
+                  r={4.5}
+                  fill="none"
+                  stroke="var(--color-ink)"
+                  strokeWidth={1.6}
+                />
+                <text
+                  x={crossX + 7}
+                  y={PAD.top + 11}
+                  fontSize={10.5}
+                  fontFamily="var(--font-mono)"
+                  fill="var(--color-ink)"
+                >
+                  crosses at {movePct(model.crossoverMove!)}
+                </text>
+              </g>
+            )}
+
+            {/* Where the slider currently sits */}
             <line
-              x1={crossX}
-              x2={crossX}
+              x1={nowX}
+              x2={nowX}
               y1={PAD.top}
               y2={PAD.top + PLOT.h}
-              stroke="var(--color-ink-faint)"
-              strokeWidth={1}
-              strokeDasharray="2 3"
+              stroke="var(--color-accent)"
+              strokeWidth={1.4}
             />
-            <circle cx={crossX} cy={crossY} r={4.5} fill="var(--color-paper)" />
-            <circle
-              cx={crossX}
-              cy={crossY}
-              r={4.5}
-              fill="none"
-              stroke="var(--color-ink)"
-              strokeWidth={1.6}
-            />
+            {model.live.map((row) => (
+              <circle
+                key={`now-${row.venue.id}`}
+                cx={nowX}
+                cy={y(row.cost)}
+                r={3}
+                fill={colorOf(row)}
+              />
+            ))}
             <text
-              x={crossX + 7}
-              y={PAD.top + 11}
-              fontSize={10.5}
+              x={nowX}
+              y={PAD.top + PLOT.h + 31}
+              textAnchor="middle"
+              fontSize={10}
               fontFamily="var(--font-mono)"
-              fill="var(--color-ink)"
+              fill="var(--color-accent)"
             >
-              crosses at {(model.crossoverMove! * 100).toFixed(3)}%
+              you are here
             </text>
-          </g>
-        )}
-
-        {/* Where the slider currently sits */}
-        <line
-          x1={nowX}
-          x2={nowX}
-          y1={PAD.top}
-          y2={PAD.top + PLOT.h}
-          stroke="var(--color-accent)"
-          strokeWidth={1.4}
-        />
-        {model.live.map((row) => (
-          <circle
-            key={`now-${row.venue.id}`}
-            cx={nowX}
-            cy={y(row.cost)}
-            r={3}
-            fill={colorOf(row)}
-          />
-        ))}
-        <text
-          x={nowX}
-          y={PAD.top + PLOT.h + 31}
-          textAnchor="middle"
-          fontSize={10}
-          fontFamily="var(--font-mono)"
-          fill="var(--color-accent)"
-        >
-          you are here
-        </text>
-      </svg>
+          </svg>
+        </div>
+      </div>
 
       <figcaption className="mt-1 text-xs leading-snug text-ink-faint">
         A fee on notional does not move with the price, so it draws a flat line. The curve is not
