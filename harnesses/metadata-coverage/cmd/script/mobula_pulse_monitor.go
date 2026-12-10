@@ -24,6 +24,29 @@ import (
 
 const mobulaPulseWSURL = "wss://pulse-v2-api.mobula.io"
 
+const (
+	pulseReconnectMin = 5 * time.Second
+	pulseReconnectMax = 60 * time.Second
+)
+
+// How long a session may stay quiet before it is dropped and redialled.
+//
+// On 2026-12-01 at about 12:50 UTC the connection died without a close
+// frame. The read had no deadline and the dialer turns TCP keep-alive off,
+// so it blocked for nine days: the process stayed up, no token was queued
+// and every provider on bench 004 froze.
+//
+// The feed normally sends many messages a second, so a minute without any
+// means the socket is dead. The second limit covers a socket that still
+// carries messages but no new token on any of the four chains, which
+// together launch about 45 a minute.
+type pulseLimits struct {
+	read     time.Duration
+	newToken time.Duration
+}
+
+var defaultPulseLimits = pulseLimits{read: 60 * time.Second, newToken: 10 * time.Minute}
+
 // Chains we care about for token discovery (same launchpad chains as before).
 var pulseChains = []string{
 	"solana:solana",
@@ -139,8 +162,7 @@ func runMobulaPulseMonitor(config *Config, stopChan <-chan struct{}) {
 
 	fmt.Println("[PULSE-FEEDER] Starting (feeds metadata coverage queue only — no head_lag metrics).")
 
-	reconnectDelay := 5 * time.Second
-	const maxReconnectDelay = 60 * time.Second
+	reconnectDelay := pulseReconnectMin
 
 	for {
 		select {
@@ -148,7 +170,11 @@ func runMobulaPulseMonitor(config *Config, stopChan <-chan struct{}) {
 			fmt.Println("[PULSE-FEEDER] Stopped.")
 			return
 		default:
-			err := pulseFeederSession(config, stopChan)
+			gotToken, err := pulseFeederSession(mobulaPulseWSURL, defaultPulseLimits, config, stopChan)
+			if gotToken {
+				// The session worked, so this drop starts a new backoff.
+				reconnectDelay = pulseReconnectMin
+			}
 			if err != nil {
 				log.Printf("[PULSE-FEEDER] session error: %v — reconnect in %v", err, reconnectDelay)
 			}
@@ -157,20 +183,22 @@ func runMobulaPulseMonitor(config *Config, stopChan <-chan struct{}) {
 				return
 			case <-time.After(reconnectDelay):
 				reconnectDelay *= 2
-				if reconnectDelay > maxReconnectDelay {
-					reconnectDelay = maxReconnectDelay
+				if reconnectDelay > pulseReconnectMax {
+					reconnectDelay = pulseReconnectMax
 				}
 			}
 		}
 	}
 }
 
-func pulseFeederSession(config *Config, stopChan <-chan struct{}) error {
+// pulseFeederSession runs one connection until it fails, goes quiet or stop
+// closes. gotToken reports whether the feed delivered at least one new token.
+func pulseFeederSession(wsURL string, limits pulseLimits, config *Config, stopChan <-chan struct{}) (gotToken bool, err error) {
 	headers := map[string][]string{"Authorization": {config.MobulaAPIKey}}
 	dialer := getProxyDialer()
-	conn, _, err := dialer.Dial(mobulaPulseWSURL, headers)
+	conn, _, err := dialer.Dial(wsURL, headers)
 	if err != nil {
-		return fmt.Errorf("dial: %w", err)
+		return false, fmt.Errorf("dial: %w", err)
 	}
 	defer conn.Close()
 
@@ -187,19 +215,26 @@ func pulseFeederSession(config *Config, stopChan <-chan struct{}) error {
 		},
 	}
 	if err := conn.WriteJSON(sub); err != nil {
-		return fmt.Errorf("subscribe: %w", err)
+		return false, fmt.Errorf("subscribe: %w", err)
 	}
 	fmt.Println("[PULSE-FEEDER] subscribed; queueing launchpad tokens for metadata checks.")
 
+	lastToken := time.Now()
 	for {
 		select {
 		case <-stopChan:
-			return nil
+			return gotToken, nil
 		default:
+		}
+		if quiet := time.Since(lastToken); quiet > limits.newToken {
+			return gotToken, fmt.Errorf("no new token for %v", quiet.Round(time.Second))
+		}
+		if err := conn.SetReadDeadline(time.Now().Add(limits.read)); err != nil {
+			return gotToken, fmt.Errorf("read deadline: %w", err)
 		}
 		_, raw, err := conn.ReadMessage()
 		if err != nil {
-			return fmt.Errorf("read: %w", err)
+			return gotToken, fmt.Errorf("read: %w", err)
 		}
 		var head struct {
 			Type string `json:"type"`
@@ -211,6 +246,7 @@ func pulseFeederSession(config *Config, stopChan <-chan struct{}) error {
 		if json.Unmarshal(raw, &msg) != nil {
 			continue
 		}
+		gotToken, lastToken = true, time.Now()
 
 		t := msg.Payload.Token.Token
 		src := msg.Payload.Token.Source
