@@ -322,6 +322,7 @@ export const VENUES: readonly Venue[] = [
     feeInTrigger: false,
     onLiquidation: { kind: "forfeit", mints: { token: "PAPER", perUsd: 10.69 } },
     borrowPerHour: { BTC: 0, ETH: 0 },
+    maxNotionalUsd: { BTC: 10_000_000, ETH: 10_000_000 },
     measuredAt: "2026-12-10",
   },
   {
