@@ -14,7 +14,17 @@ type Metrics struct {
 	lastPublish prometheus.Gauge
 }
 
-func NewMetrics(reg prometheus.Registerer) *Metrics {
+func fetchErrorCodes() []snapshot.FetchErrorCode {
+	return []snapshot.FetchErrorCode{
+		snapshot.FetchErrorCodeRateLimited,
+		snapshot.FetchErrorCodeTimeout,
+		snapshot.FetchErrorCodeUpstreamStatus,
+		snapshot.FetchErrorCodeDecode,
+		snapshot.FetchErrorCodeUnreachable,
+	}
+}
+
+func NewMetrics(reg prometheus.Registerer, venues []string) *Metrics {
 	m := &Metrics{
 		markets: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "perp_markets_venue_markets",
@@ -38,6 +48,11 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 		}),
 	}
 	reg.MustRegister(m.markets, m.lastSuccess, m.stale, m.fetchErrors, m.lastPublish)
+	for _, venue := range venues {
+		for _, code := range fetchErrorCodes() {
+			m.fetchErrors.WithLabelValues(venue, string(code)).Add(0)
+		}
+	}
 	return m
 }
 

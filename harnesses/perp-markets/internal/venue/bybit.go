@@ -13,11 +13,13 @@ import (
 const (
 	bybitInstrumentPageLimit = "1000"
 	bybitMaxInstrumentPages  = 10
+	bybitRetTooManyVisits    = 10006
+	bybitRetIPRateLimit      = 10018
 )
 
 func bybitRateLimited(retCode int) bool {
 	switch retCode {
-	case 10006, 10018:
+	case bybitRetTooManyVisits, bybitRetIPRateLimit:
 		return true
 	default:
 		return false
@@ -162,18 +164,18 @@ func (b *Bybit) get(ctx context.Context, path string, result any) error {
 		}
 		return &FetchError{
 			Code: code,
-			Err:  &BybitError{Path: path, RetCode: env.RetCode, RetMsg: env.RetMsg},
+			Err:  &bybitRetError{Path: path, RetCode: env.RetCode, RetMsg: env.RetMsg},
 		}
 	}
 	return nil
 }
 
-type BybitError struct {
+type bybitRetError struct {
 	Path    string
 	RetCode int
 	RetMsg  string
 }
 
-func (e *BybitError) Error() string {
+func (e *bybitRetError) Error() string {
 	return "bybit " + e.Path + ": retCode " + strconv.Itoa(e.RetCode) + " " + e.RetMsg
 }

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mobula/perp-markets/internal/collect"
 	"github.com/mobula/perp-markets/internal/snapshot"
 )
 
@@ -268,82 +269,73 @@ func TestFetchErrorCodes(t *testing.T) {
 	}
 }
 
-func TestHyperliquid_UnparsableNumber(t *testing.T) {
-	t.Parallel()
-	for _, raw := range []string{"n/a", "NaN", "Infinity", "-Inf"} {
-		t.Run(raw, func(t *testing.T) {
-			t.Parallel()
-			srv := httptest.NewServer(
-				http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-					_, _ = fmt.Fprintf(w, `[{"universe":[{"name":"BTC"}]},`+
-						`[{"funding":"0.0001","openInterest":%q,"dayNtlVlm":"1","markPx":"100"}]]`,
-						raw)
-				}),
-			)
-			t.Cleanup(srv.Close)
-			_, err := NewHyperliquid(srv.Client(), srv.URL).Markets(context.Background())
-			var fe *FetchError
-			if !errors.As(err, &fe) || fe.Code != snapshot.FetchErrorCodeDecode {
-				t.Fatalf("err = %v, want decode", err)
-			}
-		})
+func hyperliquidOneRow(openInterest string) map[string]string {
+	return map[string]string{
+		"/info": `[{"universe":[{"name":"BTC"}]},` +
+			`[{"funding":"0.0001","openInterest":"` + openInterest +
+			`","dayNtlVlm":"1","markPx":"100"}]]`,
 	}
 }
 
-type marketLister interface {
-	Markets(ctx context.Context) ([]snapshot.Market, error)
+func binanceOneRow(markPrice, fundingRate string) map[string]string {
+	return map[string]string{
+		"/fapi/v1/exchangeInfo": `{"symbols":[{"symbol":"BTCUSDT","baseAsset":"BTC",` +
+			`"quoteAsset":"USDT","contractType":"PERPETUAL","status":"TRADING"}]}`,
+		"/fapi/v1/premiumIndex": `[{"symbol":"BTCUSDT","markPrice":"` + markPrice +
+			`","lastFundingRate":"` + fundingRate + `"}]`,
+		"/fapi/v1/fundingInfo":       `[]`,
+		"/fapi/v1/ticker/24hr":       `[]`,
+		"/fapi/v1/ticker/bookTicker": `[]`,
+	}
+}
+
+func bybitOneRow(markPrice, fundingRate string) map[string]string {
+	return map[string]string{
+		"/v5/market/instruments-info": `{"retCode":0,"result":{"list":[` +
+			`{"symbol":"BTCUSDT","baseCoin":"BTC","quoteCoin":"USDT",` +
+			`"contractType":"LinearPerpetual","status":"Trading"}]}}`,
+		"/v5/market/tickers": `{"retCode":0,"result":{"list":[{"symbol":"BTCUSDT",` +
+			`"markPrice":"` + markPrice + `","fundingRate":"` + fundingRate +
+			`","fundingIntervalHour":"8"}]}}`,
+	}
+}
+
+func serveBodies(t *testing.T, bodies map[string]string) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, ok := bodies[r.URL.Path]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+	return srv
 }
 
 func TestUnparsableRow_FailsVenue(t *testing.T) {
 	t.Parallel()
+	hyperliquid := func(c *http.Client, u string) collect.Source { return NewHyperliquid(c, u) }
+	binance := func(c *http.Client, u string) collect.Source { return NewBinance(c, u) }
+	bybit := func(c *http.Client, u string) collect.Source { return NewBybit(c, u) }
 	cases := []struct {
 		name   string
-		venue  func(*http.Client, string) marketLister
+		venue  func(*http.Client, string) collect.Source
 		bodies map[string]string
 	}{
-		{
-			name: "binance",
-			venue: func(c *http.Client, u string) marketLister {
-				return NewBinance(c, u)
-			},
-			bodies: map[string]string{
-				"/fapi/v1/exchangeInfo": `{"symbols":[{"symbol":"BTCUSDT","baseAsset":"BTC",` +
-					`"quoteAsset":"USDT","contractType":"PERPETUAL","status":"TRADING"}]}`,
-				"/fapi/v1/premiumIndex": `[{"symbol":"BTCUSDT","markPrice":"NaN",` +
-					`"lastFundingRate":"0.0001"}]`,
-				"/fapi/v1/fundingInfo":       `[]`,
-				"/fapi/v1/ticker/24hr":       `[]`,
-				"/fapi/v1/ticker/bookTicker": `[]`,
-			},
-		},
-		{
-			name: "bybit",
-			venue: func(c *http.Client, u string) marketLister {
-				return NewBybit(c, u)
-			},
-			bodies: map[string]string{
-				"/v5/market/instruments-info": `{"retCode":0,"result":{"list":[` +
-					`{"symbol":"BTCUSDT","baseCoin":"BTC","quoteCoin":"USDT",` +
-					`"contractType":"LinearPerpetual",` +
-					`"status":"Trading"}]}}`,
-				"/v5/market/tickers": `{"retCode":0,"result":{"list":[` +
-					`{"symbol":"BTCUSDT","markPrice":"NaN"}]}}`,
-			},
-		},
+		{"hyperliquid open interest n/a", hyperliquid, hyperliquidOneRow("n/a")},
+		{"hyperliquid open interest NaN", hyperliquid, hyperliquidOneRow("NaN")},
+		{"hyperliquid open interest Infinity", hyperliquid, hyperliquidOneRow("Infinity")},
+		{"binance mark NaN", binance, binanceOneRow("NaN", "0.0001")},
+		{"binance funding rate Infinity", binance, binanceOneRow("100", "Infinity")},
+		{"bybit mark NaN", bybit, bybitOneRow("NaN", "0.0001")},
+		{"bybit funding rate n/a", bybit, bybitOneRow("100", "n/a")},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			serve := func(w http.ResponseWriter, r *http.Request) {
-				body, ok := c.bodies[r.URL.Path]
-				if !ok {
-					http.NotFound(w, r)
-					return
-				}
-				_, _ = w.Write([]byte(body))
-			}
-			srv := httptest.NewServer(http.HandlerFunc(serve))
-			t.Cleanup(srv.Close)
+			srv := serveBodies(t, c.bodies)
 			_, err := c.venue(srv.Client(), srv.URL).Markets(context.Background())
 			var fe *FetchError
 			if !errors.As(err, &fe) || fe.Code != snapshot.FetchErrorCodeDecode {
@@ -353,19 +345,89 @@ func TestUnparsableRow_FailsVenue(t *testing.T) {
 	}
 }
 
-func TestHyperliquid_UnpublishableRow(t *testing.T) {
+func TestUnpublishableFields_LeftOut(t *testing.T) {
 	t.Parallel()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`[{"universe":[{"name":""},{"name":"BTC"}]},[` +
-			`{"funding":"0.0001","openInterest":"5","dayNtlVlm":"1","markPx":"100"},` +
-			`{"funding":"0.0001","openInterest":"-5","dayNtlVlm":"1","markPx":"100"}]]`))
-	}))
-	t.Cleanup(srv.Close)
-	markets, err := NewHyperliquid(srv.Client(), srv.URL).Markets(context.Background())
-	if err != nil {
-		t.Fatal(err)
+	cases := []struct {
+		name        string
+		venue       func(*http.Client, string) collect.Source
+		bodies      map[string]string
+		keep        string
+		wantFunding bool
+	}{
+		{
+			name:  "hyperliquid",
+			venue: func(c *http.Client, u string) collect.Source { return NewHyperliquid(c, u) },
+			bodies: map[string]string{
+				"/info": `[{"universe":[{"name":""},{"name":"BTC"},{"name":"ZERO"}]},[` +
+					`{"funding":"0.0001","openInterest":"5","dayNtlVlm":"1","markPx":"100"},` +
+					`{"funding":"0.0001","openInterest":"-5","dayNtlVlm":"-1","markPx":"100"},` +
+					`{"funding":"0.0001","openInterest":"5","dayNtlVlm":"1","markPx":"0"}]]`,
+			},
+			keep:        "BTC",
+			wantFunding: true,
+		},
+		{
+			name:  "binance",
+			venue: func(c *http.Client, u string) collect.Source { return NewBinance(c, u) },
+			bodies: map[string]string{
+				"/fapi/v1/exchangeInfo": `{"symbols":[` +
+					`{"symbol":"BTCUSDT","baseAsset":"BTC","quoteAsset":"USDT",` +
+					`"contractType":"PERPETUAL","status":"TRADING"},` +
+					`{"symbol":"ZEROUSDT","baseAsset":"ZERO","quoteAsset":"USDT",` +
+					`"contractType":"PERPETUAL","status":"TRADING"},` +
+					`{"symbol":"OLDUSDT","baseAsset":"OLD","quoteAsset":"USDT",` +
+					`"contractType":"PERPETUAL","status":"SETTLING"}]}`,
+				"/fapi/v1/premiumIndex": `[` +
+					`{"symbol":"BTCUSDT","markPrice":"100","lastFundingRate":"0.0001"},` +
+					`{"symbol":"ZEROUSDT","markPrice":"0","lastFundingRate":"0.0001"},` +
+					`{"symbol":"OLDUSDT","markPrice":"5","lastFundingRate":"0.0001"}]`,
+				"/fapi/v1/fundingInfo": `[]`,
+				"/fapi/v1/ticker/24hr": `[{"symbol":"BTCUSDT","quoteVolume":"-5"}]`,
+				"/fapi/v1/ticker/bookTicker": `[` +
+					`{"symbol":"BTCUSDT","bidPrice":"101","askPrice":"100"}]`,
+			},
+			keep:        "BTCUSDT",
+			wantFunding: true,
+		},
+		{
+			name:  "bybit",
+			venue: func(c *http.Client, u string) collect.Source { return NewBybit(c, u) },
+			bodies: map[string]string{
+				"/v5/market/instruments-info": `{"retCode":0,"result":{"list":[` +
+					`{"symbol":"BTCUSDT","baseCoin":"BTC","quoteCoin":"USDT",` +
+					`"contractType":"LinearPerpetual","status":"Trading"},` +
+					`{"symbol":"ZEROUSDT","baseCoin":"ZERO","quoteCoin":"USDT",` +
+					`"contractType":"LinearPerpetual","status":"Trading"},` +
+					`{"symbol":"NEWUSDT","baseCoin":"NEW","quoteCoin":"USDT",` +
+					`"contractType":"LinearPerpetual","status":"PreLaunch"}]}}`,
+				"/v5/market/tickers": `{"retCode":0,"result":{"list":[` +
+					`{"symbol":"BTCUSDT","markPrice":"100","bid1Price":"101","ask1Price":"100",` +
+					`"singleOpenInterestValue":"-1","turnover24h":"-1",` +
+					`"fundingRate":"0.0001","fundingIntervalHour":"0"},` +
+					`{"symbol":"ZEROUSDT","markPrice":"0"},` +
+					`{"symbol":"NEWUSDT","markPrice":"5"}]}}`,
+			},
+			keep: "BTCUSDT",
+		},
 	}
-	if len(markets) != 1 || markets[0].Symbol != "BTC" || markets[0].OpenInterestUsd != nil {
-		t.Fatalf("markets = %+v, want BTC alone without open interest", markets)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			srv := serveBodies(t, c.bodies)
+			markets, err := c.venue(srv.Client(), srv.URL).Markets(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(markets) != 1 || markets[0].VenueSymbol != c.keep {
+				t.Fatalf("markets = %+v, want %s alone", markets, c.keep)
+			}
+			m := markets[0]
+			if m.Book != nil || m.OpenInterestUsd != nil || m.Volume24HUsd != nil {
+				t.Fatalf("%s = %+v, want no crossed book, negative OI or volume", c.keep, m)
+			}
+			if (m.Funding != nil) != c.wantFunding {
+				t.Fatalf("%s funding = %+v, want present=%v", c.keep, m.Funding, c.wantFunding)
+			}
+		})
 	}
 }
