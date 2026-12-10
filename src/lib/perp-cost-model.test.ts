@@ -222,6 +222,17 @@ describe("computeCostModel", () => {
     expect(moon?.roomPct).toBeCloseTo(0.1, 9);
     expect(model.live[0]?.venue.id).toBe("moon");
     expect(model.cheapest?.venue.id).not.toBe("moon");
+    expect(model.unrankedAhead?.venue.id).toBe("moon");
+  });
+
+  test("a profitable lower-bound row keeps the page from saying everything loses", () => {
+    const model = computeCostModel({ margin: 1000, leverage: 1000, market: "BTC", move: 2e-5 });
+    expect(model.live[0]?.venue.id).toBe("moon");
+    expect(model.live[0]?.net).toBeGreaterThan(0);
+    expect(model.anyProfitable).toBe(false);
+    expect(model.everyOpenLoses).toBe(false);
+    const losing = computeCostModel({ margin: 1000, leverage: 50, market: "BTC", move: 1e-6 });
+    expect(losing.everyOpenLoses).toBe(true);
   });
 
   test("Aster Shield keeps no more than its profit cap and refuses a position over its size", () => {

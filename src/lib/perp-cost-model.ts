@@ -612,6 +612,10 @@ export type CostModel = {
   dearest: CostRow | null;
   /** False when even the cheapest venue takes more than the whole gain. */
   anyProfitable: boolean;
+  /** True when every open row, the unranked ones included, loses money. */
+  everyOpenLoses: boolean;
+  /** An unranked lower-bound row that sits above the cheapest ranked one. */
+  unrankedAhead: CostRow | null;
   /** The cheapest open venue charging on notional, if any. */
   rival: CostRow | null;
   /**
@@ -728,6 +732,8 @@ export function computeCostModel({
     cheapest,
     dearest,
     anyProfitable: cheapest !== null && cheapest.net > 0,
+    everyOpenLoses: live.length > 0 && live.every((r) => r.net <= 0),
+    unrankedAhead: live[0]?.venue.lowerBound ? live[0] : null,
     rival,
     crossoverMove:
       papertrade?.open && rival ? crossoverMove(market, feeLegFraction(rival.venue, market)) : null,

@@ -81,6 +81,9 @@ export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" 
             {best.row.venue.sub ? ` (${best.row.venue.sub})` : ""},{" "}
             <span className={best.ev < 0 ? "text-bad" : "text-good"}>{usd(best.ev)}</span> per
             trade on {usd(cost.margin)} of margin.
+            {rows[0] && rows[0] !== best
+              ? ` ${rows[0].row.venue.name} ranks above it only at its fee floor, a lower bound.`
+              : ""}
           </p>
         ) : null}
       </header>

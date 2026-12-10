@@ -299,7 +299,15 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
           )}
         </div>
 
-        {!model.anyProfitable && model.cheapest && (
+        {model.unrankedAhead && model.cheapest && (
+          <p className="border-t border-rule px-5 py-3 text-sm text-ink-soft sm:px-6">
+            {venueLabel(model.unrankedAhead.venue)} shows{" "}
+            {usd(model.unrankedAhead.net)} net, above {model.cheapest.venue.name}, but only at its
+            fee floor: its full fee is not published, so it is not ranked.
+          </p>
+        )}
+
+        {model.everyOpenLoses && (
           <p className="border-t border-rule bg-bad/5 px-5 py-3 text-sm text-ink-soft sm:px-6">
             <strong className="font-semibold text-ink">At this move nothing is profitable.</strong>{" "}
             The fees exceed the gain on every open venue, so the ranking below is the order of the
