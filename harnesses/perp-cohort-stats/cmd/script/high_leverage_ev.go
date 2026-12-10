@@ -326,7 +326,7 @@ func (p highLeverageProduct) expectedResultPct(lev, move float64) (float64, bool
 }
 
 func logHighLeverageDrop(p highLeverageProduct, reason string) {
-	fmt.Printf("[perp-cohort][%s][%s] high-leverage EV skips %s: %s\n",
+	fmt.Printf("[perp-cohort][%s][%s] high-leverage EV skips %q: %s\n",
 		p.id, srcLeverageTerms, p.market, reason)
 }
 

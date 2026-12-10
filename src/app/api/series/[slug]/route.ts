@@ -274,6 +274,16 @@ export async function GET(
     );
   }
 
+  if (panelId) {
+    const spec = (await loadSpecsUncached()).find((s) => s.slug === slug);
+    if (!spec?.metric_panels?.some((p) => p.id === panelId)) {
+      return NextResponse.json(
+        { error: "unknown_panel", panel: panelId },
+        { status: 400, headers: { "cache-control": "public, s-maxage=60" } },
+      );
+    }
+  }
+
   const filters: Omit<BenchmarkFilters, "amount_usd"> = {};
   for (const dim of ["chain", "region", "kind", "venue", "bucket", "tier"] as const) {
     const raw = url.searchParams.get(dim)?.toLowerCase().trim();

@@ -21,11 +21,13 @@ import {
   REGION_LABEL,
   pickSeries,
   panelSeriesCacheKey,
+  seriesForView,
   seriesUrl,
   seriesViewQuery,
   mean,
   type Range,
   type LineWithColor,
+  type ViewSeries,
 } from "./scales";
 import { Chart } from "./chart";
 
@@ -54,6 +56,7 @@ type Props = {
   tier?: string;
   kind?: string;
   bucket?: string;
+  venue?: string;
   fees?: FeesView;
   /** Optional controlled exclusion set shared with the other chart views
    *  (ranked-bar, distribution, donut). Lets the reader hide a dominant
@@ -121,6 +124,7 @@ export function TimeSeriesChart({
   tier: tierProp,
   kind: kindProp,
   bucket: bucketProp,
+  venue: venueProp,
   fees: feesProp,
   excluded: controlledExcluded,
   onToggleExclude,
@@ -190,25 +194,24 @@ export function TimeSeriesChart({
   // rest of the session. CDN cache-control on /api/series (60 s
   // s-maxage + 300 s SWR) absorbs concurrent visitors so Prom sees at
   // most one fan-out per (bench, range) per minute.
-  const [lazySeries7d, setLazySeries7d] = useState<Record<string, (number | null)[]> | null>(null);
-  const [lazySeries30d, setLazySeries30d] = useState<Record<string, (number | null)[]> | null>(null);
-  // Probed on demand after 30d confirms data. null = not yet probed, {} = probed+empty.
-  const [lazySeries90d, setLazySeries90d] = useState<Record<string, (number | null)[]> | null>(null);
-  const [lazySeries1y, setLazySeries1y] = useState<Record<string, (number | null)[]> | null>(null);
   const viewQuery = seriesViewQuery({
     region: regionProp,
     chain: chainProp,
     kind: kindProp,
     bucket: bucketProp,
+    venue: venueProp,
     tier: tierProp,
     fees: feesProp,
   });
-  const [probedViewQuery, setProbedViewQuery] = useState(viewQuery);
-  if (probedViewQuery !== viewQuery) {
-    setProbedViewQuery(viewQuery);
-    setLazySeries90d(null);
-    setLazySeries1y(null);
-  }
+  const viewKey = `${benchmark.slug}?${viewQuery}`;
+  const [stored7d, setStored7d] = useState<ViewSeries | null>(null);
+  const [stored30d, setStored30d] = useState<ViewSeries | null>(null);
+  const [stored90d, setStored90d] = useState<ViewSeries | null>(null);
+  const [stored1y, setStored1y] = useState<ViewSeries | null>(null);
+  const lazySeries7d = seriesForView(stored7d, viewKey);
+  const lazySeries30d = seriesForView(stored30d, viewKey);
+  const lazySeries90d = seriesForView(stored90d, viewKey);
+  const lazySeries1y = seriesForView(stored1y, viewKey);
   // Declared early so effects below can guard on it without TDZ issues.
   const panelActive = !!seriesOverride;
   // Per-panel lazy series, keyed by panel id AND by the filters the series
@@ -231,7 +234,7 @@ export function TimeSeriesChart({
   const [lazyPanel90d, setLazyPanel90d] = useState<Record<string, Record<string, (number | null)[]>>>({});
   const [lazyPanel1y, setLazyPanel1y] = useState<Record<string, Record<string, (number | null)[]>>>({});
   const panelCacheKey = activePanelId
-    ? panelSeriesCacheKey(activePanelId, chainProp, regionProp, tierProp, kindProp, bucketProp)
+    ? panelSeriesCacheKey(activePanelId, chainProp, regionProp, tierProp, kindProp, bucketProp, venueProp)
     : null;
 
   // Pre-fetch 7d AND 30d in the background as soon as the chart mounts,
@@ -261,8 +264,8 @@ export function TimeSeriesChart({
           done[range] = true;
           const map: Record<string, (number | null)[]> = {};
           for (const p of data.providers) map[p.slug] = p.values;
-          if (range === "7d") setLazySeries7d(map);
-          else setLazySeries30d(map);
+          if (range === "7d") setStored7d({ key: viewKey, series: map });
+          else setStored30d({ key: viewKey, series: map });
         })
         .catch(() => {
           if (cancelled) return;
@@ -274,8 +277,8 @@ export function TimeSeriesChart({
             setTimeout(() => fetchOne(range, attempt + 1), (attempt + 1) * 2000);
           } else {
             done[range] = true;
-            if (range === "7d") setLazySeries7d({});
-            else setLazySeries30d({});
+            if (range === "7d") setStored7d({ key: viewKey, series: {} });
+            else setStored30d({ key: viewKey, series: {} });
           }
         });
     };
@@ -284,18 +287,12 @@ export function TimeSeriesChart({
     return () => {
       cancelled = true;
     };
-  }, [viewQuery, benchmark.slug]);
+  }, [viewQuery, viewKey, benchmark.slug]);
 
-  // Probe 90d after 30d confirms data. Uses a slug ref so a benchmark change
-  // resets the probe even if lazySeries30d stays non-null briefly.
-  const probed90dSlugRef = useRef<string | null>(null);
+  const probe90d =
+    !panelActive && lazySeries30d !== null && Object.keys(lazySeries30d).length > 0 && lazySeries90d === null;
   useEffect(() => {
-    if (panelActive) return;
-    if (lazySeries30d === null || Object.keys(lazySeries30d).length === 0) return;
-    if (lazySeries90d !== null) return;
-    const probeKey = `${benchmark.slug}?${viewQuery}`;
-    if (probed90dSlugRef.current === probeKey) return;
-    probed90dSlugRef.current = probeKey;
+    if (!probe90d) return;
     let cancelled = false;
     fetch(seriesUrl(benchmark.slug, "90d", viewQuery))
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
@@ -303,24 +300,19 @@ export function TimeSeriesChart({
         if (cancelled) return;
         const map: Record<string, (number | null)[]> = {};
         for (const p of data.providers) map[p.slug] = p.values;
-        setLazySeries90d(map);
+        setStored90d({ key: viewKey, series: map });
       })
       .catch(() => {
         if (cancelled) return;
-        setLazySeries90d({});
+        setStored90d({ key: viewKey, series: {} });
       });
     return () => { cancelled = true; };
-  }, [panelActive, lazySeries30d, lazySeries90d, benchmark.slug, viewQuery]);
+  }, [probe90d, benchmark.slug, viewQuery, viewKey]);
 
-  // Probe 1y after 90d confirms data.
-  const probed1ySlugRef = useRef<string | null>(null);
+  const probe1y =
+    !panelActive && lazySeries90d !== null && Object.keys(lazySeries90d).length > 0 && lazySeries1y === null;
   useEffect(() => {
-    if (panelActive) return;
-    if (lazySeries90d === null || Object.keys(lazySeries90d).length === 0) return;
-    if (lazySeries1y !== null) return;
-    const probeKey = `${benchmark.slug}?${viewQuery}`;
-    if (probed1ySlugRef.current === probeKey) return;
-    probed1ySlugRef.current = probeKey;
+    if (!probe1y) return;
     let cancelled = false;
     fetch(seriesUrl(benchmark.slug, "1y", viewQuery))
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
@@ -328,14 +320,14 @@ export function TimeSeriesChart({
         if (cancelled) return;
         const map: Record<string, (number | null)[]> = {};
         for (const p of data.providers) map[p.slug] = p.values;
-        setLazySeries1y(map);
+        setStored1y({ key: viewKey, series: map });
       })
       .catch(() => {
         if (cancelled) return;
-        setLazySeries1y({});
+        setStored1y({ key: viewKey, series: {} });
       });
     return () => { cancelled = true; };
-  }, [panelActive, lazySeries90d, lazySeries1y, benchmark.slug, viewQuery]);
+  }, [probe1y, benchmark.slug, viewQuery, viewKey]);
 
   // Panel-scoped lazy fetch. Runs when the active panel id changes and the
   // parent did NOT ship the panel's own 7d/30d series inline (the common

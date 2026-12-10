@@ -93,6 +93,7 @@ source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/perp-co
 prometheus:
   window: 24h
   expected_freshness_seconds: 1800
+  freshness_timestamp_metric: perp_cohort_stats_last_tick_unix
 
 faq:
   - q: "Why is every figure negative?"

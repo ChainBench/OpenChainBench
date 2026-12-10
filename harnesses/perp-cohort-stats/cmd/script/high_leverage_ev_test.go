@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	dto "github.com/prometheus/client_model/go"
 )
 
@@ -91,8 +92,11 @@ func TestHighLeverageEV_Vectors(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s %s: product missing", v.Product, v.Market)
 		}
-		room := v.RoomPct / 100
-		p.roomAt = func(float64) (float64, bool) { return room, true }
+		room, ok := p.roomAt(v.Leverage)
+		if !ok {
+			t.Fatalf("%s %s %.0fx: no room", v.Product, v.Market, v.Leverage)
+		}
+		approx(t, v.Product+" "+v.Market+" room", room, v.RoomPct/100, 1e-12)
 		got, ok := p.expectedResultPct(v.Leverage, v.Move)
 		if !ok {
 			t.Fatalf("%s %s %.0fx: not open", v.Product, v.Market, v.Leverage)
@@ -205,5 +209,45 @@ func TestDecodeLeverageTermsBody_RejectsErrorStatus(t *testing.T) {
 	}
 	if got := leverageTermsErrorLabel(err); got != "server_error" {
 		t.Errorf("label = %q, want server_error", got)
+	}
+}
+
+type papertradeStateRPC struct{ body string }
+
+func (f papertradeStateRPC) RoundTrip(req *http.Request) (*http.Response, error) {
+	code := http.StatusServiceUnavailable
+	if req.URL.Host == "exchange.papertrade.xyz" {
+		code = http.StatusOK
+	}
+	return &http.Response{StatusCode: code, Body: io.NopCloser(strings.NewReader(f.body)), Request: req}, nil
+}
+
+func TestFetchPapertrade_BenchMarketsAndUnreadCurve(t *testing.T) {
+	ethUnread := strings.Replace(ptETHInstrument, `"15000000000000000000000"`, `15000`, 1)
+	sol := strings.Replace(ptBTCInstrument, `"BTC"`, `"SOL"`, 1)
+	body := `{"instruments":[` + ptBTCInstrument + `,` + ethUnread + `,` + sol + `]}`
+	parseErrors := func() float64 {
+		return testutil.ToFloat64(perpCohortFetchErrors.WithLabelValues("papertrade", srcLeverageTerms, "parse"))
+	}
+	before := parseErrors()
+
+	s := &LeverageTermsSource{client: &http.Client{Transport: papertradeStateRPC{body: body}}}
+	terms := s.fetchPapertrade()
+
+	var markets []string
+	for _, v := range terms {
+		markets = append(markets, v.market)
+	}
+	if strings.Join(markets, ",") != "BTC,ETH" {
+		t.Fatalf("markets = %v, want BTC,ETH", markets)
+	}
+	if got := parseErrors(); got != before+1 {
+		t.Errorf("papertrade parse errors went from %v to %v, want one more for the ETH curve", before, got)
+	}
+	if _, ok := productsByKey(terms)["papertrade|ETH"]; ok {
+		t.Error("papertrade ETH published without its haircut curve")
+	}
+	if _, ok := productsByKey(terms)["papertrade|BTC"]; !ok {
+		t.Error("papertrade BTC dropped with ETH")
 	}
 }

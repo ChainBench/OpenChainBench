@@ -40,6 +40,31 @@ jobs:
           TEST_REDIS_URL: redis://localhost:6379
       - run: pnpm build
 
+  harnesses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version: stable
+          cache: false
+      - name: go test on the harnesses this change touches
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          for dir in $(git diff --name-only "$BASE" HEAD -- harnesses/ | cut -d/ -f2 | sort -u); do
+            [ -f "harnesses/$dir/go.mod" ] || continue
+            echo "::group::harnesses/$dir"
+            (cd "harnesses/$dir" && go test ./...)
+            echo "::endgroup::"
+          done
+
   # crm/ is its own package (Railway); the root typecheck excludes it, so it
   # gets its own check. Runs only when the app changes.
   crm:

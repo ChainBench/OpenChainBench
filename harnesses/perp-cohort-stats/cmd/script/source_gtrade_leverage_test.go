@@ -206,6 +206,8 @@ func fakeWords(vals ...int64) string {
 type fakeGtradeRPC struct {
 	t            *testing.T
 	failMinLevAt int64
+	zeroFeeAt    int64
+	onCall       func()
 }
 
 func (f fakeGtradeRPC) answer(selector string, idx int64) string {
@@ -256,8 +258,14 @@ func (f fakeGtradeRPC) RoundTrip(req *http.Request) (*http.Response, error) {
 	if err != nil {
 		f.t.Fatalf("rpc arg: %v", err)
 	}
+	if f.onCall != nil {
+		f.onCall()
+	}
 	if f.failMinLevAt != 0 && idx == f.failMinLevAt && tx.Data[:10] == selPairMinLev {
 		return reply(http.StatusOK, `{"jsonrpc":"2.0","id":1,"error":{"message":"rate limited"}}`)
+	}
+	if f.zeroFeeAt != 0 && idx == f.zeroFeeAt && tx.Data[:10] == selFees {
+		return answer(fakeWords(0))
 	}
 	return answer(f.answer(tx.Data[:10], idx))
 }
@@ -305,5 +313,59 @@ func TestLeverageTermsFetch_MinLeverageReadFails(t *testing.T) {
 	approx(t, "nova BTC room at 50x", novaBTC("50x"), roomAt50, 1e-12)
 	if got := fetchErrors(); got != errorsBefore+1 {
 		t.Fatalf("fetch errors went from %v to %v, want one more", errorsBefore, got)
+	}
+}
+
+func fetchLeverageTerms(t *testing.T, rpc fakeGtradeRPC) {
+	t.Helper()
+	s := &LeverageTermsSource{client: &http.Client{Transport: rpc}}
+	if _, err := s.Fetch(); err != nil {
+		t.Fatalf("fetch: %v", err)
+	}
+}
+
+func TestLeverageTermsFetch_PublishesHighLeverageEV(t *testing.T) {
+	fetchLeverageTerms(t, fakeGtradeRPC{t: t})
+	for _, key := range [][3]string{
+		{"nova-x1000", "BTC", "1000x-tp010"},
+		{"nova-x500", "ETH", "500x-tp020"},
+		{"gains-x500", "BTC", "500x-tp050"},
+	} {
+		if _, ok := published(key[0], key[1], key[2]); !ok {
+			t.Errorf("%v: not published after a fetch", key)
+		}
+	}
+}
+
+func TestLeverageTermsFetch_ZeroFeeSkipsThePair(t *testing.T) {
+	parseErrors := func() float64 {
+		return testutil.ToFloat64(perpCohortFetchErrors.WithLabelValues("gains", srcLeverageTerms, "parse"))
+	}
+	before := parseErrors()
+	fetchLeverageTerms(t, fakeGtradeRPC{t: t, zeroFeeAt: 300})
+	if _, ok := published("gains-x500", "BTC", "500x-tp020"); ok {
+		t.Error("gains-x500 BTC published from a fee read as zero")
+	}
+	if _, ok := published("gains-x500", "ETH", "500x-tp020"); !ok {
+		t.Error("gains-x500 ETH dropped with the BTC pair")
+	}
+	if got := parseErrors(); got != before+1 {
+		t.Errorf("gains parse errors went from %v to %v, want one more", before, got)
+	}
+}
+
+func TestLeverageTermsFetch_ScrapeDuringReadsSeesPreviousSweep(t *testing.T) {
+	fetchLeverageTerms(t, fakeGtradeRPC{t: t})
+	var during []float64
+	fetchLeverageTerms(t, fakeGtradeRPC{t: t, onCall: func() {
+		during = append(during, testutil.ToFloat64(perpLeverageMax.WithLabelValues("nova", "BTC", "1000x")))
+	}})
+	if len(during) == 0 {
+		t.Fatal("no gTrade call was made")
+	}
+	for i, v := range during {
+		if v != 1000 {
+			t.Fatalf("call %d saw nova BTC 1000x max leverage %v, want the previous sweep's 1000", i, v)
+		}
 	}
 }

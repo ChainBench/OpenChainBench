@@ -1,12 +1,9 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
-import * as benchmarks from "@/data/benchmarks";
-import * as benchBlob from "@/lib/bench-blob";
 import { perpFeesBoard, perpFeesRow } from "@/test/benchmark";
 import { isolateEnv } from "@/test/env";
+import { callSeries, mockSeriesSources } from "@/test/series-route";
 
 const SLUG = "perp-high-leverage-ev";
-const realBenchmarks = { ...benchmarks };
-const realBenchBlob = { ...benchBlob };
 
 const board = perpFeesBoard({
   slug: SLUG,
@@ -33,20 +30,13 @@ beforeEach(() => {
   blobSigs.length = 0;
   promQueries.length = 0;
   process.env.PROMETHEUS_URL = "http://localhost:9090";
-  mock.module("@/data/benchmarks", () => ({
-    ...realBenchmarks,
-    getBenchmark: async () => board,
-  }));
-  mock.module("next/cache", () => ({
-    unstable_cache: <T,>(fn: T) => fn,
-  }));
-  mock.module("@/lib/bench-blob", () => ({
-    ...realBenchBlob,
-    loadSnapshotViewFromBlob: async (_slug: string, sig: string) => {
+  mockSeriesSources(
+    () => board,
+    (sig) => {
       blobSigs.push(sig);
       return { bench: { ...board, extras: { series24h: {}, regions: {}, series7d: { papertrade: [-22, -21] } } } };
     },
-  }));
+  );
   spyOn(globalThis, "fetch").mockImplementation((async (input: RequestInfo | URL) => {
     promQueries.push(new URL(String(input)).searchParams.get("query") ?? "");
     const now = Math.floor(Date.now() / 1000);
@@ -59,13 +49,7 @@ afterEach(() => {
   mock.restore();
 });
 
-async function series(query: string): Promise<Response> {
-  const mod = await import("./series/[slug]/route");
-  const req = new Request(`https://example.test/api/series/${SLUG}?${query}`);
-  return mod.GET(req as unknown as Parameters<typeof mod.GET>[0], {
-    params: Promise.resolve({ slug: SLUG }),
-  });
-}
+const series = (query: string) => callSeries(SLUG, query);
 
 describe("series beyond 24h follow the market and the bucket", () => {
   test("7d reads the stored view of the selected market and bucket", async () => {
@@ -83,6 +67,7 @@ describe("series beyond 24h follow the market and the bucket", () => {
     for (const q of promQueries) {
       expect(q).toContain('kind="ETH"');
       expect(q).toContain('bucket="1000x-tp010"');
+      expect(q).not.toContain('bucket="all"');
     }
   });
 
@@ -98,5 +83,13 @@ describe("series beyond 24h follow the market and the bucket", () => {
 
   test("an undeclared bucket is refused", async () => {
     expect((await series("range=7d&raw=1&bucket=2000x")).status).toBe(400);
+  });
+
+  test("an undeclared panel is refused before any read", async () => {
+    const res = await series("range=90d&raw=1&panel=nope");
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "unknown_panel", panel: "nope" });
+    expect(promQueries).toEqual([]);
   });
 });

@@ -20,6 +20,7 @@ const sample = (v: number): PromSample[] => [{ metric: {}, value: [Date.now() / 
 
 stubPrometheus((query) => {
   if (query.startsWith("vector(")) return sample(0);
+  if (query.startsWith("time()")) return sample(60);
   if (query.startsWith("count_over_time")) return sample(288);
   if (query.startsWith("clamp_max")) return sample(1);
   const product = query.match(/product="([^"]+)"/)?.[1];
@@ -43,6 +44,25 @@ describe("bench 317, every value negative", () => {
     const at = order.map((name) => html.indexOf(` ${name} `));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
+  });
+
+  test("ranked bars scale by the size of the loss", async () => {
+    const bench = await loadBench();
+    const html = renderToStaticMarkup(<RankedBarChart benchmark={bench} />);
+    const widths = [...html.matchAll(/width:([\d.]+)%/g)].map((m) => Number(m[1]));
+    expect(widths.length).toBeGreaterThan(3);
+    expect(Math.max(...widths)).toBe(100);
+    expect(Math.min(...widths)).toBeGreaterThan(10);
+  });
+
+  test("a bench with values of both signs keeps every view", async () => {
+    const bench = await loadBench();
+    const mixed = {
+      ...bench,
+      results: bench.results.map((r, i) => (i === 0 ? { ...r, ms: { ...r.ms, p50: 4.2 } } : r)),
+    };
+    expect(viewsForBenchmark(mixed)).toEqual(viewsForBenchmark({ ...bench, results: [] }));
+    expect(viewsForBenchmark(mixed)).toContain("distribution");
   });
 
   test("offers only the views that can draw a negative value", async () => {

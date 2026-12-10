@@ -207,15 +207,6 @@ func (s *LeverageTermsSource) Fetch() (*SourceResult, error) {
 	// express a per-market, per-leverage figure, so these gauges are written
 	// directly. Nothing here feeds a bench the router serves.
 	res := newSourceResult()
-	// Clear every series before republishing. A gauge keeps its last value
-	// forever, so a venue that lowered its maximum leverage would keep a row
-	// on the tabs it no longer offers, at 100% success, contradicting the
-	// bench's own rule that a venue below the selected setting is absent.
-	perpLeverageMax.Reset()
-	perpLiqPriceMovePct.Reset()
-	perpLiqCollateralLostPct.Reset()
-	perpLiqCollateralKeptPct.Reset()
-
 	var all []venueTerms
 	for _, g := range gtradeVenues {
 		all = append(all, s.fetchGtrade(g.venue, g.diamond, g.pairs)...)
@@ -224,6 +215,15 @@ func (s *LeverageTermsSource) Fetch() (*SourceResult, error) {
 	all = append(all, s.fetchHyperliquid()...)
 	all = append(all, s.fetchDydx()...)
 	publishHighLeverageEV(all)
+
+	// Clear every series before republishing. A gauge keeps its last value
+	// forever, so a venue that lowered its maximum leverage would keep a row
+	// on the tabs it no longer offers, at 100% success, contradicting the
+	// bench's own rule that a venue below the selected setting is absent.
+	perpLeverageMax.Reset()
+	perpLiqPriceMovePct.Reset()
+	perpLiqCollateralLostPct.Reset()
+	perpLiqCollateralKeptPct.Reset()
 
 	// A venue can offer several products on the same market, and Gains does:
 	// its standard pair runs 1.1x to 200x while its degen pair is fixed at
@@ -469,7 +469,7 @@ func (s *LeverageTermsSource) gtradePairFee(diamond string, pairIdx int64) (floa
 	// A fee at or above one percent of notional would be an order of magnitude
 	// out and would swallow the trigger at high leverage; refuse rather than
 	// publish a room computed from a misread scale.
-	if fee < 0 || fee > 1 {
+	if fee <= 0 || fee > 1 {
 		return 0, fmt.Errorf("fee index %d reads %.6f%%, outside a plausible range", feeIdx, fee)
 	}
 	return fee, nil
@@ -574,6 +574,14 @@ func (s *LeverageTermsSource) fetchPapertrade() []venueTerms {
 			perpCohortFetchErrors.WithLabelValues("papertrade", srcLeverageTerms, "parse").Inc()
 			continue
 		}
+		if !leverageTermsMarkets[symbol] {
+			continue
+		}
+		haircut, curveRead := papertradeCurveOf(inst)
+		if !curveRead {
+			perpCohortFetchErrors.WithLabelValues("papertrade", srcLeverageTerms, "parse").Inc()
+			fmt.Printf("[perp-cohort][papertrade][%s] %s haircut multipliers not read\n", srcLeverageTerms, symbol)
+		}
 		b := buffer
 		out = append(out, venueTerms{
 			venue:  "papertrade",
@@ -586,7 +594,7 @@ func (s *LeverageTermsSource) fetchPapertrade() []venueTerms {
 			// margin even though a voluntary close a tick earlier would have
 			// returned buffer times leverage of it.
 			forfeitsAll: true,
-			haircut:     papertradeCurveOf(inst),
+			haircut:     haircut,
 		})
 	}
 	return out
@@ -622,13 +630,13 @@ func papertradeTerms(inst []json.RawMessage) (symbol string, lev, buffer float64
 	return symbol, lev, buffer, true
 }
 
-func papertradeCurveOf(inst []json.RawMessage) papertradeCurve {
+func papertradeCurveOf(inst []json.RawMessage) (papertradeCurve, bool) {
 	rate, okRate := papertradeScaled(inst, 12)
 	position, okPosition := papertradeScaled(inst, 13)
 	if !okRate || !okPosition {
-		return papertradeCurve{}
+		return papertradeCurve{}, false
 	}
-	return papertradeCurve{rateMultiplier: rate, positionMultiplier: position}
+	return papertradeCurve{rateMultiplier: rate, positionMultiplier: position}, true
 }
 
 func papertradeScaled(inst []json.RawMessage, at int) (float64, bool) {
