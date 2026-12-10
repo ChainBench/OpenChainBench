@@ -2,9 +2,11 @@ package collect
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -258,5 +260,49 @@ func TestPoll_HungVenue(t *testing.T) {
 	want := []snapshot.FetchErrorCode{snapshot.FetchErrorCodeTimeout}
 	if !slices.Equal(failures, want) {
 		t.Fatalf("failures = %v, want %v from the fetch timeout", failures, want)
+	}
+}
+
+func TestPoll_UnencodableRow(t *testing.T) {
+	t.Parallel()
+	overflow := math.Inf(1)
+	pastYear9999 := time.Date(58906, 1, 1, 0, 0, 0, 0, time.UTC)
+	cases := map[string]snapshot.Market{
+		"overflowing open interest": {
+			Venue: "bad", Symbol: "BTC", MarkUsd: 1, OpenInterestUsd: &overflow,
+		},
+		"funding time past year 9999": {
+			Venue: "bad", Symbol: "BTC", MarkUsd: 1,
+			Funding: &snapshot.Funding{
+				Rate: 0.0001, IntervalHours: 8, NextFundingAt: &pastYear9999,
+			},
+		},
+	}
+	for name, row := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			clk := &clock{now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)}
+			var failures []snapshot.FetchErrorCode
+			bad := &scriptedSource{name: "bad", markets: []snapshot.Market{row}}
+			good := &scriptedSource{
+				name:    "good",
+				markets: []snapshot.Market{{Venue: "good", Symbol: "ETH", MarkUsd: 1}},
+			}
+			c := newTestCollector(clk, &failures, Reference(bad), Reference(good))
+
+			c.PollAll(context.Background())
+
+			snap := c.Snapshot()
+			if _, err := json.Marshal(snap); err != nil {
+				t.Fatalf("snapshot does not encode: %v", err)
+			}
+			if len(snap.Markets) != 1 || snap.Markets[0].Venue != "good" {
+				t.Fatalf("markets = %+v, want the good venue's row alone", snap.Markets)
+			}
+			v := snap.Venues[0]
+			if v.LastError == nil || *v.LastError != snapshot.FetchErrorCodeDecode {
+				t.Fatalf("bad venue = %+v, want decode", v)
+			}
+		})
 	}
 }
