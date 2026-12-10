@@ -1,0 +1,82 @@
+[
+ {
+  "symbol": "ETHUSDT",
+  "markPrice": "1460.63645542",
+  "indexPrice": "1461.22093023",
+  "estimatedSettlePrice": "1456.01202274",
+  "lastFundingRate": "0.00004491",
+  "interestRate": "0.00010000",
+  "nextFundingTime": 1796745600000,
+  "time": 1796730291000
+ },
+ {
+  "symbol": "1000PEPEUSDT",
+  "markPrice": "0.00369252",
+  "indexPrice": "0.00369342",
+  "estimatedSettlePrice": "0.00368412",
+  "lastFundingRate": "-0.00047681",
+  "interestRate": "0.00010000",
+  "nextFundingTime": 1796745600000,
+  "time": 1796730291000
+ },
+ {
+  "symbol": "BTCUSD1",
+  "markPrice": "47910.13096175",
+  "indexPrice": "47937.75012764",
+  "estimatedSettlePrice": "47751.49512320",
+  "lastFundingRate": "0.00009650",
+  "interestRate": "0.00010000",
+  "nextFundingTime": 1796745600000,
+  "time": 1796730291000
+ },
+ {
+  "symbol": "BTCUSDC",
+  "markPrice": "47874.64607687",
+  "indexPrice": "47898.37482769",
+  "estimatedSettlePrice": "47709.63232789",
+  "lastFundingRate": "0.00009184",
+  "interestRate": "0.00010000",
+  "nextFundingTime": 1796745600000,
+  "time": 1796730291000
+ },
+ {
+  "symbol": "BTCUSDT",
+  "markPrice": "47889.75777174",
+  "indexPrice": "47919.34282609",
+  "estimatedSettlePrice": "47732.89950580",
+  "lastFundingRate": "0.00000290",
+  "interestRate": "0.00010000",
+  "nextFundingTime": 1796745600000,
+  "time": 1796730291000
+ },
+ {
+  "symbol": "HYPEUSDT",
+  "markPrice": "59.91400000",
+  "indexPrice": "59.94975000",
+  "estimatedSettlePrice": "59.76592782",
+  "lastFundingRate": "-0.00001135",
+  "interestRate": "0.00010000",
+  "nextFundingTime": 1796731200000,
+  "time": 1796730291000
+ },
+ {
+  "symbol": "XTENUSDT",
+  "markPrice": "0.13272800",
+  "indexPrice": "0.13378497",
+  "estimatedSettlePrice": "0.13209167",
+  "lastFundingRate": "0.00000625",
+  "interestRate": "0.00005000",
+  "nextFundingTime": 1796731200000,
+  "time": 1796730291000
+ },
+ {
+  "symbol": "ANTHROPICUSDT",
+  "markPrice": "1293.18180526",
+  "indexPrice": "1293.18180526",
+  "estimatedSettlePrice": "0",
+  "lastFundingRate": "0.00005000",
+  "interestRate": "0.00005000",
+  "nextFundingTime": 1796745600000,
+  "time": 1796730291000
+ }
+]

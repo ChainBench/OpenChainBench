@@ -60,6 +60,17 @@ func fakeVenues(t *testing.T, down string) *httptest.Server {
 	return srv
 }
 
+func fixtureUpstream(url string) Upstream {
+	return func(venue, _ string) string {
+		if fixtureVenues[venue] {
+			return url
+		}
+		return url + "/unserved/" + venue
+	}
+}
+
+var fixtureVenues = map[string]bool{"hyperliquid": true, "binance": true, "bybit": true}
+
 var discardLogger = slog.New(slog.NewTextHandler(io.Discard, nil))
 
 var testNow = time.Date(2026, 12, 8, 11, 5, 0, 0, time.UTC)
@@ -73,7 +84,7 @@ func testConfig(t *testing.T, upstream string) Config {
 			StaleAfter:   3 * time.Minute,
 			DropAfter:    10 * time.Minute,
 		},
-		Upstream: func(string, string) string { return upstream },
+		Upstream: fixtureUpstream(upstream),
 		Now:      func() time.Time { return testNow },
 	}
 }

@@ -1,0 +1,112 @@
+{
+ "results": [
+  {
+   "symbol": "AVAX-USD-PERP",
+   "mark_price": "5.79349895",
+   "delta": "0.99939",
+   "greeks": {
+    "delta": "0.99939",
+    "gamma": "0",
+    "vega": "0"
+   },
+   "last_traded_price": "5.673",
+   "bid": "5.79",
+   "bid_size": "1880.48",
+   "ask": "5.798",
+   "ask_size": "1877.88",
+   "volume_24h": "0",
+   "total_volume": "471797904.3559855796",
+   "created_at": 1796730418813,
+   "underlying_price": "5.79704584",
+   "open_interest": "1008.84",
+   "funding_rate": "0.000047496737",
+   "price_change_rate_24h": "0.0141",
+   "external_fair_price": "5.79349818",
+   "risk_free_rate": "0",
+   "open_interest_long": "477.52",
+   "open_interest_short": "531.32",
+   "funding_interval_minutes": 480
+  },
+  {
+   "symbol": "BTC-USD-PERP",
+   "mark_price": "47846.86459777",
+   "delta": "0.99981",
+   "greeks": {
+    "delta": "0.99981",
+    "gamma": "0",
+    "vega": "0"
+   },
+   "last_traded_price": "47846.6",
+   "bid": "47837.4",
+   "bid_size": "1.62039",
+   "ask": "47846.9",
+   "ask_size": "0.32718",
+   "volume_24h": "2196491.186336",
+   "total_volume": "134042025779.227488",
+   "created_at": 1796730418813,
+   "underlying_price": "47855.86095347",
+   "open_interest": "252.6371",
+   "funding_rate": "0.000086694892",
+   "price_change_rate_24h": "0.0101",
+   "external_fair_price": "47830.53622454",
+   "risk_free_rate": "0",
+   "open_interest_long": "126.31855",
+   "open_interest_short": "126.31855",
+   "funding_interval_minutes": 480
+  },
+  {
+   "symbol": "ETH-USD-PERP",
+   "mark_price": "1458.27132678",
+   "delta": "0.99979",
+   "greeks": {
+    "delta": "0.99979",
+    "gamma": "0",
+    "vega": "0"
+   },
+   "last_traded_price": "1458.26",
+   "bid": "1457.64",
+   "bid_size": "9.1424",
+   "ask": "1458.46",
+   "ask_size": "9.1424",
+   "volume_24h": "1311925.0127099997",
+   "total_volume": "51253679662.9680592",
+   "created_at": 1796730418813,
+   "underlying_price": "1458.5803912",
+   "open_interest": "2487.4252",
+   "funding_rate": "0.000060821809",
+   "price_change_rate_24h": "-0.0067",
+   "external_fair_price": "1457.83018256",
+   "risk_free_rate": "0",
+   "open_interest_long": "1243.7126",
+   "open_interest_short": "1243.7126",
+   "funding_interval_minutes": 480
+  },
+  {
+   "symbol": "kPEPE-USD-PERP",
+   "mark_price": "0.00369183",
+   "delta": "0.99922",
+   "greeks": {
+    "delta": "0.99922",
+    "gamma": "0",
+    "vega": "0"
+   },
+   "last_traded_price": "0.003734",
+   "bid": "0.003692",
+   "bid_size": "7011917",
+   "ask": "0.003697",
+   "ask_size": "7002434",
+   "volume_24h": "0",
+   "total_volume": "928055735.904189388",
+   "created_at": 1796730418813,
+   "underlying_price": "0.00369473",
+   "open_interest": "1068264",
+   "funding_rate": "-0.000108265685",
+   "price_change_rate_24h": "0.0166",
+   "external_fair_price": "0.00369163",
+   "risk_free_rate": "0",
+   "open_interest_long": "534132",
+   "open_interest_short": "534132",
+   "funding_interval_minutes": 480
+  }
+ ]
+}

@@ -16,7 +16,11 @@ describe("perp-markets snapshot contract", () => {
   test("the harness output parses with every field kept", () => {
     const raw = harnessSnapshot();
 
-    expect(raw).toEqual(snapshotSchema.parse(raw));
+    const snapshot = snapshotSchema.parse(raw);
+
+    expect(raw).toEqual(snapshot);
+    const listed = new Set(snapshot.venues.map((v) => v.venue));
+    expect(snapshot.markets.filter((m) => !listed.has(m.venue))).toEqual([]);
   });
 
   test("a field added by a newer harness is dropped, not refused", () => {
