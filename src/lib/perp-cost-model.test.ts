@@ -225,7 +225,7 @@ describe("computeCostModel", () => {
     expect(model.unrankedAhead?.venue.id).toBe("moon");
   });
 
-  test("a profitable lower-bound row keeps the page from saying everything loses", () => {
+  test("a profitable lower-bound row is not a total loss", () => {
     const model = computeCostModel({ margin: 1000, leverage: 1000, market: "BTC", move: 2e-5 });
     expect(model.live[0]?.venue.id).toBe("moon");
     expect(model.live[0]?.net).toBeGreaterThan(0);
@@ -235,7 +235,7 @@ describe("computeCostModel", () => {
     expect(losing.everyOpenLoses).toBe(true);
   });
 
-  test("Aster Shield keeps no more than its profit cap and refuses a position over its size", () => {
+  test("Aster Shield caps the profit and the position size", () => {
     const big = computeCostModel({ margin: 10_000, leverage: 500, market: "BTC", move: 0.02 });
     const shield = big.live.find((r) => r.venue.id === "aster-shield-profit");
     expect(shield?.net).toBeCloseTo(80_000, 6);

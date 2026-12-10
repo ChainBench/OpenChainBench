@@ -130,9 +130,9 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
         papertrade.venue,
       )} is a curve from the origin because it charges on the gain. ${
         otherGainRows.length > 0
-          ? `${otherGainRows.map((r) => venueLabel(r.venue)).join(" and ")} take a fixed share of the gain, so ${
-              otherGainRows.length > 1 ? "they rise" : "it rises"
-            } in a straight line. `
+          ? `${otherGainRows.map((r) => venueLabel(r.venue)).join(" and ")} ${
+              otherGainRows.length > 1 ? "take" : "takes"
+            } a fixed share of the gain, so it rises in a straight line. `
           : ""
       }${
         flats.length > 0
