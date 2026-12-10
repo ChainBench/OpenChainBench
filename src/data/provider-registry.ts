@@ -859,6 +859,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   },
   lighter: {
     url: "https://lighter.xyz",
+    referralUrl: "https://app.lighter.xyz/?referral=777340CR&source=openchainbench",
     description:
       "Onchain perp DEX with a fully onchain orderbook on a zkSync rollup. ZK proofs verify matching, no off-chain sequencer for trade execution.",
     twitter: "@Lighter_xyz",
