@@ -80,6 +80,7 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
       margin: model.margin,
       leverage: model.leverage,
       move,
+      side: model.side,
     }).cost;
 
   /**

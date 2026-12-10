@@ -1,4 +1,5 @@
 export type Market = "BTC" | "ETH";
+export type Side = "long" | "short";
 export type Provenance = "api" | "chain" | "docs";
 
 /**
@@ -606,6 +607,17 @@ function takerLegUsd(venue: Venue, notional: number): number {
   return venue.takerBps * BPS * Math.max(notional, venue.minFeeNotionalUsd ?? 0);
 }
 
+function legUsd(venue: Venue, market: Market, notional: number): number {
+  return takerLegUsd(venue, notional) + halfSpreadBpsAt(venue, market, notional) * BPS * notional;
+}
+
+const SIZE_FIXED_AT_OPEN: ReadonlySet<Venue["execution"]> = new Set(["Oracle pool"]);
+
+function closingNotional(venue: Venue, notional: number, move: number, side: Side): number {
+  if (SIZE_FIXED_AT_OPEN.has(venue.execution)) return notional;
+  return notional * (side === "long" ? 1 + move : 1 - move);
+}
+
 export function minTakerLegUsd(venue: Venue): number | null {
   return venue.minFeeNotionalUsd ? venue.takerBps * BPS * venue.minFeeNotionalUsd : null;
 }
@@ -686,6 +698,7 @@ export type CostModel = {
   leverage: number;
   market: Market;
   move: number;
+  side: Side;
   notional: number;
   rawGain: number;
   /** Open at this leverage, cheapest first. */
@@ -716,34 +729,37 @@ const CROSSOVER_SCAN = { from: 1e-7, to: 1, step: 1.0005, bisections: 60 } as co
  * Where Papertrade's haircut equals a notional-fee round trip.
  *
  * Both sides are proportional to notional, so it cancels: the crossover
- * depends only on the price move and the rival's fee per leg, which is a fixed rate
- * until a minimum fee makes it larger on a small position. Returns the
- * smallest move where `move * (1 - keep(move)) = 2 * feeLeg`.
+ * depends only on the price move and the rival's round trip as a share of
+ * notional at that move. Returns the smallest move where
+ * `move * (1 - keep(move)) = rivalShareAt(move)`.
  */
-export function crossoverMove(market: Market, rivalFeeLeg: number): number {
-  const target = 2 * rivalFeeLeg;
-  const papertradeCost = (move: number) => move * (1 - papertradeKeep(market, move));
+export function crossoverMove(market: Market, rivalShareAt: (move: number) => number): number {
+  const papertradeBelow = (move: number) =>
+    move * (1 - papertradeKeep(market, move)) < rivalShareAt(move);
   let lo: number = CROSSOVER_SCAN.from;
   let hi = lo * CROSSOVER_SCAN.step;
-  while (hi < CROSSOVER_SCAN.to && papertradeCost(hi) < target) {
+  while (hi < CROSSOVER_SCAN.to && papertradeBelow(hi)) {
     lo = hi;
     hi *= CROSSOVER_SCAN.step;
   }
   for (let i = 0; i < CROSSOVER_SCAN.bisections; i += 1) {
     const mid = (lo + hi) / 2;
-    if (papertradeCost(mid) < target) lo = mid;
+    if (papertradeBelow(mid)) lo = mid;
     else hi = mid;
   }
   return (lo + hi) / 2;
 }
 
+type CostInput = { margin: number; leverage: number; market: Market; move: number; side: Side };
+
 export function tradeCost(
   venue: Venue,
-  { market, margin, leverage, move }: { market: Market; margin: number; leverage: number; move: number },
+  { market, margin, leverage, move, side }: CostInput,
 ): { roundTrip: number; openFee: number; cost: number } {
   const notional = margin * leverage;
-  const halfSpreadUsd = halfSpreadBpsAt(venue, market, notional) * BPS * notional;
-  const roundTrip = 2 * (takerLegUsd(venue, notional) + halfSpreadUsd);
+  const roundTrip =
+    legUsd(venue, market, notional) +
+    legUsd(venue, market, closingNotional(venue, notional, move, side));
   const openFee = (venue.openFeeOfMargin ?? 0) * margin;
   const rawGain = move * notional;
   const fees = roundTrip + openFee + gainFee(venue, market, move, { rawGain, roundTrip });
@@ -751,7 +767,12 @@ export function tradeCost(
   return { roundTrip, openFee, cost: fees + Math.max(0, rawGain - fees - maxProfit) };
 }
 
-type CostInput = { margin: number; leverage: number; market: Market; move: number };
+function rivalShareAt(venue: Venue, { market, margin, leverage, side }: CostInput) {
+  const notional = margin * leverage;
+  const fixedUsd = legUsd(venue, market, notional) + (venue.openFeeOfMargin ?? 0) * margin;
+  return (move: number) =>
+    (fixedUsd + legUsd(venue, market, closingNotional(venue, notional, move, side))) / notional;
+}
 
 function costRow(venue: Venue, input: CostInput): CostRow | null {
   const { margin, leverage, market, move } = input;
@@ -767,9 +788,11 @@ function costRow(venue: Venue, input: CostInput): CostRow | null {
     offered && exceededCapUsd === null && notional > measuredUpTo ? measuredUpTo : null;
   const fits = offered && exceededCapUsd === null && unmeasuredAboveUsd === null;
   const takerLeg = takerLegUsd(venue, notional);
-  const { roundTrip, openFee, cost } = tradeCost(venue, input);
-  const legFee = roundTrip / (2 * notional);
-  const flatCost = roundTrip + openFee;
+  const { cost } = tradeCost(venue, input);
+  const flat = tradeCost(venue, { ...input, move: 0 });
+  const legFee = flat.roundTrip / (2 * notional);
+  const flatCost = flat.roundTrip + flat.openFee;
+  const openFee = flat.openFee;
   const openLegOutsideMargin = venue.feeInTrigger ? 0 : takerLeg;
   const open = fits && meetsMinimums(venue, margin, notional);
   const minMargin = minMarginOf(venue);
@@ -804,22 +827,12 @@ function costRow(venue: Venue, input: CostInput): CostRow | null {
   };
 }
 
-export function computeCostModel({
-  margin,
-  leverage,
-  market,
-  move,
-}: {
-  margin: number;
-  leverage: number;
-  market: Market;
-  /** Price move in your favour, as a fraction. 0.002 is 0.2% of price. */
-  move: number;
-}): CostModel {
+export function computeCostModel(input: CostInput): CostModel {
+  const { margin, leverage, market, move, side } = input;
   const notional = margin * leverage;
   const rawGain = move * notional;
 
-  const rows = VENUES.map((venue) => costRow(venue, { margin, leverage, market, move })).filter(
+  const rows = VENUES.map((venue) => costRow(venue, input)).filter(
     (r): r is CostRow => r !== null,
   );
 
@@ -836,6 +849,7 @@ export function computeCostModel({
     leverage,
     market,
     move,
+    side,
     notional,
     rawGain,
     live,
@@ -847,7 +861,7 @@ export function computeCostModel({
     unrankedAhead: live[0]?.venue.lowerBound ? live[0] : null,
     rival,
     crossoverMove:
-      papertrade?.open && rival ? crossoverMove(market, rival.flatCost / (2 * notional)) : null,
+      papertrade?.open && rival ? crossoverMove(market, rivalShareAt(rival.venue, input)) : null,
   };
 }
 

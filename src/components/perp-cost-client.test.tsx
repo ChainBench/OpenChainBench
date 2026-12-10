@@ -5,7 +5,7 @@ import { CrossoverNote } from "./perp-cost-client";
 
 const noteFor = (margin: number) =>
   renderToStaticMarkup(
-    <CrossoverNote model={computeCostModel({ margin, leverage: 1000, market: "BTC", move: 0.002 })} />,
+    <CrossoverNote model={computeCostModel({ side: "long", margin, leverage: 1000, market: "BTC", move: 0.002 })} />,
   ).replace(/<[^>]+>/g, "");
 
 describe("CrossoverNote", () => {

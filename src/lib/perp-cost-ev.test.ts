@@ -45,7 +45,7 @@ describe("computeEvModel", () => {
     for (const market of MARKETS) {
       for (const leverage of LEVERAGES) {
         for (const move of MOVES) {
-          const { cost, rows } = evAt({ margin: 1000, leverage, market, move });
+          const { cost, rows } = evAt({ side: "long", margin: 1000, leverage, market, move });
           for (const ev of rows) {
             const { row } = ev;
             const forfeits = row.venue.onLiquidation.kind === "forfeit";
@@ -74,7 +74,7 @@ describe("computeEvModel", () => {
   test("Gains x500 borrowing: floor, then linear, then cap", () => {
     for (const market of MARKETS) {
       const perDollar = (margin: number) => {
-        const { cost, rows } = evAt({ margin, leverage: 500, market, move: 2e-3 });
+        const { cost, rows } = evAt({ side: "long", margin, leverage: 500, market, move: 2e-3 });
         const degen = rows.find((r) => r.row.venue.id === "gains-degen");
         return (degen?.parts.borrowing ?? Number.NaN) / cost.notional;
       };
@@ -85,7 +85,7 @@ describe("computeEvModel", () => {
   });
 
   test("liquidation mints PAPER on the whole margin", () => {
-    const { rows } = evAt({ margin: 1000, leverage: 1000, market: "BTC", move: 2e-3 });
+    const { rows } = evAt({ side: "long", margin: 1000, leverage: 1000, market: "BTC", move: 2e-3 });
     const papertrade = rows.find((r) => r.row.venue.id === "papertrade");
     expect(papertrade?.mintedOnLoss?.token).toBe("PAPER");
     const expected = (1 - (papertrade?.pTakeProfit ?? 0)) * 1000 * 10.69;
@@ -96,7 +96,7 @@ describe("computeEvModel", () => {
     for (const market of MARKETS) {
       for (const leverage of [LEVERAGE_RANGE.min, 500, LEVERAGE_RANGE.max]) {
         for (const margin of [1, 1e9]) {
-          const { rows } = evAt({ margin, leverage, market, move: 1e-5 });
+          const { rows } = evAt({ side: "long", margin, leverage, market, move: 1e-5 });
           rows.forEach((r, i) => {
             expect(Number.isFinite(r.ev)).toBe(true);
             expect(Number.isFinite(r.holdHours)).toBe(true);

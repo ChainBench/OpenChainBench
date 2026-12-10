@@ -23,7 +23,7 @@ const render = (model: EvModel) =>
   );
 
 const at = (leverage: number) =>
-  computeEvModel(computeCostModel({ margin: 1000, leverage, market: "BTC", move: 2e-3 }));
+  computeEvModel(computeCostModel({ side: "long", margin: 1000, leverage, market: "BTC", move: 2e-3 }));
 
 describe("PerpEvTable", () => {
   test("names the best venue and lists every open one, best first", () => {

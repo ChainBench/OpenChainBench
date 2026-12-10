@@ -27,6 +27,7 @@ import {
   MARGIN_RANGE,
   minTakerLegUsd,
   MOVE_RANGE,
+  type Side,
   unavailableReason,
   venueLabel,
 } from "@/lib/perp-cost-model";
@@ -84,6 +85,59 @@ function numberInputClass(valid: boolean): string {
   ].join(" ");
 }
 
+const MARKET_OPTIONS = [
+  { value: "BTC", label: "BTC" },
+  { value: "ETH", label: "ETH" },
+] as const satisfies readonly { value: Market; label: string }[];
+
+const SIDE_OPTIONS = [
+  { value: "long", label: "Long" },
+  { value: "short", label: "Short" },
+] as const satisfies readonly { value: Side; label: string }[];
+
+function Segmented<T extends string>({
+  id,
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div>
+      <span className={LABEL} id={`${id}-label`}>
+        {label}
+      </span>
+      <div
+        role="group"
+        aria-labelledby={`${id}-label`}
+        className="flex gap-1 rounded-xl border border-ink/15 bg-paper p-1"
+      >
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={value === option.value}
+            onClick={() => onChange(option.value)}
+            className={`rounded-lg px-4 py-1.5 font-mono text-xs transition-colors ${
+              value === option.value
+                ? "bg-ink text-paper font-semibold"
+                : "text-ink-faint hover:text-ink"
+            }`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // ── Component ─────────────────────────────────────────────────────────────
 
 /** `headingLevel` exists for embedding: dropped inside a report the tool's
@@ -99,6 +153,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
   const [leverageRaw, setLeverageRaw] = useState(String(LEVERAGE_RANGE.default));
   const [moveSlider, setMoveSlider] = useState<number>(MOVE_RANGE.default);
   const [market, setMarket] = useState<Market>("BTC");
+  const [side, setSide] = useState<Side>("long");
 
   const margin = readField(marginRaw, MARGIN_RANGE.min, MARGIN_RANGE.max, MARGIN_RANGE.default);
   const leverage = readField(
@@ -111,8 +166,9 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
   const move = moveSlider / 1000 / 100;
 
   const model = useMemo(
-    () => computeCostModel({ margin: margin.value, leverage: leverage.value, market, move }),
-    [margin.value, leverage.value, market, move],
+    () =>
+      computeCostModel({ margin: margin.value, leverage: leverage.value, market, move, side }),
+    [margin.value, leverage.value, market, move, side],
   );
   const evModel = useMemo(() => computeEvModel(model), [model]);
 
@@ -127,7 +183,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
     <div className="space-y-5">
       {/* ── Controls ────────────────────────────────────────────────── */}
       <section className="rounded-2xl border border-rule bg-surface p-5 sm:p-6">
-        <div className="grid gap-5 sm:grid-cols-[1fr_1fr_auto]">
+        <div className="grid gap-5 sm:grid-cols-[1fr_1fr_auto_auto]">
           <div>
             <label htmlFor="perp-cost-margin" className={LABEL}>
               Margin posted (USD)
@@ -164,32 +220,21 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
             />
           </div>
 
-          <div>
-            <span className={LABEL} id="perp-cost-market-label">
-              Market
-            </span>
-            <div
-              role="group"
-              aria-labelledby="perp-cost-market-label"
-              className="flex gap-1 rounded-xl border border-ink/15 bg-paper p-1"
-            >
-              {(["BTC", "ETH"] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={market === m}
-                  onClick={() => setMarket(m)}
-                  className={`rounded-lg px-4 py-1.5 font-mono text-xs transition-colors ${
-                    market === m
-                      ? "bg-ink text-paper font-semibold"
-                      : "text-ink-faint hover:text-ink"
-                  }`}
-                >
-                  {m}
-                </button>
-              ))}
-            </div>
-          </div>
+          <Segmented
+            id="perp-cost-market"
+            label="Market"
+            options={MARKET_OPTIONS}
+            value={market}
+            onChange={setMarket}
+          />
+
+          <Segmented
+            id="perp-cost-side"
+            label="Side"
+            options={SIDE_OPTIONS}
+            value={side}
+            onChange={setSide}
+          />
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-1.5">
