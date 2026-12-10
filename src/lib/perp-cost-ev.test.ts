@@ -44,6 +44,9 @@ describe("computeEvModel", () => {
           for (const ev of rows) {
             const { row } = ev;
             const forfeits = row.venue.onLiquidation.kind === "forfeit";
+            const openFeeOnTop = row.venue.feeInTrigger
+              ? 0
+              : row.venue.takerBps * 1e-4 * cost.notional;
             const rate = row.venue.borrowPerHour?.[market] ?? 0;
             const room = row.roomPct! / 100;
             const vol = REALIZED_VOLATILITY.annual[market];
@@ -53,7 +56,7 @@ describe("computeEvModel", () => {
               rate * cost.notional * expectedHoldToTakeProfitHours(room, move, vol);
             const win = cost.rawGain - row.cost - borrowToWin;
             const lose = forfeits
-              ? -cost.margin
+              ? -cost.margin - openFeeOnTop
               : -(cost.margin * (1 - row.equityLeftPct)) - row.flatCost - borrowToLose;
             const direct = ev.pTakeProfit * win + (1 - ev.pTakeProfit) * lose;
             expect(ev.ev).toBeCloseTo(direct, 6);

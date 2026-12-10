@@ -132,8 +132,9 @@ export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" 
 
       <p className="px-5 py-5 text-[13px] leading-relaxed text-ink-faint sm:px-6">
         <strong className="font-semibold text-ink">Fees</strong> are what the venue takes on the
-        winning close, weighted by its chance, plus the round trip a liquidated position still pays
-        where the venue returns equity. <strong className="font-semibold text-ink">Liquidation</strong>{" "}
+        winning close, weighted by its chance, plus what a liquidated position still pays: the
+        round trip where the venue returns equity, the opening fee where it is charged on top of
+        the margin. <strong className="font-semibold text-ink">Liquidation</strong>{" "}
         is the margin a liquidation takes beyond the price move itself, on the
         venues that forfeit the whole margin.{" "}
         <strong className="font-semibold text-ink">Borrowing</strong> is the venue&apos;s hourly

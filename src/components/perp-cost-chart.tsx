@@ -4,9 +4,10 @@ import { brandColor } from "@/lib/brand";
 import {
   chargesOnGain,
   type CostModel,
-  gainShareTaken,
+  type CostRow,
   type Market,
   MOVE_RANGE,
+  tradeCost,
   venueLabel,
 } from "@/lib/perp-cost-model";
 import { lineColor } from "@/lib/series-colors";
@@ -50,8 +51,8 @@ function niceTicks(max: number, target: number): number[] {
  * slot otherwise. Exported so the legend beside the chart cannot drift from
  * the lines it is labelling.
  */
-export function seriesColor(logoKey: string, i: number): string {
-  return brandColor(logoKey) ?? lineColor(i);
+export function seriesColor(row: CostRow, rank: number): string {
+  return brandColor(row.venue.logoKey) ?? lineColor(rank + 1);
 }
 
 /**
@@ -67,12 +68,18 @@ export function seriesColor(logoKey: string, i: number): string {
  * dragging the slider moves the marker across a chart that holds still.
  */
 export function PerpCostChart({ model, market }: { model: CostModel; market: Market }) {
-  const papertrade = model.live.find((r) => chargesOnGain(r.venue)) ?? null;
+  const papertrade =
+    model.live.find((r) => r.venue.onGain.kind === "papertradeHaircut") ?? null;
   const flats = model.live.filter((r) => !chargesOnGain(r.venue));
+  const otherGainRows = model.live.filter((r) => chargesOnGain(r.venue) && r !== papertrade);
 
-  const gainCostAt = (move: number) =>
-    papertrade ? move * model.notional * gainShareTaken(papertrade.venue, market, move) : 0;
-  const flatMax = flats.length > 0 ? Math.max(...flats.map((r) => r.cost)) : 0;
+  const costAt = (row: CostRow, move: number) =>
+    tradeCost(row.venue, {
+      market,
+      leverage: model.leverage,
+      notional: model.notional,
+      move,
+    }).cost;
 
   /**
    * The frame, which is the whole readability of this chart.
@@ -92,22 +99,19 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
       MAX_MOVE / 8,
     ),
   );
-  const curveMax = papertrade ? gainCostAt(xMax) : 0;
-  const yMax = Math.max(curveMax, flatMax, 1e-9) * 1.1;
+  const yMax = Math.max(...model.live.map((r) => costAt(r, xMax)), 1e-9) * 1.1;
   const zoomed = xMax < MAX_MOVE * 0.999;
 
   const x = (move: number) => PAD.left + (move / xMax) * PLOT.w;
   const y = (cost: number) => PAD.top + PLOT.h - (cost / yMax) * PLOT.h;
 
-  const curve = papertrade
-    ? Array.from({ length: 121 }, (_, i) => {
-        const move = (i / 120) * xMax;
-        return `${i === 0 ? "M" : "L"}${x(move).toFixed(1)} ${y(gainCostAt(move)).toFixed(1)}`;
-      }).join(" ")
-    : null;
-
-  const colorOf = seriesColor;
-  const ptColor = colorOf("papertrade", 0);
+  const pathOf = (row: CostRow) =>
+    Array.from({ length: 121 }, (_, i) => {
+      const move = (i / 120) * xMax;
+      return `${i === 0 ? "M" : "L"}${x(move).toFixed(1)} ${y(costAt(row, move)).toFixed(1)}`;
+    }).join(" ");
+  const rankOf = new Map(model.live.map((r, i) => [r.venue.id, i]));
+  const colorOf = (row: CostRow) => seriesColor(row, rankOf.get(row.venue.id) ?? 0);
 
   const xTicks = niceTicks(xMax, 4);
   const xTickDigits = xMax >= 0.01 ? 1 : xMax >= 0.002 ? 2 : 3;
@@ -125,6 +129,12 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
     ? `Cost of the trade as the price move grows, from zero to 2% of price. ${venueLabel(
         papertrade.venue,
       )} is a curve from the origin because it charges on the gain. ${
+        otherGainRows.length > 0
+          ? `${otherGainRows.map((r) => venueLabel(r.venue)).join(" and ")} ${
+              otherGainRows.length > 1 ? "take" : "takes"
+            } a fixed share of the gain, so it rises in a straight line. `
+          : ""
+      }${
         flats.length > 0
           ? `${flats.length} venue${flats.length > 1 ? "s" : ""} charging on notional are flat lines.`
           : "No notional-fee venue is open at this leverage."
@@ -187,16 +197,14 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
         ))}
         {/* One flat line per notional-fee venue. The cheapest is the one the
             crossover is measured against, so it is the only labelled line. */}
-        {flats.map((row, i) => {
+        {[...flats, ...otherGainRows].map((row) => {
           const isRival = model.rival !== null && row.venue.id === model.rival.venue.id;
-          const color = colorOf(row.venue.logoKey, i + 1);
+          const color = colorOf(row);
           return (
             <g key={row.venue.id}>
-              <line
-                x1={PAD.left}
-                x2={PAD.left + PLOT.w}
-                y1={y(row.cost)}
-                y2={y(row.cost)}
+              <path
+                d={pathOf(row)}
+                fill="none"
                 stroke={color}
                 strokeWidth={isRival ? 2 : 1}
                 strokeOpacity={isRival ? 1 : 0.38}
@@ -218,8 +226,8 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
         })}
 
         {/* The gain fee */}
-        {curve && (
-            <path d={curve} fill="none" stroke={ptColor} strokeWidth={2.4} />
+        {papertrade && (
+          <path d={pathOf(papertrade)} fill="none" stroke={colorOf(papertrade)} strokeWidth={2.4} />
         )}
 
         {/* Where they cross */}
@@ -264,13 +272,13 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
           stroke="var(--color-accent)"
           strokeWidth={1.4}
         />
-        {model.live.map((row, i) => (
+        {model.live.map((row) => (
           <circle
             key={`now-${row.venue.id}`}
             cx={nowX}
             cy={y(row.cost)}
             r={3}
-            fill={colorOf(row.venue.logoKey, chargesOnGain(row.venue) ? 0 : i + 1)}
+            fill={colorOf(row)}
           />
         ))}
         <text
