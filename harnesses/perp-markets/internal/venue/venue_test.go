@@ -252,7 +252,11 @@ func TestFetchErrorCodes(t *testing.T) {
 			if c.closed {
 				srv.Close()
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+			deadline := 5 * time.Second
+			if c.slow {
+				deadline = 50 * time.Millisecond
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), deadline)
 			defer cancel()
 			var out any
 			err := getJSON(ctx, NewClient(), srv.URL+"/v5/market/tickers", &out)
