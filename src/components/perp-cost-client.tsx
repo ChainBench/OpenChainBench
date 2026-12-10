@@ -431,6 +431,9 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                           {bps(row.venue.takerBps)} + {bps(row.venue.spreadBps[market] / 2)} bps
                           <span className="block text-[10px] text-ink-faint">
                             {bps(leg)} bps a leg
+                            {row.venue.minFeeNotionalUsd
+                              ? `, at least $${(row.venue.takerBps * 1e-4 * row.venue.minFeeNotionalUsd).toFixed(2)}`
+                              : ""}
                             {row.venue.onGain.kind === "profitShare"
                               ? `, then ${row.venue.onGain.share * 100}% of the gain`
                               : ""}
@@ -489,7 +492,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                       look like an error state. */}
                   <td colSpan={5} className="px-3 py-3 text-left font-mono text-xs text-ink-faint">
                     <span className="mr-2 rounded border border-rule px-2 py-0.5 text-[11px]">
-                      not offered at {model.leverage}x
+                      {row.tooSmall ? "too small to open" : `not offered at ${model.leverage}x`}
                     </span>
                     {unavailableReason(row, model.leverage)}
                   </td>

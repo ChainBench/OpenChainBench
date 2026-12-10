@@ -224,6 +224,29 @@ describe("computeCostModel", () => {
     expect(model.cheapest?.venue.id).not.toBe("moon");
   });
 
+  test("a gTrade fee floor sets the cost of a small position", () => {
+    const at = (leverage: number) =>
+      computeCostModel({ margin: 1, leverage, market: "BTC", move: 0.002 });
+    const cost = (leverage: number, id: string) =>
+      at(leverage).live.find((r) => r.venue.id === id)?.cost;
+    expect(cost(10, "gains-std")).toBeCloseTo(2 * (0.00035 * 285.715 + 0.00005 * 10), 9);
+    expect(cost(100, "nova-std")).toBeCloseTo(2 * 0.625, 9);
+    expect(cost(1000, "nova-1000")).toBeCloseTo(2 * 0.0001 * 1000, 9);
+  });
+
+  test("a position under a venue's minimum is too small to open", () => {
+    const aster = computeCostModel({ margin: 4, leverage: 100, market: "BTC", move: 0.002 });
+    const shield = aster.unavailable.find((r) => r.venue.id === "aster-shield-flat");
+    expect(shield?.tooSmall).toBe(true);
+    expect(shield && unavailableReason(shield, 100)).toBe("needs at least $5 of margin");
+    const hl = computeCostModel({ margin: 1, leverage: 5, market: "BTC", move: 0.002 });
+    const row = hl.unavailable.find((r) => r.venue.id === "hyperliquid");
+    expect(row && unavailableReason(row, 5)).toBe("needs a position of at least $10");
+    const open = computeCostModel({ margin: 2, leverage: 5, market: "BTC", move: 0.002 });
+    expect(open.live.some((r) => r.venue.id === "hyperliquid")).toBe(true);
+    expect(open.unavailable.some((r) => r.venue.id === "gains-degen" && r.tooSmall)).toBe(false);
+  });
+
   // Checked against the figures the Python harness produced off chain.
   test("the reference position reproduces the measured values", () => {
     const model = computeCostModel({ margin: 1000, leverage: 500, market: "BTC", move: 0.002 });

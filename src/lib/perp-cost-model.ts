@@ -154,6 +154,9 @@ export type Venue = {
   /** Taker fee, in bps of notional, per leg. */
   takerBps: number;
   openFeeOfMargin?: number;
+  minFeeNotionalUsd?: number;
+  minMarginUsd?: number;
+  minNotionalUsd?: number;
   lowerBound?: true;
   /**
    * The FULL quoted book spread in bps, halved per leg below because a taker
@@ -196,6 +199,7 @@ const ASTER_SHIELD: Omit<Venue, "id" | "sub" | "onGain" | "takerBps"> = {
   feeInTrigger: false,
   onLiquidation: { kind: "forfeit" },
   borrowPerHour: { BTC: 0, ETH: 0 },
+  minMarginUsd: 5,
   measuredAt: "2026-12-10",
 };
 
@@ -210,6 +214,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "chain",
     takerBps: 3.5,
+    minFeeNotionalUsd: 285.715,
     spreadBps: { BTC: 1.0, ETH: 1.0 },
     minLeverage: 1.1,
     maxLeverage: { BTC: 200, ETH: 200 },
@@ -230,6 +235,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "chain",
     takerBps: 2.0,
+    minFeeNotionalUsd: 500,
     spreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 500,
     maxLeverage: { BTC: 500, ETH: 500 },
@@ -258,6 +264,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "chain",
     takerBps: 5.0,
+    minFeeNotionalUsd: 1250,
     spreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 1.1,
     maxLeverage: { BTC: 200, ETH: 200 },
@@ -281,6 +288,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "chain",
     takerBps: 2.0,
+    minFeeNotionalUsd: 5000,
     spreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 500,
     maxLeverage: { BTC: 500, ETH: 500 },
@@ -300,6 +308,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "chain",
     takerBps: 1.0,
+    minFeeNotionalUsd: 500,
     spreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 999.999,
     maxLeverage: { BTC: 1000 },
@@ -455,6 +464,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "docs",
     takerBps: 4.5,
+    minNotionalUsd: 10,
     spreadBps: { BTC: 0.0612, ETH: 0.2066 },
     minLeverage: 1,
     maxLeverage: { BTC: 40, ETH: 25 },
@@ -534,6 +544,14 @@ export function feeLegFraction(venue: Venue, market: Market): number {
   return (venue.takerBps + venue.spreadBps[market] / 2) * BPS;
 }
 
+function takerLegUsd(venue: Venue, notional: number): number {
+  return venue.takerBps * BPS * Math.max(notional, venue.minFeeNotionalUsd ?? 0);
+}
+
+function meetsMinimums(venue: Venue, margin: number, notional: number): boolean {
+  return margin >= (venue.minMarginUsd ?? 0) && notional >= (venue.minNotionalUsd ?? 0);
+}
+
 export function chargesOnGain(venue: Venue): boolean {
   return venue.onGain.kind !== "none";
 }
@@ -571,6 +589,7 @@ export function isOpenAt(venue: Venue, market: Market, leverage: number): boolea
 export type CostRow = {
   venue: Venue;
   open: boolean;
+  tooSmall: boolean;
   maxLeverage: number;
   /** What the venue takes, in dollars, on this trade. */
   cost: number;
@@ -652,13 +671,15 @@ export function computeCostModel({
   const rows: CostRow[] = VENUES.flatMap((venue) => {
     const mx = maxLeverageOn(venue, market);
     if (mx === null) return [];
-    const open = isOpenAt(venue, market, leverage);
-    const legFee = feeLegFraction(venue, market);
-    const roundTrip = 2 * legFee * notional;
+    const offered = isOpenAt(venue, market, leverage);
+    const open = offered && meetsMinimums(venue, margin, notional);
+    const takerLeg = takerLegUsd(venue, notional);
+    const roundTrip = 2 * (takerLeg + (venue.spreadBps[market] / 2) * BPS * notional);
+    const legFee = roundTrip / (2 * notional);
     const openFee = (venue.openFeeOfMargin ?? 0) * margin;
     const flatCost = roundTrip + openFee;
     const cost = flatCost + gainFee(venue, market, move, { rawGain, roundTrip });
-    const openLegOutsideMargin = venue.feeInTrigger ? 0 : venue.takerBps * BPS * notional;
+    const openLegOutsideMargin = venue.feeInTrigger ? 0 : takerLeg;
 
     let roomPct: number | null = null;
     let equityLeftPct = 0;
@@ -674,6 +695,7 @@ export function computeCostModel({
     const row: CostRow = {
       venue,
       open,
+      tooSmall: offered && !open,
       maxLeverage: mx,
       cost,
       net: rawGain - cost,
@@ -709,7 +731,7 @@ export function computeCostModel({
     anyProfitable: cheapest !== null && cheapest.net > 0,
     rival,
     crossoverMove:
-      papertrade?.open && rival ? crossoverMove(market, feeLegFraction(rival.venue, market)) : null,
+      papertrade?.open && rival ? crossoverMove(market, rival.flatCost / (2 * notional)) : null,
   };
 }
 
@@ -718,7 +740,12 @@ export function computeCostModel({
  * minimum first said "fixed at 1.1x" for a venue that was in fact capped.
  */
 export function unavailableReason(row: CostRow, leverage: number): string {
-  const { minLeverage, impliedCap } = row.venue;
+  const { minLeverage, impliedCap, minMarginUsd, minNotionalUsd } = row.venue;
+  if (row.tooSmall) {
+    return minMarginUsd
+      ? `needs at least $${minMarginUsd} of margin`
+      : `needs a position of at least $${minNotionalUsd}`;
+  }
   const mx = row.maxLeverage;
   if (leverage < minLeverage) {
     return mx - minLeverage < FIXED_LEVERAGE_SPAN

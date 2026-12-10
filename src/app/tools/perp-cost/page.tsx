@@ -209,6 +209,17 @@ export default function PerpCostToolPage() {
         </p>
 
         <p className="mb-3">
+          <strong className="font-semibold text-ink">Small positions.</strong> Gains and Nova
+          charge their fee on the larger of the position and the fee group&apos;s{" "}
+          <code className="font-mono text-xs">minPositionSizeUsd</code>, read from each one&apos;s{" "}
+          <code className="font-mono text-xs">trading-variables</code> on 10 December, so a leg
+          costs at least $0.10 on Gains, $0.63 on Nova&apos;s standard pair, $1.00 on its x500 pair
+          and $0.05 on its x1000 pair. Aster Shield needs 5 USDT of margin and Hyperliquid a
+          position of $10 to open; below that the row is listed as too small. The order books other
+          than Hyperliquid, Papertrade and moon.com publish no minimum this page could read.
+        </p>
+
+        <p className="mb-3">
           <strong className="font-semibold text-ink">Excluded from every figure:</strong> funding,
           GMX&apos;s price impact, and the closing fee and spread charged at liquidation. Borrowing
           is excluded too, except in the expected result, which charges Gains&apos; and Nova&apos;s
