@@ -1365,6 +1365,9 @@ export function BenchmarkBody({
                     }
                     chain={effectiveChain ?? undefined}
                     tier={effectiveTier ?? undefined}
+                    kind={effectiveKind ?? undefined}
+                    bucket={effectiveBucket ?? undefined}
+                    venue={effectiveVenue ?? undefined}
                     fees={shownFees ?? undefined}
                     key={shownFees ?? "included"}
                     excluded={excluded}

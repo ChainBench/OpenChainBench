@@ -1,3 +1,5 @@
+import params from "@/data/perp-high-leverage-params.json";
+
 export type Market = "BTC" | "ETH";
 export type Side = "long" | "short";
 export type Provenance = "api" | "chain" | "docs";
@@ -18,11 +20,6 @@ const BPS = 1e-4;
 const GTRADE_MIN_OPENING_FEES = 5;
 const GMX_POSITION_FEE_BPS = { rebalancingLeg: 4, unbalancingLeg: 6 } as const;
 const FIXED_LEVERAGE_SPAN = 0.01;
-const ARBITRUM_BLOCKS_PER_HOUR = 13_500;
-const GAINS_DEGEN_MAX_OI_USD = 3_000_000;
-const GAINS_DEGEN_BORROW_CAP_SHARE = 0.7;
-const GAINS_DEGEN_FEE_PER_BLOCK = { BTC: 2.18e-8, ETH: 2.3782e-8 } as const;
-const GAINS_DEGEN_BORROW_FLOOR_SHARE = { BTC: 0.171, ETH: 0.185 } as const;
 
 // ── Papertrade ────────────────────────────────────────────────────────────
 // Its haircut is its own published formula. The reference notional is a
@@ -31,15 +28,26 @@ const GAINS_DEGEN_BORROW_FLOOR_SHARE = { BTC: 0.171, ETH: 0.185 } as const;
 // /state/trading and is an offset BEFORE the zero-equity price, so the room is
 // 1/leverage minus the buffer and not the buffer itself.
 export const PAPERTRADE = {
-  baseRate: 0.1,
-  rateMultiplier: 15_000,
-  referenceNotional: 1e5,
-  deadband: 0.2 * BPS,
-  holdback: { bandStart: 0.75 * BPS, bandEnd: 6 * BPS, amplitude: 3.597, tailExponent: 2 },
-  winFee: 0.02,
+  baseRate: params.papertrade.baseRate,
+  rateMultiplier: params.papertrade.rateMultiplier,
+  referenceNotional: params.papertrade.referenceNotional,
+  deadband: params.papertrade.deadbandBps * BPS,
+  holdback: {
+    bandStart: params.papertrade.holdback.bandStartBps * BPS,
+    bandEnd: params.papertrade.holdback.bandEndBps * BPS,
+    amplitude: params.papertrade.holdback.amplitude,
+    tailExponent: params.papertrade.holdback.tailExponent,
+  },
+  winFee: params.papertrade.winFee,
   perMarket: {
-    BTC: { positionMultiplier: 814.598, bustBuffer: 476_041_580_087_574 / 1e18 },
-    ETH: { positionMultiplier: 483.979, bustBuffer: 481_304_050_180_130 / 1e18 },
+    BTC: {
+      positionMultiplier: params.papertrade.positionMultiplier.BTC,
+      bustBuffer: 476_041_580_087_574 / 1e18,
+    },
+    ETH: {
+      positionMultiplier: params.papertrade.positionMultiplier.ETH,
+      bustBuffer: 481_304_050_180_130 / 1e18,
+    },
   },
 } as const;
 
@@ -102,20 +110,7 @@ type LiquidationPayout =
 
 type AsterShieldBand = { upTo: number; lostRate: number; maxProfitUsd: number };
 
-const ASTER_SHIELD_BANDS: Record<Market, readonly AsterShieldBand[]> = {
-  BTC: [
-    { upTo: 20, lostRate: 0.8, maxProfitUsd: 120_000 },
-    { upTo: 200, lostRate: 0.75, maxProfitUsd: 100_000 },
-    { upTo: 500, lostRate: 0.7, maxProfitUsd: 80_000 },
-    { upTo: 1001, lostRate: 0.65, maxProfitUsd: 80_000 },
-  ],
-  ETH: [
-    { upTo: 20, lostRate: 0.8, maxProfitUsd: 100_000 },
-    { upTo: 100, lostRate: 0.75, maxProfitUsd: 80_000 },
-    { upTo: 500, lostRate: 0.7, maxProfitUsd: 80_000 },
-    { upTo: 1001, lostRate: 0.65, maxProfitUsd: 80_000 },
-  ],
-};
+const ASTER_SHIELD_BANDS: Record<Market, readonly AsterShieldBand[]> = params.asterShield.bands;
 
 function asterShieldBand(market: Market, leverage: number): AsterShieldBand | undefined {
   return ASTER_SHIELD_BANDS[market].find(({ upTo }) => leverage <= upTo);
@@ -132,11 +127,12 @@ type NetOiBorrowing = {
 };
 
 function gainsDegenBorrowing(market: Market): NetOiBorrowing {
+  const curve = params.gainsDegenBorrowing;
   return {
-    perHourAtMaxOi: GAINS_DEGEN_FEE_PER_BLOCK[market] * ARBITRUM_BLOCKS_PER_HOUR,
-    maxOiUsd: GAINS_DEGEN_MAX_OI_USD,
-    floorShare: GAINS_DEGEN_BORROW_FLOOR_SHARE[market],
-    capShare: GAINS_DEGEN_BORROW_CAP_SHARE,
+    perHourAtMaxOi: curve.feePerBlock[market] * curve.blocksPerHour,
+    maxOiUsd: curve.maxOiUsd,
+    floorShare: curve.floorShare[market],
+    capShare: curve.capShare,
   };
 }
 
@@ -205,9 +201,9 @@ const ASTER_SHIELD: Omit<Venue, "id" | "sub" | "onGain" | "takerBps"> = {
   execution: "Mark price",
   name: "Aster",
   src: "api",
-  halfSpreadBps: { BTC: 1, ETH: 2.5 },
-  minLeverage: 10,
-  maxLeverage: { BTC: 1001, ETH: 1001 },
+  halfSpreadBps: params.asterShield.halfSpreadBps,
+  minLeverage: params.asterShield.minLeverage,
+  maxLeverage: { BTC: params.asterShield.maxLeverage, ETH: params.asterShield.maxLeverage },
   maintenance: (lev, _mx, market) => (1 - (asterShieldBand(market, lev)?.lostRate ?? 0)) / lev,
   feeInTrigger: false,
   onLiquidation: { kind: "forfeit" },
@@ -357,7 +353,7 @@ export const VENUES: readonly Venue[] = [
     ...ASTER_SHIELD,
     id: "aster-shield-profit",
     sub: "Shield, 10% of the gain",
-    onGain: { kind: "profitShare", share: 0.1 },
+    onGain: { kind: "profitShare", share: params.asterShield.profitShare },
     takerBps: 0,
   },
   {
@@ -365,7 +361,7 @@ export const VENUES: readonly Venue[] = [
     id: "aster-shield-flat",
     sub: "Shield, flat fee",
     onGain: { kind: "none" },
-    takerBps: 3,
+    takerBps: params.asterShield.flatTakerBps,
   },
   {
     id: "moon",
@@ -374,14 +370,14 @@ export const VENUES: readonly Venue[] = [
     execution: "House",
     name: "moon.com",
     sub: "fee floor only, a lower bound",
-    onGain: { kind: "profitShare", share: 0.1 },
+    onGain: { kind: "profitShare", share: params.moon.profitShare },
     src: "docs",
     takerBps: 0,
-    openFeeOfMargin: 0.01,
+    openFeeOfMargin: params.moon.openFeeOfMargin,
     lowerBound: true,
     halfSpreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 1,
-    maxLeverage: { BTC: 1000, ETH: 1000 },
+    maxLeverage: { BTC: params.moon.maxLeverage, ETH: params.moon.maxLeverage },
     maintenance: () => 0,
     feeInTrigger: false,
     onLiquidation: { kind: "forfeit" },

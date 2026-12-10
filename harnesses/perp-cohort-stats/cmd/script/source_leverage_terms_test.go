@@ -85,11 +85,13 @@ func gainsVenue(t *testing.T, hexStr string, maxLev, feePerLeg float64) venueTer
 func papertradeVenue(t *testing.T, raw string) venueTerms {
 	t.Helper()
 	sym, lev, buf, ok := papertradeTerms(ptTuple(t, raw))
-	if !ok {
+	haircut, curveRead := papertradeCurveOf(ptTuple(t, raw))
+	if !ok || !curveRead {
 		t.Fatalf("papertrade fixture rejected")
 	}
 	return venueTerms{venue: "papertrade", market: sym, maxLev: lev,
-		maintenance: func(float64) float64 { return buf }, forfeitsAll: true}
+		maintenance: func(float64) float64 { return buf }, forfeitsAll: true,
+		haircut: haircut}
 }
 
 // TestGainsScaleCalibration is the anchor: the standard pair must read as the

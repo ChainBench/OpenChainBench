@@ -5,8 +5,8 @@ const pending: Promise<unknown>[] = [];
 
 mock.module("next/server", () => ({
   ...nextServer,
-  after: (task: () => Promise<unknown>) => {
-    pending.push(task());
+  after: (task: Promise<unknown> | (() => Promise<unknown>)) => {
+    pending.push(typeof task === "function" ? task() : task);
   },
 }));
 

@@ -2,7 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"math"
 	"math/big"
 	"net/http"
 	"strconv"
@@ -156,6 +159,45 @@ type venueTerms struct {
 	costPerLeg float64
 	// forfeitsAll: nothing comes back whatever the arithmetic leaves.
 	forfeitsAll bool
+	pair        int64
+	haircut     papertradeCurve
+}
+
+type papertradeCurve struct {
+	rateMultiplier     float64
+	positionMultiplier float64
+}
+
+const leverageTermsMaxBodyBytes = 8 << 20
+
+type httpStatusError struct{ code int }
+
+func (e httpStatusError) Error() string { return fmt.Sprintf("http status %d", e.code) }
+
+func decodeLeverageTermsBody(resp *http.Response, v any) error {
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return httpStatusError{resp.StatusCode}
+	}
+	return json.NewDecoder(io.LimitReader(resp.Body, leverageTermsMaxBodyBytes)).Decode(v)
+}
+
+func leverageTermsErrorLabel(err error) string {
+	var status httpStatusError
+	if !errors.As(err, &status) {
+		return "parse"
+	}
+	switch {
+	case status.code == http.StatusTooManyRequests:
+		return "rate_limit"
+	case status.code == http.StatusNotFound:
+		return "not_found"
+	case status.code == http.StatusUnauthorized, status.code == http.StatusForbidden:
+		return "auth"
+	case status.code >= 500:
+		return "server_error"
+	default:
+		return "other"
+	}
 }
 
 func (s *LeverageTermsSource) Fetch() (*SourceResult, error) {
@@ -165,6 +207,15 @@ func (s *LeverageTermsSource) Fetch() (*SourceResult, error) {
 	// express a per-market, per-leverage figure, so these gauges are written
 	// directly. Nothing here feeds a bench the router serves.
 	res := newSourceResult()
+	var all []venueTerms
+	for _, g := range gtradeVenues {
+		all = append(all, s.fetchGtrade(g.venue, g.diamond, g.pairs)...)
+	}
+	all = append(all, s.fetchPapertrade()...)
+	all = append(all, s.fetchHyperliquid()...)
+	all = append(all, s.fetchDydx()...)
+	publishHighLeverageEV(all)
+
 	// Clear every series before republishing. A gauge keeps its last value
 	// forever, so a venue that lowered its maximum leverage would keep a row
 	// on the tabs it no longer offers, at 100% success, contradicting the
@@ -173,14 +224,6 @@ func (s *LeverageTermsSource) Fetch() (*SourceResult, error) {
 	perpLiqPriceMovePct.Reset()
 	perpLiqCollateralLostPct.Reset()
 	perpLiqCollateralKeptPct.Reset()
-
-	var all []venueTerms
-	for _, g := range gtradeVenues {
-		all = append(all, s.fetchGtrade(g.venue, g.diamond, g.pairs)...)
-	}
-	all = append(all, s.fetchPapertrade()...)
-	all = append(all, s.fetchHyperliquid()...)
-	all = append(all, s.fetchDydx()...)
 
 	// A venue can offer several products on the same market, and Gains does:
 	// its standard pair runs 1.1x to 200x while its degen pair is fixed at
@@ -379,6 +422,7 @@ func (s *LeverageTermsSource) gtradePair(venue, diamond, market string, idx int6
 		market: market,
 		maxLev: maxLev,
 		minLev: minLev,
+		pair:   idx,
 		// The threshold is a share of collateral, so as a share of notional it
 		// is the complement divided by the leverage.
 		maintenance: func(lev float64) float64 {
@@ -425,7 +469,7 @@ func (s *LeverageTermsSource) gtradePairFee(diamond string, pairIdx int64) (floa
 	// A fee at or above one percent of notional would be an order of magnitude
 	// out and would swallow the trigger at high leverage; refuse rather than
 	// publish a room computed from a misread scale.
-	if fee < 0 || fee > 1 {
+	if fee <= 0 || fee > 1 {
 		return 0, fmt.Errorf("fee index %d reads %.6f%%, outside a plausible range", feeIdx, fee)
 	}
 	return fee, nil
@@ -476,7 +520,7 @@ func (s *LeverageTermsSource) gtradeCall(diamond, selector string, arg int64) ([
 			Message string `json:"message"`
 		} `json:"error"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+	if err := decodeLeverageTermsBody(resp, &out); err != nil {
 		return nil, err
 	}
 	if out.Error != nil {
@@ -518,8 +562,9 @@ func (s *LeverageTermsSource) fetchPapertrade() []venueTerms {
 	var st struct {
 		Instruments [][]json.RawMessage `json:"instruments"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&st); err != nil {
-		perpCohortFetchErrors.WithLabelValues("papertrade", srcLeverageTerms, "parse").Inc()
+	if err := decodeLeverageTermsBody(resp, &st); err != nil {
+		perpCohortFetchErrors.WithLabelValues("papertrade", srcLeverageTerms, leverageTermsErrorLabel(err)).Inc()
+		fmt.Printf("[perp-cohort][papertrade][%s] state/trading: %v\n", srcLeverageTerms, err)
 		return nil
 	}
 	var out []venueTerms
@@ -528,6 +573,14 @@ func (s *LeverageTermsSource) fetchPapertrade() []venueTerms {
 		if !ok {
 			perpCohortFetchErrors.WithLabelValues("papertrade", srcLeverageTerms, "parse").Inc()
 			continue
+		}
+		if !leverageTermsMarkets[symbol] {
+			continue
+		}
+		haircut, curveRead := papertradeCurveOf(inst)
+		if !curveRead {
+			perpCohortFetchErrors.WithLabelValues("papertrade", srcLeverageTerms, "parse").Inc()
+			fmt.Printf("[perp-cohort][papertrade][%s] %s haircut multipliers not read\n", srcLeverageTerms, symbol)
 		}
 		b := buffer
 		out = append(out, venueTerms{
@@ -541,6 +594,7 @@ func (s *LeverageTermsSource) fetchPapertrade() []venueTerms {
 			// margin even though a voluntary close a tick earlier would have
 			// returned buffer times leverage of it.
 			forfeitsAll: true,
+			haircut:     haircut,
 		})
 	}
 	return out
@@ -576,6 +630,31 @@ func papertradeTerms(inst []json.RawMessage) (symbol string, lev, buffer float64
 	return symbol, lev, buffer, true
 }
 
+func papertradeCurveOf(inst []json.RawMessage) (papertradeCurve, bool) {
+	rate, okRate := papertradeScaled(inst, 12)
+	position, okPosition := papertradeScaled(inst, 13)
+	if !okRate || !okPosition {
+		return papertradeCurve{}, false
+	}
+	return papertradeCurve{rateMultiplier: rate, positionMultiplier: position}, true
+}
+
+func papertradeScaled(inst []json.RawMessage, at int) (float64, bool) {
+	if len(inst) <= at {
+		return 0, false
+	}
+	var raw string
+	if err := json.Unmarshal(inst[at], &raw); err != nil {
+		return 0, false
+	}
+	i, ok := new(big.Int).SetString(raw, 10)
+	if !ok {
+		return 0, false
+	}
+	v := bigToFloat(i, 1e18)
+	return v, v > 0 && !math.IsInf(v, 0)
+}
+
 // ----------------------------------------------------------- Hyperliquid
 
 // fetchHyperliquid reads maxLeverage per asset from the info `meta` endpoint.
@@ -607,8 +686,8 @@ func (s *LeverageTermsSource) fetchHyperliquid() []venueTerms {
 			IsDelisted  bool    `json:"isDelisted"`
 		} `json:"universe"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&meta); err != nil {
-		perpCohortFetchErrors.WithLabelValues("hyperliquid", srcLeverageTerms, "parse").Inc()
+	if err := decodeLeverageTermsBody(resp, &meta); err != nil {
+		perpCohortFetchErrors.WithLabelValues("hyperliquid", srcLeverageTerms, leverageTermsErrorLabel(err)).Inc()
 		return nil
 	}
 	var out []venueTerms
@@ -651,8 +730,8 @@ func (s *LeverageTermsSource) fetchDydx() []venueTerms {
 			MaintenanceMarginFraction string `json:"maintenanceMarginFraction"`
 		} `json:"markets"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
-		perpCohortFetchErrors.WithLabelValues("dydx", srcLeverageTerms, "parse").Inc()
+	if err := decodeLeverageTermsBody(resp, &payload); err != nil {
+		perpCohortFetchErrors.WithLabelValues("dydx", srcLeverageTerms, leverageTermsErrorLabel(err)).Inc()
 		return nil
 	}
 	var out []venueTerms
