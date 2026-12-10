@@ -23,6 +23,7 @@
 
 import { unstable_cache } from "next/cache";
 import type { Benchmark } from "@/types/benchmark";
+import { downsample, MINI_CHART_POINTS } from "@/lib/downsample";
 import { loadSpecsUncached } from "@/lib/materialize/load";
 import { overlayEditorial, slimBenchmarkForCache } from "@/lib/spec";
 
@@ -39,13 +40,23 @@ import { overlayEditorial, slimBenchmarkForCache } from "@/lib/spec";
 //   - perChainExplainer          (bench detail + worker's sitemap.json handles sitemap)
 //   - findings, methodology      (bench detail only; required fields → [])
 //   - abstract                   (bench detail only; required field → "")
-function slimForBlobAggregate(b: Benchmark): Benchmark {
+export function slimForBlobAggregate(b: Benchmark): Benchmark {
   const base = slimBenchmarkForCache(b);
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { seriesByRegion24h: _sbr, ...slimExtras } = base.extras;
   return {
     ...base,
-    extras: slimExtras,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    results: base.results.map(({ query: _query, formula: _formula, ...result }) => result),
+    extras: {
+      ...slimExtras,
+      series24h: Object.fromEntries(
+        Object.entries(slimExtras.series24h ?? {}).map(([slug, values]) => [
+          slug,
+          downsample(values, MINI_CHART_POINTS),
+        ]),
+      ),
+    },
     metricPanels: undefined,
     seoIntro: undefined,
     faq: undefined,
