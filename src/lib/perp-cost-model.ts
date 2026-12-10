@@ -2,10 +2,11 @@ export type Market = "BTC" | "ETH";
 export type Provenance = "api" | "chain" | "docs";
 
 /**
- * The day the fee, spread and maintenance figures below were read, for every
+ * The day the fee and maintenance figures below were read, for every
  * row that does not carry its own `measuredAt`.
  */
 export const MEASURED_AT = "2026-10-21";
+export const SPREADS_MEASURED_AT = "2026-12-10";
 
 export const MARGIN_RANGE = { min: 1, max: 1_000_000_000, default: 1000 } as const;
 export const LEVERAGE_RANGE = { min: 1, max: 1000, default: 500 } as const;
@@ -322,6 +323,7 @@ export const VENUES: readonly Venue[] = [
     feeInTrigger: false,
     onLiquidation: { kind: "forfeit", mints: { token: "PAPER", perUsd: 10.69 } },
     borrowPerHour: { BTC: 0, ETH: 0 },
+    maxNotionalUsd: { BTC: 10_000_000, ETH: 10_000_000 },
     measuredAt: "2026-12-10",
   },
   {
@@ -369,7 +371,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "api",
     takerBps: 0,
-    halfSpreadBps: { BTC: 0.0316, ETH: 0.2477 },
+    halfSpreadBps: { BTC: 0.2919, ETH: 0.3443 },
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.012,
@@ -397,7 +399,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "api",
     takerBps: 0,
-    halfSpreadBps: { BTC: 0.8155, ETH: 1.1210 },
+    halfSpreadBps: { BTC: 2.1407, ETH: 2.8223 },
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.01,
@@ -415,7 +417,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "docs",
     takerBps: 2.5,
-    halfSpreadBps: { BTC: 0.0612, ETH: 0.2069 },
+    halfSpreadBps: { BTC: 0.1069, ETH: 0.3532 },
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.01,
@@ -433,7 +435,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "api",
     takerBps: 4.5,
-    halfSpreadBps: { BTC: 0.0183, ETH: 0.2062 },
+    halfSpreadBps: { BTC: 0.2738, ETH: 0.3297 },
     minLeverage: 1,
     maxLeverage: { BTC: 100, ETH: 100 },
     maintenance: () => 0.005,
@@ -452,7 +454,7 @@ export const VENUES: readonly Venue[] = [
     src: "docs",
     takerBps: 4.5,
     minNotionalUsd: 10,
-    halfSpreadBps: { BTC: 0.0612, ETH: 0.2066 },
+    halfSpreadBps: { BTC: 0.1056, ETH: 0.3467 },
     minLeverage: 1,
     maxLeverage: { BTC: 40, ETH: 25 },
     maintenance: (_lev, mx) => 1 / (2 * mx),
@@ -470,7 +472,7 @@ export const VENUES: readonly Venue[] = [
     onGain: { kind: "none" },
     src: "api",
     takerBps: 5,
-    halfSpreadBps: { BTC: 0.8495, ETH: 1.0255 },
+    halfSpreadBps: { BTC: 2.5793, ETH: 3.1514 },
     minLeverage: 1,
     maxLeverage: { BTC: 50, ETH: 50 },
     maintenance: () => 0.012,
