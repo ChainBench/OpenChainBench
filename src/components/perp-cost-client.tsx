@@ -4,11 +4,13 @@ import { useMemo, useState } from "react";
 import {
   bps,
   Figure,
+  movePct,
   pct,
   RankCell,
   ranksOf,
   TD,
   TH,
+  TH_LEFT,
   usd,
   VenueCell,
 } from "@/components/perp-cost-cells";
@@ -117,6 +119,8 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
   const inputsValid = margin.valid && leverage.valid;
   const widestShare = Math.max(...model.live.map((r) => r.shareOfGain), 1e-4);
   const runnerUp = model.live.filter((r) => !r.venue.lowerBound)[1] ?? null;
+  const runnerUpGap =
+    runnerUp && model.cheapest ? usd(runnerUp.cost - model.cheapest.cost) : null;
   const ranks = ranksOf(model.live);
 
   return (
@@ -291,11 +295,13 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                   s={`${gainPct((model.cheapest.net / model.margin) * 100)} on your margin`}
                   tone={model.cheapest.net > 0 ? "good" : "bad"}
                 />
-                {runnerUp && (
+                {runnerUp && runnerUpGap && (
                   <Figure
                     k="Versus next"
-                    v={usd(runnerUp.cost - model.cheapest.cost)}
-                    s={`cheaper than ${venueLabel(runnerUp.venue)}`}
+                    v={runnerUpGap}
+                    s={`${runnerUpGap === "$0" ? "same cost as" : "cheaper than"} ${venueLabel(
+                      runnerUp.venue,
+                    )}`}
                   />
                 )}
                 <Figure
@@ -341,10 +347,8 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
         <H className="display mt-1 text-xl text-ink">
           A flat fee is a line, a rate that climbs is a curve
         </H>
-        <div className="mt-4 overflow-x-auto">
-          <div className="min-w-[560px]">
-            <PerpCostChart model={model} market={market} />
-          </div>
+        <div className="mt-4">
+          <PerpCostChart model={model} market={market} />
         </div>
 
         {/* The legend doubles as the chart's data: a reader who cannot see the
@@ -395,10 +399,10 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
             </caption>
             <thead>
               <tr className="border-y border-rule">
-                <th scope="col" className={`${TH} text-left`}>
+                <th scope="col" className={TH_LEFT}>
                   <span className="sr-only">Rank</span>
                 </th>
-                <th scope="col" className={`${TH} text-left`}>
+                <th scope="col" className={TH_LEFT}>
                   Venue
                 </th>
                 <th scope="col" className={`${TH} hidden md:table-cell`}>
@@ -488,12 +492,17 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
                     </td>
                     <td className={TD}>
                       {row.roomPct === null ? "n/a" : pct(row.roomPct, row.roomPct < 1 ? 3 : 2)}
-                      <span className="block whitespace-nowrap text-[10px] text-ink-faint">
+                      <span className="block text-[10px] text-ink-faint">
                         of price · {row.venue.src}
                         {/* Rows read on a different day than the rest carry
                             their own date, so the footer's single date is not
                             quietly claimed for them. */}
-                        {row.venue.measuredAt ? ` · ${row.venue.measuredAt}` : ""}
+                        {row.venue.measuredAt ? (
+                          <>
+                            {" "}
+                            <span className="whitespace-nowrap">· {row.venue.measuredAt}</span>
+                          </>
+                        ) : null}
                       </span>
                     </td>
                   </tr>
@@ -551,13 +560,13 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
             </caption>
             <thead>
               <tr className="border-y border-rule">
-                <th scope="col" className={`${TH} text-left`}>
+                <th scope="col" className={TH_LEFT}>
                   Venue
                 </th>
-                <th scope="col" className={`${TH} text-left`}>
+                <th scope="col" className={TH_LEFT}>
                   Trade closes flat
                 </th>
-                <th scope="col" className={`${TH} text-left`}>
+                <th scope="col" className={TH_LEFT}>
                   Trade is liquidated
                 </th>
               </tr>
@@ -622,7 +631,7 @@ export function PerpCostClient({ headingLevel = 2 }: { headingLevel?: 2 | 3 } = 
           the parameter, which we have not checked against a realised payout.
         </p>
 
-        <p className="mt-3 text-[13px] leading-relaxed text-ink-faint">
+        <p className="px-5 pb-5 text-[13px] leading-relaxed text-ink-faint sm:px-6">
           One thing does come back on{" "}
           <strong className="font-semibold text-ink">Papertrade</strong>, and it is not margin.
           Losing is the only event that mints its token: the docs state that{" "}
@@ -656,7 +665,7 @@ export function CrossoverNote({ model }: { model: CostModel }) {
         <>
           <strong className="font-semibold text-ink">
             Against {venueLabel(model.rival.venue)}, the cheapest notional-fee venue open at{" "}
-            {model.leverage}x, the crossover sits at a {pct(model.crossoverMove * 100, 3)} move
+            {model.leverage}x, the crossover sits at a {movePct(model.crossoverMove)} move
           </strong>
           , a gain of{" "}
           {gainPct(((model.crossoverMove * model.notional) / model.margin) * 100)} on your

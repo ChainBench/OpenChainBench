@@ -1,4 +1,13 @@
-import { pct, RankCell, ranksOf, TD, TH, usd, VenueCell } from "@/components/perp-cost-cells";
+import {
+  pct,
+  RankCell,
+  ranksOf,
+  TD,
+  TH,
+  TH_LEFT,
+  usd,
+  VenueCell,
+} from "@/components/perp-cost-cells";
 import { type EvModel, type EvRow, REALIZED_VOLATILITY } from "@/lib/perp-cost-ev";
 const MINUTE = 1 / 60;
 
@@ -108,10 +117,10 @@ export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" 
             </caption>
             <thead>
               <tr className="border-y border-rule">
-                <th scope="col" className={`${TH} text-left`}>
+                <th scope="col" className={TH_LEFT}>
                   #
                 </th>
-                <th scope="col" className={`${TH} text-left`}>
+                <th scope="col" className={TH_LEFT}>
                   Venue
                 </th>
                 <th scope="col" className={TH}>

@@ -196,6 +196,14 @@ describe("unavailableReason", () => {
     const at10 = computeCostModel({ margin: 1000, leverage: 10, market: "BTC", move: 0.002 });
     const low = new Map(at10.unavailable.map((r) => [r.venue.id, unavailableReason(r, 10)]));
     expect(low.get("gains-degen")).toBe("fixed at 500x");
+
+    const at1000 = computeCostModel({ margin: 1000, leverage: 1000, market: "BTC", move: 0.002 });
+    const high = new Map(
+      at1000.unavailable.map((r) => [r.venue.id, unavailableReason(r, 1000)]),
+    );
+    expect(high.get("gains-degen")).toBe("fixed at 500x");
+    expect(high.get("nova-degen")).toBe("fixed at 500x");
+    expect(high.get("edgex")).toBe("caps at 100x");
   });
 });
 
@@ -231,6 +239,24 @@ describe("the crossover", () => {
         }
         expect(flips).toBe(1);
       }
+    }
+  });
+
+  test("the crossover is Papertrade's first crossing", () => {
+    const cases = [
+      ["BTC", 2.4],
+      ["ETH", 2.7],
+    ] as const;
+    for (const [market, roundTripBps] of cases) {
+      const roundTrip = roundTripBps * 1e-4;
+      const crossing = crossoverMove(market, roundTrip / 2);
+      const cost = (move: number) => move * (1 - papertradeKeep(market, move));
+      let costlierBelow = 0;
+      for (let move = 1e-7; move < crossing * 0.999; move *= 1.001) {
+        if (cost(move) >= roundTrip) costlierBelow += 1;
+      }
+      expect(costlierBelow).toBe(0);
+      expect(cost(crossing)).toBeCloseTo(roundTrip, 9);
     }
   });
 
