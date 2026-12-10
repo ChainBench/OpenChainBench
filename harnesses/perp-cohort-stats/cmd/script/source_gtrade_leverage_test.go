@@ -6,9 +6,13 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/prometheus/client_golang/prometheus/testutil"
 )
 
 // Nova is read through the Gains leverage path with a different diamond, and
@@ -46,15 +50,17 @@ func TestGtradePairIndicesCoverTheBenchMarkets(t *testing.T) {
 	// A market in gtradePairs that the bench does not list would publish a row
 	// no tab can show; a bench market missing from gtradePairs drops the venue
 	// from that tab without any error.
-	for market := range gtradePairs {
-		if !leverageTermsMarkets[market] {
-			t.Errorf("gtradePairs has %q, which is not a bench market", market)
+	for _, g := range gtradeVenues {
+		for market := range g.pairs {
+			if !leverageTermsMarkets[market] {
+				t.Errorf("%s pairs have %q, which is not a bench market", g.venue, market)
+			}
 		}
-	}
-	for market := range leverageTermsMarkets {
-		idxs, ok := gtradePairs[market]
-		if !ok || len(idxs) == 0 {
-			t.Errorf("bench market %q has no gTrade pair indices", market)
+		for market := range leverageTermsMarkets {
+			idxs, ok := g.pairs[market]
+			if !ok || len(idxs) == 0 {
+				t.Errorf("%s: bench market %q has no gTrade pair indices", g.venue, market)
+			}
 		}
 	}
 }
@@ -67,6 +73,7 @@ var expectedGtradeSymbols = map[int64]string{
 	1:   "ETH",
 	300: "BTCDEGEN",
 	313: "ETHDEGEN",
+	458: "BTC1000",
 }
 
 type gtradeTVPairs struct {
@@ -89,7 +96,8 @@ func TestGtradeLeveragePairIndices(t *testing.T) {
 		"nova":  "https://backend-arbitrum.nova.markets/trading-variables",
 	}
 	client := &http.Client{Timeout: 30 * time.Second}
-	for venue, url := range hosts {
+	for _, g := range gtradeVenues {
+		venue, url := g.venue, hosts[g.venue]
 		req, err := http.NewRequest("GET", url, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", venue, err)
@@ -111,7 +119,8 @@ func TestGtradeLeveragePairIndices(t *testing.T) {
 			t.Errorf("%s: %v", venue, err)
 			continue
 		}
-		for idx, want := range expectedGtradeSymbols {
+		for _, idx := range slices.Concat(g.pairs["BTC"], g.pairs["ETH"]) {
+			want := expectedGtradeSymbols[idx]
 			if int(idx) >= len(tv.Pairs) {
 				t.Errorf("%s: pair %d is beyond its %d-pair registry", venue, idx, len(tv.Pairs))
 				continue
@@ -137,7 +146,7 @@ func TestGtradeLeverageTermsLive(t *testing.T) {
 	s := NewLeverageTermsSource()
 	byKey := map[string]venueTerms{}
 	for _, g := range gtradeVenues {
-		ts := s.fetchGtrade(g.venue, g.diamond)
+		ts := s.fetchGtrade(g.venue, g.diamond, g.pairs)
 		if len(ts) == 0 {
 			t.Errorf("%s returned nothing; its diamond or selectors may have moved", g.venue)
 			continue
@@ -171,5 +180,96 @@ func TestGtradeLeverageTermsLive(t *testing.T) {
 			t.Errorf("%s: nova fee %.4f%% is no longer above gains %.4f%%; the perp-cost rows say it is",
 				market, n.costPerLeg*100, g.costPerLeg*100)
 		}
+	}
+}
+
+type fakeGtradePair struct {
+	maxLev, minLev, fee int64
+	liq                 string
+}
+
+var fakeGtradePairs = map[int64]fakeGtradePair{
+	0:   {200000, 1100, 350000000, stdLiqParams},
+	1:   {200000, 1100, 350000000, stdLiqParams},
+	300: {500000, 500000, 200000000, degenLiqParams},
+	313: {500000, 500000, 200000000, degenLiqParams},
+	458: {1000000, 999999, 100000000, degenLiqParams},
+}
+
+func fakeWords(vals ...int64) string {
+	out := "0x"
+	for _, v := range vals {
+		out += fmt.Sprintf("%064x", v)
+	}
+	return out
+}
+
+type fakeGtradeRPC struct {
+	t *testing.T
+}
+
+func (f fakeGtradeRPC) answer(selector string, idx int64) string {
+	p, ok := fakeGtradePairs[idx]
+	if !ok {
+		f.t.Fatalf("pair %d was read but no deployment lists it", idx)
+	}
+	switch selector {
+	case selPairMaxLev:
+		return fakeWords(p.maxLev)
+	case selPairMinLev:
+		return fakeWords(p.minLev)
+	case selPairLiqParam:
+		return p.liq
+	case selPairs:
+		return fakeWords(0, 0, 0, 0, 0, 0, 0, 0, 0, idx)
+	case selFees:
+		return fakeWords(p.fee)
+	}
+	f.t.Fatalf("unexpected selector %s", selector)
+	return ""
+}
+
+func (f fakeGtradeRPC) RoundTrip(req *http.Request) (*http.Response, error) {
+	reply := func(code int, body string) (*http.Response, error) {
+		return &http.Response{StatusCode: code, Body: io.NopCloser(strings.NewReader(body)), Request: req}, nil
+	}
+	if req.URL.String() != gainsArbRPC {
+		return reply(http.StatusServiceUnavailable, "")
+	}
+	var call struct {
+		Params []json.RawMessage `json:"params"`
+	}
+	var tx struct {
+		Data string `json:"data"`
+	}
+	if err := json.NewDecoder(req.Body).Decode(&call); err != nil || len(call.Params) == 0 {
+		f.t.Fatalf("rpc body: %v", err)
+	}
+	if err := json.Unmarshal(call.Params[0], &tx); err != nil {
+		f.t.Fatalf("rpc tx: %v", err)
+	}
+	idx, err := strconv.ParseInt(tx.Data[10:], 16, 64)
+	if err != nil {
+		f.t.Fatalf("rpc arg: %v", err)
+	}
+	body, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "result": f.answer(tx.Data[:10], idx)})
+	return reply(http.StatusOK, string(body))
+}
+
+func TestNovaBTC1000PublishesTheThousandTab(t *testing.T) {
+	s := &LeverageTermsSource{client: &http.Client{Transport: fakeGtradeRPC{t: t}}}
+	if _, err := s.Fetch(); err != nil {
+		t.Fatalf("fetch: %v", err)
+	}
+	if got := testutil.ToFloat64(perpLeverageMax.WithLabelValues("nova", "BTC", "1000x")); got != 1000 {
+		t.Fatalf("nova BTC max leverage on the 1000x tab = %v, want 1000", got)
+	}
+	approx(t, "nova BTC room at 1000x", testutil.ToFloat64(perpLiqPriceMovePct.WithLabelValues("nova", "BTC", "1000x")), 0.06, 1e-9)
+	approx(t, "nova BTC room at its max", testutil.ToFloat64(perpLiqPriceMovePct.WithLabelValues("nova", "BTC", "all")), 0.06, 1e-9)
+	if got := testutil.ToFloat64(perpLeverageMax.WithLabelValues("gains", "BTC", "1000x")); got != 0 {
+		t.Fatalf("gains BTC on the 1000x tab = %v, want no row", got)
+	}
+	if got := testutil.ToFloat64(perpLeverageMax.WithLabelValues("nova", "ETH", "1000x")); got != 0 {
+		t.Fatalf("nova ETH on the 1000x tab = %v, want no row", got)
 	}
 }

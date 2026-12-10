@@ -85,6 +85,11 @@ var gtradePairs = map[string][]int64{
 	"ETH": {1, 313},
 }
 
+var novaPairs = map[string][]int64{
+	"BTC": {0, 300, 458},
+	"ETH": {1, 313},
+}
+
 // gtradeVenues are the deployments read through the Gains path. Nova serves
 // the identical 493-pair registry, so the SAME indices are BTC, ETH and their
 // degen pairs on both, confirmed 2026-10-22: pair 0 BTC/USD, 1 ETH/USD, 300
@@ -97,9 +102,10 @@ var gtradePairs = map[string][]int64{
 var gtradeVenues = []struct {
 	venue   string
 	diamond string
+	pairs   map[string][]int64
 }{
-	{"gains", gainsDiamondArb},
-	{"nova", novaDiamondArb},
+	{"gains", gainsDiamondArb, gtradePairs},
+	{"nova", novaDiamondArb, novaPairs},
 }
 
 // leverageTermsMarkets are the only two assets all four venues list, which is
@@ -169,7 +175,7 @@ func (s *LeverageTermsSource) Fetch() (*SourceResult, error) {
 
 	var all []venueTerms
 	for _, g := range gtradeVenues {
-		all = append(all, s.fetchGtrade(g.venue, g.diamond)...)
+		all = append(all, s.fetchGtrade(g.venue, g.diamond, g.pairs)...)
 	}
 	all = append(all, s.fetchPapertrade()...)
 	all = append(all, s.fetchHyperliquid()...)
@@ -299,9 +305,9 @@ func termsAt(t venueTerms, lev float64) (roomPct, lostPct, keptPct float64, ok b
 
 // fetchGtrade reads one gTrade deployment. The venue label and the diamond
 // are arguments because Nova is the same contract at a different address.
-func (s *LeverageTermsSource) fetchGtrade(venue, diamond string) []venueTerms {
+func (s *LeverageTermsSource) fetchGtrade(venue, diamond string, pairs map[string][]int64) []venueTerms {
 	var out []venueTerms
-	for market, idxs := range gtradePairs {
+	for market, idxs := range pairs {
 		for _, idx := range idxs {
 			t, ok := s.gtradePair(venue, diamond, market, idx)
 			if ok {

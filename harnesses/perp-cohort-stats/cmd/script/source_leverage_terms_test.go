@@ -533,7 +533,7 @@ func TestLeverageTermsLive(t *testing.T) {
 		"dydx":        s.fetchDydx(),
 	}
 	for _, g := range gtradeVenues {
-		groups[g.venue] = s.fetchGtrade(g.venue, g.diamond)
+		groups[g.venue] = s.fetchGtrade(g.venue, g.diamond, g.pairs)
 	}
 	for venue, ts := range groups {
 		if len(ts) == 0 {
