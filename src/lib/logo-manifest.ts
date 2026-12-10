@@ -26,6 +26,7 @@ const RAW: Record<string, string> = {
   // dog with the bat, cropped. One brand, one file.
   pumpfun: "/logos/pump-fun.jpg",
   "pons-family": "/logos/pons.webp",
+  "limitless-buzz": "/logos/limitless-buzz.png",
   letsbonk: "/logos/bonk-fun.webp",
   // Their own marks, from the icon each site declares about itself: Argus'
   // 180 px apple-icon and Flap's 32 px icon.svg.

@@ -172,3 +172,15 @@ providers:
       success: max(launchpad_health{pad="flap",chain="all"})
       sample_size: max(launchpad_trade_txns{pad="flap",chain="all"})
       series: max by (pad) (launchpad_volume_usd{pad="flap",chain="all"})
+
+  - slug: limitless-buzz
+    name: LIMITLESS
+    tag: "Solana and Robinhood Chain launchpad"
+    formula: "Trading volume on tokens launched through LIMITLESS, whoever routed the trade."
+    queries:
+      p50: max(launchpad_volume_usd{pad="limitless.buzz",chain="all"})
+      p90: max(launchpad_volume_usd{pad="limitless.buzz",chain="all"})
+      p99: max(launchpad_volume_usd{pad="limitless.buzz",chain="all"})
+      success: max(launchpad_health{pad="limitless.buzz",chain="all"})
+      sample_size: max(launchpad_trade_txns{pad="limitless.buzz",chain="all"})
+      series: max by (pad) (launchpad_volume_usd{pad="limitless.buzz",chain="all"})

@@ -3651,6 +3651,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   kinetiq: { url: "https://kinetiq.xyz" },
   letsbonk: { url: "https://letsbonk.fun" },
   lido: { url: "https://lido.fi" },
+  "limitless-buzz": { url: "https://limitless.buzz" },
   liquid8: { url: "https://pocketprotector.xyz" },
   "lista-dao": { url: "https://lista.org" },
   "long-xyz": { url: "https://long.xyz" },

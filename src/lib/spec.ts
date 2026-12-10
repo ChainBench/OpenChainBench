@@ -1101,7 +1101,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   //       endpoints at 5 req/s per IP; each answered a current head
   //       block on 2026-12-08 before the change.
   // v220: bench 090 drops Sim by Dune (sunset by Dune on 2026-08-01).
-  ["bench-unfiltered-v220", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v221: LIMITLESS joins bench 200 on Solana and Robinhood Chain.
+  ["bench-unfiltered-v221", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1500,7 +1501,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v211: lockstep with bench-unfiltered-v218 (bench 007 adds Variational).
   // v212: lockstep with bench-unfiltered-v219 (Willow on seven RPC benches).
   // v213: lockstep with bench-unfiltered-v220 (bench 090 drops Sim by Dune).
-  ["all-benchmarks-v213", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v214: lockstep with bench-unfiltered-v221 (LIMITLESS on bench 200).
+  ["all-benchmarks-v214", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1796,7 +1798,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v130: lockstep with bench-unfiltered-v218 (bench 007 Variational).
   // v131: lockstep with bench-unfiltered-v219. The RPC benches declare
   //       region dimensions, so every region tab gains Willow.
-  ["bench-filters-v131", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v132: lockstep with bench-unfiltered-v221 for both chain tabs on bench 200.
+  ["bench-filters-v132", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
