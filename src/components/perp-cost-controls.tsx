@@ -48,7 +48,7 @@ export function Segmented<T extends string>({
             type="button"
             aria-pressed={value === option.value}
             onClick={() => onChange(option.value)}
-            className={`rounded-lg px-4 py-1.5 font-mono text-xs transition-colors ${
+            className={`flex-1 rounded-lg px-4 py-1.5 font-mono text-xs transition-colors ${
               value === option.value
                 ? "bg-ink text-paper font-semibold"
                 : "text-ink-faint hover:text-ink"
