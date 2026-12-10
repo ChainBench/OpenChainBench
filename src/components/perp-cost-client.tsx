@@ -27,6 +27,7 @@ import {
 } from "@/components/perp-cost-controls";
 import { PerpEvTable } from "@/components/perp-ev-table";
 import { ProviderLogo } from "@/components/provider-logo";
+import { VenueSiteLink } from "@/components/venue-site-link";
 import {
   computeCostModel,
   type CostModel,
@@ -304,7 +305,10 @@ export function PerpCostClient({
 
         {model.unrankedAhead && model.cheapest && (
           <p className="border-t border-rule px-5 py-3 text-sm text-ink-soft sm:px-6">
-            {venueLabel(model.unrankedAhead.venue)} shows{" "}
+            <VenueSiteLink slug={model.unrankedAhead.venue.logoKey} className="underline">
+              {venueLabel(model.unrankedAhead.venue)}
+            </VenueSiteLink>{" "}
+            shows{" "}
             {usd(model.unrankedAhead.net)} net, above {model.cheapest.venue.name}, but only at its
             fee floor: its full fee is not published, so it is not ranked.
           </p>
@@ -348,7 +352,7 @@ export function PerpCostClient({
               />
               <ProviderLogo slug={row.venue.logoKey} name={row.venue.name} size={18} />
               <span className="font-sans text-xs text-ink-soft">
-                {row.venue.name}
+                <VenueSiteLink slug={row.venue.logoKey}>{row.venue.name}</VenueSiteLink>
                 {row.venue.sub && (
                   <span className="ml-1 font-mono text-[11px] text-ink-faint">
                     {row.venue.sub}

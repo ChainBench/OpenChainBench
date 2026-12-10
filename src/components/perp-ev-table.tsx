@@ -1,3 +1,4 @@
+import { Fragment, type ReactNode } from "react";
 import {
   pct,
   RankCell,
@@ -8,6 +9,7 @@ import {
   usd,
   VenueCell,
 } from "@/components/perp-cost-cells";
+import { VenueSiteLink } from "@/components/venue-site-link";
 import { type EvModel, type EvRow, REALIZED_VOLATILITY } from "@/lib/perp-cost-ev";
 const MINUTE = 1 / 60;
 
@@ -61,29 +63,53 @@ function EvLine({ ev, rank }: { ev: EvRow; rank: number | null }) {
   );
 }
 
-function venueNames(rows: EvModel["rows"], keep: (row: EvRow) => boolean): string[] {
-  return [...new Set(rows.filter(keep).map((r) => r.row.venue.name))].sort((a, b) =>
-    a.localeCompare(b, "en"),
-  );
+type VenueName = { name: string; logoKey: string };
+
+function venueNames(rows: EvModel["rows"], keep: (row: EvRow) => boolean): VenueName[] {
+  const byName = new Map(rows.filter(keep).map((r) => [r.row.venue.name, r.row.venue.logoKey]));
+  return [...byName]
+    .map(([name, logoKey]) => ({ name, logoKey }))
+    .sort((a, b) => a.name.localeCompare(b.name, "en"));
 }
 
-function borrowingSources(rows: EvModel["rows"]): string {
+function linkedNames(venues: VenueName[], suffix = ""): ReactNode {
+  return venues.map((v, i) => (
+    <Fragment key={v.name}>
+      {i > 0 && " and "}
+      <VenueSiteLink slug={v.logoKey}>{v.name}</VenueSiteLink>
+      {suffix}
+    </Fragment>
+  ));
+}
+
+function borrowingSources(rows: EvModel["rows"]): ReactNode {
   const read = venueNames(
     rows,
     (r) => r.parts.borrowing !== null && r.row.venue.execution === "Oracle pool",
   );
   const unread = venueNames(rows, (r) => r.parts.borrowing === null);
-  const clauses: string[] = [];
-  if (read.length > 0) clauses.push(`${read.join(" and ")} rates were read on the same day`);
+  const clauses: ReactNode[] = [];
+  if (read.length > 0) clauses.push(<>{linkedNames(read)} rates were read on the same day</>);
   if (unread.length > 0) {
-    const owners = unread.map((name) => `${name}'s`).join(" and ");
-    clauses.push(
+    const rest =
       unread.length === 1
-        ? `${owners} rate is not read, so its row leaves it out`
-        : `${owners} rates are not read, so their rows leave it out`,
-    );
+        ? " rate is not read, so its row leaves it out"
+        : " rates are not read, so their rows leave it out";
+    clauses.push(<>{linkedNames(unread, "'s")}{rest}</>);
   }
-  return clauses.length === 0 ? "" : ` ${clauses.join("; ")}.`;
+  if (clauses.length === 0) return null;
+  return (
+    <>
+      {" "}
+      {clauses.map((c, i) => (
+        <Fragment key={i}>
+          {i > 0 && "; "}
+          {c}
+        </Fragment>
+      ))}
+      .
+    </>
+  );
 }
 
 export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" | "h3" }) {
@@ -116,9 +142,15 @@ export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" 
             {best.row.venue.sub ? ` (${best.row.venue.sub})` : ""},{" "}
             <span className={best.ev < 0 ? "text-bad" : "text-good"}>{usd(best.ev)}</span> per
             trade on {usd(cost.margin)} of margin.
-            {rows[0] && rows[0] !== best
-              ? ` ${rows[0].row.venue.name} ranks above it only at its fee floor, a lower bound.`
-              : ""}
+            {rows[0] && rows[0] !== best && (
+              <>
+                {" "}
+                <VenueSiteLink slug={rows[0].row.venue.logoKey} className="underline">
+                  {rows[0].row.venue.name}
+                </VenueSiteLink>{" "}
+                ranks above it only at its fee floor, a lower bound.
+              </>
+            )}
           </p>
         ) : null}
       </header>

@@ -34,6 +34,11 @@ describe("PerpCostClient high-leverage set", () => {
     expect(html).not.toContain("GMX");
   });
 
+  test("links moon.com to its site with our utm_source", () => {
+    const tagged = encodeURIComponent("https://moon.com/?utm_source=openchainbench");
+    expect(html).toContain(`href="/go?to=${tagged}"`);
+  });
+
   test("offers 500x and 1000x as the only leverages", () => {
     expect(leverageButtons(html)).toEqual(["500", "1000"]);
     expect(numberInputs(html)).toBe(1);
