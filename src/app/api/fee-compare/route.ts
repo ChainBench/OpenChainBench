@@ -273,10 +273,10 @@ type AnyWallet = HlWalletData | GainsWalletData | GmxWalletData | DydxWalletData
 type VenueResult = {
   slug: string;
   name: string;
-  ratePerAction: number;
-  rateBps: number;
-  rateNote: string;
-  rateIsLive: boolean;
+  ratePerAction?: number;
+  rateBps?: number;
+  rateNote?: string;
+  rateIsLive?: boolean;
   market: MarketRate;
   wallet: AnyWallet | null;
   effectiveRateBps?: number;
@@ -1541,9 +1541,12 @@ const RATE_LIMIT_WINDOW_S = 60;
 const WALLET_LIMIT = 5;
 const RATES_ONLY_LIMIT = 20;
 
+function walletRequested(url: URL): boolean {
+  return url.searchParams.has("wallet") || url.searchParams.has("dydxAddress");
+}
+
 function limitRequest(req: Request, url: URL) {
-  const params = url.searchParams;
-  return params.has("wallet") || params.has("dydxAddress")
+  return walletRequested(url)
     ? rateLimit(
         clientKey(req, "fee-compare"),
         WALLET_LIMIT,
@@ -1839,13 +1842,13 @@ export async function GET(req: Request) {
         walletData = dydxWalletData;
       }
 
+      const walletRate = walletRequested(url)
+        ? { ratePerAction: rate, rateBps: rate * 10000, rateNote: note, rateIsLive }
+        : {};
       return {
         slug,
         name: VENUE_NAMES[slug] ?? slug,
-        ratePerAction: rate,
-        rateBps: rate * 10000,
-        rateNote: note,
-        rateIsLive,
+        ...walletRate,
         market: marketResult,
         wallet: walletData,
       };

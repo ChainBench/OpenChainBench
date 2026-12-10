@@ -167,10 +167,8 @@ export function FeeCompareMethod() {
           <MethodologyBullets bullets={COST_DEFINITION} />
           <p className="mt-4">
             Under each result, a link opens the API response it was computed
-            from. The page reads <code>venueA.market</code>,{" "}
-            <code>venueB.market</code> and <code>simulated</code>;{" "}
-            <code>rateBps</code> and <code>rateNote</code> belong to the
-            API&apos;s wallet history comparison and are not shown here.
+            from: the page shows its <code>venueA.market</code>,{" "}
+            <code>venueB.market</code> and <code>simulated</code> fields.
           </p>
           <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 font-mono text-xs">
             <SourceLink href={sourceUrl("src/lib/fee-compare", "tree")}>
