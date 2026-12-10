@@ -5,7 +5,7 @@ import { safeJsonLd, buildBreadcrumbJsonLd } from "@/lib/jsonld";
 import { SITE } from "@/data/site";
 import { buildCitationMeta, CREATOR_PUBLISHER, DATASET_LICENSE } from "@/lib/dataset-jsonld";
 import { fmtAsOfUtc, fmtSignedPct } from "@/lib/format";
-import { perpVenueDisplayName } from "@/lib/perp-venue-name";
+import { perpVenueNames } from "@/lib/perp-venue-name";
 import { fetchPerpFundingArb } from "@/lib/perp-funding-arb";
 import {
   COST_NOTIONAL_USD,
@@ -179,9 +179,7 @@ function ScreenBody({ screen }: { screen: FundingArbScreen | null }) {
       </p>
     );
   }
-  const venueNames = Object.fromEntries(
-    screen.venues.map((v) => [v.venue, perpVenueDisplayName(v.venue)]),
-  );
+  const venueNames = perpVenueNames(screen.venues);
   return (
     <>
       <KpiStrip screen={screen} />

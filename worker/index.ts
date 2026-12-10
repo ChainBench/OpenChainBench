@@ -51,6 +51,12 @@ import { fetchPerpAssetPagesFresh, PERP_ASSET_PAGES_KEY } from "@/lib/perp-asset
 import { fetchPerpFundingArbFresh, PERP_FUNDING_ARB_KEY } from "@/lib/perp-funding-arb";
 import { fetchPerpOiSkewFresh, PERP_OI_SKEW_KEY } from "@/lib/perp-oi-skew";
 import {
+  fetchPerpMarketsExplorerFresh,
+  PERP_MARKETS_INDEX_KEY,
+  perpMarketKey,
+} from "@/lib/perp-markets-explorer";
+import type { MarketDetail } from "@/lib/perp-screens/markets";
+import {
   fetchHlBuilderStatsFresh,
   fetchHlCohortFresh,
   fetchHlHip3CohortFresh,
@@ -82,6 +88,7 @@ const VARIANT_EVERY = Number(process.env.VARIANT_EVERY ?? 5);
 /** Benches materialized concurrently. The Prom client's own 64-slot
  *  query semaphore is global, so this only bounds per-bench overhead. */
 const BENCH_CONCURRENCY = Number(process.env.BENCH_CONCURRENCY ?? 3);
+const PERP_MARKET_WRITE_CONCURRENCY = 16;
 
 
 
@@ -139,6 +146,23 @@ async function inBatches<T>(items: T[], n: number, fn: (t: T) => Promise<void>) 
   for (let i = 0; i < items.length; i += n) {
     await Promise.allSettled(items.slice(i, i + n).map(fn));
   }
+}
+
+async function writePerpMarketDetails(details: MarketDetail[]): Promise<void> {
+  const start = Date.now();
+  const failures: string[] = [];
+  await inBatches(details, PERP_MARKET_WRITE_CONCURRENCY, (detail) => {
+    const key = perpMarketKey(detail.summary.slug);
+    return writeCohortSnapshot(key, detail).catch((err: unknown) => {
+      failures.push(`${key}: ${err instanceof Error ? err.message : err}`);
+    });
+  });
+  const written = `${details.length - failures.length}/${details.length}`;
+  const seconds = ((Date.now() - start) / 1000).toFixed(1);
+  const first = failures.length ? `, first failure ${failures[0]}` : "";
+  console.log(
+    `[worker] perp-market details ${written} written in ${seconds}s${first}`,
+  );
 }
 
 // ─── Self-alerting ───────────────────────────────────────────────────
@@ -294,8 +318,11 @@ async function sweep(iteration: number): Promise<void> {
     // (biggest day, milestones, coin shares, ...) can be scheduled next
     // to the cohort blob. Falls back to an empty list on brownout so a
     // dead Prom doesn't tear down the whole cohort sweep.
+    const perpMarketsRead = fetchPerpMarketsExplorerFresh();
+    const perpMarketsOrNull = perpMarketsRead.catch(() => null);
     const hlCohort = await fetchHlCohortFresh().catch(() => null);
     const hlBuilders = hlCohort?.rows.map((r) => r.slug) ?? [];
+    const perpMarkets = await perpMarketsOrNull;
     const cohortJobs: Array<{
       key: string;
       build: () => Promise<unknown>;
@@ -307,6 +334,10 @@ async function sweep(iteration: number): Promise<void> {
       { key: PERP_ASSET_PAGES_KEY, build: () => fetchPerpAssetPagesFresh() },
       { key: PERP_FUNDING_ARB_KEY, build: () => fetchPerpFundingArbFresh() },
       { key: PERP_OI_SKEW_KEY, build: () => fetchPerpOiSkewFresh() },
+      {
+        key: PERP_MARKETS_INDEX_KEY,
+        build: async () => (await perpMarketsRead).index,
+      },
       // Keys are shared with the readers in hl-builder-stats so a shape
       // bump on one side (hl-hip3 -> hl-hip3-v2, 2026-09-24) cannot leave
       // the site reading a key the worker no longer writes.
@@ -354,6 +385,7 @@ async function sweep(iteration: number): Promise<void> {
     console.log(
       `[worker] cohort done in ${((Date.now() - cohortStart) / 1000).toFixed(1)}s (${okCount}/${cohortJobs.length} ok)${failures.length ? `: ${failures.join("; ")}` : ""}`,
     );
+    if (perpMarkets) await writePerpMarketDetails(perpMarkets.details);
 
     if (process.env.AGGREGATE_OUTPUT_PATH && publishedBenches.length > 0) {
       // Augment hlBuilders (Prom cohort, active builders only) with every

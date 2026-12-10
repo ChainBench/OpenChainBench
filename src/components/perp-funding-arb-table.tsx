@@ -14,14 +14,16 @@ import {
   type ArbFilterState,
 } from "@/components/perp-funding-arb-filters";
 import { PerpFundingArbQuotes } from "@/components/perp-funding-arb-quotes";
+import {
+  PlainHeader,
+  SortHeader,
+  type SortDir,
+} from "@/components/perp-sort-header";
 
 type SortKey = "symbol" | "grossAprPct" | "netAprPct" | "venues";
-type SortDir = "ascending" | "descending";
 
 const NOT_MEASURED = "not measured";
 const MONO = { fontFamily: "var(--font-mono, monospace)" };
-const HEADER_CLASS =
-  "px-3 py-2 text-[10.5px] font-medium uppercase tracking-wide text-ink-faint";
 const NUM_CELL = "px-3 py-2 text-right mono tabular-nums whitespace-nowrap";
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-teal-500";
 const STATUS_CLASS =
@@ -136,12 +138,32 @@ export function PerpFundingArbTable({
           </caption>
           <thead>
             <tr className="bg-paper-soft/60 text-left">
-              <SortHeader column="symbol" align="left" {...sorting} />
-              <SortHeader column="grossAprPct" align="right" {...sorting} />
-              <SortHeader column="netAprPct" align="right" {...sorting} />
+              <SortHeader
+                column="symbol"
+                label={SORT_LABEL.symbol}
+                align="left"
+                {...sorting}
+              />
+              <SortHeader
+                column="grossAprPct"
+                label={SORT_LABEL.grossAprPct}
+                align="right"
+                {...sorting}
+              />
+              <SortHeader
+                column="netAprPct"
+                label={SORT_LABEL.netAprPct}
+                align="right"
+                {...sorting}
+              />
               <PlainHeader>Long leg, pays</PlainHeader>
               <PlainHeader>Short leg, pays</PlainHeader>
-              <SortHeader column="venues" align="right" {...sorting} />
+              <SortHeader
+                column="venues"
+                label={SORT_LABEL.venues}
+                align="right"
+                {...sorting}
+              />
               <PlainHeader>Pair</PlainHeader>
             </tr>
           </thead>
@@ -165,58 +187,6 @@ export function PerpFundingArbTable({
         </p>
       )}
     </div>
-  );
-}
-
-function PlainHeader({ children }: { children: React.ReactNode }) {
-  return (
-    <th scope="col" className={HEADER_CLASS} style={MONO}>
-      {children}
-    </th>
-  );
-}
-
-function SortHeader({
-  column,
-  align,
-  sortKey,
-  sortDir,
-  onSort,
-}: {
-  column: SortKey;
-  align: "left" | "right";
-  sortKey: SortKey;
-  sortDir: SortDir;
-  onSort: (key: SortKey) => void;
-}) {
-  const sort = sortKey === column ? sortDir : undefined;
-  const button = [
-    HEADER_CLASS,
-    FOCUS,
-    "w-full min-h-6 whitespace-nowrap inline-flex items-center gap-1",
-    align === "right" ? "justify-end" : "",
-    sort ? "text-ink" : "hover:text-ink",
-  ].join(" ");
-  const arrow =
-    sort === "descending" ? "▼" : sort === "ascending" ? "▲" : "↕";
-  return (
-    <th
-      scope="col"
-      aria-sort={sort}
-      className={`p-0 ${align === "right" ? "text-right" : "text-left"}`}
-    >
-      <button
-        type="button"
-        onClick={() => onSort(column)}
-        className={button}
-        style={MONO}
-      >
-        {SORT_LABEL[column]}
-        <span aria-hidden="true" className="text-[9px]">
-          {arrow}
-        </span>
-      </button>
-    </th>
   );
 }
 

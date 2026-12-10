@@ -350,6 +350,9 @@ export default async function PerpsHubPage() {
           <PerpScreenLink href="/perps/oi-skew">
             Open interest skew on pool venues
           </PerpScreenLink>
+          <PerpScreenLink href="/perps/markets">
+            Every perp symbol across venues
+          </PerpScreenLink>
           <Link
             href="/perps/leaderboard"
             className="inline-flex items-center gap-1.5 rounded-full border border-teal-500/30 bg-teal-500/10 px-3 py-1 hover:bg-teal-500/15"

@@ -7,9 +7,11 @@ const PILL = [
 
 export function PerpScreenLink({
   href,
+  tag = "Screen",
   children,
 }: {
   href: string;
+  tag?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -18,7 +20,7 @@ export function PerpScreenLink({
         className="label-mono text-ink-faint text-[10px]"
         style={{ fontFamily: "var(--font-mono, monospace)" }}
       >
-        Screen
+        {tag}
       </span>
       <span className="text-ink">{children}</span>
     </Link>

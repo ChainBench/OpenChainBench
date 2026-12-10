@@ -22,6 +22,9 @@ import { canonicalize, getProvider, getProviders, type ProviderProfile, isBlackl
 import { isPairLinkable } from "@/lib/related-providers";
 import { isExpiredPage, THIN_RPC_MIN_RESULTS } from "@/lib/provider-filters";
 import type { Answer } from "@/lib/answers";
+import { fetchPerpMarketsIndex } from "@/lib/perp-markets-explorer";
+import { isIndexedMarket, type MarketsIndex } from "@/lib/perp-screens/markets";
+import { perpMarketHref } from "@/lib/perp-screens/market-href";
 
 // Was previously `force-static` + `revalidate: false`, which baked the
 // sitemap at build time and never refreshed it (dropped freshly added
@@ -181,6 +184,17 @@ function reportsRoutes(): MetadataRoute.Sitemap {
   return entries;
 }
 
+const PERP_SCREENS = ["funding-arb", "oi-skew", "markets"];
+
+function perpScreenRoutes(lastModified: Date): MetadataRoute.Sitemap {
+  return PERP_SCREENS.map((screen) => ({
+    url: `${SITE.url}/perps/${screen}`,
+    lastModified,
+    changeFrequency: "hourly" as const,
+    priority: 0.8,
+  }));
+}
+
 function staticHubRoutes(catalogTs: Date): MetadataRoute.Sitemap {
   return [
     { url: SITE.url, lastModified: catalogTs, changeFrequency: "daily", priority: 1.0 },
@@ -191,10 +205,7 @@ function staticHubRoutes(catalogTs: Date): MetadataRoute.Sitemap {
     { url: `${SITE.url}/rpc`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.9 },
     { url: `${SITE.url}/perps`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.9 },
     { url: `${SITE.url}/perps/leaderboard`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.85 },
-    { url: `${SITE.url}/perps/funding-arb`, lastModified: catalogTs,
-      changeFrequency: "hourly", priority: 0.8 },
-    { url: `${SITE.url}/perps/oi-skew`, lastModified: catalogTs,
-      changeFrequency: "hourly", priority: 0.8 },
+    ...perpScreenRoutes(catalogTs),
     { url: `${SITE.url}/perps/eth`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.8 },
     { url: `${SITE.url}/perps/btc`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.8 },
     { url: `${SITE.url}/perps/sol`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.8 },
@@ -314,7 +325,7 @@ async function buildStaticFallback(): Promise<MetadataRoute.Sitemap> {
 
 async function buildFullSitemap(): Promise<MetadataRoute.Sitemap> {
   // Load slim sitemap blob (~50 KB) and filesystem-derived data in parallel.
-  const [sitemapBlob, alternatives, answers] = await Promise.all([
+  const [sitemapBlob, alternatives, answers, perpMarkets] = await Promise.all([
     safeLoad("sitemap-blob", () => loadSitemapBlob(), null),
     safeLoad<Awaited<ReturnType<typeof loadAllAlternatives>>>(
       "alternatives",
@@ -322,6 +333,7 @@ async function buildFullSitemap(): Promise<MetadataRoute.Sitemap> {
       [],
     ),
     safeLoad<Answer[]>("answers", () => loadAllAnswers(), []),
+    safeLoad("perp-markets-index", () => fetchPerpMarketsIndex(), null),
   ]);
 
   // If the blob is unavailable fall through to buildStaticFallback via the
@@ -678,7 +690,20 @@ async function buildFullSitemap(): Promise<MetadataRoute.Sitemap> {
     ...categoryRoutes,
     ...compareRoutes,
     ...adHocCompareRoutes,
+    ...perpMarketRoutes(perpMarkets, liveHubTs),
   ];
+}
+
+function perpMarketRoutes(
+  index: MarketsIndex | null,
+  lastModified: Date,
+): MetadataRoute.Sitemap {
+  return (index?.markets ?? []).filter(isIndexedMarket).map((m) => ({
+    url: `${SITE.url}${perpMarketHref(m.slug)}`,
+    lastModified,
+    changeFrequency: "hourly" as const,
+    priority: 0.5,
+  }));
 }
 
 export async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
