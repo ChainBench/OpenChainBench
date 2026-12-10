@@ -57,6 +57,7 @@ The snapshot shape is defined once, in `src/lib/perp-markets/snapshot-schema.ts`
 - `go generate ./...` turns that file into `internal/snapshot/snapshot_gen.go`.
 - CI fails when either generated file is stale.
 - `testdata/snapshot.golden.json` is produced by the Go tests (`go test ./internal/app -update`) and parsed by the site's schema test.
+- The site drops fields it does not know, so the harness can ship a new optional field before the site reads it.
 
 ## Configuration
 
