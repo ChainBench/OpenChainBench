@@ -145,7 +145,13 @@ export function PerpCostClient({
     <div className="space-y-5">
       {/* ── Controls ────────────────────────────────────────────────── */}
       <section className="rounded-2xl border border-rule bg-surface p-5 sm:p-6">
-        <div className="grid gap-5 sm:grid-cols-[1fr_1fr_auto_auto]">
+        <div
+          className={`grid gap-5 ${
+            leverages
+              ? "sm:grid-cols-[10rem_auto_auto_auto] sm:justify-start"
+              : "sm:grid-cols-[1fr_1fr_auto_auto]"
+          }`}
+        >
           <div>
             <label htmlFor="perp-cost-margin" className={LABEL}>
               Margin posted (USD)
