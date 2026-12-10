@@ -199,7 +199,10 @@ export default function PerpCostToolPage() {
           bps, so a small win there pays less than shown. Its bust buffer comes from <code className="font-mono text-xs">/state/trading</code>{" "}
           and is an offset before the zero-equity price, so the room is one over the leverage minus
           the buffer, not the buffer itself. The haircut uses a constant reference notional rather
-          than your position size, by design, so it does not vary with how much you trade.
+          than your position size, by design, so it does not vary with how much you trade. The
+          same endpoint caps an account&apos;s open positions at $10,000,000 in{" "}
+          <code className="font-mono text-xs">accountOiCapRaw</code>; this page applies the cap to
+          the one trade it prices, so a larger position is listed as too large to open.
         </p>
 
         <p className="mb-3">

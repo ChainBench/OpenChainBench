@@ -163,7 +163,7 @@ describe("the crossover", () => {
   test("it does not move with the margin or the leverage, only the move", () => {
     const rival = VENUES.find((v) => v.id === "gains-degen")!;
     const direct = crossoverMove("BTC", feeLegFraction(rival, "BTC"));
-    for (const margin of [1, 1000, 1e6]) {
+    for (const margin of [1, 1000, 20_000]) {
       const model = computeCostModel({ margin, leverage: 500, market: "BTC", move: 0.002 });
       expect(model.rival?.venue.id).toBe("gains-degen");
       expect(model.crossoverMove!).toBeCloseTo(direct, 12);
@@ -250,6 +250,15 @@ describe("computeCostModel", () => {
     const eth = computeCostModel({ margin: 20_000, leverage: 300, market: "ETH", move: 0.002 });
     const ethRow = eth.unavailable.find((r) => r.venue.id === "aster-shield-flat");
     expect(ethRow?.exceededCapUsd).toBe(5_000_000);
+  });
+
+  test("Papertrade takes positions up to $10,000,000", () => {
+    const at = (margin: number) =>
+      computeCostModel({ margin, leverage: 1000, market: "ETH", move: 0.002 });
+    expect(at(10_000).live.some((r) => r.venue.id === "papertrade")).toBe(true);
+
+    const refused = at(10_001).unavailable.find((r) => r.venue.id === "papertrade");
+    expect(refused && unavailableReason(refused, 1000)).toBe("takes positions up to $10,000,000");
   });
 
   test("a gTrade fee floor sets the cost of a small position", () => {
