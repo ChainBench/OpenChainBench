@@ -2,7 +2,6 @@ import { Fragment, type ReactNode } from "react";
 import {
   pct,
   RankCell,
-  ranksOf,
   TD,
   TH,
   TH_LEFT,
@@ -26,7 +25,7 @@ function holdLabel(hours: number): string {
   return `${Math.round(hours / 24)} days`;
 }
 
-function EvLine({ ev, rank }: { ev: EvRow; rank: number | null }) {
+function EvLine({ ev, rank }: { ev: EvRow; rank: number }) {
   const { parts } = ev;
   return (
     <tr className="border-b border-rule/60">
@@ -115,8 +114,7 @@ function borrowingSources(rows: EvModel["rows"]): ReactNode {
 export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" | "h3" }) {
   const H = heading;
   const { cost, rows } = model;
-  const best = rows.find((r) => !r.row.venue.lowerBound) ?? null;
-  const ranks = ranksOf(rows.map((r) => r.row));
+  const best = rows[0] ?? null;
   const vol = REALIZED_VOLATILITY.annual[cost.market];
 
   return (
@@ -142,15 +140,6 @@ export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" 
             {best.row.venue.sub ? ` (${best.row.venue.sub})` : ""},{" "}
             <span className={best.ev < 0 ? "text-bad" : "text-good"}>{usd(best.ev)}</span> per
             trade on {usd(cost.margin)} of margin.
-            {rows[0] && rows[0] !== best && (
-              <>
-                {" "}
-                <VenueSiteLink slug={rows[0].row.venue.logoKey} className="underline">
-                  {rows[0].row.venue.name}
-                </VenueSiteLink>{" "}
-                ranks above it only at its fee floor, a lower bound.
-              </>
-            )}
           </p>
         ) : null}
       </header>
@@ -193,7 +182,7 @@ export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" 
             </thead>
             <tbody>
               {rows.map((ev, i) => (
-                <EvLine key={ev.row.venue.id} ev={ev} rank={ranks[i] ?? null} />
+                <EvLine key={ev.row.venue.id} ev={ev} rank={i + 1} />
               ))}
             </tbody>
           </table>

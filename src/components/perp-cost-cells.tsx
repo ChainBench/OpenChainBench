@@ -38,26 +38,8 @@ export const TD = "px-3 py-3 text-right font-mono text-xs tabular-nums text-ink-
 const TAG =
   "inline-block rounded border border-rule px-1.5 py-px font-mono text-[10px] uppercase tracking-[0.08em] text-ink-faint";
 
-export function ranksOf(rows: readonly CostRow[]): (number | null)[] {
-  let next = 0;
-  return rows.map((row) => {
-    if (row.venue.lowerBound) return null;
-    next += 1;
-    return next;
-  });
-}
-
-export function RankCell({ rank }: { rank: number | null }) {
-  return (
-    <td className="px-3 py-3 font-mono text-[11px] text-ink-faint">
-      {rank ?? (
-        <>
-          <span aria-hidden="true">—</span>
-          <span className="sr-only">not ranked</span>
-        </>
-      )}
-    </td>
-  );
+export function RankCell({ rank }: { rank: number }) {
+  return <td className="px-3 py-3 font-mono text-[11px] text-ink-faint">{rank}</td>;
 }
 
 export function Figure({

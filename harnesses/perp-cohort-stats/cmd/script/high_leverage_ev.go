@@ -54,8 +54,17 @@ type perpCostParams struct {
 	} `json:"asterShield"`
 	Moon struct {
 		OpenFeeOfMargin float64 `json:"openFeeOfMargin"`
-		ProfitShare     float64 `json:"profitShare"`
 		MaxLeverage     float64 `json:"maxLeverage"`
+		MaxProfitUsd    float64 `json:"maxProfitUsd"`
+		Payout          struct {
+			BaseRate         float64            `json:"baseRate"`
+			MinMove          float64            `json:"minMove"`
+			MinPayoutFactor  float64            `json:"minPayoutFactor"`
+			MoveExponent     float64            `json:"moveExponent"`
+			ReferenceMove    float64            `json:"referenceMove"`
+			SizeExponent     float64            `json:"sizeExponent"`
+			LiquidityUnitUsd map[string]float64 `json:"liquidityUnitUsd"`
+		} `json:"payout"`
 	} `json:"moon"`
 }
 
@@ -97,6 +106,7 @@ type gainCharge int
 const (
 	chargeNone gainCharge = iota
 	chargePapertradeHaircut
+	chargeMoonPayout
 	chargeProfitShare
 )
 
@@ -141,6 +151,14 @@ func papertradeKeep(curve papertradeCurve, move float64) float64 {
 	scale := (1 - p.BaseRate) /
 		(1 + 1/(m*curve.rateMultiplier) + p.ReferenceNotional/(1e6*m*curve.positionMultiplier))
 	return (m / move) * scale * (1 - p.WinFee)
+}
+
+func moonKeep(market string, notional, move float64) float64 {
+	p := costParams.Moon.Payout
+	size := math.Pow(notional/p.LiquidityUnitUsd[market], p.SizeExponent)
+	scale := size * math.Pow(p.ReferenceMove, p.MoveExponent)
+	toxicity := scale / math.Pow(math.Max(move, p.MinMove), p.MoveExponent)
+	return math.Max(p.MinPayoutFactor, (1-p.BaseRate)/(1+toxicity))
 }
 
 func gainsDegenBorrowing(market string) func(float64) float64 {
@@ -242,11 +260,10 @@ func moonProduct(market string) highLeverageProduct {
 		minLev:            1,
 		maxLev:            m.MaxLeverage,
 		closesOnExitValue: true,
-		charge:            chargeProfitShare,
-		profitShare:       m.ProfitShare,
+		charge:            chargeMoonPayout,
 		openFeeOfMargin:   m.OpenFeeOfMargin,
 		borrowPerHour:     noBorrowing,
-		maxProfitUsdAt:    noProfitCap,
+		maxProfitUsdAt:    func(float64) float64 { return m.MaxProfitUsd },
 		roomAt:            func(lev float64) (float64, bool) { return 1 / lev, true },
 	}
 }
@@ -269,10 +286,12 @@ func (p highLeverageProduct) legUsd(notional float64) float64 {
 	return (p.takerLeg + p.halfSpread) * notional
 }
 
-func (p highLeverageProduct) gainFee(rawGain, roundTrip, move float64) float64 {
+func (p highLeverageProduct) gainFee(rawGain, roundTrip, notional, move float64) float64 {
 	switch p.charge {
 	case chargePapertradeHaircut:
 		return rawGain * (1 - papertradeKeep(p.haircut, move))
+	case chargeMoonPayout:
+		return rawGain * (1 - moonKeep(p.market, notional, move))
 	case chargeProfitShare:
 		return p.profitShare * math.Max(0, rawGain-roundTrip)
 	default:
@@ -288,7 +307,7 @@ func (p highLeverageProduct) winCost(margin, lev, move float64) float64 {
 	}
 	roundTrip := p.legUsd(notional) + p.legUsd(closing)
 	rawGain := move * notional
-	fees := roundTrip + p.openFeeOfMargin*margin + p.gainFee(rawGain, roundTrip, move)
+	fees := roundTrip + p.openFeeOfMargin*margin + p.gainFee(rawGain, roundTrip, notional, move)
 	if limit := p.maxProfitUsdAt(lev); limit > 0 {
 		fees += math.Max(0, rawGain-fees-limit)
 	}

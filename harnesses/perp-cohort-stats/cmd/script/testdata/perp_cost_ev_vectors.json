@@ -3,6 +3,14 @@
     "product": "gains-x500",
     "market": "BTC",
     "leverage": 500,
+    "move": 0.0002,
+    "roomPct": 0.12000000000000001,
+    "evPct": -22.86207687082721
+  },
+  {
+    "product": "gains-x500",
+    "market": "BTC",
+    "leverage": 500,
     "move": 0.001,
     "roomPct": 0.12000000000000001,
     "evPct": -29.111438728267046
@@ -22,6 +30,14 @@
     "move": 0.005,
     "roomPct": 0.12000000000000001,
     "evPct": -36.20830704368775
+  },
+  {
+    "product": "gains-x500",
+    "market": "ETH",
+    "leverage": 500,
+    "move": 0.0002,
+    "roomPct": 0.12000000000000001,
+    "evPct": -22.862201581791663
   },
   {
     "product": "gains-x500",
@@ -51,6 +67,14 @@
     "product": "nova-x500",
     "market": "BTC",
     "leverage": 500,
+    "move": 0.0002,
+    "roomPct": 0.12000000000000001,
+    "evPct": -22.857142857142858
+  },
+  {
+    "product": "nova-x500",
+    "market": "BTC",
+    "leverage": 500,
     "move": 0.001,
     "roomPct": 0.12000000000000001,
     "evPct": -29.09090909090909
@@ -75,6 +99,14 @@
     "product": "nova-x500",
     "market": "ETH",
     "leverage": 500,
+    "move": 0.0002,
+    "roomPct": 0.12000000000000001,
+    "evPct": -22.857142857142858
+  },
+  {
+    "product": "nova-x500",
+    "market": "ETH",
+    "leverage": 500,
     "move": 0.001,
     "roomPct": 0.12000000000000001,
     "evPct": -29.09090909090909
@@ -94,6 +126,14 @@
     "move": 0.005,
     "roomPct": 0.12000000000000001,
     "evPct": -36.12903225806451
+  },
+  {
+    "product": "nova-x1000",
+    "market": "BTC",
+    "leverage": 1000,
+    "move": 0.0002,
+    "roomPct": 0.060000000000000005,
+    "evPct": -25
   },
   {
     "product": "nova-x1000",
@@ -123,6 +163,14 @@
     "product": "papertrade",
     "market": "BTC",
     "leverage": 500,
+    "move": 0.0002,
+    "roomPct": 0.1523958419912426,
+    "evPct": -9.839039111988969
+  },
+  {
+    "product": "papertrade",
+    "market": "BTC",
+    "leverage": 500,
     "move": 0.001,
     "roomPct": 0.1523958419912426,
     "evPct": -17.752322804209474
@@ -142,6 +190,14 @@
     "move": 0.005,
     "roomPct": 0.1523958419912426,
     "evPct": -27.218982766076948
+  },
+  {
+    "product": "papertrade",
+    "market": "BTC",
+    "leverage": 1000,
+    "move": 0.0002,
+    "roomPct": 0.052395841991242594,
+    "evPct": -24.740440589595124
   },
   {
     "product": "papertrade",
@@ -171,6 +227,14 @@
     "product": "papertrade",
     "market": "ETH",
     "leverage": 500,
+    "move": 0.0002,
+    "roomPct": 0.151869594981987,
+    "evPct": -10.252924268110405
+  },
+  {
+    "product": "papertrade",
+    "market": "ETH",
+    "leverage": 500,
     "move": 0.001,
     "roomPct": 0.151869594981987,
     "evPct": -19.326320709365234
@@ -190,6 +254,14 @@
     "move": 0.005,
     "roomPct": 0.151869594981987,
     "evPct": -28.198604513951516
+  },
+  {
+    "product": "papertrade",
+    "market": "ETH",
+    "leverage": 1000,
+    "move": 0.0002,
+    "roomPct": 0.051869594981987004,
+    "evPct": -25.567698608407945
   },
   {
     "product": "papertrade",
@@ -219,6 +291,14 @@
     "product": "aster-shield-profit",
     "market": "BTC",
     "leverage": 500,
+    "move": 0.0002,
+    "roomPct": 0.13999999999999999,
+    "evPct": -12.500875000000006
+  },
+  {
+    "product": "aster-shield-profit",
+    "market": "BTC",
+    "leverage": 500,
     "move": 0.001,
     "roomPct": 0.13999999999999999,
     "evPct": -20.669291666666677
@@ -238,6 +318,14 @@
     "move": 0.005,
     "roomPct": 0.13999999999999999,
     "evPct": -30.87992187500001
+  },
+  {
+    "product": "aster-shield-profit",
+    "market": "BTC",
+    "leverage": 1000,
+    "move": 0.0002,
+    "roomPct": 0.065,
+    "evPct": -23.530941176470588
   },
   {
     "product": "aster-shield-profit",
@@ -267,6 +355,14 @@
     "product": "aster-shield-profit",
     "market": "BTC",
     "leverage": 1001,
+    "move": 0.0002,
+    "roomPct": 0.06493506493506493,
+    "evPct": -23.548931192660554
+  },
+  {
+    "product": "aster-shield-profit",
+    "market": "BTC",
+    "leverage": 1001,
     "move": 0.001,
     "roomPct": 0.06493506493506493,
     "evPct": -32.25866496062992
@@ -286,6 +382,14 @@
     "move": 0.005,
     "roomPct": 0.06493506493506493,
     "evPct": -38.80609712643679
+  },
+  {
+    "product": "aster-shield-profit",
+    "market": "ETH",
+    "leverage": 500,
+    "move": 0.0002,
+    "roomPct": 0.13999999999999999,
+    "evPct": -25.627187500000005
   },
   {
     "product": "aster-shield-profit",
@@ -315,6 +419,14 @@
     "product": "aster-shield-profit",
     "market": "ETH",
     "leverage": 1000,
+    "move": 0.0002,
+    "roomPct": 0.065,
+    "evPct": -46.47441176470588
+  },
+  {
+    "product": "aster-shield-profit",
+    "market": "ETH",
+    "leverage": 1000,
     "move": 0.001,
     "roomPct": 0.065,
     "evPct": -42.88765151515152
@@ -334,6 +446,14 @@
     "move": 0.005,
     "roomPct": 0.065,
     "evPct": -41.915597345132745
+  },
+  {
+    "product": "aster-shield-profit",
+    "market": "ETH",
+    "leverage": 1001,
+    "move": 0.0002,
+    "roomPct": 0.06493506493506493,
+    "evPct": -46.509942660550465
   },
   {
     "product": "aster-shield-profit",
@@ -363,6 +483,14 @@
     "product": "aster-shield-flat",
     "market": "BTC",
     "leverage": 500,
+    "move": 0.0002,
+    "roomPct": 0.13999999999999999,
+    "evPct": -40.6285
+  },
+  {
+    "product": "aster-shield-flat",
+    "market": "BTC",
+    "leverage": 500,
     "move": 0.001,
     "roomPct": 0.13999999999999999,
     "evPct": -42.095000000000006
@@ -382,6 +510,14 @@
     "move": 0.005,
     "roomPct": 0.13999999999999999,
     "evPct": -43.928125000000016
+  },
+  {
+    "product": "aster-shield-flat",
+    "market": "BTC",
+    "leverage": 1000,
+    "move": 0.0002,
+    "roomPct": 0.065,
+    "evPct": -76.47670588235295
   },
   {
     "product": "aster-shield-flat",
@@ -411,6 +547,14 @@
     "product": "aster-shield-flat",
     "market": "BTC",
     "leverage": 1001,
+    "move": 0.0002,
+    "roomPct": 0.06493506493506493,
+    "evPct": -76.5422385321101
+  },
+  {
+    "product": "aster-shield-flat",
+    "market": "BTC",
+    "leverage": 1001,
     "move": 0.001,
     "roomPct": 0.06493506493506493,
     "evPct": -70.97096062992127
@@ -430,6 +574,14 @@
     "move": 0.005,
     "roomPct": 0.06493506493506493,
     "evPct": -66.78289655172415
+  },
+  {
+    "product": "aster-shield-flat",
+    "market": "ETH",
+    "leverage": 500,
+    "move": 0.0002,
+    "roomPct": 0.13999999999999999,
+    "evPct": -53.75481250000001
   },
   {
     "product": "aster-shield-flat",
@@ -459,6 +611,14 @@
     "product": "aster-shield-flat",
     "market": "ETH",
     "leverage": 1000,
+    "move": 0.0002,
+    "roomPct": 0.065,
+    "evPct": -99.42017647058825
+  },
+  {
+    "product": "aster-shield-flat",
+    "market": "ETH",
+    "leverage": 1000,
     "move": 0.001,
     "roomPct": 0.065,
     "evPct": -82.74893939393938
@@ -478,6 +638,14 @@
     "move": 0.005,
     "roomPct": 0.065,
     "evPct": -70.20862831858406
+  },
+  {
+    "product": "aster-shield-flat",
+    "market": "ETH",
+    "leverage": 1001,
+    "move": 0.0002,
+    "roomPct": 0.06493506493506493,
+    "evPct": -99.50325
   },
   {
     "product": "aster-shield-flat",
@@ -507,9 +675,17 @@
     "product": "moon",
     "market": "BTC",
     "leverage": 500,
+    "move": 0.0002,
+    "roomPct": 0.2,
+    "evPct": -7.8181818181818175
+  },
+  {
+    "product": "moon",
+    "market": "BTC",
+    "leverage": 500,
     "move": 0.001,
     "roomPct": 0.2,
-    "evPct": -4.333333333333334
+    "evPct": -18.495807713806595
   },
   {
     "product": "moon",
@@ -517,7 +693,7 @@
     "leverage": 500,
     "move": 0.002,
     "roomPct": 0.2,
-    "evPct": -6
+    "evPct": -20.523126568662605
   },
   {
     "product": "moon",
@@ -525,7 +701,15 @@
     "leverage": 500,
     "move": 0.005,
     "roomPct": 0.2,
-    "evPct": -8.142857142857142
+    "evPct": -19.98921600078967
+  },
+  {
+    "product": "moon",
+    "market": "BTC",
+    "leverage": 1000,
+    "move": 0.0002,
+    "roomPct": 0.1,
+    "evPct": -13.499999999999998
   },
   {
     "product": "moon",
@@ -533,7 +717,7 @@
     "leverage": 1000,
     "move": 0.001,
     "roomPct": 0.1,
-    "evPct": -6
+    "evPct": -27.243711570709895
   },
   {
     "product": "moon",
@@ -541,7 +725,7 @@
     "leverage": 1000,
     "move": 0.002,
     "roomPct": 0.1,
-    "evPct": -7.666666666666668
+    "evPct": -27.03083542488347
   },
   {
     "product": "moon",
@@ -549,7 +733,15 @@
     "leverage": 1000,
     "move": 0.005,
     "roomPct": 0.1,
-    "evPct": -9.333333333333332
+    "evPct": -23.154085334254624
+  },
+  {
+    "product": "moon",
+    "market": "ETH",
+    "leverage": 500,
+    "move": 0.0002,
+    "roomPct": 0.2,
+    "evPct": -7.8181818181818175
   },
   {
     "product": "moon",
@@ -557,7 +749,7 @@
     "leverage": 500,
     "move": 0.001,
     "roomPct": 0.2,
-    "evPct": -4.333333333333334
+    "evPct": -18.495807713806595
   },
   {
     "product": "moon",
@@ -565,7 +757,7 @@
     "leverage": 500,
     "move": 0.002,
     "roomPct": 0.2,
-    "evPct": -6
+    "evPct": -20.523126568662605
   },
   {
     "product": "moon",
@@ -573,7 +765,15 @@
     "leverage": 500,
     "move": 0.005,
     "roomPct": 0.2,
-    "evPct": -8.142857142857142
+    "evPct": -19.98921600078967
+  },
+  {
+    "product": "moon",
+    "market": "ETH",
+    "leverage": 1000,
+    "move": 0.0002,
+    "roomPct": 0.1,
+    "evPct": -13.499999999999998
   },
   {
     "product": "moon",
@@ -581,7 +781,7 @@
     "leverage": 1000,
     "move": 0.001,
     "roomPct": 0.1,
-    "evPct": -6
+    "evPct": -27.243711570709895
   },
   {
     "product": "moon",
@@ -589,7 +789,7 @@
     "leverage": 1000,
     "move": 0.002,
     "roomPct": 0.1,
-    "evPct": -7.666666666666668
+    "evPct": -27.03083542488347
   },
   {
     "product": "moon",
@@ -597,6 +797,6 @@
     "leverage": 1000,
     "move": 0.005,
     "roomPct": 0.1,
-    "evPct": -9.333333333333332
+    "evPct": -23.154085334254624
   }
 ]

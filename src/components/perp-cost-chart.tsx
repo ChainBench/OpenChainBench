@@ -73,6 +73,9 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
     model.live.find((r) => r.venue.onGain.kind === "papertradeHaircut") ?? null;
   const flats = model.live.filter((r) => !chargesOnGain(r.venue));
   const otherGainRows = model.live.filter((r) => chargesOnGain(r.venue) && r !== papertrade);
+  const lineRows = otherGainRows.filter((r) => r.venue.onGain.kind === "profitShare");
+  const bentRows = otherGainRows.filter((r) => r.venue.onGain.kind !== "profitShare");
+  const names = (rows: CostRow[]) => rows.map((r) => venueLabel(r.venue)).join(" and ");
 
   const costAt = (row: CostRow, move: number) =>
     tradeCost(row.venue, {
@@ -133,10 +136,16 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
     ? `Cost of the trade as the price move grows, from zero to 2% of price. ${venueLabel(
         papertrade.venue,
       )} is a curve from the origin because it charges on the gain. ${
-        otherGainRows.length > 0
-          ? `${otherGainRows.map((r) => venueLabel(r.venue)).join(" and ")} ${
-              otherGainRows.length > 1 ? "take" : "takes"
+        lineRows.length > 0
+          ? `${names(lineRows)} ${
+              lineRows.length > 1 ? "take" : "takes"
             } a fixed share of the gain, so it rises in a straight line. `
+          : ""
+      }${
+        bentRows.length > 0
+          ? `${names(bentRows)} ${
+              bentRows.length > 1 ? "take" : "takes"
+            } a share of the gain that falls as the move grows, so its line bends. `
           : ""
       }${
         flats.length > 0
