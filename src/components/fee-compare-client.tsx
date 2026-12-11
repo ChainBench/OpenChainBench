@@ -930,7 +930,7 @@ type ComparisonOutcome =
   | { status: "ok"; result: FeeCompareResult }
   | { status: "error"; error: string };
 
-async function fetchComparison(
+export async function fetchComparison(
   request: ComparisonRequest,
   sizeUsd: number,
 ): Promise<ComparisonOutcome> {
