@@ -9,6 +9,7 @@ import {
   type Market,
   maxLeverageOn,
   MOVE_RANGE,
+  moonKeep,
   papertradeKeep,
   tradeCost,
   unavailableReason,
@@ -311,25 +312,20 @@ describe("computeCostModel", () => {
     expect(costOf("short", "nova-degen")?.cost).toBeCloseTo(200, 9);
   });
 
-  test("moon.com charges its fee floor and is never crowned", () => {
-    const model = computeCostModel({ side: "long", margin: 1000, leverage: 1000, market: "BTC", move: 0.0005 });
+  test("moon.com pays a winning bet its payout factor of the gain", () => {
+    expect(moonKeep("BTC", 1_000_000, 0.002)).toBeCloseTo(0.85 / (1 + 0.000789 / 0.002), 12);
+    expect(moonKeep("ETH", 1_000_000, 0.005)).toBeCloseTo(0.85 / (1 + 0.000789 / 0.005), 12);
+    expect(moonKeep("BTC", 1_000_000, 2e-5)).toBe(0.25);
+    const model = computeCostModel({ side: "long", margin: 1000, leverage: 1000, market: "BTC", move: 0.002 });
     const moon = model.live.find((r) => r.venue.id === "moon");
-    expect(moon?.cost).toBeCloseTo(10 + 0.1 * 500, 6);
+    expect(moon?.cost).toBeCloseTo(10 + 2000 * (1 - 0.85 / (1 + 0.000789 / 0.002)), 6);
     expect(moon?.flatCost).toBeCloseTo(10, 6);
     expect(moon?.roomPct).toBeCloseTo(0.1, 9);
-    expect(model.live[0]?.venue.id).toBe("moon");
-    expect(model.cheapest?.venue.id).not.toBe("moon");
-    expect(model.unrankedAhead?.venue.id).toBe("moon");
   });
 
-  test("a profitable lower-bound row is not a total loss", () => {
-    const model = computeCostModel({ side: "long", margin: 1000, leverage: 1000, market: "BTC", move: 2e-5 });
-    expect(model.live[0]?.venue.id).toBe("moon");
-    expect(model.live[0]?.net).toBeGreaterThan(0);
-    expect(model.anyProfitable).toBe(false);
-    expect(model.everyOpenLoses).toBe(false);
-    const losing = computeCostModel({ side: "long", margin: 1000, leverage: 50, market: "BTC", move: 1e-6 });
-    expect(losing.everyOpenLoses).toBe(true);
+  test("moon.com caps a bet's profit at $500,000", () => {
+    const model = computeCostModel({ side: "long", margin: 1_000_000, leverage: 1000, market: "BTC", move: 0.02 });
+    expect(model.live.find((r) => r.venue.id === "moon")?.net).toBeCloseTo(500_000, 6);
   });
 
   test("Aster Shield caps the profit and the position size", () => {
@@ -445,8 +441,7 @@ describe("computeCostModel", () => {
         for (let i = 1; i < model.live.length; i += 1) {
           expect(model.live[i].cost).toBeGreaterThanOrEqual(model.live[i - 1].cost - 1e-9);
         }
-        const ranked = model.live.filter((r) => !r.venue.lowerBound);
-        expect(model.cheapest).toBe(ranked[0] ?? null);
+        expect(model.cheapest).toBe(model.live[0] ?? null);
         if (model.live.length <= 1) expect(model.dearest).toBeNull();
       }
     }

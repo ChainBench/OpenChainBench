@@ -509,7 +509,7 @@
     "leverage": 500,
     "move": 0.001,
     "roomPct": 0.2,
-    "evPct": -4.333333333333334
+    "evPct": -18.495807713806595
   },
   {
     "product": "moon",
@@ -517,7 +517,7 @@
     "leverage": 500,
     "move": 0.002,
     "roomPct": 0.2,
-    "evPct": -6
+    "evPct": -20.523126568662605
   },
   {
     "product": "moon",
@@ -525,7 +525,7 @@
     "leverage": 500,
     "move": 0.005,
     "roomPct": 0.2,
-    "evPct": -8.142857142857142
+    "evPct": -19.98921600078967
   },
   {
     "product": "moon",
@@ -533,7 +533,7 @@
     "leverage": 1000,
     "move": 0.001,
     "roomPct": 0.1,
-    "evPct": -6
+    "evPct": -27.243711570709895
   },
   {
     "product": "moon",
@@ -541,7 +541,7 @@
     "leverage": 1000,
     "move": 0.002,
     "roomPct": 0.1,
-    "evPct": -7.666666666666668
+    "evPct": -27.03083542488347
   },
   {
     "product": "moon",
@@ -549,7 +549,7 @@
     "leverage": 1000,
     "move": 0.005,
     "roomPct": 0.1,
-    "evPct": -9.333333333333332
+    "evPct": -23.154085334254624
   },
   {
     "product": "moon",
@@ -557,7 +557,7 @@
     "leverage": 500,
     "move": 0.001,
     "roomPct": 0.2,
-    "evPct": -4.333333333333334
+    "evPct": -18.495807713806595
   },
   {
     "product": "moon",
@@ -565,7 +565,7 @@
     "leverage": 500,
     "move": 0.002,
     "roomPct": 0.2,
-    "evPct": -6
+    "evPct": -20.523126568662605
   },
   {
     "product": "moon",
@@ -573,7 +573,7 @@
     "leverage": 500,
     "move": 0.005,
     "roomPct": 0.2,
-    "evPct": -8.142857142857142
+    "evPct": -19.98921600078967
   },
   {
     "product": "moon",
@@ -581,7 +581,7 @@
     "leverage": 1000,
     "move": 0.001,
     "roomPct": 0.1,
-    "evPct": -6
+    "evPct": -27.243711570709895
   },
   {
     "product": "moon",
@@ -589,7 +589,7 @@
     "leverage": 1000,
     "move": 0.002,
     "roomPct": 0.1,
-    "evPct": -7.666666666666668
+    "evPct": -27.03083542488347
   },
   {
     "product": "moon",
@@ -597,6 +597,6 @@
     "leverage": 1000,
     "move": 0.005,
     "roomPct": 0.1,
-    "evPct": -9.333333333333332
+    "evPct": -23.154085334254624
   }
 ]

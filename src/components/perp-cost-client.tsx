@@ -7,7 +7,6 @@ import {
   movePct,
   pct,
   RankCell,
-  ranksOf,
   TD,
   TH,
   TH_LEFT,
@@ -137,10 +136,9 @@ export function PerpCostClient({
 
   const inputsValid = margin.valid && leverage.valid;
   const widestShare = Math.max(...model.live.map((r) => r.shareOfGain), 1e-4);
-  const runnerUp = model.live.filter((r) => !r.venue.lowerBound)[1] ?? null;
+  const runnerUp = model.live[1] ?? null;
   const runnerUpGap =
     runnerUp && model.cheapest ? usd(runnerUp.cost - model.cheapest.cost) : null;
-  const ranks = ranksOf(model.live);
 
   return (
     <div className="space-y-5">
@@ -303,17 +301,6 @@ export function PerpCostClient({
           )}
         </div>
 
-        {model.unrankedAhead && model.cheapest && (
-          <p className="border-t border-rule px-5 py-3 text-sm text-ink-soft sm:px-6">
-            <VenueSiteLink slug={model.unrankedAhead.venue.logoKey} className="underline">
-              {venueLabel(model.unrankedAhead.venue)}
-            </VenueSiteLink>{" "}
-            shows{" "}
-            {usd(model.unrankedAhead.net)} net, above {model.cheapest.venue.name}, but only at its
-            fee floor: its full fee is not published, so it is not ranked.
-          </p>
-        )}
-
         {model.everyOpenLoses && (
           <p className="border-t border-rule bg-bad/5 px-5 py-3 text-sm text-ink-soft sm:px-6">
             <strong className="font-semibold text-ink">At this move nothing is profitable.</strong>{" "}
@@ -418,7 +405,7 @@ export function PerpCostClient({
                     key={row.venue.id}
                     className={`border-b border-rule/60 ${crowned ? "bg-good/8" : ""}`}
                   >
-                    <RankCell rank={ranks[i] ?? null} />
+                    <RankCell rank={i + 1} />
                     <td className="px-3 py-3 text-left">
                       <VenueCell row={row} />
                     </td>

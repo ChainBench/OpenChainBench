@@ -36,16 +36,14 @@ describe("PerpEvTable", () => {
     expect(html).toContain("PAPER");
   });
 
-  test("a lower-bound venue is never named best", () => {
+  test("every open venue is ranked, moon.com included", () => {
     const model = at(500);
-    expect(model.rows[0]?.row.venue.lowerBound).toBe(true);
     const html = render(model);
-    expect(html).toContain(">Papertrade</strong>");
-    expect(html).not.toContain(">moon.com</strong>");
-    expect(html).toContain("moon.com</a> ranks above it only at its fee floor, a lower bound.");
+    expect(html).toContain(`>${model.rows[0]?.row.venue.name}</strong>`);
+    expect(html).not.toContain("not ranked");
     const rankCells = [...html.matchAll(/<tr[^>]*><td[^>]*>(.*?)<\/td>/g)].map((m) => m[1]);
-    expect(rankCells[0]).toContain("not ranked");
-    expect(rankCells.slice(1)).toEqual(rankCells.slice(1).map((_, i) => String(i + 1)));
+    expect(rankCells).toEqual(model.rows.map((_, i) => String(i + 1)));
+    expect(model.rows.some((r) => r.row.venue.id === "moon")).toBe(true);
   });
 
   test("says why there is nothing to weigh when no venue is open", () => {
