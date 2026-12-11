@@ -10,6 +10,45 @@ export function usd(value: number): string {
   })}`;
 }
 
+const CENTS_BELOW_USD = 10_000;
+
+function dollars(value: number, digits: number): string {
+  return `${value < 0 ? "-" : ""}$${Math.abs(value).toLocaleString("en-US", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  })}`;
+}
+
+function centsDigits(value: number): number {
+  return Math.abs(value) < CENTS_BELOW_USD ? 2 : 0;
+}
+
+export function usdCents(value: number): string {
+  return dollars(value, centsDigits(value));
+}
+
+export function costBreakdown(row: CostRow): string | null {
+  if (row.openLeg <= 0) return null;
+  const digits = centsDigits(row.cost);
+  const roundTo = (value: number) => Math.round(value * 10 ** digits) / 10 ** digits;
+  const parts = (
+    [
+      [row.openLeg, "open"],
+      [row.closeLeg, "close"],
+      [row.onGainUsd, "of the gain"],
+      [row.overCapUsd, "over the profit cap"],
+    ] as const
+  )
+    .map(([value, label]) => ({ value: roundTo(value), label }))
+    .filter((part) => part.value > 0);
+  if (parts.length < 2) return null;
+  const others = parts.slice(0, -1).reduce((sum, part) => sum + part.value, 0);
+  const last = { ...parts[parts.length - 1], value: roundTo(row.cost) - others };
+  return [...parts.slice(0, -1), last]
+    .map((part) => `${dollars(part.value, digits)} ${part.label}`)
+    .join(" + ");
+}
+
 export function pct(value: number, digits = 2): string {
   return `${value.toLocaleString("en-US", {
     minimumFractionDigits: digits,

@@ -698,6 +698,10 @@ export type CostRow = {
   maxLeverage: number;
   /** What the venue takes, in dollars, on this trade. */
   cost: number;
+  openLeg: number;
+  closeLeg: number;
+  onGainUsd: number;
+  overCapUsd: number;
   /** What is left of the gain after it. */
   net: number;
   /** Cost over raw gain. Above 1 the fees exceed the gain. */
@@ -772,16 +776,26 @@ type CostInput = { margin: number; leverage: number; market: Market; move: numbe
 export function tradeCost(
   venue: Venue,
   { market, margin, leverage, move, side }: CostInput,
-): { roundTrip: number; openFee: number; cost: number } {
+): {
+  roundTrip: number;
+  openLeg: number;
+  closeLeg: number;
+  openFee: number;
+  onGainUsd: number;
+  overCapUsd: number;
+  cost: number;
+} {
   const notional = margin * leverage;
-  const roundTrip =
-    legUsd(venue, market, notional) +
-    legUsd(venue, market, closingNotional(venue, notional, move, side));
+  const openLeg = legUsd(venue, market, notional);
+  const closeLeg = legUsd(venue, market, closingNotional(venue, notional, move, side));
+  const roundTrip = openLeg + closeLeg;
   const openFee = (venue.openFeeOfMargin ?? 0) * margin;
   const rawGain = move * notional;
-  const fees = roundTrip + openFee + gainFee(venue, market, move, { rawGain, roundTrip, notional });
+  const onGainUsd = gainFee(venue, market, move, { rawGain, roundTrip, notional });
+  const fees = roundTrip + openFee + onGainUsd;
   const maxProfit = venue.maxProfitUsd?.(market, leverage) ?? Infinity;
-  return { roundTrip, openFee, cost: fees + Math.max(0, rawGain - fees - maxProfit) };
+  const overCapUsd = Math.max(0, rawGain - fees - maxProfit);
+  return { roundTrip, openLeg, closeLeg, openFee, onGainUsd, overCapUsd, cost: fees + overCapUsd };
 }
 
 function rivalShareAt(venue: Venue, { market, margin, leverage, side }: CostInput) {
@@ -805,7 +819,7 @@ function costRow(venue: Venue, input: CostInput): CostRow | null {
     offered && exceededCapUsd === null && notional > measuredUpTo ? measuredUpTo : null;
   const fits = offered && exceededCapUsd === null && unmeasuredAboveUsd === null;
   const takerLeg = takerLegUsd(venue, notional);
-  const { cost } = tradeCost(venue, input);
+  const { cost, openLeg, closeLeg, onGainUsd, overCapUsd } = tradeCost(venue, input);
   const flat = tradeCost(venue, { ...input, move: 0 });
   const legFee = flat.roundTrip / (2 * notional);
   const flatCost = flat.roundTrip + flat.openFee;
@@ -834,6 +848,10 @@ function costRow(venue: Venue, input: CostInput): CostRow | null {
     unmeasuredAboveUsd,
     maxLeverage: mx,
     cost,
+    openLeg,
+    closeLeg,
+    onGainUsd,
+    overCapUsd,
     net: rawGain - cost,
     shareOfGain: rawGain > 0 ? cost / rawGain : 0,
     roomPct,
