@@ -26,6 +26,8 @@ type Config struct {
 	// the provider stops being built, no redeploy of anything else needed.
 	TrnchAPIKey   string
 	UniswapAPIKey string // optional, self-service key from developers.uniswap.org
+	// Optional. LCX Liberty DEX is skipped without it.
+	LCXAPIKey string
 }
 
 func loadEnv() (*Config, error) {
@@ -42,6 +44,7 @@ func loadEnv() (*Config, error) {
 		RouteAPIKey:   strings.TrimSpace(os.Getenv("ROUTE_API_KEY")),
 		TrnchAPIKey:   strings.TrimSpace(os.Getenv("TRNCH_API_KEY")),
 		UniswapAPIKey: strings.TrimSpace(os.Getenv("UNISWAP_API_KEY")),
+		LCXAPIKey:     strings.TrimSpace(os.Getenv("LCX_API_KEY")),
 	}
 	if c.MonitorRegion == "" {
 		c.MonitorRegion = "eu-west"

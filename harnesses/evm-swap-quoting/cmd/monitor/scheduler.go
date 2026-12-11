@@ -71,6 +71,11 @@ func buildProviders(cfg *Config) []Provider {
 	if cfg.TrnchAPIKey != "" {
 		providers = append(providers, NewTrnchProvider(cfg.MonitorRegion, cfg.TrnchAPIKey))
 	}
+	// LCX Liberty DEX. Every call needs a Bearer key (401 API_KEY_REQUIRED
+	// without one), so the key is the gate, as it is for Trnch and Route.
+	if cfg.LCXAPIKey != "" {
+		providers = append(providers, NewLCXProvider(cfg.MonitorRegion, cfg.LCXAPIKey))
+	}
 	return providers
 }
 
