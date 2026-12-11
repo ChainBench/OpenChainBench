@@ -1,6 +1,5 @@
-import { OutboundLink } from "@/components/outbound-link";
 import { ProviderLogo } from "@/components/provider-logo";
-import { getProviderRegistry, safeRegistryURL } from "@/data/provider-registry";
+import { VenueSiteLink } from "@/components/venue-site-link";
 import type { CostRow } from "@/lib/perp-cost-model";
 
 export function usd(value: number): string {
@@ -102,23 +101,12 @@ export function VenueCell({
   compact?: boolean;
 }) {
   const { venue } = row;
-  const site = safeRegistryURL(getProviderRegistry(venue.logoKey)?.url);
   return (
     <div className={`flex items-center gap-2.5 ${muted ? "opacity-70" : ""}`}>
       <ProviderLogo slug={venue.logoKey} name={venue.name} size={compact ? 22 : 26} />
       <div className="min-w-0">
         <p className="font-sans text-sm font-medium text-ink">
-          {site ? (
-            <OutboundLink
-              href={site}
-              target="_blank"
-              className="hover:underline"
-            >
-              {venue.name}
-            </OutboundLink>
-          ) : (
-            venue.name
-          )}
+          <VenueSiteLink slug={venue.logoKey}>{venue.name}</VenueSiteLink>
           {venue.sub && (
             <span className="ml-1.5 font-mono text-[11px] font-normal text-ink-faint">
               {venue.sub}

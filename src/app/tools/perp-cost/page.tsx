@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PerpCostClient } from "@/components/perp-cost-client";
+import { VenueSiteLink } from "@/components/venue-site-link";
 import { buildBreadcrumbJsonLd, safeJsonLd } from "@/lib/jsonld";
 import { pageMetadata } from "@/lib/page-metadata";
 import { MEASURED_AT, NOT_SHOWN, SPREADS_MEASURED_AT, VENUES } from "@/lib/perp-cost-model";
@@ -57,7 +58,11 @@ export default function PerpCostToolPage() {
         Most products below charge a share of your <em>notional</em>, twice, whether you win or
         lose. Papertrade charges a share of your <em>gain</em>, once, and nothing if there is no
         gain; Aster Shield&apos;s profit mode takes 10% of the gain after its slippage, which a
-        flat trade still pays; moon.com charges 1% of your margin to open, then a share of the
+        flat trade still pays;{" "}
+        <VenueSiteLink slug="moon" className="underline">
+          moon.com
+        </VenueSiteLink>{" "}
+        charges 1% of your margin to open, then a share of the
         gain. No single fee rate can hold both, so this computes what each one takes from the same
         trade. Drag the price move: the order changes, and where it changes is the answer.
       </p>
@@ -187,7 +192,12 @@ export default function PerpCostToolPage() {
         </p>
 
         <p className="mb-3">
-          <strong className="font-semibold text-ink">moon.com</strong>, from its help centre and
+          <strong className="font-semibold text-ink">
+            <VenueSiteLink slug="moon" className="underline">
+              moon.com
+            </VenueSiteLink>
+          </strong>
+          , from its help centre and
           its public BTC and ETH pages, read on 10 December. A bet pays 1% of the wager to open,
           not of the position, and at least 10% of a winning bet&apos;s profit when it closes.
           Leverage runs 1x to 1000x, and a bet closes the moment it has lost the whole wager, so
@@ -247,7 +257,11 @@ export default function PerpCostToolPage() {
           under five times the pair&apos;s{" "}
           <code className="font-mono text-xs">pairMinFeeUsd</code>: $3.125 on Nova&apos;s standard
           pair and $5 on its x500 pair. Below that the row is listed as too small. The order books
-          other than Hyperliquid publish no minimum this page could read, and moon.com&apos;s $1
+          other than Hyperliquid publish no minimum this page could read, and{" "}
+          <VenueSiteLink slug="moon" className="underline">
+            moon.com
+          </VenueSiteLink>
+          &apos;s $1
           minimum bet is the smallest margin this page takes.
         </p>
 
