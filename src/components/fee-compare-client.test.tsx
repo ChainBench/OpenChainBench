@@ -169,4 +169,9 @@ describe("FeeCompareClient", () => {
     expect(shown).toContain("EntropyIO – bps $– Fee – Slippage –");
     expect(shown).toContain("Press Compare to price this order");
   });
+
+  test("reads the comparison state in a status region", () => {
+    const markup = renderToStaticMarkup(<FeeCompareClient />);
+    expect(markup).toMatch(/role="status"[^>]*>Press Compare to price/);
+  });
 });
