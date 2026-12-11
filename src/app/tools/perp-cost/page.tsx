@@ -203,8 +203,8 @@ export default function PerpCostToolPage() {
           <code className="font-mono text-xs [overflow-wrap:anywhere]">
             max(25%, (1 - 15%) / (1 + 0.0789% / max(move, 0.01%)))
           </code>
-          , the formula its own app uses to show a bet&apos;s profit, on BTC and ETH alike: it keeps
-          about 48% of a 0.1% move, 61% of 0.2% and 73% of 0.5%. Profit is capped at $500,000 a
+          , the formula its own app uses to show a bet&apos;s profit, on BTC and ETH alike: you keep
+          about 48% of the gain on a 0.1% move, 61% on 0.2% and 73% on 0.5%. Profit is capped at $500,000 a
           bet. Leverage runs 1x to 1000x, and a bet closes the moment it has lost the whole wager,
           so the room is one over the leverage; this row takes the opening fee as paid on top of the
           wager, which leaves that room at its widest. The holding fee after eight hours is not

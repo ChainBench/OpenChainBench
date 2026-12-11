@@ -76,14 +76,17 @@ export function papertradeKeep(market: Market, move: number): number {
   return (m / move) * scale * (1 - PAPERTRADE.winFee);
 }
 
-const MOON_PAYOUT = params.moon.payout;
-
 export function moonKeep(market: Market, notional: number, move: number): number {
-  const p = MOON_PAYOUT;
+  const p = params.moon.payout;
   const scale = (notional / p.liquidityUnitUsd[market]) ** p.sizeExponent * p.referenceMove ** p.moveExponent;
   const toxicity = scale / Math.max(move, p.minMove) ** p.moveExponent;
   return Math.max(p.minPayoutFactor, (1 - p.baseRate) / (1 + toxicity));
 }
+
+export const MOON_GAIN_SHARE = {
+  least: params.moon.payout.baseRate,
+  most: 1 - params.moon.payout.minPayoutFactor,
+};
 
 // ── Gains ─────────────────────────────────────────────────────────────────
 // getPairLiquidationParams on the Arbitrum diamond gives the threshold as a
@@ -378,9 +381,9 @@ export const VENUES: readonly Venue[] = [
     chain: "Off-chain",
     execution: "House",
     name: "moon.com",
-    sub: "charges on the gain",
+    sub: "1% to open, a cut of the gain",
     onGain: { kind: "moonPayout" },
-    src: "api",
+    src: "docs",
     takerBps: 0,
     openFeeOfMargin: params.moon.openFeeOfMargin,
     maxProfitUsd: () => params.moon.maxProfitUsd,
@@ -727,8 +730,6 @@ export type CostModel = {
   dearest: CostRow | null;
   /** False when even the cheapest venue takes more than the whole gain. */
   anyProfitable: boolean;
-  /** True when every open row loses money. */
-  everyOpenLoses: boolean;
   /** The cheapest open venue charging on notional, if any. */
   rival: CostRow | null;
   /**
@@ -872,7 +873,6 @@ export function computeCostModel(input: CostInput, venues: readonly Venue[] = VE
     cheapest,
     dearest,
     anyProfitable: cheapest !== null && cheapest.net > 0,
-    everyOpenLoses: live.length > 0 && live.every((r) => r.net <= 0),
     rival,
     crossoverMove:
       papertrade?.open && rival ? crossoverMove(market, rivalShareAt(rival.venue, input)) : null,

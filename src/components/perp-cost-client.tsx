@@ -36,6 +36,7 @@ import {
   type Market,
   MARGIN_RANGE,
   minTakerLegUsd,
+  MOON_GAIN_SHARE,
   MOVE_RANGE,
   type Side,
   unavailableReason,
@@ -301,7 +302,7 @@ export function PerpCostClient({
           )}
         </div>
 
-        {model.everyOpenLoses && (
+        {model.cheapest && !model.anyProfitable && (
           <p className="border-t border-rule bg-bad/5 px-5 py-3 text-sm text-ink-soft sm:px-6">
             <strong className="font-semibold text-ink">At this move nothing is profitable.</strong>{" "}
             The fees exceed the gain on every open venue, so the ranking below is the order of the
@@ -417,8 +418,8 @@ export function PerpCostClient({
                           {pct(row.venue.openFeeOfMargin * 100, 0)} of margin
                           <span className="block text-[10px] text-ink-faint">
                             to open
-                            {row.venue.onGain.kind === "profitShare"
-                              ? `, then ${row.venue.onGain.share * 100}% of the gain`
+                            {row.venue.onGain.kind === "moonPayout"
+                              ? `, then ${pct(MOON_GAIN_SHARE.least * 100, 0)} to ${pct(MOON_GAIN_SHARE.most * 100, 0)} of the gain`
                               : ""}
                           </span>
                         </>

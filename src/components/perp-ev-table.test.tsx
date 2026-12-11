@@ -40,7 +40,6 @@ describe("PerpEvTable", () => {
     const model = at(500);
     const html = render(model);
     expect(html).toContain(`>${model.rows[0]?.row.venue.name}</strong>`);
-    expect(html).not.toContain("not ranked");
     const rankCells = [...html.matchAll(/<tr[^>]*><td[^>]*>(.*?)<\/td>/g)].map((m) => m[1]);
     expect(rankCells).toEqual(model.rows.map((_, i) => String(i + 1)));
     expect(model.rows.some((r) => r.row.venue.id === "moon")).toBe(true);

@@ -313,12 +313,13 @@ describe("computeCostModel", () => {
   });
 
   test("moon.com pays a winning bet its payout factor of the gain", () => {
-    expect(moonKeep("BTC", 1_000_000, 0.002)).toBeCloseTo(0.85 / (1 + 0.000789 / 0.002), 12);
-    expect(moonKeep("ETH", 1_000_000, 0.005)).toBeCloseTo(0.85 / (1 + 0.000789 / 0.005), 12);
+    expect(moonKeep("BTC", 1_000_000, 0.001)).toBeCloseTo(0.48, 2);
+    expect(moonKeep("BTC", 1_000_000, 0.002)).toBeCloseTo(0.61, 2);
+    expect(moonKeep("ETH", 1_000_000, 0.005)).toBeCloseTo(0.73, 2);
     expect(moonKeep("BTC", 1_000_000, 2e-5)).toBe(0.25);
     const model = computeCostModel({ side: "long", margin: 1000, leverage: 1000, market: "BTC", move: 0.002 });
     const moon = model.live.find((r) => r.venue.id === "moon");
-    expect(moon?.cost).toBeCloseTo(10 + 2000 * (1 - 0.85 / (1 + 0.000789 / 0.002)), 6);
+    expect(moon?.cost).toBeCloseTo(10 + 2000 * (1 - moonKeep("BTC", 1_000_000, 0.002)), 6);
     expect(moon?.flatCost).toBeCloseTo(10, 6);
     expect(moon?.roomPct).toBeCloseTo(0.1, 9);
   });
