@@ -830,7 +830,7 @@ function PendingFooter({
     );
   }
   return (
-    <p className="text-xs text-ink-faint">
+    <p role="status" className="text-xs text-ink-faint">
       {loading
         ? "Reading both order books..."
         : "Press Compare to price this order on both venues."}
@@ -1046,7 +1046,6 @@ export function FeeCompareClient({
             type="button"
             onClick={() => compare()}
             disabled={loading}
-            aria-busy={loading}
             className="flex items-center justify-center gap-2 rounded-xl bg-ink px-5 py-2.5 text-sm font-semibold text-paper disabled:opacity-50 hover:opacity-90 transition-opacity"
           >
             {loading ? (
