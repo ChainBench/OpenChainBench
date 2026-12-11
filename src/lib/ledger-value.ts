@@ -46,6 +46,16 @@ export function fieldMean(values: (number | null)[]): number {
   return present.reduce((s, v) => s + v, 0) / present.length;
 }
 
+export function crossesZero(values: (number | null)[]): boolean {
+  const present = values.filter((v): v is number => v != null && Number.isFinite(v));
+  return present.some((v) => v < 0) && present.some((v) => v > 0);
+}
+
+export function deltaFromField(value: number | null, mean: number): number | null {
+  if (value == null || !Number.isFinite(value) || mean === 0) return null;
+  return (value - mean) / Math.abs(mean);
+}
+
 /** Scale for the inline data bars: the largest value actually measured.
  *
  *  Infinite sentinels from `sortableValue` must never reach this, or every
