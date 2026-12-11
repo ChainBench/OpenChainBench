@@ -122,10 +122,12 @@ export default function PerpCostToolPage() {
         </p>
 
         <p className="mb-3">
-          <strong className="font-semibold text-ink">The closing leg</strong> is charged on the
-          position&apos;s value at the exit price, so a winning long pays the closing fee and
-          spread on a position grown by the move (opening notional plus PnL) and a winning short
-          on one shrunk by it; opening and closing fees therefore differ whenever the price moves.
+          <strong className="font-semibold text-ink">The closing leg</strong> on the order books
+          and Aster Shield is a fill at the exit price, so its fee and spread are charged on the
+          position&apos;s value at that price: a winning long closes a position grown by the move,
+          a winning short one shrunk by it. Gains, Nova and GMX v2 record the position&apos;s size
+          in dollars when it opens and charge the closing fee on that size, so the move leaves it
+          unchanged.
         </p>
 
         <p className="mb-3">

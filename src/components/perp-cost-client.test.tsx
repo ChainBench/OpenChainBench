@@ -61,11 +61,12 @@ describe("PerpCostClient high-leverage set", () => {
     expect(html).toMatch(/aria-pressed="false"[^>]*>1000x</);
   });
 
-  test("shows distinct opening and closing fees when in profit", () => {
-    expect(costTable).toContain("$200.20");
-    expect(costTable).toContain("$100 open + $100.20 close");
-    expect(costTable).toContain("$400.40");
-    expect(costTable).toContain("$200 open + $200.40 close");
+  test("the verdict and the table agree to the cent", () => {
+    const text = html.replace(/<[^>]+>/g, " ");
+    expect(text).toMatch(/It takes\s+\$190\.09/);
+    expect(text).toMatch(/You keep\s+\$809\.91/);
+    expect(costTable).toContain("$100.00 open + $100.00 close");
+    expect(costTable).toContain("$809.91");
   });
 });
 

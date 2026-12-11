@@ -26,10 +26,7 @@ function compactUsd(v: number): string {
   if (a >= 1e9) return `$${(v / 1e9).toFixed(a >= 1e10 ? 0 : 1)}B`;
   if (a >= 1e6) return `$${(v / 1e6).toFixed(a >= 1e7 ? 0 : 1)}M`;
   if (a >= 1e4) return `$${Math.round(v / 1e3)}k`;
-  if (a >= 100) {
-    const hasCents = Math.abs(v - Math.round(v)) >= 0.005;
-    return hasCents ? `$${v.toFixed(2)}` : `$${Math.round(v)}`;
-  }
+  if (a >= 100) return `$${Math.round(v)}`;
   if (a === 0) return "$0";
   return `$${v.toFixed(a < 10 ? 2 : 1)}`;
 }
@@ -62,11 +59,11 @@ export function seriesColor(row: CostRow, rank: number): string {
 /**
  * Why the ranking flips, drawn.
  *
- * A fee on notional scales linearly with the exit value — rising on a winning
- * long as the closing fee grows with PnL, falling on a winning short. A fee on
- * the gain grows with the gain, so Papertrade is a curve out of the origin. The
- * curve crosses each line once, and that crossing is the whole argument of the
- * page: left of it the gain fee is cheaper, right of it the notional fee is.
+ * A fee on notional barely cares how far the price travels, so every
+ * notional-fee venue is a flat or nearly flat line. A fee on the gain grows with the
+ * gain, so Papertrade is a curve out of the origin. The curve therefore
+ * crosses each line exactly once, and that crossing is the whole argument of
+ * the page: left of it the gain fee is cheaper, right of it the flat fee is.
  *
  * The x span is the slider's whole range and not the current value, so
  * dragging the slider moves the marker across a chart that holds still.
@@ -152,7 +149,7 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
           : ""
       }${
         flats.length > 0
-          ? `${flats.length} venue${flats.length > 1 ? "s" : ""} charging on notional ${flats.length > 1 ? "scale" : "scales"} linearly with exit value.`
+          ? `${flats.length} venue${flats.length > 1 ? "s" : ""} charging on notional ${flats.length > 1 ? "are" : "is"} flat or nearly flat.`
           : "No notional-fee venue is open for this trade."
       }${
         crossInRange && model.rival
@@ -161,7 +158,7 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
             )} move.`
           : ""
       }`
-    : "Cost of the trade as the price move grows. Every open venue charges on notional, so every line scales linearly with exit value.";
+    : "Cost of the trade as the price move grows. Every open venue charges on notional, so every line is flat or nearly flat.";
 
   return (
     <figure className="m-0">
@@ -235,13 +232,13 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
                   {isRival && (
                     <text
                       x={PAD.left + PLOT.w - 4}
-                      y={y(costAt(row, xMax)) - 7}
+                      y={y(row.cost) - 7}
                       textAnchor="end"
                       fontSize={11}
                       fontFamily="var(--font-mono)"
                       fill={color}
                     >
-                      {venueLabel(row.venue)} {compactUsd(costAt(row, xMax))}
+                      {venueLabel(row.venue)} {compactUsd(row.cost)}
                     </text>
                   )}
                 </g>
@@ -319,13 +316,11 @@ export function PerpCostChart({ model, market }: { model: CostModel; market: Mar
       </div>
 
       <figcaption className="mt-1 text-xs leading-snug text-ink-faint">
-        A fee on notional still slopes with the move because the closing leg is charged on the exit
-        value (notional plus PnL on a winning long, minus PnL on a winning short), so opening and
-        closing fees differ whenever the price moves. The curve is not simply a share of the gain,
-        which would be a straight line too: it bends because the share Papertrade takes changes with
-        the move. It takes the whole gain up to its 0.2 bps deadband, about four fifths of it up to
-        2 bps, where its holdback band holds the move back, then less and less toward 11.8%. They
-        cross once.
+        A fee on notional does not move with the price, so it draws a flat line. The curve is not
+        simply a share of the gain, which would be a straight line too: it bends because the share
+        Papertrade takes changes with the move. It takes the whole gain up to its 0.2 bps deadband,
+        about four fifths of it up to 2 bps, where its holdback band holds the move back, then less
+        and less toward 11.8%. They cross once.
         {zoomed
           ? ` Framed on the region where the two are comparable, up to a ${(xMax * 100).toFixed(
               2,

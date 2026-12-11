@@ -111,19 +111,20 @@ const (
 )
 
 type highLeverageProduct struct {
-	id              string
-	market          string
-	minLev, maxLev  float64
-	roomAt          func(lev float64) (float64, bool)
-	takerLeg        float64
-	halfSpread      float64
-	feeInTrigger    bool
-	charge          gainCharge
-	haircut         papertradeCurve
-	profitShare     float64
-	openFeeOfMargin float64
-	maxProfitUsdAt  func(lev float64) float64
-	borrowPerHour   func(notional float64) float64
+	id                string
+	market            string
+	minLev, maxLev    float64
+	roomAt            func(lev float64) (float64, bool)
+	takerLeg          float64
+	halfSpread        float64
+	feeInTrigger      bool
+	closesOnExitValue bool
+	charge            gainCharge
+	haircut           papertradeCurve
+	profitShare       float64
+	openFeeOfMargin   float64
+	maxProfitUsdAt    func(lev float64) float64
+	borrowPerHour     func(notional float64) float64
 }
 
 func noBorrowing(float64) float64 { return 0 }
@@ -229,11 +230,12 @@ func liveHighLeverageProduct(t venueTerms) (highLeverageProduct, bool) {
 func asterShieldProducts(market string) []highLeverageProduct {
 	a := costParams.AsterShield
 	base := highLeverageProduct{
-		market:        market,
-		minLev:        a.MinLeverage,
-		maxLev:        a.MaxLeverage,
-		halfSpread:    a.HalfSpreadBps[market] * bps,
-		borrowPerHour: noBorrowing,
+		market:            market,
+		minLev:            a.MinLeverage,
+		maxLev:            a.MaxLeverage,
+		halfSpread:        a.HalfSpreadBps[market] * bps,
+		closesOnExitValue: true,
+		borrowPerHour:     noBorrowing,
 		maxProfitUsdAt: func(lev float64) float64 {
 			band, _ := asterShieldBandAt(market, lev)
 			return band.MaxProfitUsd
@@ -253,15 +255,16 @@ func asterShieldProducts(market string) []highLeverageProduct {
 func moonProduct(market string) highLeverageProduct {
 	m := costParams.Moon
 	return highLeverageProduct{
-		id:              "moon",
-		market:          market,
-		minLev:          1,
-		maxLev:          m.MaxLeverage,
-		charge:          chargeMoonPayout,
-		openFeeOfMargin: m.OpenFeeOfMargin,
-		borrowPerHour:   noBorrowing,
-		maxProfitUsdAt:  func(float64) float64 { return m.MaxProfitUsd },
-		roomAt:          func(lev float64) (float64, bool) { return 1 / lev, true },
+		id:                "moon",
+		market:            market,
+		minLev:            1,
+		maxLev:            m.MaxLeverage,
+		closesOnExitValue: true,
+		charge:            chargeMoonPayout,
+		openFeeOfMargin:   m.OpenFeeOfMargin,
+		borrowPerHour:     noBorrowing,
+		maxProfitUsdAt:    func(float64) float64 { return m.MaxProfitUsd },
+		roomAt:            func(lev float64) (float64, bool) { return 1 / lev, true },
 	}
 }
 
@@ -298,7 +301,10 @@ func (p highLeverageProduct) gainFee(rawGain, roundTrip, notional, move float64)
 
 func (p highLeverageProduct) winCost(margin, lev, move float64) float64 {
 	notional := margin * lev
-	closing := notional * (1 + move)
+	closing := notional
+	if p.closesOnExitValue {
+		closing = notional * (1 + move)
+	}
 	roundTrip := p.legUsd(notional) + p.legUsd(closing)
 	rawGain := move * notional
 	fees := roundTrip + p.openFeeOfMargin*margin + p.gainFee(rawGain, roundTrip, notional, move)
