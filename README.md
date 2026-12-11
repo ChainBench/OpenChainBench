@@ -112,12 +112,12 @@ A benchmark is a spec, a harness, and the surfaces generated from them. Take `ag
 | Alternatives pages (`alternatives/*.yml`) | 21 |
 | Distinct categories (`category:` values across the specs) | 10 |
 | Categories with a published benchmark | 8 |
-| Held on staging until a release condition is met (`DEV_ONLY_BENCH_SLUGS`) | 13 |
+| Held on staging until a release condition is met (`DEV_ONLY_BENCH_SLUGS`) | 12 |
 | Retired, answering `410 Gone` or redirecting to a successor (`REMOVED_BENCH_SLUGS`) | 38 |
 
-252 specs, minus 13 held on staging, minus 2 retired benches that keep their spec, leaves 237 benchmarks that this commit publishes. Counts derived from the repository at 2026-12-10.
+252 specs, minus 12 held on staging, minus 2 retired benches that keep their spec, leaves 238 benchmarks that this commit publishes. Counts derived from the repository at 2026-12-11.
 
-Published by category: RPCs 158, Trading 44, Aggregators 10, Bridges 9, Blockchains 8, RWA 6, NFT APIs 1, Wallets 1.
+Published by category: RPCs 158, Trading 45, Aggregators 10, Bridges 9, Blockchains 8, RWA 6, NFT APIs 1, Wallets 1.
 <!-- stats:end -->
 
 The badge at the top reads the live count from `/api/citable`, which is what production serves. The table is derived from the commit you are reading. The two agree once a change has been released, and differ while a benchmark is merged and waiting, so comparing them tells you something instead of requiring you to trust either.
