@@ -89,13 +89,16 @@ type evBucket struct {
 	move  float64
 }
 
-const allBucket = "all"
+const (
+	allBucket = "all"
+	maxBucket = "max-tp020"
+)
 
 var highLeverageBuckets = []evBucket{
-	{allBucket, 0, 0.002},
+	{allBucket, 500, 0.002},
 	{"500x-tp010", 500, 0.001},
-	{"500x-tp020", 500, 0.002},
 	{"500x-tp050", 500, 0.005},
+	{maxBucket, 0, 0.002},
 	{"1000x-tp010", 1000, 0.001},
 	{"1000x-tp020", 1000, 0.002},
 	{"1000x-tp050", 1000, 0.005},
@@ -354,18 +357,18 @@ func publishHighLeverageEV(terms []venueTerms) {
 	for _, p := range highLeverageProducts(terms) {
 		for _, b := range highLeverageBuckets {
 			lev := b.lev
-			if b.label == allBucket {
+			if b.label == maxBucket {
 				lev = p.maxLev
 			}
 			ev, ok := p.expectedResultPct(lev, b.move)
 			if !ok {
-				if b.label == allBucket {
+				if b.label == maxBucket {
 					logHighLeverageDrop(p, fmt.Sprintf("cannot open at its max %.0fx", lev))
 				}
 				continue
 			}
 			perpHighLeverageEVPct.WithLabelValues(p.id, p.market, b.label).Set(ev)
-			if b.label == allBucket {
+			if b.label == maxBucket {
 				fmt.Printf("[perp-cohort][%s][%s] %s at max %.0fx, TP %.1f%%: EV %.2f%%\n",
 					p.id, srcLeverageTerms, p.market, lev, b.move*100, ev)
 			}
