@@ -109,7 +109,7 @@ export default async function AlternativePage({
 
   const { bench } = alt;
   const isDraft = bench.status === "draft";
-  const { fieldMin, fieldMedian, fieldMax, tailMin, tailMax, tailSpread, fieldCount } =
+  const { fieldMin, fieldMedian, fieldMax, tailFrom, tailTo, tailSpread, fieldCount } =
     computeFieldStats(rankedCandidates(bench), bench.zeroIsAValue);
   const fieldStat = (v: number) => (fieldCount > 0 ? `${fmtValue(v, bench.unit)}${unitSuffix(bench.unit, v)}` : "-");
 
@@ -395,7 +395,7 @@ export default async function AlternativePage({
               value={tailSpread > 0 ? `${tailSpread.toFixed(1)}×` : "-"}
               hint={
                 tailSpread > 0
-                  ? `${fmtUnit(tailMin, bench.unit)} → ${fmtUnit(tailMax, bench.unit)}`
+                  ? `${fmtUnit(tailFrom, bench.unit)} → ${fmtUnit(tailTo, bench.unit)}`
                   : undefined
               }
             />
