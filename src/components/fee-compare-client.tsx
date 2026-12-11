@@ -1046,6 +1046,7 @@ export function FeeCompareClient({
             type="button"
             onClick={() => compare()}
             disabled={loading}
+            aria-busy={loading}
             className="flex items-center justify-center gap-2 rounded-xl bg-ink px-5 py-2.5 text-sm font-semibold text-paper disabled:opacity-50 hover:opacity-90 transition-opacity"
           >
             {loading ? (
@@ -1053,7 +1054,7 @@ export function FeeCompareClient({
             ) : (
               <ArrowRight size={14} />
             )}
-            {loading ? "Comparing..." : "Compare"}
+            Compare
           </button>
         </div>
       </div>
