@@ -1103,7 +1103,9 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   //       preview) arrive, both dev-only.
   // v220: bench 090 drops Sim by Dune (sunset by Dune on 2026-08-01).
   // v221: bench 030 adds EntropyIO.
-  ["bench-unfiltered-v222", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v223: bench 276 perp-fee-disclosure is served on production, and its
+  //       maker, taker and spread panels publish one value per venue.
+  ["bench-unfiltered-v223", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1504,7 +1506,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v213: lockstep with bench-unfiltered-v220 (bench 090 drops Sim by Dune).
   // v214: lockstep with bench-unfiltered-v221 (bench 030 adds EntropyIO).
   // v215: lockstep with bench-unfiltered-v222 (bench 317, dev-only).
-  ["all-benchmarks-v215", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v216: lockstep with bench-unfiltered-v223 (bench 276 on production).
+  ["all-benchmarks-v216", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1815,7 +1818,8 @@ const loadBenchmarkFiltered = unstable_cache(
   //       chain and region dimensions.
   // v132: lockstep with bench-unfiltered-v222. Bench 317 declares kind and
   //       bucket dimensions.
-  ["bench-filters-v132", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v133: lockstep with bench-unfiltered-v223 (bench 276 on production).
+  ["bench-filters-v133", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
