@@ -131,7 +131,7 @@ var (
 	perpHighLeverageEVPct = prometheus.NewGaugeVec(
 		prometheus.GaugeOpts{
 			Name: "perp_high_leverage_ev_pct",
-			Help: "Expected result, in percent of a $1,000 margin, of one long opened at the leverage in `bucket` that closes at the take-profit in `bucket` or at liquidation, whichever the price reaches first. `all` = each product at its own maximum leverage with a 0.2% take-profit. Probability of the take-profit = room / (room + move); fees, forfeited margin and borrowing are weighted by it.",
+			Help: "Expected result, in percent of a $1,000 margin, of one long opened at the leverage in `bucket` that closes at the take-profit in `bucket` or at liquidation, whichever the price reaches first. `all` = 500x with a 0.2% take-profit; `max-tp020` = each product at its own maximum leverage with a 0.2% take-profit. Probability of the take-profit = room / (room + move); fees, forfeited margin and borrowing are weighted by it.",
 		},
 		[]string{"product", "kind", "bucket"},
 	)
