@@ -14,7 +14,9 @@ const EXPECTED_RESULT_PCT: Record<string, number> = {
   moon: -7.66667,
 };
 
-async function highLeverageEv(): Promise<Benchmark> {
+async function highLeverageEv(
+  values: Record<string, number> = EXPECTED_RESULT_PCT,
+): Promise<Benchmark> {
   const spec = (await loadSpecsUncached()).find((s) => s.slug === "perp-high-leverage-ev");
   if (!spec) throw new Error("perp-high-leverage-ev spec missing");
   const draft = draftPlaceholderForSpec(spec);
@@ -22,7 +24,7 @@ async function highLeverageEv(): Promise<Benchmark> {
     ...draft,
     status: "live",
     results: draft.results.map((r) => {
-      const v = EXPECTED_RESULT_PCT[r.slug];
+      const v = values[r.slug];
       return {
         ...r,
         ms: { p50: v, p90: v, p99: v, mean: v },
@@ -53,5 +55,13 @@ describe("Δ field on a board where every value is negative", () => {
   ])("%s reads %s against the ranked field", async (name, expected) => {
     const html = renderToStaticMarkup(<LedgerTable benchmark={await highLeverageEv()} />);
     expect(deltaCell(html, name)).toBe(expected);
+  });
+});
+
+describe("Δ field on a board whose values cross zero", () => {
+  test.each(["Nova x500", "Aster Shield, flat fee"])("%s reads -", async (name) => {
+    const board = await highLeverageEv({ ...EXPECTED_RESULT_PCT, nova: 12.5 });
+    const html = renderToStaticMarkup(<LedgerTable benchmark={board} />);
+    expect(deltaCell(html, name)).toBe("-");
   });
 });

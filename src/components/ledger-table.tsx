@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { rateDecimals, successTitle } from "@/lib/sample-precision";
 import { rowHref } from "@/lib/row-link";
-import { barScale, deltaFromField, fieldMean, sortableValue } from "@/lib/ledger-value";
+import { barScale, crossesZero, deltaFromField, fieldMean, sortableValue } from "@/lib/ledger-value";
 
 import Link from "next/link";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -297,11 +297,11 @@ export function LedgerTable({
   // formula the Row uses for the displayed Δ% (see deltaPct below).
   // Rows with no value are excluded rather than counted as zero: a mean
   // dragged down by absences makes every other row's delta wrong too.
-  const fieldMeanRaw = fieldMean(
-    results.filter((r) => !r.unrankedLabel).map((r) => pickValueOrNull(r)),
-  );
+  const fieldInputs = results.map((r) => pickValueOrNull(r));
+  const fieldCrossesZero = crossesZero(fieldInputs);
+  const fieldMeanRaw = fieldCrossesZero ? 0 : fieldMean(fieldInputs);
   const deltaForSort = (r: ProviderResult): number =>
-    deltaFromField(pickValue(r), fieldMeanRaw) ?? 0;
+    deltaFromField(pickValueOrNull(r), fieldMeanRaw) ?? -Infinity;
 
   // Map a sort key to a comparable scalar (or string for "name"). Numbers
   // missing for a row sort to -Infinity / +Infinity depending on direction
@@ -453,9 +453,9 @@ export function LedgerTable({
   // scored set) so the field mean isn't pulled to zero by augmented
   // unavailable rows, which would flatten every delta to +999%.
   const maxValue = barScale(sorted.map((r) => pickValueOrNull(r)));
-  const fieldRows = sorted.filter((r) => !r.unrankedLabel);
-  const fieldValue =
-    fieldRows.reduce((s, r) => s + pickValue(r), 0) / Math.max(1, fieldRows.length);
+  const fieldValue = fieldCrossesZero
+    ? 0
+    : sorted.reduce((s, r) => s + pickValue(r), 0) / Math.max(1, sorted.length);
   const columnCount =
     (customCols
       ? 7 + customCols.length - (dense ? 2 : 0) - (showRel ? 0 : 1)
