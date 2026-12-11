@@ -830,7 +830,7 @@ function PendingFooter({
     );
   }
   return (
-    <p className="text-xs text-ink-faint">
+    <p role="status" className="text-xs text-ink-faint">
       {loading
         ? "Reading both order books..."
         : "Press Compare to price this order on both venues."}
@@ -1053,7 +1053,7 @@ export function FeeCompareClient({
             ) : (
               <ArrowRight size={14} />
             )}
-            {loading ? "Comparing..." : "Compare"}
+            Compare
           </button>
         </div>
       </div>
