@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { rateDecimals, successTitle } from "@/lib/sample-precision";
 import { rowHref } from "@/lib/row-link";
-import { barScale, fieldMean, sortableValue } from "@/lib/ledger-value";
+import { barScale, deltaFromField, fieldMean, sortableValue } from "@/lib/ledger-value";
 
 import Link from "next/link";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -297,11 +297,11 @@ export function LedgerTable({
   // formula the Row uses for the displayed Δ% (see deltaPct below).
   // Rows with no value are excluded rather than counted as zero: a mean
   // dragged down by absences makes every other row's delta wrong too.
-  const fieldMeanRaw = fieldMean(results.map((r) => pickValueOrNull(r)));
-  const deltaForSort = (r: ProviderResult): number => {
-    if (fieldMeanRaw === 0) return 0;
-    return (pickValue(r) - fieldMeanRaw) / fieldMeanRaw;
-  };
+  const fieldMeanRaw = fieldMean(
+    results.filter((r) => !r.unrankedLabel).map((r) => pickValueOrNull(r)),
+  );
+  const deltaForSort = (r: ProviderResult): number =>
+    deltaFromField(pickValue(r), fieldMeanRaw) ?? 0;
 
   // Map a sort key to a comparable scalar (or string for "name"). Numbers
   // missing for a row sort to -Infinity / +Infinity depending on direction
@@ -453,8 +453,9 @@ export function LedgerTable({
   // scored set) so the field mean isn't pulled to zero by augmented
   // unavailable rows, which would flatten every delta to +999%.
   const maxValue = barScale(sorted.map((r) => pickValueOrNull(r)));
+  const fieldRows = sorted.filter((r) => !r.unrankedLabel);
   const fieldValue =
-    sorted.reduce((s, r) => s + pickValue(r), 0) / Math.max(1, sorted.length);
+    fieldRows.reduce((s, r) => s + pickValue(r), 0) / Math.max(1, fieldRows.length);
   const columnCount =
     (customCols
       ? 7 + customCols.length - (dense ? 2 : 0) - (showRel ? 0 : 1)
@@ -920,8 +921,8 @@ function Row({
   const isUnranked = !isUnresponsive && !!r.unrankedLabel;
   const isOffline = !isUnresponsive && !isUnranked && r.availability === "unavailable";
   const isMuted = isOffline || isUnresponsive;
-  const deltaPct =
-    value != null && fieldValue > 0 ? ((value - fieldValue) / fieldValue) * 100 : 0;
+  const delta = deltaFromField(value, fieldValue);
+  const deltaPct = (delta ?? 0) * 100;
   const deltaSign = deltaPct > 0 ? "+" : deltaPct < 0 ? "−" : "±";
   const barPct = value == null ? 0 : Math.max(2, (value / maxValue) * 100);
 
@@ -1240,7 +1241,7 @@ function Row({
           )}
           {!dense && (
             <td className="py-2.5 px-3 text-right text-ink-muted whitespace-nowrap hidden md:table-cell">
-              {isUnranked ? "—" : fieldValue > 0 ? `${deltaSign}${Math.abs(deltaPct).toFixed(0)}%` : "-"}
+              {isUnranked ? "—" : delta != null ? `${deltaSign}${Math.abs(deltaPct).toFixed(0)}%` : "-"}
             </td>
           )}
           {showRel && (
