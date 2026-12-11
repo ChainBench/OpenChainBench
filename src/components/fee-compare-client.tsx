@@ -918,57 +918,64 @@ type InitialProps = {
   initialMarket?: Market;
 };
 
-export function FeeCompareClient({
-  initialVenueA = "hyperliquid",
-  initialVenueB = "gains",
-  initialMarket = DEFAULT_MARKET,
-}: InitialProps = {}) {
-  const [venueA, setVenueA] = useState<VenueSlug>(initialVenueA);
-  const [venueB, setVenueB] = useState<VenueSlug>(initialVenueB);
-  const [market, setMarket] = useState<Market>(initialMarket);
-  const [size, setSize] = useState(DEFAULT_SIZE_USD);
-  const [side, setSide] = useState<TradeSide>("buy");
+type ComparisonRequest = {
+  venueA: VenueSlug;
+  venueB: VenueSlug;
+  market: Market;
+  size: string;
+  side: TradeSide;
+};
+
+type ComparisonOutcome =
+  | { status: "ok"; result: FeeCompareResult }
+  | { status: "error"; error: string };
+
+export async function fetchComparison(
+  request: ComparisonRequest,
+  sizeUsd: number,
+): Promise<ComparisonOutcome> {
+  const params = new URLSearchParams({
+    venueA: request.venueA,
+    venueB: request.venueB,
+    market: request.market,
+    notional: String(sizeUsd),
+    side: request.side,
+  });
+  try {
+    const res = await fetch(`/api/fee-compare?${params}`);
+    if (!res.ok) {
+      return {
+        status: "error",
+        error:
+          res.status === 429
+            ? "Too many comparisons in a minute. Wait a moment and compare again."
+            : "The fee comparison could not be loaded. Try again in a minute.",
+      };
+    }
+    return { status: "ok", result: (await res.json()) as FeeCompareResult };
+  } catch {
+    return {
+      status: "error",
+      error: "Network error: check your connection and compare again.",
+    };
+  }
+}
+
+function useFeeComparison() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<FeeCompareResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const requestSeq = useRef(0);
 
-  function clearResult() {
+  function clear() {
     requestSeq.current += 1;
     setLoading(false);
     setResult(null);
     setError(null);
   }
 
-  function handleVenueAChange(v: VenueSlug) {
-    setVenueA(v);
-    if (v === venueB) setVenueB(venueA);
-    clearResult();
-  }
-
-  function handleVenueBChange(v: VenueSlug) {
-    setVenueB(v);
-    if (v === venueA) setVenueA(venueB);
-    clearResult();
-  }
-
-  function handleMarketChange(m: string) {
-    setMarket(m as Market);
-    clearResult();
-  }
-
-  function handleSizeChange(s: string) {
-    setSize(s);
-    clearResult();
-  }
-
-  function handleSideChange(next: TradeSide) {
-    setSide(next);
-    clearResult();
-  }
-
-  async function compare() {
-    const sizeUsd = parseSizeUsd(size);
+  async function compare(request: ComparisonRequest) {
+    const sizeUsd = parseSizeUsd(request.size);
     if (sizeUsd === null) {
       setError("Enter a trade size in USD, above 0 and up to 1,000,000,000.");
       return;
@@ -979,34 +986,81 @@ export function FeeCompareClient({
     setError(null);
     setResult(null);
 
-    try {
-      const params = new URLSearchParams({
-        venueA,
-        venueB,
-        market,
-        notional: String(sizeUsd),
-        side,
-      });
-      const res = await fetch(`/api/fee-compare?${params}`);
-      if (seq !== requestSeq.current) return;
-      if (!res.ok) {
-        setError(
-          res.status === 429
-            ? "Too many comparisons in a minute. Wait a moment and compare again."
-            : "The fee comparison could not be loaded. Try again in a minute.",
-        );
-        return;
-      }
-      const data = (await res.json()) as FeeCompareResult;
-      if (seq !== requestSeq.current) return;
-      setResult(data);
-    } catch {
-      if (seq === requestSeq.current) {
-        setError("Network error: check your connection and compare again.");
-      }
-    } finally {
-      if (seq === requestSeq.current) setLoading(false);
-    }
+    const outcome = await fetchComparison(request, sizeUsd);
+    if (seq !== requestSeq.current) return;
+    setLoading(false);
+    if (outcome.status === "ok") setResult(outcome.result);
+    else setError(outcome.error);
+  }
+
+  return { loading, result, error, clear, compare };
+}
+
+function CompareButton({
+  loading,
+  onClick,
+}: {
+  loading: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={loading}
+      className="flex items-center justify-center gap-2 rounded-xl bg-ink px-5 py-2.5 text-sm font-semibold text-paper disabled:opacity-50 hover:opacity-90 transition-opacity"
+    >
+      {loading ? (
+        <Loader2 size={14} className="animate-spin" />
+      ) : (
+        <ArrowRight size={14} />
+      )}
+      Compare
+    </button>
+  );
+}
+
+export function FeeCompareClient({
+  initialVenueA = "hyperliquid",
+  initialVenueB = "gains",
+  initialMarket = DEFAULT_MARKET,
+}: InitialProps = {}) {
+  const [venueA, setVenueA] = useState<VenueSlug>(initialVenueA);
+  const [venueB, setVenueB] = useState<VenueSlug>(initialVenueB);
+  const [market, setMarket] = useState<Market>(initialMarket);
+  const [size, setSize] = useState(DEFAULT_SIZE_USD);
+  const [side, setSide] = useState<TradeSide>("buy");
+  const { loading, result, error, clear, compare } = useFeeComparison();
+
+  function handleVenueAChange(v: VenueSlug) {
+    setVenueA(v);
+    if (v === venueB) setVenueB(venueA);
+    clear();
+  }
+
+  function handleVenueBChange(v: VenueSlug) {
+    setVenueB(v);
+    if (v === venueA) setVenueA(venueB);
+    clear();
+  }
+
+  function handleMarketChange(m: string) {
+    setMarket(m as Market);
+    clear();
+  }
+
+  function handleSizeChange(s: string) {
+    setSize(s);
+    clear();
+  }
+
+  function handleSideChange(next: TradeSide) {
+    setSide(next);
+    clear();
+  }
+
+  function handleCompare() {
+    void compare({ venueA, venueB, market, size, side });
   }
 
   return (
@@ -1039,27 +1093,15 @@ export function FeeCompareClient({
           <SizeField
             value={size}
             onChange={handleSizeChange}
-            onSubmit={() => !loading && compare()}
+            onSubmit={() => !loading && handleCompare()}
           />
           <SideToggle value={side} onChange={handleSideChange} />
-          <button
-            type="button"
-            onClick={() => compare()}
-            disabled={loading}
-            className="flex items-center justify-center gap-2 rounded-xl bg-ink px-5 py-2.5 text-sm font-semibold text-paper disabled:opacity-50 hover:opacity-90 transition-opacity"
-          >
-            {loading ? (
-              <Loader2 size={14} className="animate-spin" />
-            ) : (
-              <ArrowRight size={14} />
-            )}
-            Compare
-          </button>
+          <CompareButton loading={loading} onClick={handleCompare} />
         </div>
       </div>
 
       {result ? (
-        <Results result={result} onRetry={() => !loading && compare()} />
+        <Results result={result} onRetry={() => !loading && handleCompare()} />
       ) : (
         <PendingCostCard
           order={{

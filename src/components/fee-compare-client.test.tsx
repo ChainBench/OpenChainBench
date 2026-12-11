@@ -1,8 +1,9 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   FeeCompareClient,
+  fetchComparison,
   RateComparisonCard,
   Results,
 } from "./fee-compare-client";
@@ -173,5 +174,57 @@ describe("FeeCompareClient", () => {
   test("reads the comparison state in a status region", () => {
     const markup = renderToStaticMarkup(<FeeCompareClient />);
     expect(markup).toMatch(/role="status"[^>]*>Press Compare to price/);
+  });
+});
+
+describe("fetchComparison", () => {
+  const realFetch = globalThis.fetch;
+  const request = {
+    venueA: "hyperliquid",
+    venueB: "gains",
+    market: "BTC",
+    size: "10000",
+    side: "sell",
+  } as const;
+
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  function serve(respond: (url: string) => Promise<Response>) {
+    globalThis.fetch = ((url: string) => respond(url)) as typeof fetch;
+  }
+
+  test("asks the API for both venues, the market, size and side", async () => {
+    let asked = "";
+    serve(async (url) => {
+      asked = url;
+      return Response.json({ market: "BTC" });
+    });
+    const outcome = await fetchComparison(request, 10_000);
+    expect(asked).toBe(
+      "/api/fee-compare?venueA=hyperliquid&venueB=gains&market=BTC&notional=10000&side=sell",
+    );
+    expect(outcome).toMatchObject({ status: "ok", result: { market: "BTC" } });
+  });
+
+  test.each([
+    [429, "Too many comparisons in a minute."],
+    [500, "The fee comparison could not be loaded."],
+  ])("a %i answer shows its message", async (status, message) => {
+    serve(async () => new Response("", { status }));
+    const outcome = await fetchComparison(request, 10_000);
+    expect(outcome.status === "error" && outcome.error).toStartWith(message);
+  });
+
+  test.each([
+    ["the request fails", () => Promise.reject(new TypeError("offline"))],
+    ["the body is not JSON", async () => new Response("<html>")],
+  ])("a network error when %s", async (_, respond) => {
+    serve(respond);
+    const outcome = await fetchComparison(request, 10_000);
+    expect(outcome.status === "error" && outcome.error).toStartWith(
+      "Network error",
+    );
   });
 });
