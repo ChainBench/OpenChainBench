@@ -111,19 +111,19 @@ const (
 )
 
 type highLeverageProduct struct {
-	id                string
-	market            string
-	minLev, maxLev    float64
-	roomAt            func(lev float64) (float64, bool)
-	takerLeg          float64
-	halfSpread        float64
+	id              string
+	market          string
+	minLev, maxLev  float64
+	roomAt          func(lev float64) (float64, bool)
+	takerLeg        float64
+	halfSpread      float64
 	feeInTrigger    bool
 	charge          gainCharge
-	haircut           papertradeCurve
-	profitShare       float64
-	openFeeOfMargin   float64
-	maxProfitUsdAt    func(lev float64) float64
-	borrowPerHour     func(notional float64) float64
+	haircut         papertradeCurve
+	profitShare     float64
+	openFeeOfMargin float64
+	maxProfitUsdAt  func(lev float64) float64
+	borrowPerHour   func(notional float64) float64
 }
 
 func noBorrowing(float64) float64 { return 0 }
@@ -260,8 +260,8 @@ func moonProduct(market string) highLeverageProduct {
 		charge:          chargeMoonPayout,
 		openFeeOfMargin: m.OpenFeeOfMargin,
 		borrowPerHour:   noBorrowing,
-		maxProfitUsdAt:    func(float64) float64 { return m.MaxProfitUsd },
-		roomAt:            func(lev float64) (float64, bool) { return 1 / lev, true },
+		maxProfitUsdAt:  func(float64) float64 { return m.MaxProfitUsd },
+		roomAt:          func(lev float64) (float64, bool) { return 1 / lev, true },
 	}
 }
 
