@@ -37,4 +37,15 @@ describe("PerpCostChart", () => {
     const html = renderToStaticMarkup(<PerpCostChart model={model} market="BTC" />);
     expect(html).toContain("crosses at 0.195%</text>");
   });
+
+  test("does not draw flat lines or label them flat when closing scales with PnL", () => {
+    const model = computeCostModel({ side: "long", margin: 1000, leverage: 500, market: "BTC", move: 0.002 });
+    const html = renderToStaticMarkup(<PerpCostChart model={model} market="BTC" />);
+    expect(html).not.toContain("flat line");
+    expect(html).toContain("Gains x500 degen, fixed $200.59");
+    const pathMatch = html.match(/<path d="([^"]+)" fill="none" stroke="[^"]+" stroke-width="2"/);
+    expect(pathMatch).not.toBeNull();
+    const ys = [...pathMatch![1].matchAll(/[ML][\d.]+ ([\d.]+)/g)].map((m) => Number(m[1]));
+    expect(ys[ys.length - 1]).toBeLessThan(ys[0]);
+  });
 });

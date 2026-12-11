@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   bps,
+  feeUsd,
   Figure,
   movePct,
   pct,
@@ -269,7 +270,7 @@ export function PerpCostClient({
               <dl className="flex flex-wrap gap-x-6 gap-y-3">
                 <Figure
                   k="It takes"
-                  v={usd(model.cheapest.cost)}
+                  v={feeUsd(model.cheapest.cost)}
                   s={`${shareOfGainLabel(model.cheapest.shareOfGain)} of the gain`}
                 />
                 <Figure
@@ -317,10 +318,11 @@ export function PerpCostClient({
           Why the order flips
         </p>
         {/* Not "a fee on the gain is a curve": a constant share of the gain
-            draws a line through the origin, same as a flat fee draws a level
-            one. It is the rate climbing with the move that bends it. */}
+            draws a line through the origin, same as a notional fee draws a
+            sloped line on the exit value. It is the rate climbing with the move
+            that bends it. */}
         <H className="display mt-1 text-xl text-ink">
-          A flat fee is a line, a rate that climbs is a curve
+          A notional fee rises with exit value, a gain fee bends
         </H>
         <div className="mt-4">
           <PerpCostChart model={model} market={market} />
@@ -346,7 +348,7 @@ export function PerpCostClient({
                     {row.venue.sub}
                   </span>
                 )}
-                <span className="ml-1.5 font-mono tabular-nums text-ink">{usd(row.cost)}</span>
+                <span className="ml-1.5 font-mono tabular-nums text-ink">{feeUsd(row.cost)}</span>
               </span>
             </li>
           ))}
@@ -439,7 +441,18 @@ export function PerpCostClient({
                         </>
                       )}
                     </td>
-                    <td className={`${TD} text-ink`}>{usd(row.cost)}</td>
+                    <td className={`${TD} text-ink`}>
+                      {feeUsd(row.cost)}
+                      {row.openLeg > 0 && row.closeLeg > 0 && row.venue.onGain.kind === "none" ? (
+                        <span className="block text-[10px] text-ink-faint">
+                          {feeUsd(row.openLeg)} open + {feeUsd(row.closeLeg)} close
+                        </span>
+                      ) : row.venue.onGain.kind === "profitShare" && row.openLeg > 0 ? (
+                        <span className="block text-[10px] text-ink-faint">
+                          {feeUsd(row.openLeg)} open + {feeUsd(row.closeLeg)} close + gain fee
+                        </span>
+                      ) : null}
+                    </td>
                     <td
                       className={`${TD} font-semibold ${
                         row.net > 0 ? (crowned ? "text-good" : "text-ink") : "text-bad"

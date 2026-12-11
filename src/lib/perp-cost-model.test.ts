@@ -212,7 +212,7 @@ describe("unavailableReason", () => {
 describe("the crossover", () => {
   test("it does not move with the margin or the leverage, only the move", () => {
     const rival = VENUES.find((v) => v.id === "gains-degen")!;
-    const direct = crossoverMove("BTC", () => 2 * feeLegFraction(rival, "BTC", 1_000));
+    const direct = crossoverMove("BTC", (move) => feeLegFraction(rival, "BTC", 1_000) * (2 + move));
     for (const margin of [10, 1000, 20_000]) {
       const model = computeCostModel({ side: "long", margin, leverage: 500, market: "BTC", move: 0.002 });
       expect(model.rival?.venue.id).toBe("gains-degen");
@@ -296,7 +296,7 @@ describe("computeCostModel", () => {
     expect(ethRow?.roomPct).toBeCloseTo((0.7 / 150) * 100, 9);
   });
 
-  test("the close follows the exit price off the oracle pools", () => {
+  test("the close follows the exit price on every venue", () => {
     const costOf = (side: "long" | "short", id: string, leverage = 500) =>
       computeCostModel({ side, margin: 1000, leverage, market: "BTC", move: 0.02 }).live.find(
         (r) => r.venue.id === id,
@@ -308,8 +308,10 @@ describe("computeCostModel", () => {
     expect(costOf("long", "aster-shield-flat")?.cost).toBeCloseTo(200 + 204, 9);
     expect(costOf("short", "aster-shield-flat")?.cost).toBeCloseTo(200 + 196, 9);
     expect(costOf("long", "aster-shield-flat")?.flatCost).toBeCloseTo(400, 9);
-    expect(costOf("long", "nova-degen")?.cost).toBeCloseTo(200, 9);
-    expect(costOf("short", "nova-degen")?.cost).toBeCloseTo(200, 9);
+    expect(costOf("long", "nova-degen")?.cost).toBeCloseTo(100 + 102, 9);
+    expect(costOf("short", "nova-degen")?.cost).toBeCloseTo(100 + 98, 9);
+    expect(costOf("long", "gains-degen")?.openLeg).toBeCloseTo(100, 9);
+    expect(costOf("long", "gains-degen")?.closeLeg).toBeCloseTo(102, 9);
   });
 
   test("moon.com pays a winning bet its payout factor of the gain", () => {
@@ -360,9 +362,12 @@ describe("computeCostModel", () => {
       computeCostModel({ side: "long", margin, leverage, market: "BTC", move: 0.002 }).live.find(
         (r) => r.venue.id === id,
       )?.cost;
-    expect(cost(1, 10, "gains-std")).toBeCloseTo(2 * (0.00035 * 285.715 + 0.00005 * 10), 9);
+    expect(cost(1, 10, "gains-std")).toBeCloseTo(
+      2 * 0.00035 * 285.715 + 0.00005 * (10 + 10 * 1.002),
+      9,
+    );
     expect(cost(4, 100, "nova-std")).toBeCloseTo(2 * 0.625, 9);
-    expect(cost(1, 1000, "nova-1000")).toBeCloseTo(2 * 0.0001 * 1000, 9);
+    expect(cost(1, 1000, "nova-1000")).toBeCloseTo(0.0001 * (1000 + 1000 * 1.002), 9);
   });
 
   test("gTrade refuses a margin under five minimum fees", () => {
@@ -426,7 +431,7 @@ describe("computeCostModel", () => {
     const degen = model.live.find((r) => r.venue.id === "gains-degen")!;
     const papertrade = model.live.find((r) => r.venue.id === "papertrade")!;
 
-    expect(degen.cost).toBeCloseTo(200, 6);
+    expect(degen.cost).toBeCloseTo(200.2, 6);
     expect(degen.flatCost).toBeCloseTo(200, 6);
     expect(degen.roomPct!).toBeCloseTo(0.12, 6);
     expect(papertrade.roomPct!).toBeCloseTo(0.1524, 4);

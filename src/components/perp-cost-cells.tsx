@@ -10,6 +10,17 @@ export function usd(value: number): string {
   })}`;
 }
 
+export function feeUsd(value: number): string {
+  const magnitude = Math.abs(value);
+  if (magnitude >= 10_000) return usd(value);
+  const rounded = Math.round(magnitude * 100) / 100;
+  const hasCents = Math.abs(rounded - Math.round(rounded)) >= 0.005;
+  return `${value < 0 ? "-" : ""}$${magnitude.toLocaleString("en-US", {
+    minimumFractionDigits: hasCents ? 2 : 0,
+    maximumFractionDigits: hasCents ? 2 : 0,
+  })}`;
+}
+
 export function pct(value: number, digits = 2): string {
   return `${value.toLocaleString("en-US", {
     minimumFractionDigits: digits,

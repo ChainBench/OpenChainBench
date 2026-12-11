@@ -60,6 +60,13 @@ describe("PerpCostClient high-leverage set", () => {
     expect(html).toMatch(/aria-pressed="true"[^>]*>500x</);
     expect(html).toMatch(/aria-pressed="false"[^>]*>1000x</);
   });
+
+  test("shows distinct opening and closing fees when in profit", () => {
+    expect(costTable).toContain("$200.20");
+    expect(costTable).toContain("$100 open + $100.20 close");
+    expect(costTable).toContain("$400.40");
+    expect(costTable).toContain("$200 open + $200.40 close");
+  });
 });
 
 describe("PerpCostClient without a set", () => {
