@@ -38,5 +38,18 @@
       ]
     }
   },
-  "moon": { "openFeeOfMargin": 0.01, "profitShare": 0.1, "maxLeverage": 1000 }
+  "moon": {
+    "openFeeOfMargin": 0.01,
+    "maxLeverage": 1000,
+    "maxProfitUsd": 500000,
+    "payout": {
+      "baseRate": 0.15,
+      "minMove": 0.0001,
+      "minPayoutFactor": 0.25,
+      "moveExponent": 1,
+      "referenceMove": 0.000789,
+      "sizeExponent": 0,
+      "liquidityUnitUsd": { "BTC": 1000000, "ETH": 500000 }
+    }
+  }
 }

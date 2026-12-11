@@ -8,7 +8,7 @@ const root = path.resolve(__dirname, "..");
 const harness = path.join(root, "harnesses/perp-cohort-stats/cmd/script");
 const MARGIN_USD = 1000;
 const MARKETS: readonly Market[] = ["BTC", "ETH"];
-const MOVES = [0.001, 0.002, 0.005];
+const MOVES = [0.0002, 0.001, 0.002, 0.005];
 
 const HARNESS_PRODUCT: Record<string, string> = {
   "gains-degen": "gains-x500",

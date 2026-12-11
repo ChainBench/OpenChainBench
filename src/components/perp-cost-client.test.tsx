@@ -34,6 +34,18 @@ describe("PerpCostClient high-leverage set", () => {
     expect(html).not.toContain("GMX");
   });
 
+  test("ranks every open venue, moon.com included", () => {
+    const table = html.match(/<table[\s\S]*?<\/table>/)?.[0] ?? "";
+    const rows = [...table.matchAll(/<tr[^>]*><td[^>]*>(.*?)<\/td>([\s\S]*?)<\/tr>/g)];
+    const open = rows.filter((m) => m[1] !== "n/a");
+    expect(open.map((m) => m[1])).toEqual(open.map((_, i) => String(i + 1)));
+    expect(open.some((m) => m[2].includes("moon.com"))).toBe(true);
+  });
+
+  test("says what moon.com takes from a win", () => {
+    expect(costTable).toContain("to open, then 15% to 75% of the gain");
+  });
+
   test("links moon.com to its site with our utm_source", () => {
     const tagged = encodeURIComponent("https://moon.com/?utm_source=openchainbench");
     expect(html).toContain(`href="/go?to=${tagged}"`);

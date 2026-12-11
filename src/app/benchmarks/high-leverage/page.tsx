@@ -100,12 +100,7 @@ export default function HighLeverageBenchPage() {
             perp leverage cost tool
           </Link>{" "}
           uses, read on chain or from each venue&apos;s public API on the date shown beside each
-          row. Its page gives the source of every figure.{" "}
-          <VenueSiteLink slug="moon" className="underline">
-            moon.com
-          </VenueSiteLink>{" "}
-          publishes only its fee floor,
-          so its row is a lower bound and is not ranked.
+          row. Its page gives the source of every figure.
         </p>
         <p className="mb-3">
           <strong className="font-semibold text-ink">Not shown.</strong>{" "}

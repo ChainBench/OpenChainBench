@@ -36,7 +36,7 @@ aggregate_filters:
   kind: BTC
 
 disclaimer: |
-  An expected value under a price with no drift, not a forecast. Gains, Nova and Papertrade liquidation terms, gTrade fees and the two Papertrade haircut multipliers are read live; Aster Shield, moon.com, the rest of the Papertrade haircut curve, the Gains borrowing curve and the volatility are fixed figures read on 2026-12-10. moon.com publishes only its fee floor, so its row is a lower bound and is not ranked. PAPER minted on a loss is counted as zero dollars.
+  An expected value under a price with no drift, not a forecast. Gains, Nova and Papertrade liquidation terms, gTrade fees and the two Papertrade haircut multipliers are read live; Aster Shield, moon.com, the rest of the Papertrade haircut curve, the Gains borrowing curve and the volatility are fixed figures read on 2026-12-10. PAPER minted on a loss is counted as zero dollars.
 
 seo_intro: |
   A venue that offers 1000x is selling a bet that closes in minutes. The price
@@ -85,7 +85,7 @@ methodology:
   - "Gains and Nova: room, leverage bounds and the fee per leg read live by eth_call on each Arbitrum diamond, as in the leverage terms benchmark. Products: the x500 degen pairs on both, fixed at 500x, and Nova's BTC x1000 pair 458, fixed at 1000x. The fee sits inside the liquidation trigger, so a liquidation costs nothing beyond the margin. Gains x500 adds its borrowing curve, a rate per block that scales with open interest, read on 2026-12-10; Nova's reads zero."
   - "Papertrade: room and maximum leverage read live from exchange.papertrade.xyz/state/trading. It charges no fee on notional and takes its haircut from the gain: a 0.2 bps deadband, a holdback band between 0.75 and 6 bps, then (1 - 10%) / (1 + 1/(m x r) + 100,000/(10^6 x m x k)), and a 2 percent win fee. r and k are read live each sweep (15,000 and 814.598 on BTC on 2026-12-10); the other constants were read on 2026-12-10."
   - "Aster Shield: two rows for its two fee modes, 10 percent of the gain after slippage or 0.03 percent of notional a leg, with a minimum slippage of 1 bps a leg on BTC and 2.5 on ETH. A liquidation takes 70 percent of the margin up to 500x and 65 percent above, from its public simple/symbols endpoint on 2026-12-10, not polled. Profit is capped at $80,000 a position. Whether the remainder of the margin reaches the trader is not verified; this bench counts it as forfeited."
-  - "moon.com: 1 percent of the margin to open and at least 10 percent of the gain, its documented floor. Its full fee curve is only published to its own app, so the row is a lower bound and is not ranked. Liquidation at the full margin."
+  - "moon.com: 1 percent of the margin to open, then a winning close pays the gain times max(25%, (1 - 15%) / (1 + 0.0789% / max(move, 0.01%))), the formula and per-market settings its own app reads, read by hand on 2026-12-10: the trader keeps about 48 percent of the gain on a 0.1 percent move, 61 percent on 0.2 and 73 percent on 0.5. Profit capped at $500,000 a bet. Liquidation at the full margin, so the room is one over the leverage."
   - "Excluded: funding, which changes sign with the side that pays, and jumps and discrete oracle updates, which move the real trigger a little closer than the room used here. PAPER minted on a Papertrade loss is counted as zero dollars: it cannot be transferred and has no price."
 
 source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/perp-cohort-stats
@@ -172,12 +172,11 @@ providers:
 
   - slug: moon
     name: moon.com
-    tag: House perps, fee floor only, a lower bound
-    confidence_tier: estimate
-    formula: "Room = 1/leverage. Cost of a win = 1 percent of margin + 10 percent of the gain, the documented floor. Not ranked: the full fee is not published."
+    tag: House perps, 1% to open and a cut of the gain
+    confidence_tier: published
+    formula: "Room = 1/leverage. Cost of a win = 1 percent of margin + gain x (1 - payout factor), the factor from its own app's formula and settings, read 2026-12-10. Profit capped at $500,000."
     queries:
       p50: perp_high_leverage_ev_pct{product="moon",bucket="all"}
       success: clamp_max(count(perp_high_leverage_ev_pct{product="moon",bucket="all"}), 1)
       sample_size: count_over_time(perp_high_leverage_ev_pct{product="moon",bucket="all"}[24h])
       series: perp_high_leverage_ev_pct{product="moon",bucket="all"}
-      ranked: vector(0)

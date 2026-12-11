@@ -197,16 +197,18 @@ export default function PerpCostToolPage() {
               moon.com
             </VenueSiteLink>
           </strong>
-          , from its help centre and
-          its public BTC and ETH pages, read on 10 December. A bet pays 1% of the wager to open,
-          not of the position, and at least 10% of a winning bet&apos;s profit when it closes.
-          Leverage runs 1x to 1000x, and a bet closes the moment it has lost the whole wager, so
-          the room is one over the leverage; this row takes the opening fee as paid on top of the
-          wager, which leaves that room at its widest. The actual profit fee is set per market by
-          parameters the site serves only to its own app, and its terms of service bar automated
-          tools from reading them, so the row charges the 10% floor, no slippage on the close and
-          no holding fee after eight hours. Its cost is a lower bound, and it is never named the
-          cheapest or the best.
+          , from the trading settings
+          and the per-market risk settings its app reads, read once by hand on 10 December. A bet
+          pays 1% of the wager to open, not of the position. A winning close pays the gain times{" "}
+          <code className="font-mono text-xs [overflow-wrap:anywhere]">
+            max(25%, (1 - 15%) / (1 + 0.0789% / max(move, 0.01%)))
+          </code>
+          , the formula its own app uses to show a bet&apos;s profit, on BTC and ETH alike: you keep
+          about 48% of the gain on a 0.1% move, 61% on 0.2% and 73% on 0.5%. Profit is capped at $500,000 a
+          bet. Leverage runs 1x to 1000x, and a bet closes the moment it has lost the whole wager,
+          so the room is one over the leverage; this row takes the opening fee as paid on top of the
+          wager, which leaves that room at its widest. The holding fee after eight hours is not
+          read, and its row leaves it out.
         </p>
 
         <p className="mb-3">

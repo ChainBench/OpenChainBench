@@ -76,6 +76,18 @@ export function papertradeKeep(market: Market, move: number): number {
   return (m / move) * scale * (1 - PAPERTRADE.winFee);
 }
 
+export function moonKeep(market: Market, notional: number, move: number): number {
+  const p = params.moon.payout;
+  const scale = (notional / p.liquidityUnitUsd[market]) ** p.sizeExponent * p.referenceMove ** p.moveExponent;
+  const toxicity = scale / Math.max(move, p.minMove) ** p.moveExponent;
+  return Math.max(p.minPayoutFactor, (1 - p.baseRate) / (1 + toxicity));
+}
+
+export const MOON_GAIN_SHARE = {
+  least: params.moon.payout.baseRate,
+  most: 1 - params.moon.payout.minPayoutFactor,
+};
+
 // ── Gains ─────────────────────────────────────────────────────────────────
 // getPairLiquidationParams on the Arbitrum diamond gives the threshold as a
 // share of collateral: 90% at or below 25x, 75% at or above 60x, interpolated
@@ -102,6 +114,7 @@ export function gainsStandardThresholdPct(leverage: number): number {
 type GainFee =
   | { kind: "none" }
   | { kind: "papertradeHaircut" }
+  | { kind: "moonPayout" }
   | { kind: "profitShare"; share: number };
 
 type LiquidationPayout =
@@ -163,7 +176,6 @@ export type Venue = {
   minFeeNotionalUsd?: number;
   minMarginUsd?: number;
   minNotionalUsd?: number;
-  lowerBound?: true;
   maxNotionalUsd?: Record<Market, number>;
   maxProfitUsd?: (market: Market, leverage: number) => number;
   /**
@@ -369,12 +381,12 @@ export const VENUES: readonly Venue[] = [
     chain: "Off-chain",
     execution: "House",
     name: "moon.com",
-    sub: "fee floor only, a lower bound",
-    onGain: { kind: "profitShare", share: params.moon.profitShare },
+    sub: "1% to open, a cut of the gain",
+    onGain: { kind: "moonPayout" },
     src: "docs",
     takerBps: 0,
     openFeeOfMargin: params.moon.openFeeOfMargin,
-    lowerBound: true,
+    maxProfitUsd: () => params.moon.maxProfitUsd,
     halfSpreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 1,
     maxLeverage: { BTC: params.moon.maxLeverage, ETH: params.moon.maxLeverage },
@@ -647,13 +659,15 @@ function gainFee(
   venue: Venue,
   market: Market,
   move: number,
-  { rawGain, roundTrip }: { rawGain: number; roundTrip: number },
+  { rawGain, roundTrip, notional }: { rawGain: number; roundTrip: number; notional: number },
 ): number {
   switch (venue.onGain.kind) {
     case "none":
       return 0;
     case "papertradeHaircut":
       return rawGain * (1 - papertradeKeep(market, move));
+    case "moonPayout":
+      return rawGain * (1 - moonKeep(market, notional, move));
     case "profitShare":
       return venue.onGain.share * Math.max(0, rawGain - roundTrip);
     default: {
@@ -716,10 +730,6 @@ export type CostModel = {
   dearest: CostRow | null;
   /** False when even the cheapest venue takes more than the whole gain. */
   anyProfitable: boolean;
-  /** True when every open row, the unranked ones included, loses money. */
-  everyOpenLoses: boolean;
-  /** An unranked lower-bound row that sits above the cheapest ranked one. */
-  unrankedAhead: CostRow | null;
   /** The cheapest open venue charging on notional, if any. */
   rival: CostRow | null;
   /**
@@ -769,7 +779,7 @@ export function tradeCost(
     legUsd(venue, market, closingNotional(venue, notional, move, side));
   const openFee = (venue.openFeeOfMargin ?? 0) * margin;
   const rawGain = move * notional;
-  const fees = roundTrip + openFee + gainFee(venue, market, move, { rawGain, roundTrip });
+  const fees = roundTrip + openFee + gainFee(venue, market, move, { rawGain, roundTrip, notional });
   const maxProfit = venue.maxProfitUsd?.(market, leverage) ?? Infinity;
   return { roundTrip, openFee, cost: fees + Math.max(0, rawGain - fees - maxProfit) };
 }
@@ -845,9 +855,8 @@ export function computeCostModel(input: CostInput, venues: readonly Venue[] = VE
 
   const live = rows.filter((r) => r.open).sort((a, b) => b.net - a.net);
   const unavailable = rows.filter((r) => !r.open);
-  const ranked = live.filter((r) => !r.venue.lowerBound);
-  const cheapest = ranked[0] ?? null;
-  const dearest = ranked.length > 1 ? ranked[ranked.length - 1] : null;
+  const cheapest = live[0] ?? null;
+  const dearest = live.length > 1 ? live[live.length - 1] : null;
   const papertrade = rows.find((r) => r.venue.id === "papertrade") ?? null;
   const rival = live.find((r) => !chargesOnGain(r.venue)) ?? null;
 
@@ -864,8 +873,6 @@ export function computeCostModel(input: CostInput, venues: readonly Venue[] = VE
     cheapest,
     dearest,
     anyProfitable: cheapest !== null && cheapest.net > 0,
-    everyOpenLoses: live.length > 0 && live.every((r) => r.net <= 0),
-    unrankedAhead: live[0]?.venue.lowerBound ? live[0] : null,
     rival,
     crossoverMove:
       papertrade?.open && rival ? crossoverMove(market, rivalShareAt(rival.venue, input)) : null,
