@@ -193,13 +193,14 @@ func unpublishShares(g *prometheus.GaugeVec, chain, region string, participants 
 	}
 }
 
-// raceLagSeconds floors the published lag at 1 ms. The first feed is 0 by
-// definition, but the site drops rows whose headline reads exactly zero
-// (a zero p50 means "no measurement" everywhere else), which hid the
-// leader on the Singapore tab where Mobula won every race. One
-// millisecond reads as "first".
+const firstFeedLag = time.Millisecond
+
 func raceLagSeconds(d time.Duration) float64 {
-	return math.Max(d.Seconds(), 0.001)
+	return math.Max(d.Seconds(), firstFeedLag.Seconds())
+}
+
+func pairKey(chain, region string) string {
+	return chain + "|" + region
 }
 
 func raceKey(chain, region, hash string) string {
@@ -273,7 +274,7 @@ func (b *raceBook) report(aggregator, chain, region, hash string, at time.Time, 
 }
 
 func (b *raceBook) note(chain, region, aggregator string) {
-	b.raw.note(chain+"|"+region, aggregator)
+	b.raw.note(pairKey(chain, region), aggregator)
 }
 
 // resolve closes races older than raceWindow and expires closed ones past
@@ -311,7 +312,7 @@ func (b *raceBook) expireCompleteShares(now time.Time) {
 }
 
 func (b *raceBook) republishComplete(chain, region string, now time.Time) {
-	pk := chain + "|" + region
+	pk := pairKey(chain, region)
 	if shares := b.complete.shares(pk, now); shares != nil {
 		publishShares(headLagCompleteFirstShare, chain, region, shares)
 		return
@@ -432,7 +433,7 @@ func (b *raceBook) closeLocked(e *raceEntry, k string) {
 		headLagWinMargin.WithLabelValues(winner, runnerUp, marginBand(margin), e.chain, e.region).Inc()
 	}
 
-	pk := e.chain + "|" + e.region
+	pk := pairKey(e.chain, e.region)
 	shares := b.raw.add(pk, raceResult{at: e.closedAt, winners: winners})
 	publishShares(headLagFirstShare, e.chain, e.region, shares)
 	b.scoreComplete(e, hash)
@@ -445,7 +446,7 @@ func (b *raceBook) scoreComplete(e *raceEntry, hash string) {
 		verdict.makerTrust[a] = b.audit.trust(a, e.chain)
 	}
 	b.audit.offer(makerAuditJob{chain: e.chain, region: e.region, hash: hash, makers: firstMakers(e.reports)}, e.closedAt)
-	pk := e.chain + "|" + e.region
+	pk := pairKey(e.chain, e.region)
 	winner := ""
 	var winnerAt time.Time
 	for _, a := range feeds {

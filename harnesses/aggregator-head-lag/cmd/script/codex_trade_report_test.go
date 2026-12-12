@@ -6,11 +6,44 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/gorilla/websocket"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 )
+
+func runCodexFrames(t *testing.T, region string, frames ...string) error {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := (&websocket.Upgrader{Subprotocols: []string{"graphql-transport-ws"}}).Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		if _, _, err := conn.ReadMessage(); err != nil {
+			return
+		}
+		_ = conn.WriteMessage(websocket.TextMessage, []byte(`{"type":"connection_ack"}`))
+		for range 2 {
+			if _, _, err := conn.ReadMessage(); err != nil {
+				return
+			}
+		}
+		for _, frame := range frames {
+			if err := conn.WriteMessage(websocket.TextMessage, []byte(frame)); err != nil {
+				return
+			}
+		}
+		_, _, _ = conn.ReadMessage()
+	}))
+	defer srv.Close()
+
+	endpoint := "ws" + strings.TrimPrefix(srv.URL, "http")
+	config := &Config{CodexAPIKey: "key", MonitorRegion: region}
+	pool := HeadLagPool{Name: "bnb pool", NetworkID: 56, Address: "0x172fcd41e0913e95784454622d1c3724f546f849", ChainName: "bnb"}
+	return connectAndMonitorCodex(config, make(chan struct{}), newCodexSockets(region, "bnb"), "[test]", "bnb", endpoint, []HeadLagPool{pool})
+}
+
+const codexRaceEnd = `{"type":"complete","id":"headlag_0"}`
 
 func TestCodexReportSubscriptionEndKeepsSocket(t *testing.T) {
 	const region = "codex-report-end-test"
@@ -20,34 +53,7 @@ func TestCodexReportSubscriptionEndKeepsSocket(t *testing.T) {
 	}
 	for name, reportEnd := range cases {
 		t.Run(name, func(t *testing.T) {
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				conn, err := (&websocket.Upgrader{Subprotocols: []string{"graphql-transport-ws"}}).Upgrade(w, r, nil)
-				if err != nil {
-					return
-				}
-				defer conn.Close()
-				if _, _, err := conn.ReadMessage(); err != nil {
-					return
-				}
-				_ = conn.WriteMessage(websocket.TextMessage, []byte(`{"type":"connection_ack"}`))
-				for range 2 {
-					if _, _, err := conn.ReadMessage(); err != nil {
-						return
-					}
-				}
-				for _, frame := range []string{reportEnd, `{"type":"complete","id":"headlag_0"}`} {
-					if err := conn.WriteMessage(websocket.TextMessage, []byte(frame)); err != nil {
-						return
-					}
-				}
-				_, _, _ = conn.ReadMessage()
-			}))
-			defer srv.Close()
-
-			endpoint := "ws" + strings.TrimPrefix(srv.URL, "http")
-			config := &Config{CodexAPIKey: "key", MonitorRegion: region}
-			pool := HeadLagPool{Name: "bnb pool", NetworkID: 56, Address: "0x172fcd41e0913e95784454622d1c3724f546f849", ChainName: "bnb"}
-			err := connectAndMonitorCodex(config, make(chan struct{}), newCodexSockets(region, "bnb"), "[test]", "bnb", endpoint, []HeadLagPool{pool})
+			err := runCodexFrames(t, region, reportEnd, codexRaceEnd)
 
 			var ended codexSubscriptionEnded
 			if !errors.As(err, &ended) || ended.id != "headlag_0" {
@@ -59,11 +65,12 @@ func TestCodexReportSubscriptionEndKeepsSocket(t *testing.T) {
 
 func TestCodexReports_DecodeError(t *testing.T) {
 	const region = "codex-report-decode-test"
-	payload := map[string]interface{}{"data": map[string]interface{}{"onEventsCreated": "changed"}}
+	decodeErrors := headLagErrors.WithLabelValues("codex", "bnb", "report_decode", region)
+	before := testutil.ToFloat64(decodeErrors)
 
-	codexHandleReports(&Config{MonitorRegion: region}, "bnb", payload, time.Now())
+	_ = runCodexFrames(t, region, `{"type":"next","id":"report_0","payload":{"data":{"onEventsCreated":"changed"}}}`, codexRaceEnd)
 
-	if got := testutil.ToFloat64(headLagErrors.WithLabelValues("codex", "bnb", "report_decode", region)); got != 1 {
-		t.Errorf("codex report_decode errors = %v, want 1", got)
+	if got := testutil.ToFloat64(decodeErrors) - before; got != 1 {
+		t.Errorf("codex report_decode errors on bnb = %v, want 1", got)
 	}
 }

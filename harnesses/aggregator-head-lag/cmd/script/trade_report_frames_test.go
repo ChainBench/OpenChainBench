@@ -163,14 +163,20 @@ func TestLiveFrames_FieldTypeChange(t *testing.T) {
 	cases := []struct{ feed, field string }{
 		{"birdeye", "owner"},
 		{"birdeye", "volumeUSD"},
+		{"birdeye", "source"},
+		{"birdeye", "side"},
 		{"okx", "userAddress"},
 		{"okx", "isBuy"},
+		{"okx", "dexName"},
 		{"serialized", "maker"},
 		{"mobula", "sender"},
+		{"mobula", "type"},
+		{"mobula", "tokenPrice"},
 		{"metastreams", "dex"},
 		{"metastreams", "sender"},
 		{"metastreams", "usd"},
 		{"codex", "maker"},
+		{"codex", "eventDisplayType"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.feed+"_"+tc.field, func(t *testing.T) {
@@ -184,6 +190,33 @@ func TestLiveFrames_FieldTypeChange(t *testing.T) {
 
 			if got := decodeRaw(t, tc.feed, changed).missing(); got != rejectDecodeError {
 				t.Errorf("verdict = %q, want %q", got, rejectDecodeError)
+			}
+		})
+	}
+}
+
+func TestLiveFrames_FieldValueChange(t *testing.T) {
+	cases := []struct {
+		feed, field, value string
+		want               rejection
+	}{
+		{"birdeye", "tokenPrice", `"Infinity"`, rejectDecodeError},
+		{"birdeye", "tokenPrice", `null`, rejectMissingPrice},
+		{"birdeye", "tokenPrice", `""`, rejectMissingPrice},
+		{"okx", "isBuy", `null`, rejectMissingSide},
+	}
+	for _, tc := range cases {
+		t.Run(tc.feed+"_"+tc.field+"_"+tc.value, func(t *testing.T) {
+			field := regexp.MustCompile(`"` + tc.field + `":\s*("[^"]*"|[-0-9.eE]+|true|false)`)
+			raw := readFrame(t, tc.feed)
+			loc := field.FindIndex(raw)
+			if loc == nil {
+				t.Fatalf("%s fixture has no %q", tc.feed, tc.field)
+			}
+			changed := slices.Concat(raw[:loc[0]], []byte(`"`+tc.field+`": `+tc.value), raw[loc[1]:])
+
+			if got := decodeRaw(t, tc.feed, changed).missing(); got != tc.want {
+				t.Errorf("verdict = %q, want %q", got, tc.want)
 			}
 		})
 	}

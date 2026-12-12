@@ -102,15 +102,15 @@ var birdeyeChains = []struct {
 type birdeyeTrade struct {
 	TxHash        string     `json:"txHash"`
 	BlockUnixTime float64    `json:"blockUnixTime"`
-	Source        string     `json:"source"`
-	Side          string     `json:"side"`
+	Source        flexString `json:"source"`
+	Side          flexString `json:"side"`
 	Owner         flexString `json:"owner"`
 	TokenPrice    flexFloat  `json:"tokenPrice"`
 	VolumeUSD     flexFloat  `json:"volumeUSD"`
 }
 
 func (t birdeyeTrade) report() tradeReport {
-	return newTradeReport([]flexFloat{t.TokenPrice}, t.VolumeUSD, t.Owner, flexString{text: t.Source}, flexString{text: t.Side})
+	return newTradeReport([]flexFloat{t.TokenPrice}, t.VolumeUSD, t.Owner, t.Source, t.Side)
 }
 
 type birdeyeFrame struct {

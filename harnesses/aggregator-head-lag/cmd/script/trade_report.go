@@ -188,7 +188,7 @@ func (f *flexFloat) UnmarshalJSON(b []byte) error {
 		return nil
 	}
 	v, err := strconv.ParseFloat(s, 64)
-	if err != nil {
+	if err != nil || math.IsInf(v, 0) {
 		v = math.NaN()
 	}
 	*f = flexFloat(v)
