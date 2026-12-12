@@ -90,12 +90,12 @@ type evBucket struct {
 }
 
 const (
-	allBucket = "all"
-	maxBucket = "max-tp020"
+	defaultBucket = "all"
+	maxBucket     = "max-tp020"
 )
 
 var highLeverageBuckets = []evBucket{
-	{allBucket, 500, 0.002},
+	{defaultBucket, 500, 0.002},
 	{"500x-tp010", 500, 0.001},
 	{"500x-tp050", 500, 0.005},
 	{maxBucket, 0, 0.002},
@@ -362,8 +362,11 @@ func publishHighLeverageEV(terms []venueTerms) {
 			}
 			ev, ok := p.expectedResultPct(lev, b.move)
 			if !ok {
-				if b.label == maxBucket {
+				switch b.label {
+				case maxBucket:
 					logHighLeverageDrop(p, fmt.Sprintf("cannot open at its max %.0fx", lev))
+				case defaultBucket:
+					logHighLeverageDrop(p, fmt.Sprintf("cannot open at %.0fx, absent from the default view", lev))
 				}
 				continue
 			}
