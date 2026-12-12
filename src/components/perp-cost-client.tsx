@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import {
   bps,
+  centsApart,
+  costBreakdown,
   Figure,
   movePct,
   pct,
@@ -11,6 +13,7 @@ import {
   TH,
   TH_LEFT,
   usd,
+  usdCents,
   VenueCell,
 } from "@/components/perp-cost-cells";
 import { PerpCostChart, seriesColor } from "@/components/perp-cost-chart";
@@ -138,8 +141,9 @@ export function PerpCostClient({
   const inputsValid = margin.valid && leverage.valid;
   const widestShare = Math.max(...model.live.map((r) => r.shareOfGain), 1e-4);
   const runnerUp = model.live[1] ?? null;
-  const runnerUpGap =
-    runnerUp && model.cheapest ? usd(runnerUp.cost - model.cheapest.cost) : null;
+  const runnerUpGapUsd =
+    runnerUp && model.cheapest ? centsApart(runnerUp.cost, model.cheapest.cost) : null;
+  const runnerUpGap = runnerUpGapUsd === null ? null : usdCents(runnerUpGapUsd);
 
   return (
     <div className="space-y-5">
@@ -263,12 +267,12 @@ export function PerpCostClient({
               <dl className="flex flex-wrap gap-x-6 gap-y-3">
                 <Figure
                   k="It takes"
-                  v={usd(model.cheapest.cost)}
+                  v={usdCents(model.cheapest.cost)}
                   s={`${shareOfGainLabel(model.cheapest.shareOfGain)} of the gain`}
                 />
                 <Figure
                   k="You keep"
-                  v={usd(model.cheapest.net)}
+                  v={usdCents(model.cheapest.net)}
                   s={`${gainPct((model.cheapest.net / model.margin) * 100)} on your margin`}
                   tone={model.cheapest.net > 0 ? "good" : "bad"}
                 />
@@ -276,7 +280,7 @@ export function PerpCostClient({
                   <Figure
                     k="Versus next"
                     v={runnerUpGap}
-                    s={`${runnerUpGap === "$0" ? "same cost as" : "cheaper than"} ${venueLabel(
+                    s={`${runnerUpGapUsd === 0 ? "same cost as" : "cheaper than"} ${venueLabel(
                       runnerUp.venue,
                     )}`}
                   />
@@ -340,7 +344,7 @@ export function PerpCostClient({
                     {row.venue.sub}
                   </span>
                 )}
-                <span className="ml-1.5 font-mono tabular-nums text-ink">{usd(row.cost)}</span>
+                <span className="ml-1.5 font-mono tabular-nums text-ink">{usdCents(row.cost)}</span>
               </span>
             </li>
           ))}
@@ -394,6 +398,7 @@ export function PerpCostClient({
             <tbody>
               {model.live.map((row, i) => {
                 const crowned = row === model.cheapest && row.net > 0;
+                const breakdown = costBreakdown(row);
                 const leg = feeLegFraction(row.venue, market, model.notional) * 1e4;
                 return (
                   <tr
@@ -433,13 +438,18 @@ export function PerpCostClient({
                         </>
                       )}
                     </td>
-                    <td className={`${TD} text-ink`}>{usd(row.cost)}</td>
+                    <td className={`${TD} text-ink`}>
+                      {usdCents(row.cost)}
+                      {breakdown && (
+                        <span className="block text-[10px] text-ink-muted">{breakdown}</span>
+                      )}
+                    </td>
                     <td
                       className={`${TD} font-semibold ${
                         row.net > 0 ? (crowned ? "text-good" : "text-ink") : "text-bad"
                       }`}
                     >
-                      {usd(row.net)}
+                      {usdCents(row.net)}
                     </td>
                     <td className={TD}>
                       <span className="inline-flex items-center justify-end gap-2">
@@ -550,7 +560,7 @@ export function PerpCostClient({
                     {row.flatCost === 0 ? (
                       <span className="text-good">costs nothing</span>
                     ) : (
-                      `${usd(row.flatCost)} of fees on a $0 gain`
+                      `${usdCents(row.flatCost)} of fees on a $0 gain`
                     )}
                   </td>
                   <td className="px-3 py-3 text-left font-mono text-xs text-ink-soft">

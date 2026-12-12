@@ -310,6 +310,32 @@ describe("computeCostModel", () => {
     expect(costOf("long", "aster-shield-flat")?.flatCost).toBeCloseTo(400, 9);
     expect(costOf("long", "nova-degen")?.cost).toBeCloseTo(200, 9);
     expect(costOf("short", "nova-degen")?.cost).toBeCloseTo(200, 9);
+    for (const side of ["long", "short"] as const) {
+      expect(costOf(side, "gains-degen")?.openLeg).toBeCloseTo(100, 9);
+      expect(costOf(side, "gains-degen")?.closeLeg).toBeCloseTo(100, 9);
+      const gmx = costOf(side, "gmx", 50)!;
+      expect(gmx.openLeg).toBeGreaterThan(0);
+      expect(gmx.closeLeg).toBeCloseTo(gmx.openLeg, 9);
+    }
+  });
+
+  test("splits the cost into legs, gain fee and cap", () => {
+    const rowOf = (id: string) =>
+      computeCostModel({ side: "long", margin: 10_000, leverage: 500, market: "BTC", move: 0.02 }).live.find(
+        (r) => r.venue.id === id,
+      )!;
+    const flat = rowOf("aster-shield-flat");
+    expect(flat.openLeg).toBeCloseTo(2_000, 9);
+    expect(flat.closeLeg).toBeCloseTo(2_040, 9);
+    expect(flat.onGainUsd).toBe(0);
+    expect(flat.overCapUsd).toBeCloseTo(15_960, 9);
+    expect(flat.cost).toBeCloseTo(20_000, 9);
+    const share = rowOf("aster-shield-profit");
+    expect(share.openLeg).toBeCloseTo(500, 9);
+    expect(share.closeLeg).toBeCloseTo(510, 9);
+    expect(share.onGainUsd).toBeCloseTo(9_899, 9);
+    expect(share.overCapUsd).toBeCloseTo(9_091, 9);
+    expect(share.cost).toBeCloseTo(20_000, 9);
   });
 
   test("moon.com pays a winning bet its payout factor of the gain", () => {

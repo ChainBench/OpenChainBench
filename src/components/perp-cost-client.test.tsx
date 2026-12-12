@@ -60,6 +60,14 @@ describe("PerpCostClient high-leverage set", () => {
     expect(html).toMatch(/aria-pressed="true"[^>]*>500x</);
     expect(html).toMatch(/aria-pressed="false"[^>]*>1000x</);
   });
+
+  test("the verdict and the table agree to the cent", () => {
+    const text = html.replace(/<[^>]+>/g, " ");
+    expect(text).toMatch(/It takes\s+\$190\.09/);
+    expect(text).toMatch(/You keep\s+\$809\.91/);
+    expect(costTable).toContain("$100.00 open + $100.00 close");
+    expect(costTable).toContain("$809.91");
+  });
 });
 
 describe("PerpCostClient without a set", () => {
