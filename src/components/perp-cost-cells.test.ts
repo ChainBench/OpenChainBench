@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { computeCostModel, type Side } from "@/lib/perp-cost-model";
-import { costBreakdown, usdCents } from "./perp-cost-cells";
+import { computeCostModel, type Market, type Side } from "@/lib/perp-cost-model";
+import { centsApart, costBreakdown, usdCents } from "./perp-cost-cells";
 
 const dollarsIn = (text: string) =>
   [...text.matchAll(/\$([\d,]+(?:\.\d+)?)/g)].map((m) => Number(m[1].replaceAll(",", "")));
 
-const rowOf = (id: string, margin: number, move: number) =>
-  computeCostModel({ side: "long", margin, leverage: 500, market: "BTC", move }).live.find(
+const rowOf = (id: string, margin: number, move: number, market: Market = "BTC") =>
+  computeCostModel({ side: "long", margin, leverage: 500, market, move }).live.find(
     (r) => r.venue.id === id,
   )!;
 
@@ -15,6 +15,22 @@ describe("usdCents", () => {
     expect(usdCents(200)).toBe("$200.00");
     expect(usdCents(9_999.994)).toBe("$9,999.99");
     expect(usdCents(15_960.4)).toBe("$15,960");
+    expect(usdCents(9_999.996)).toBe("$10,000");
+  });
+});
+
+describe("centsApart", () => {
+  test("two venues at the same cost to the cent are 0 apart", () => {
+    const [first, second] = computeCostModel({
+      side: "long",
+      margin: 1000,
+      leverage: 500,
+      market: "BTC",
+      move: 0.005,
+    }).live;
+    expect([first.venue.id, second.venue.id].sort()).toEqual(["gains-degen", "nova-degen"]);
+    expect(centsApart(second.cost, first.cost)).toBe(0);
+    expect(centsApart(1150.225, 1000)).toBe(150.22);
   });
 });
 
@@ -32,6 +48,17 @@ describe("costBreakdown", () => {
     );
   });
 
+  test("the parts and the cost round the same way", () => {
+    const flat = rowOf("aster-shield-flat", 500, 0.002, "ETH");
+    expect(usdCents(flat.cost)).toBe("$275.27");
+    expect(costBreakdown(flat)).toBe("$137.50 open + $137.77 close");
+  });
+
+  test("names a fee charged on margin", () => {
+    const row = { ...rowOf("gains-degen", 1000, 0.002), openFeeUsd: 10, cost: 210 };
+    expect(costBreakdown(row)).toBe("$100.00 open + $10.00 on margin + $100.00 close");
+  });
+
   test("leaves out venues with no fee on notional", () => {
     expect(costBreakdown(rowOf("papertrade", 1000, 0.002))).toBeNull();
     expect(costBreakdown(rowOf("moon", 1000, 0.002))).toBeNull();
@@ -39,11 +66,16 @@ describe("costBreakdown", () => {
 
   test("its parts add up to the cost shown", () => {
     let checked = 0;
-    for (const side of ["long", "short"] as Side[]) {
-      for (const margin of [1, 100, 1000, 1000.03, 20_000]) {
+    for (const [side, market] of [
+      ["long", "BTC"],
+      ["short", "BTC"],
+      ["long", "ETH"],
+      ["short", "ETH"],
+    ] as [Side, Market][]) {
+      for (const margin of [1, 100, 500, 1000, 1000.03, 20_000]) {
         for (const leverage of [2, 10, 50, 100, 500]) {
           for (const move of [0.0001, 0.002, 0.01, 0.02]) {
-            const model = computeCostModel({ side, margin, leverage, market: "BTC", move });
+            const model = computeCostModel({ side, margin, leverage, market, move });
             for (const row of model.live) {
               const breakdown = costBreakdown(row);
               if (breakdown === null) continue;
@@ -55,6 +87,6 @@ describe("costBreakdown", () => {
         }
       }
     }
-    expect(checked).toBeGreaterThan(300);
+    expect(checked).toBeGreaterThan(600);
   });
 });

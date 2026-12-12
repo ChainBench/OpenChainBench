@@ -699,6 +699,7 @@ export type CostRow = {
   /** What the venue takes, in dollars, on this trade. */
   cost: number;
   openLeg: number;
+  openFeeUsd: number;
   closeLeg: number;
   onGainUsd: number;
   overCapUsd: number;
@@ -849,6 +850,7 @@ function costRow(venue: Venue, input: CostInput): CostRow | null {
     maxLeverage: mx,
     cost,
     openLeg,
+    openFeeUsd: openFee,
     closeLeg,
     onGainUsd,
     overCapUsd,

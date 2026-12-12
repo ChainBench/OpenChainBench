@@ -19,31 +19,41 @@ function dollars(value: number, digits: number): string {
   })}`;
 }
 
+function roundTo(value: number, digits: number): number {
+  return Math.round(value * 10 ** digits) / 10 ** digits;
+}
+
 function centsDigits(value: number): number {
-  return Math.abs(value) < CENTS_BELOW_USD ? 2 : 0;
+  return Math.abs(roundTo(value, 2)) < CENTS_BELOW_USD ? 2 : 0;
 }
 
 export function usdCents(value: number): string {
-  return dollars(value, centsDigits(value));
+  const digits = centsDigits(value);
+  return dollars(roundTo(value, digits), digits);
+}
+
+export function centsApart(a: number, b: number): number {
+  return roundTo(roundTo(a, 2) - roundTo(b, 2), 2);
 }
 
 export function costBreakdown(row: CostRow): string | null {
   if (row.openLeg <= 0) return null;
   const digits = centsDigits(row.cost);
-  const roundTo = (value: number) => Math.round(value * 10 ** digits) / 10 ** digits;
   const parts = (
     [
       [row.openLeg, "open"],
+      [row.openFeeUsd, "on margin"],
       [row.closeLeg, "close"],
       [row.onGainUsd, "of the gain"],
       [row.overCapUsd, "over the profit cap"],
     ] as const
   )
-    .map(([value, label]) => ({ value: roundTo(value), label }))
+    .map(([value, label]) => ({ value: roundTo(value, digits), label }))
     .filter((part) => part.value > 0);
   if (parts.length < 2) return null;
   const others = parts.slice(0, -1).reduce((sum, part) => sum + part.value, 0);
-  const last = { ...parts[parts.length - 1], value: roundTo(row.cost) - others };
+  const last = { ...parts[parts.length - 1], value: roundTo(roundTo(row.cost, digits) - others, digits) };
+  if (last.value <= 0) return null;
   return [...parts.slice(0, -1), last]
     .map((part) => `${dollars(part.value, digits)} ${part.label}`)
     .join(" + ");

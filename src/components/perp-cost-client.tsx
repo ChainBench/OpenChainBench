@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   bps,
+  centsApart,
   costBreakdown,
   Figure,
   movePct,
@@ -140,8 +141,9 @@ export function PerpCostClient({
   const inputsValid = margin.valid && leverage.valid;
   const widestShare = Math.max(...model.live.map((r) => r.shareOfGain), 1e-4);
   const runnerUp = model.live[1] ?? null;
-  const runnerUpGap =
-    runnerUp && model.cheapest ? usdCents(runnerUp.cost - model.cheapest.cost) : null;
+  const runnerUpGapUsd =
+    runnerUp && model.cheapest ? centsApart(runnerUp.cost, model.cheapest.cost) : null;
+  const runnerUpGap = runnerUpGapUsd === null ? null : usdCents(runnerUpGapUsd);
 
   return (
     <div className="space-y-5">
@@ -284,7 +286,7 @@ export function PerpCostClient({
                   <Figure
                     k="Versus next"
                     v={runnerUpGap}
-                    s={`${runnerUpGap === "$0" ? "same cost as" : "cheaper than"} ${venueLabel(
+                    s={`${runnerUpGapUsd === 0 ? "same cost as" : "cheaper than"} ${venueLabel(
                       runnerUp.venue,
                     )}`}
                   />
