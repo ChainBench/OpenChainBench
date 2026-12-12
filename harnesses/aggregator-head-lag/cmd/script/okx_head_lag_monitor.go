@@ -114,7 +114,7 @@ type okxTrade struct {
 	// it string made every WS frame fail to decode on this one field, with the
 	// hash already parsed correctly just above it: 136 of 136 frames rejected.
 	Timestamp      okxMillis  `json:"timestamp"`
-	DexName        string     `json:"dexName"`
+	DexName        flexString `json:"dexName"`
 	UserAddress    flexString `json:"userAddress"`
 	IsBuy          flexBool   `json:"isBuy"`
 	Price          flexFloat  `json:"price"`
@@ -124,7 +124,7 @@ type okxTrade struct {
 
 func (t okxTrade) report() tradeReport {
 	prices := []flexFloat{t.Price, t.BaseTokenPrice}
-	return newTradeReport(prices, t.Volume, t.UserAddress, flexString{text: t.DexName}, t.IsBuy.side())
+	return newTradeReport(prices, t.Volume, t.UserAddress, t.DexName, t.IsBuy.side())
 }
 
 // okxMillis accepts the timestamp in either shape, quoted or bare.

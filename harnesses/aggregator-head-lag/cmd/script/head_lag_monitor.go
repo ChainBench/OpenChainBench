@@ -110,16 +110,16 @@ type MobulaTradeEvent struct {
 	Timestamp      int64      `json:"timestamp"` // When Mobula processed it (ms)
 	Hash           string     `json:"hash"`
 	Pair           string     `json:"pair"`
-	Type           string     `json:"type"`
-	TokenPrice     float64    `json:"tokenPrice"`
+	Type           flexString `json:"type"`
+	TokenPrice     flexFloat  `json:"tokenPrice"`
 	TokenPriceVs   flexFloat  `json:"tokenPriceVs"`
 	TokenAmountUSD flexFloat  `json:"tokenAmountUsd"`
 	Sender         flexString `json:"sender"`
 }
 
 func (t MobulaTradeEvent) report() tradeReport {
-	prices := []flexFloat{flexFloat(t.TokenPrice), t.TokenPriceVs}
-	return newTradeReport(prices, t.TokenAmountUSD, t.Sender, flexString{}, flexString{text: t.Type})
+	prices := []flexFloat{t.TokenPrice, t.TokenPriceVs}
+	return newTradeReport(prices, t.TokenAmountUSD, t.Sender, flexString{}, t.Type)
 }
 
 func runMobulaHeadLagMonitor(config *Config, stopChan <-chan struct{}, wg *sync.WaitGroup) {

@@ -50,9 +50,12 @@ func winnersOf(hist []raceResult) [][]string {
 }
 
 func playCodexOKX(b *raceBook, region, hash string, okx tradeReport) {
-	t0 := time.Now()
+	playRace(b, region, hash, time.Now(), venuelessBNBReport(), okx)
+}
+
+func playRace(b *raceBook, region, hash string, t0 time.Time, codex, okx tradeReport) {
 	b.observe("codex", "bnb", region, hash, t0, 0)
-	b.report("codex", "bnb", region, hash, t0, venuelessBNBReport())
+	b.report("codex", "bnb", region, hash, t0, codex)
 	b.observe("okx", "bnb", region, hash, t0.Add(40*time.Millisecond), 0)
 	b.report("okx", "bnb", region, hash, t0.Add(40*time.Millisecond), okx)
 	b.resolve(t0.Add(raceWindow + time.Second))
@@ -213,7 +216,26 @@ func TestCompleteShare_ExpiresWithoutScoredRaces(t *testing.T) {
 	}
 }
 
-func TestRace_BookFullCountedOnce(t *testing.T) {
+func TestCompleteShare_ExpiresOldestRace(t *testing.T) {
+	const region = "complete-partial-expiry-test"
+	const okxWon, codexWon = "0x22", "0x23"
+	withPoolTrades(t, func(p *refClock) {
+		p.observe("bnb", okxWon, time.Now())
+		p.observe("bnb", codexWon, time.Now())
+	})
+	b := newTestBook()
+	trustMakers(b, "bnb", "codex", "okx")
+	playRace(b, region, okxWon, time.Now(), venuelessBNBReport(), completeBNBReport())
+	playRace(b, region, codexWon, time.Now(), completeBNBReport(), venuelessBNBReport())
+	b.complete.history["bnb|"+region][0].at = time.Now().Add(-raceShareSpan - time.Hour)
+	b.resolve(time.Now())
+
+	if got := publishedShares(t, region); got["codex"] != 100 || got["okx"] != 0 || len(got) != 2 {
+		t.Errorf("published shares = %v, want codex 100, okx 0", got)
+	}
+}
+
+func TestRace_BookFullCountedPerArrival(t *testing.T) {
 	b := newTestBook()
 	for i := range raceMaxOpen {
 		b.entries[raceKey("bookfull", "r", string(rune(i)))] = &raceEntry{}
@@ -222,10 +244,13 @@ func TestRace_BookFullCountedOnce(t *testing.T) {
 	before := testutil.ToFloat64(voided)
 
 	b.observe("okx", "bookfull", "r", "0x41", time.Now(), 0)
+	b.observe("codex", "bookfull", "r", "0x41", time.Now(), 0)
+	if got := testutil.ToFloat64(voided) - before; got != 2 {
+		t.Errorf("book_full voids = %v after two arrivals, want 2", got)
+	}
 	b.report("okx", "bookfull", "r", "0x41", time.Now(), completeBNBReport())
-
-	if got := testutil.ToFloat64(voided) - before; got != 1 {
-		t.Errorf("book_full voids = %v for one trade, want 1", got)
+	if got := testutil.ToFloat64(voided) - before; got != 2 {
+		t.Errorf("book_full voids = %v after a report, want 2", got)
 	}
 }
 
@@ -235,12 +260,17 @@ func TestRace_ReportOpensEntry(t *testing.T) {
 	withPoolTrades(t, func(p *refClock) { p.observe("bnb", hash, time.Now()) })
 	b := newTestBook()
 	t0 := time.Now()
-	b.report("codex", "bnb", region, hash, t0, venuelessBNBReport())
+	verdicts := headLagReportVerdict.WithLabelValues("codex", "bnb", region, string(rejectMissingVenue))
+	before := testutil.ToFloat64(verdicts)
+	b.report("codex", "bnb", region, hash, t0.Add(-200*time.Millisecond), venuelessBNBReport())
 	b.observe("codex", "bnb", region, hash, t0, 0)
 	b.observe("okx", "bnb", region, hash, t0.Add(40*time.Millisecond), 0)
 	b.resolve(t0.Add(raceWindow + time.Second))
 
 	if got := testutil.ToFloat64(headLagSeconds.WithLabelValues("okx", "bnb", region)); got < 0.039 || got > 0.041 {
 		t.Errorf("okx lag = %vs, want 0.04 s behind codex", got)
+	}
+	if got := testutil.ToFloat64(verdicts) - before; got != 1 {
+		t.Errorf("codex verdicts = %v, want its report judged once", got)
 	}
 }
