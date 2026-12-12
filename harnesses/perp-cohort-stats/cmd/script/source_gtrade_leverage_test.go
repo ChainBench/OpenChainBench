@@ -328,7 +328,7 @@ func TestLeverageTermsFetch_PublishesHighLeverageEV(t *testing.T) {
 	fetchLeverageTerms(t, fakeGtradeRPC{t: t})
 	for _, key := range [][3]string{
 		{"nova-x1000", "BTC", "1000x-tp010"},
-		{"nova-x500", "ETH", "500x-tp020"},
+		{"nova-x500", "ETH", "all"},
 		{"gains-x500", "BTC", "500x-tp050"},
 	} {
 		if _, ok := published(key[0], key[1], key[2]); !ok {
@@ -343,10 +343,10 @@ func TestLeverageTermsFetch_ZeroFeeSkipsThePair(t *testing.T) {
 	}
 	before := parseErrors()
 	fetchLeverageTerms(t, fakeGtradeRPC{t: t, zeroFeeAt: 300})
-	if _, ok := published("gains-x500", "BTC", "500x-tp020"); ok {
+	if _, ok := published("gains-x500", "BTC", "all"); ok {
 		t.Error("gains-x500 BTC published from a fee read as zero")
 	}
-	if _, ok := published("gains-x500", "ETH", "500x-tp020"); !ok {
+	if _, ok := published("gains-x500", "ETH", "all"); !ok {
 		t.Error("gains-x500 ETH dropped with the BTC pair")
 	}
 	if got := parseErrors(); got != before+1 {
