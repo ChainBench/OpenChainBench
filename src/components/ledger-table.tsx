@@ -292,16 +292,6 @@ export function LedgerTable({
   // The chart's panel tabs still surface those providers via
   // seriesByProvider when the reader switches metric, so coverage isn't
   // lost — only the noisy ledger rows are pruned.
-  // Field-mean Δ — duplicated here so the sort comparator can rank by it
-  // without waiting on per-Row computation. Kept aligned with the same
-  // formula the Row uses for the displayed Δ% (see deltaPct below).
-  // Rows with no value are excluded rather than counted as zero: a mean
-  // dragged down by absences makes every other row's delta wrong too.
-  const fieldInputs = results.map((r) => pickValueOrNull(r));
-  const fieldCrossesZero = crossesZero(fieldInputs);
-  const fieldMeanRaw = fieldCrossesZero ? 0 : fieldMean(fieldInputs);
-  const deltaForSort = (r: ProviderResult): number =>
-    deltaFromField(pickValueOrNull(r), fieldMeanRaw) ?? -Infinity;
 
   // Map a sort key to a comparable scalar (or string for "name"). Numbers
   // missing for a row sort to -Infinity / +Infinity depending on direction
@@ -375,39 +365,44 @@ export function LedgerTable({
     });
   })();
 
-  const shownRows = [...results]
-    .filter((r) => {
-      // Unresponsive and unranked rows render in their own blocks below.
-      if (r.unresponsive || r.unrankedLabel) return false;
-      // Sample-health gate. Rows tagged "insufficient" by the load path
-      // (sampleSize < 0.1 × expectedN) drop out of the ranking entirely
-      // so the leaderboard cannot assert a position from a wildly
-      // undersized field. "low" rows stay; the row renderer shows them
-      // with a soft pill instead.
-      if (r.dataConfidence === "insufficient") return false;
-      // Success-rate gate. Prometheus gauges retain the last measured
-      // value when the harness fails, so a row with a stale non-zero p50
-      // but 0 % real success rate would otherwise rank as #1 on a
-      // lower-is-better bench. Excluded rows join unresponsiveRows for
-      // display; they are not silently hidden.
-      if ((r.successRate ?? 100) < MIN_DISPLAY_SUCCESS_PCT) return false;
-      if (activePanel) {
-        const v = activePanel.values[r.slug];
-        return v != null && Number.isFinite(v) && v !== 0;
-      }
-      // Prune only all-zero rows (dead latency providers emit 0s).
-      // Comparing with > 0 dropped legitimately NEGATIVE rows on signed
-      // benches: perp-funding's OKX (paid on ETH, BTC and SOL, all three
-      // slots negative) vanished from the ledger while leading the chart.
-      // The mean slot counts too: on rwa-yield-accuracy the three
-      // percentile slots are deviations, all 0 for a token tracking its
-      // reference exactly, while mean holds the delivered yield.
-      // ...unless the bench says 0 is an answer. A free tier that serves
-      // the workload costs nothing, and dropping it let the page call a
-      // paid provider the cheapest.
-      if (benchmark.zeroIsAValue) return true;
-      return r.ms.p50 !== 0 || r.ms.p90 !== 0 || r.ms.p99 !== 0 || (r.ms.mean ?? 0) !== 0;
-    })
+  const rankableRows = results.filter((r) => {
+    // Unresponsive and unranked rows render in their own blocks below.
+    if (r.unresponsive || r.unrankedLabel) return false;
+    // Sample-health gate. Rows tagged "insufficient" by the load path
+    // (sampleSize < 0.1 × expectedN) drop out of the ranking entirely
+    // so the leaderboard cannot assert a position from a wildly
+    // undersized field. "low" rows stay; the row renderer shows them
+    // with a soft pill instead.
+    if (r.dataConfidence === "insufficient") return false;
+    // Success-rate gate. Prometheus gauges retain the last measured
+    // value when the harness fails, so a row with a stale non-zero p50
+    // but 0 % real success rate would otherwise rank as #1 on a
+    // lower-is-better bench. Excluded rows join unresponsiveRows for
+    // display; they are not silently hidden.
+    if ((r.successRate ?? 100) < MIN_DISPLAY_SUCCESS_PCT) return false;
+    if (activePanel) {
+      const v = activePanel.values[r.slug];
+      return v != null && Number.isFinite(v) && v !== 0;
+    }
+    // Prune only all-zero rows (dead latency providers emit 0s).
+    // Comparing with > 0 dropped legitimately NEGATIVE rows on signed
+    // benches: perp-funding's OKX (paid on ETH, BTC and SOL, all three
+    // slots negative) vanished from the ledger while leading the chart.
+    // The mean slot counts too: on rwa-yield-accuracy the three
+    // percentile slots are deviations, all 0 for a token tracking its
+    // reference exactly, while mean holds the delivered yield.
+    // ...unless the bench says 0 is an answer. A free tier that serves
+    // the workload costs nothing, and dropping it let the page call a
+    // paid provider the cheapest.
+    if (benchmark.zeroIsAValue) return true;
+    return r.ms.p50 !== 0 || r.ms.p90 !== 0 || r.ms.p99 !== 0 || (r.ms.mean ?? 0) !== 0;
+  });
+  const fieldInputs = rankableRows.map((r) => pickValueOrNull(r));
+  const fieldCrossesZero = crossesZero(fieldInputs);
+  const fieldMeanRaw = fieldCrossesZero ? 0 : fieldMean(fieldInputs);
+  const deltaForSort = (r: ProviderResult): number =>
+    deltaFromField(pickValueOrNull(r), fieldMeanRaw) ?? -Infinity;
+  const shownRows = [...rankableRows]
     .sort((a, b) => {
       // Default branch: preserve the EXACT comparator that shipped before
       // sortable columns. OG renders, share cards, and snapshot tests all
@@ -734,7 +729,12 @@ export function LedgerTable({
                 </SortableHeader>
               </>
             )}
-            {!dense && (
+            {!dense && fieldCrossesZero && (
+              <th scope="col" className="py-2 px-3 text-right text-ink-muted hidden md:table-cell">
+                Δ field
+              </th>
+            )}
+            {!dense && !fieldCrossesZero && (
               <SortableHeader
                 sortKey="delta"
                 activeKey={sortKey}

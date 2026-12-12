@@ -4,7 +4,7 @@ import { draftPlaceholderForSpec, loadSpecsUncached } from "@/lib/materialize/lo
 import { LedgerTable } from "./ledger-table";
 import type { Benchmark } from "@/types/benchmark";
 
-const EXPECTED_RESULT_PCT: Record<string, number> = {
+const RESULT_PCT: Record<string, number> = {
   nova: -32.5,
   gains: -32.5365,
   "nova-x1000": -35.3846,
@@ -15,7 +15,7 @@ const EXPECTED_RESULT_PCT: Record<string, number> = {
 };
 
 async function highLeverageEv(
-  values: Record<string, number> = EXPECTED_RESULT_PCT,
+  values: Record<string, number> = RESULT_PCT,
 ): Promise<Benchmark> {
   const spec = (await loadSpecsUncached()).find((s) => s.slug === "perp-high-leverage-ev");
   if (!spec) throw new Error("perp-high-leverage-ev spec missing");
@@ -59,9 +59,29 @@ describe("Δ field on a board where every value is negative", () => {
 });
 
 describe("Δ field on a board whose values cross zero", () => {
-  test.each(["Nova x500", "Aster Shield, flat fee"])("%s reads -", async (name) => {
-    const board = await highLeverageEv({ ...EXPECTED_RESULT_PCT, nova: 12.5 });
+  test.each([
+    ["Nova x500", 12.5],
+    ["Aster Shield, flat fee", 12.5],
+    ["Nova x500", 400],
+    ["Aster Shield, flat fee", 400],
+  ])("%s reads - when Nova reads %d", async (name, nova) => {
+    const board = await highLeverageEv({ ...RESULT_PCT, nova });
     const html = renderToStaticMarkup(<LedgerTable benchmark={board} />);
     expect(deltaCell(html, name)).toBe("-");
+  });
+
+  test("the Δ field header does not offer a sort", async () => {
+    const board = await highLeverageEv({ ...RESULT_PCT, nova: 400 });
+    const html = renderToStaticMarkup(<LedgerTable benchmark={board} />);
+    expect(html).toMatch(/<th[^>]*>\s*Δ field\s*<\/th>/);
+    expect(html).not.toMatch(/<button[^>]*><span>Δ field<\/span>/);
+  });
+});
+
+describe("Δ field next to a row left out of the ranking", () => {
+  test("a Provisional row above zero leaves the ranked deltas", async () => {
+    const board = await highLeverageEv({ ...RESULT_PCT, moon: 5 });
+    const html = renderToStaticMarkup(<LedgerTable benchmark={board} />);
+    expect(deltaCell(html, "Nova x500")).toBe("+22%");
   });
 });
