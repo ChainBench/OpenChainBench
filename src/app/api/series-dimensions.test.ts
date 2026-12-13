@@ -93,3 +93,22 @@ describe("series beyond 24h follow the market and the bucket", () => {
     expect(promQueries).toEqual([]);
   });
 });
+
+describe("series edge cache", () => {
+  test.each(["90d", "1y"])("%s stays at the edge for an hour", async (r) => {
+    const res = await series(`range=${r}&raw=1`);
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe(
+      "public, s-maxage=3600, stale-while-revalidate=86400",
+    );
+  });
+
+  test("7d keeps the five-minute window", async () => {
+    const res = await series("range=7d&raw=1");
+
+    expect(res.headers.get("cache-control")).toBe(
+      "public, s-maxage=300, stale-while-revalidate=900",
+    );
+  });
+});

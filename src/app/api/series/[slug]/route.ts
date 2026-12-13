@@ -211,12 +211,36 @@ export const dynamic = "force-dynamic";
  * refreshes when the spec loader re-runs.
  */
 
+const RECENT_RANGE_CACHE = "public, s-maxage=300, stale-while-revalidate=900";
+const LONG_RANGE_CACHE =
+  "public, s-maxage=3600, stale-while-revalidate=86400";
+
 const RANGE_CONFIG = {
-  "24h": { windowMs: 24 * 3600 * 1000, points: 72 },
-  "7d": { windowMs: 7 * 24 * 3600 * 1000, points: 84 },
-  "30d": { windowMs: 30 * 24 * 3600 * 1000, points: 60 },
-  "90d": { windowMs: 90 * 24 * 3600 * 1000, points: 360 },
-  "1y": { windowMs: 365 * 24 * 3600 * 1000, points: 480 },
+  "24h": {
+    windowMs: 24 * 3600 * 1000,
+    points: 72,
+    cacheControl: RECENT_RANGE_CACHE,
+  },
+  "7d": {
+    windowMs: 7 * 24 * 3600 * 1000,
+    points: 84,
+    cacheControl: RECENT_RANGE_CACHE,
+  },
+  "30d": {
+    windowMs: 30 * 24 * 3600 * 1000,
+    points: 60,
+    cacheControl: RECENT_RANGE_CACHE,
+  },
+  "90d": {
+    windowMs: 90 * 24 * 3600 * 1000,
+    points: 360,
+    cacheControl: LONG_RANGE_CACHE,
+  },
+  "1y": {
+    windowMs: 365 * 24 * 3600 * 1000,
+    points: 480,
+    cacheControl: LONG_RANGE_CACHE,
+  },
 } as const;
 
 type RangeKey = keyof typeof RANGE_CONFIG;
@@ -451,11 +475,7 @@ export async function GET(
     },
     {
       headers: {
-        // 300 s matches both caches underneath: getSeriesMapCached above
-        // (revalidate 300) and the slim bench read (src/lib/spec.ts, 300).
-        // A shorter edge window only bought repeated recomputation of an
-        // identical body.
-        "cache-control": "public, s-maxage=300, stale-while-revalidate=900",
+        "cache-control": RANGE_CONFIG[rangeParam].cacheControl,
         "access-control-allow-origin": "*",
       },
     },
