@@ -11,7 +11,12 @@ import yaml from "js-yaml";
 import { cache } from "react";
 import { leader } from "@/lib/citation";
 import { valueQualifier } from "@/lib/value-window";
-import { downsample, MINI_CHART_MAX_LINES, MINI_CHART_POINTS } from "@/lib/downsample";
+import {
+  downsample,
+  MINI_CHART_MAX_LINES,
+  MINI_CHART_POINTS,
+  roundForSparkline,
+} from "@/lib/downsample";
 import type { Benchmark, BenchIndexEntry } from "@/types/benchmark";
 import type { BenchmarkFilters } from "@/lib/materialize/load";
 import { loadBenchIndexFromBlob } from "@/lib/bench-blob";
@@ -128,10 +133,15 @@ export function toBenchmarkCardData(b: Benchmark): BenchmarkCardData {
     // Only the series the card draws: its MiniChart keeps the
     // MINI_CHART_MAX_LINES best by p50, so the rest never reach a pixel.
     extras: {
-      series24h: Object.fromEntries(
-        Object.entries(b.extras?.series24h ?? {})
-          .filter(([slug]) => drawnSlugs.has(slug))
-          .map(([slug, values]) => [slug, downsample(values, MINI_CHART_POINTS)])
+      series24h: roundForSparkline(
+        Object.fromEntries(
+          Object.entries(b.extras?.series24h ?? {})
+            .filter(([slug]) => drawnSlugs.has(slug))
+            .map(([slug, values]) => [
+              slug,
+              downsample(values, MINI_CHART_POINTS),
+            ]),
+        ),
       ),
     },
   };
