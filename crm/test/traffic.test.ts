@@ -106,9 +106,9 @@ describe("queries", () => {
     expect(query("bounceDaily", W7)).toContain("countIf(n = 1) AS bounced");
   });
   test("the weekly series and the totals embed the AI domain list", () => {
-    expect(query("weekly", W7)).toContain("'chatgpt.com'");
-    expect(query("weekly", W7)).toContain("'perplexity.ai'");
-    expect(query("totals", W7)).toContain("'chatgpt.com'");
+    expect(query("weekly", W7)).toContain("chatgpt[.]com");
+    expect(query("weekly", W7)).toContain("perplexity[.]ai");
+    expect(query("totals", W7)).toContain("chatgpt[.]com");
     expect(query("totals", W7)).toContain("google[.][a-z.]+$");
   });
   test("page and referrer rows are ranked on either week, so losses survive the LIMIT", () => {

@@ -101,15 +101,31 @@ export function classifyReferrer(domain: string | null | undefined): Channel {
   return "referral";
 }
 
-/** HogQL predicate on `properties.$referring_domain` mirroring classifyReferrer's
+const REFERRING_DOMAIN = "properties.$referring_domain";
+const UTM_SOURCE = "lower(properties.utm_source)";
+
+function listPredicate(column: string, list: readonly string[]): string {
+  const domains = list.map((x) =>
+    x.replace(/[^a-z0-9.-]/g, "").replaceAll(".", "[.]"),
+  );
+  return `match(${column}, '(^|[.])(${domains.join("|")})$')`;
+}
+
+const NO_REFERRER = `coalesce(${REFERRING_DOMAIN}, '') IN ('', '$direct')`;
+const AI_UTM_SOURCE = listPredicate(UTM_SOURCE, AI_DOMAINS);
+
+export const SOURCE_DOMAIN =
+  `if(${NO_REFERRER} AND ${AI_UTM_SOURCE}, ${UTM_SOURCE}, ${REFERRING_DOMAIN})`;
+
+/** HogQL predicate on SOURCE_DOMAIN mirroring classifyReferrer's
  *  rules for one channel: exact or subdomain match on the list, plus, for
  *  search, Google's and Bing's country hosts. Kept next to the TS rule so
  *  the KPI (SQL) and the channel table (TS) count the same visitors. */
-export function referrerPredicate(channel: "ai" | "search", column = "properties.$referring_domain"): string {
+export function referrerPredicate(
+  channel: "ai" | "search",
+  column = SOURCE_DOMAIN,
+): string {
   const list = channel === "ai" ? AI_DOMAINS : SEARCH_DOMAINS;
-  const quoted = list.map((x) => `'${x.replace(/'/g, "")}'`);
-  const exact = `${column} IN (${quoted.join(", ")})`;
-  const suffix = list.map((x) => `endsWith(${column}, '.${x.replace(/'/g, "")}')`).join(" OR ");
   const extra =
     channel === "search"
       // Character classes instead of backslash escapes: HogQL strings reject `\.`.
@@ -117,7 +133,7 @@ export function referrerPredicate(channel: "ai" | "search", column = "properties
       : "";
   // gemini.google.com is AI, never search: excluded here, listed in AI_DOMAINS.
   const notAi = channel === "search" ? ` AND NOT (${column} IN ('gemini.google.com', 'bard.google.com'))` : "";
-  return `((${exact} OR ${suffix}${extra})${notAi})`;
+  return `((${listPredicate(column, list)}${extra})${notAi})`;
 }
 
 export type Section =

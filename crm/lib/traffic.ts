@@ -9,7 +9,7 @@
  * Distinct id, not person id: the site runs `person_profiles: identified_only`
  * and never identifies anyone, so a visitor is a device cookie.
  */
-import { classifyPath, classifyReferrer, referrerPredicate, type Channel, type Section } from "@/lib/channels";
+import { classifyPath, classifyReferrer, referrerPredicate, SOURCE_DOMAIN, type Channel, type Section } from "@/lib/channels";
 import { num, queryHogQL, str } from "@/lib/posthog";
 import { SITE_HOST } from "@/lib/site";
 import { WINDOWS, type ReportWindow } from "@/lib/window";
@@ -190,7 +190,7 @@ export const QUERIES = {
       FROM events WHERE ${PV()} AND timestamp >= now() - INTERVAL ${w.days} DAY GROUP BY s
     ) GROUP BY path ORDER BY sessions DESC LIMIT 40`,
   referrers: (w: ReportWindow) => `
-    SELECT properties.$referring_domain AS domain,
+    SELECT ${SOURCE_DOMAIN} AS domain,
            uniqIf(distinct_id, timestamp >= now() - INTERVAL ${w.days} DAY) AS visitors,
            uniqIf(distinct_id, timestamp < now() - INTERVAL ${w.days} DAY) AS prev_visitors,
            countIf(timestamp >= now() - INTERVAL ${w.days} DAY) AS pageviews
