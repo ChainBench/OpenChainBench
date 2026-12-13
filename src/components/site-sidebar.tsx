@@ -198,7 +198,7 @@ export function SiteSidebar({ hiddenRoutes = [] }: { hiddenRoutes?: readonly str
             aria-label="OpenChainBench home"
           >
             <span className="shrink-0">
-              <SiteLogoSwitcher size={22} />
+              <SiteLogoSwitcher slot="rail" size={22} />
             </span>
             <span className="font-bold tracking-tight text-[16px] text-ink whitespace-nowrap">
               OpenChainBench
