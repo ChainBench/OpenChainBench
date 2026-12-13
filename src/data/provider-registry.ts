@@ -1300,6 +1300,12 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
     description:
       "Solana and Fogo RPC from the FluxBeam team, billed by bandwidth rather than per call, with WebSocket and Yellowstone gRPC. Endpoints in New York and Amsterdam. Measured in the private cohort of the Solana RPC page.",
   },
+  holosol: {
+    url: "https://holosol.xyz",
+    description:
+      "Multi-chain Solana and EVM JSON-RPC gateway billed per request via HTTP 402 (x402) USDC or prepaid session URLs, with bare-metal nodes in Chicago and Lithuania and automatic chunking for large getMultipleAccounts and eth_getLogs calls.",
+    docs: "https://github.com/staccDOTsol/holosol-iaas",
+  },
   thyme: {
     url: "https://gate.thymelabs.io",
     description:
