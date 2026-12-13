@@ -2,16 +2,28 @@ import Link from "next/link";
 import { MANUAL_COOLDOWN_MINUTES, REFRESH_MINUTES, snapshotAgeMinutes, type Snapshot } from "@/lib/snapshot";
 import { WINDOW_KEYS, WINDOWS, withWindow, type ReportWindow } from "@/lib/window";
 
-const NAV = [
-  ["/", "Overview"],
-  ["/pages", "Pages"],
-  ["/audience", "Audience"],
-  ["/actions", "Actions"],
-  ["/costs", "Costs"],
-  ["/server", "Server"],
-  ["/health", "Data health"],
-  ["/api-access", "API access"],
-] as const;
+type NavItem = { href: string; label: string };
+
+const NAV: { group: string; items: NavItem[] }[] = [
+  {
+    group: "Traffic",
+    items: [
+      { href: "/", label: "Overview" },
+      { href: "/pages", label: "Pages" },
+      { href: "/audience", label: "Audience" },
+    ],
+  },
+  { group: "Conversion", items: [{ href: "/actions", label: "Actions" }] },
+  {
+    group: "Operations",
+    items: [
+      { href: "/health", label: "Data health" },
+      { href: "/server", label: "Server" },
+      { href: "/costs", label: "Costs" },
+    ],
+  },
+  { group: "Admin", items: [{ href: "/api-access", label: "API access" }] },
+];
 
 export function fmtAge(min: number | null): string {
   if (min == null) return "never";
@@ -21,92 +33,104 @@ export function fmtAge(min: number | null): string {
   return `${Math.round(min / 1440)} d ago`;
 }
 
+function needsAttention(href: string, s: Snapshot): boolean {
+  if (href !== "/health") return false;
+  const b = s.benches;
+  return Boolean((b && b.stale + b.expired > 0) || (s.harness && s.harness.down.length > 0));
+}
+
 export function Shell({ current, snapshot, refreshFlag, window: w, children }: { current: string; snapshot: Snapshot; refreshFlag?: string; window: ReportWindow; children: React.ReactNode }) {
   const age = snapshotAgeMinutes(snapshot);
   const errors = Object.entries(snapshot.status).filter(([, s]) => s.error);
   const canRefresh = age == null || age >= MANUAL_COOLDOWN_MINUTES;
+  const title = NAV.flatMap((g) => g.items).find((i) => i.href === current)?.label ?? "";
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-16 pt-5">
-      <header className="mb-6 flex flex-wrap items-center gap-3">
-        <Link href="/" className="mono text-base font-semibold tracking-tight">
+    <div className="md:grid md:grid-cols-[208px_minmax(0,1fr)]">
+      <aside className="side flex flex-col gap-5 border-b px-3 py-4 text-sm md:sticky md:top-0 md:h-screen md:border-r md:border-b-0" style={{ borderColor: "var(--line)" }}>
+        <Link href={withWindow("/", w)} className="mono px-2 text-base font-semibold">
           OCB <span style={{ color: "var(--accent)" }}>CRM</span>
         </Link>
-        <nav className="flex flex-wrap gap-1 text-[13px]">
-          {NAV.map(([href, label]) => (
-            <Link key={href} href={withWindow(href, w)} className="nav" aria-current={current === href ? "page" : undefined}>
-              {label}
-            </Link>
+        <nav className="grid grid-cols-2 gap-4 md:grid-cols-1" aria-label="Sections">
+          {NAV.map(({ group, items }) => (
+            <div key={group}>
+              <p className="mb-1 px-2 text-xs" style={{ color: "var(--faint)" }}>
+                {group}
+              </p>
+              {items.map((i) => (
+                <Link key={i.href} href={withWindow(i.href, w)} aria-current={current === i.href ? "page" : undefined}>
+                  {i.label}
+                  {needsAttention(i.href, snapshot) && <span className="dot" style={{ background: "var(--warn)" }} title="Stale benches or scrape targets down" />}
+                </Link>
+              ))}
+            </div>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-3 text-xs" style={{ color: "var(--muted)" }}>
-          {/* Every windowed figure on the dashboard follows this, and the
-              refresh stores both windows, so switching costs no query. */}
-          <div className="flex rounded-md border" style={{ borderColor: "var(--line)" }} role="group" aria-label="Reporting window">
-            {WINDOW_KEYS.map((k) => (
-              <Link
-                key={k}
-                href={withWindow(current, WINDOWS[k])}
-                aria-current={w.key === k ? "true" : undefined}
-                className="px-2.5 py-1 text-xs first:rounded-l-md last:rounded-r-md"
-                style={w.key === k ? { background: "var(--line)", color: "var(--fg)" } : undefined}
-                title={k === "24h" ? "Today against yesterday" : "The last 7 days against the 7 before"}
-              >
-                {WINDOWS[k].label}
-              </Link>
-            ))}
-          </div>
-          <span title={snapshot.refreshedAt ?? ""}>
-            Snapshot {fmtAge(age)}
-            {age != null && age < REFRESH_MINUTES ? ` · next in ${Math.max(1, Math.round(REFRESH_MINUTES - age))} min` : ` · refreshes every ${REFRESH_MINUTES} min`}
-            {" "}· PostHog {snapshot.budget.used}/{snapshot.budget.limit} queries per hour
-          </span>
+        <div className="grid gap-2 px-2 text-xs md:mt-auto" style={{ color: "var(--muted)" }}>
+          <p title={snapshot.refreshedAt ?? ""}>
+            Data from {fmtAge(age)}
+            <br />
+            {age != null && age < REFRESH_MINUTES ? `next refresh in ${Math.max(1, Math.round(REFRESH_MINUTES - age))} min` : `refreshes every ${REFRESH_MINUTES} min`}
+          </p>
+          <p style={{ color: "var(--faint)" }}>
+            PostHog {snapshot.budget.used}/{snapshot.budget.limit} queries this hour
+          </p>
           <form action={withWindow("/api/refresh", w)} method="post">
-            <button
-              type="submit"
-              disabled={!canRefresh}
-              className="rounded-md border px-2.5 py-1 text-xs disabled:opacity-40"
-              style={{ borderColor: "var(--line)" }}
-              title={canRefresh ? "Run every loader now" : `Available ${MANUAL_COOLDOWN_MINUTES} min after the last refresh`}
-            >
-              Refresh
+            <button type="submit" disabled={!canRefresh} className="btn w-full disabled:opacity-40" title={canRefresh ? "Run every loader now" : `Available ${MANUAL_COOLDOWN_MINUTES} min after the last refresh`}>
+              Refresh now
             </button>
           </form>
           <form action="/api/logout" method="post">
-            <button type="submit" className="text-xs underline-offset-2 hover:underline">
+            <button type="submit" className="text-xs underline-offset-2 hover:underline" style={{ color: "var(--faint)" }}>
               Log out
             </button>
           </form>
         </div>
-      </header>
-      {refreshFlag && (
-        <p className="panel mb-4 px-3 py-2 text-xs" style={{ color: "var(--muted)" }}>
-          {refreshFlag === "ok" && "Refreshed."}
-          {refreshFlag === "joined" && "A refresh was already running; this is its result."}
-          {refreshFlag === "errors" && "Refreshed; some sections failed and kept their previous values (see below)."}
-          {refreshFlag === "partial" && "Refresh stopped early (PostHog rate limit or local budget); the remaining sections kept their previous values."}
-          {refreshFlag.startsWith("cooldown:") && `Last refresh is too recent; try again in ${refreshFlag.split(":")[1]} min.`}
-        </p>
-      )}
-      {!snapshot.posthogConfigured && (
-        <p className="panel mb-4 px-3 py-2 text-xs" style={{ color: "var(--warn)" }}>
-          PostHog is not configured on this deployment (POSTHOG_PERSONAL_API_KEY, POSTHOG_PROJECT_ID). Traffic sections are empty; data health still works.
-        </p>
-      )}
-      {errors.length > 0 && (
-        <details className="panel mb-4 px-3 py-2 text-xs" style={{ color: "var(--muted)" }}>
-          <summary style={{ color: "var(--warn)" }}>
-            {errors.length} section{errors.length > 1 ? "s" : ""} failed on the last refresh (previous values shown)
-          </summary>
-          <ul className="mono mt-2 space-y-1">
-            {errors.map(([k, s]) => (
-              <li key={k}>
-                {k}: {s.error}
-              </li>
+      </aside>
+
+      <main className="min-w-0 px-4 pb-16 pt-5 md:px-7">
+        <header className="mb-4 flex flex-wrap items-center gap-3">
+          <h1 className="text-lg font-semibold">{title}</h1>
+          <span className="text-sm" style={{ color: "var(--muted)" }}>
+            {w.key === "24h" ? "Last 24 h vs the 24 h before" : "Last 7 days vs the 7 before"}
+          </span>
+          <nav className="seg ml-auto" aria-label="Reporting window">
+            {WINDOW_KEYS.map((k) => (
+              <Link key={k} href={withWindow(current, WINDOWS[k])} aria-current={w.key === k ? "true" : undefined}>
+                {WINDOWS[k].label}
+              </Link>
             ))}
-          </ul>
-        </details>
-      )}
-      {children}
+          </nav>
+        </header>
+        {refreshFlag && (
+          <p className="panel mb-4 px-3 py-2 text-xs" style={{ color: "var(--muted)" }}>
+            {refreshFlag === "ok" && "Refreshed."}
+            {refreshFlag === "joined" && "A refresh was already running; this is its result."}
+            {refreshFlag === "errors" && "Refreshed; some sections failed and kept their previous values (see below)."}
+            {refreshFlag === "partial" && "Refresh stopped early (PostHog rate limit or local budget); the remaining sections kept their previous values."}
+            {refreshFlag.startsWith("cooldown:") && `Last refresh is too recent; try again in ${refreshFlag.split(":")[1]} min.`}
+          </p>
+        )}
+        {!snapshot.posthogConfigured && (
+          <p className="panel mb-4 px-3 py-2 text-xs" style={{ color: "var(--warn)" }}>
+            PostHog is not configured on this deployment (POSTHOG_PERSONAL_API_KEY, POSTHOG_PROJECT_ID). Traffic sections are empty; data health still works.
+          </p>
+        )}
+        {errors.length > 0 && (
+          <details className="panel mb-4 px-3 py-2 text-xs" style={{ color: "var(--muted)" }}>
+            <summary style={{ color: "var(--warn)" }}>
+              {errors.length} section{errors.length > 1 ? "s" : ""} failed on the last refresh (previous values shown)
+            </summary>
+            <ul className="mono mt-2 space-y-1">
+              {errors.map(([k, s]) => (
+                <li key={k}>
+                  {k}: {s.error}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {children}
+      </main>
     </div>
   );
 }

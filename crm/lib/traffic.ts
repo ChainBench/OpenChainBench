@@ -67,12 +67,18 @@ const PL = () => `event = '$pageleave' AND ${HOST_FILTER} AND ${NOT_KIOSK()}`;
 const SERVER_READS = `event IN ('markdown_read', 'stat_read', 'citable_read') AND ${HOST_FILTER}`;
 const SURFACES = () => `event IN ('$pageview', 'markdown_read', 'stat_read', 'citable_read') AND ${HOST_FILTER} AND ${NOT_KIOSK()}`;
 
+const WEEK_BLOCKS = 13;
+const weekBlock = (ts: string) => `floor((dateDiff('day', toDate(${ts}), toDate(now())) - 1) / 7)`;
+const IN_WEEK_BLOCKS = `timestamp >= toStartOfDay(now() - INTERVAL ${7 * WEEK_BLOCKS} DAY) AND timestamp < toStartOfDay(now())`;
+
 export type DailyPoint = { day: string; pageviews: number; visitors: number; sessions: number; ai: number; search: number };
 /** One cohort week, and how many of it came back n weeks later. */
 export type RetentionRow = { cohort: string; week: number; visitors: number };
 /** How many visitors were active on exactly `days` distinct days. */
 export type FrequencyRow = { days: number; visitors: number };
-export type WeeklyPoint = { week: string; visitors: number; ai: number; search: number; pageviews: number };
+type WeekTraffic = { block: number; visitors: number; pageviews: number; ai: number; search: number };
+type WeekSessions = { block: number; sessions: number; bounced: number };
+type WeekLoyalty = { block: number; newVisitors: number; returningVisitors: number; cameBack: number };
 export type PageRow = { path: string; section: Section; visitors: number; prevVisitors: number; pageviews: number };
 export type ReferrerRow = { domain: string; channel: Channel; visitors: number; prevVisitors: number; pageviews: number };
 export type NamedCount = { name: string; visitors: number; share: number };
@@ -95,7 +101,9 @@ export type BounceDay = { day: string; sessions: number; bounced: number };
 
 export type Traffic = {
   daily: DailyPoint[];
-  weekly: WeeklyPoint[];
+  weeks: WeekTraffic[];
+  weekSessions: WeekSessions[];
+  weekLoyalty: WeekLoyalty[];
   pages: PageRow[];
   entries: EntryRow[];
   referrers: ReferrerRow[];
@@ -167,15 +175,33 @@ export const QUERIES = {
     FROM events
     WHERE ${PV()} AND timestamp >= toStartOfDay(now() - INTERVAL 27 DAY)
     GROUP BY day ORDER BY day`,
-  weekly: () => `
-    SELECT toStartOfWeek(timestamp, 1) AS week,
+  weeks: () => `
+    SELECT ${weekBlock("timestamp")} AS block,
            uniq(distinct_id) AS visitors,
+           count() AS pageviews,
            uniqIf(distinct_id, ${referrerPredicate("ai")}) AS ai,
-           uniqIf(distinct_id, ${referrerPredicate("search")}) AS search,
-           count() AS pageviews
+           uniqIf(distinct_id, ${referrerPredicate("search")}) AS search
     FROM events
-    WHERE ${PV()} AND timestamp >= toStartOfWeek(now() - INTERVAL 11 WEEK, 1)
-    GROUP BY week ORDER BY week`,
+    WHERE ${PV()} AND ${IN_WEEK_BLOCKS}
+    GROUP BY block ORDER BY block`,
+  weekSessions: () => `
+    SELECT block, count() AS sessions, countIf(n = 1) AS bounced FROM (
+      SELECT properties.$session_id AS s, ${weekBlock("min(timestamp)")} AS block, count() AS n
+      FROM events WHERE ${PV()} AND ${IN_WEEK_BLOCKS} AND s IS NOT NULL GROUP BY s
+    ) GROUP BY block ORDER BY block`,
+  weekLoyalty: () => `
+    SELECT block,
+           countIf(dateDiff('day', first_day, toDate(now())) <= 7 * (block + 1)) AS new_visitors,
+           countIf(dateDiff('day', first_day, toDate(now())) > 7 * (block + 1)) AS returning_visitors,
+           countIf(dateDiff('day', first_day, toDate(now())) <= 7 * (block + 1) AND has(blocks, block - 1)) AS came_back
+    FROM (
+      SELECT first_day, blocks, arrayJoin(blocks) AS block FROM (
+        SELECT distinct_id, min(toDate(timestamp)) AS first_day, groupUniqArray(${weekBlock("timestamp")}) AS blocks
+        FROM events WHERE ${PV()} AND timestamp < toStartOfDay(now()) GROUP BY distinct_id
+      )
+    )
+    WHERE block >= 0 AND block < ${WEEK_BLOCKS}
+    GROUP BY block ORDER BY block`,
   pages: (w: ReportWindow) => `
     SELECT properties.$pathname AS path,
            uniqIf(distinct_id, timestamp >= now() - INTERVAL ${w.days} DAY) AS visitors,
@@ -406,8 +432,12 @@ export async function loadTrafficSection(section: TrafficSection, w: ReportWindo
           search: num(r[5]),
         })),
       };
-    case "weekly":
-      return { weekly: rows.map((r) => ({ week: str(r[0]).slice(0, 10), visitors: num(r[1]), ai: num(r[2]), search: num(r[3]), pageviews: num(r[4]) })) };
+    case "weeks":
+      return { weeks: rows.map((r) => ({ block: num(r[0]), visitors: num(r[1]), pageviews: num(r[2]), ai: num(r[3]), search: num(r[4]) })) };
+    case "weekSessions":
+      return { weekSessions: rows.map((r) => ({ block: num(r[0]), sessions: num(r[1]), bounced: num(r[2]) })) };
+    case "weekLoyalty":
+      return { weekLoyalty: rows.map((r) => ({ block: num(r[0]), newVisitors: num(r[1]), returningVisitors: num(r[2]), cameBack: num(r[3]) })) };
     case "pages":
       return {
         pages: rows.map((r) => ({ path: str(r[0]) || "/", section: classifyPath(str(r[0])), visitors: num(r[1]), prevVisitors: num(r[2]), pageviews: num(r[3]) })),

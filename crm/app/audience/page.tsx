@@ -1,6 +1,7 @@
 import { FrequencyPanel, RetentionGrid } from "@/components/retention";
 import { Shell } from "@/components/shell";
 import { Bars, Delta, Empty, fmtInt, fmtPct, Kpi, Lines } from "@/components/ui";
+import { WEEK_SPANS, WeekByWeek } from "@/components/week-table";
 import { SECTION_LABEL } from "@/lib/channels";
 import { parseWindow, withWindow } from "@/lib/window";
 import { readSnapshot, trafficFor } from "@/lib/snapshot";
@@ -65,7 +66,7 @@ function kpiSeries(t: { audienceDaily?: { day: string; visitors: number; newVisi
   return [...acc.entries()].map(([bucket, v]) => ({ bucket, value: v.num }));
 }
 
-export default async function AudiencePage({ searchParams }: { searchParams: Promise<{ refresh?: string; range?: string; kpi?: string; g?: string; w?: string }> }) {
+export default async function AudiencePage({ searchParams }: { searchParams: Promise<{ refresh?: string; range?: string; kpi?: string; g?: string; w?: string; wk?: string }> }) {
   const [snap, sp] = await Promise.all([readSnapshot(), searchParams]);
   const w = parseWindow(sp.w);
   const t = trafficFor(snap, w.key);
@@ -95,8 +96,11 @@ export default async function AudiencePage({ searchParams }: { searchParams: Pro
   })();
   const referrers = (t.referrers ?? []).filter((r) => r.channel !== "direct" && r.channel !== "internal" && (r.visitors > 0 || r.prevVisitors > 0)).slice(0, 40);
 
+
   return (
     <Shell current="/audience" snapshot={snap} refreshFlag={sp.refresh} window={w}>
+      <WeekByWeek snap={snap} span={sp.wk} hrefFor={(n) => withWindow(n === WEEK_SPANS[0] ? "/audience" : `/audience?wk=${n}`, w)} />
+
       <section className="grid grid-cols-2 gap-3 md:grid-cols-5">
         {(
           [
