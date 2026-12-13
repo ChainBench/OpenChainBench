@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { classifyPath, classifyReferrer, referrerPredicate, SOURCE_DOMAIN } from "../lib/channels";
+import { AI_DOMAINS, classifyPath, classifyReferrer, domainPattern, referrerPredicate, SOURCE_DOMAIN } from "../lib/channels";
 
 describe("classifyReferrer", () => {
   test("AI assistants", () => {
@@ -34,6 +34,18 @@ describe("classifyReferrer", () => {
   test("suffix matching never crosses a label boundary", () => {
     expect(classifyReferrer("notchatgpt.com")).toBe("referral");
     expect(classifyReferrer("fakex.com")).toBe("referral");
+  });
+});
+
+describe("domainPattern", () => {
+  test("every AI domain, with subdomains", () => {
+    const ai = new RegExp(domainPattern(AI_DOMAINS));
+    for (const d of AI_DOMAINS) {
+      expect(ai.test(d)).toBe(true);
+      expect(ai.test(`m.${d}`)).toBe(true);
+    }
+    expect(ai.test("notchatgpt.com")).toBe(false);
+    expect(ai.test("chatgpt.com.example.io")).toBe(false);
   });
 });
 
