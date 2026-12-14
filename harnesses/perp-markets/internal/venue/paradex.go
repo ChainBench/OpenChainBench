@@ -86,6 +86,12 @@ func (p *Paradex) market(l listing, s paradexSummary) (snapshot.Market, bool, er
 	if n.err != nil {
 		return snapshot.Market{}, false, n.err
 	}
+	if rate != nil && s.FundingIntervalMinutes <= 0 {
+		return snapshot.Market{}, false, decodeError(
+			"%s funding_interval_minutes: %v, want a positive period",
+			s.Symbol, s.FundingIntervalMinutes,
+		)
+	}
 	m, ok := newMarket(l, prices)
 	if !ok {
 		return snapshot.Market{}, false, nil
@@ -93,7 +99,7 @@ func (p *Paradex) market(l listing, s paradexSummary) (snapshot.Market, bool, er
 	oiUsd := bothSides / paradexOpenInterestSides * prices.mark
 	m.OpenInterestUsd = nonNegative(&oiUsd)
 	m.Volume24HUsd = volume
-	if rate != nil && s.FundingIntervalMinutes > 0 {
+	if rate != nil {
 		interval := time.Duration(s.FundingIntervalMinutes * float64(time.Minute))
 		m.Funding = fundingEvery(*rate, interval, time.Time{})
 	}

@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -178,9 +179,17 @@ func TestRefresh_VenueDown(t *testing.T) {
 			t.Fatalf("binance = %+v, want stale with upstream_status", v)
 		}
 	}
-	want := `perp_markets_fetch_errors_total{code="upstream_status",venue="binance"} 1`
-	if !strings.Contains(get(t, a.handler, "/metrics"), want) {
-		t.Fatalf("/metrics lacks %s", want)
+	metrics := get(t, a.handler, "/metrics")
+	for _, want := range []string{
+		`perp_markets_fetch_errors_total{code="upstream_status",venue="binance"} 1`,
+		`perp_markets_venue_stale{venue="binance"} 1`,
+		`perp_markets_venue_stale{venue="bybit"} 0`,
+		fmt.Sprintf(`perp_markets_venue_last_success_unix{venue="bybit"} %g`,
+			float64(testNow.Unix())),
+	} {
+		if !strings.Contains(metrics, want) {
+			t.Errorf("/metrics lacks %s", want)
+		}
 	}
 }
 
@@ -292,9 +301,11 @@ func TestRun_PublishesAfterFailedWrite(t *testing.T) {
 	cfg.Addr = "127.0.0.1:0"
 	cfg.PollEvery = time.Hour
 	cfg.PublishEvery = 10 * time.Millisecond
+	failed := &logLine{match: []byte(`msg="publish failed"`), seen: make(chan struct{})}
+	logger := slog.New(slog.NewTextHandler(failed, nil))
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- New(cfg, discardLogger).Run(ctx) }()
+	go func() { done <- New(cfg, logger).Run(ctx) }()
 	defer func() {
 		cancel()
 		if err := <-done; err != nil {
@@ -302,10 +313,27 @@ func TestRun_PublishesAfterFailedWrite(t *testing.T) {
 		}
 	}()
 
-	time.Sleep(5 * cfg.PublishEvery)
+	select {
+	case <-failed.seen:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no failed periodic publish logged")
+	}
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 
 	waitForHyperliquidAsOf(t, cfg.SnapshotFile, time.Time{})
+}
+
+type logLine struct {
+	match []byte
+	seen  chan struct{}
+	once  sync.Once
+}
+
+func (l *logLine) Write(p []byte) (int, error) {
+	if bytes.Contains(p, l.match) {
+		l.once.Do(func() { close(l.seen) })
+	}
+	return len(p), nil
 }

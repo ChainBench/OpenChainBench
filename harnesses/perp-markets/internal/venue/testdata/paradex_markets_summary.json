@@ -107,6 +107,26 @@
    "open_interest_long": "534132",
    "open_interest_short": "534132",
    "funding_interval_minutes": 480
+  },
+  {
+   "symbol": "DOGE-USD-PERP",
+   "mark_price": "0.1012",
+   "bid": "0.1011",
+   "ask": "0.1013",
+   "volume_24h": "0",
+   "open_interest": "200000",
+   "funding_rate": "0.0000125",
+   "funding_interval_minutes": 60
+  },
+  {
+   "symbol": "SOL-USD-PERP",
+   "mark_price": "142.5",
+   "bid": "142.4",
+   "ask": "142.6",
+   "volume_24h": "0",
+   "open_interest": "5000",
+   "funding_rate": "0.00001",
+   "funding_interval_minutes": 480
   }
  ]
 }
