@@ -199,6 +199,30 @@
       "kind": "cex",
       "stale": false,
       "venue": "bybit"
+    },
+    {
+      "kind": "dex",
+      "lastError": "upstream_status",
+      "stale": true,
+      "venue": "lighter"
+    },
+    {
+      "kind": "dex",
+      "lastError": "upstream_status",
+      "stale": true,
+      "venue": "dydx"
+    },
+    {
+      "kind": "dex",
+      "lastError": "upstream_status",
+      "stale": true,
+      "venue": "paradex"
+    },
+    {
+      "kind": "dex",
+      "lastError": "upstream_status",
+      "stale": true,
+      "venue": "aster"
     }
   ],
   "version": 1

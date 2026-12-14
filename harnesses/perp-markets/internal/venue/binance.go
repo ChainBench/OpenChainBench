@@ -24,13 +24,20 @@ func (*Binance) Name() string { return "binance" }
 func (*Binance) Kind() snapshot.VenueKind { return snapshot.VenueKindCex }
 
 type binanceExchangeInfo struct {
-	Symbols []struct {
-		Symbol       string `json:"symbol"`
-		BaseAsset    string `json:"baseAsset"`
-		QuoteAsset   string `json:"quoteAsset"`
-		ContractType string `json:"contractType"`
-		Status       string `json:"status"`
-	} `json:"symbols"`
+	Symbols []binanceSymbol `json:"symbols"`
+}
+
+type binanceSymbol struct {
+	Symbol            string   `json:"symbol"`
+	BaseAsset         string   `json:"baseAsset"`
+	QuoteAsset        string   `json:"quoteAsset"`
+	ContractType      string   `json:"contractType"`
+	Status            string   `json:"status"`
+	UnderlyingSubType []string `json:"underlyingSubType"`
+}
+
+func (s binanceSymbol) usdtPerpetual() bool {
+	return s.ContractType == "PERPETUAL" && s.QuoteAsset == "USDT" && s.Status == "TRADING"
 }
 
 type binancePremium struct {
@@ -65,14 +72,18 @@ type binanceBoard struct {
 }
 
 func (b *Binance) Markets(ctx context.Context) ([]snapshot.Market, error) {
-	board, err := b.fetchBoard(ctx)
+	board, err := fetchBinanceBoard(ctx, b.client, b.baseURL)
 	if err != nil {
 		return nil, err
 	}
-	return board.markets(b.Name())
+	return board.markets(b.Name(), binanceSymbol.usdtPerpetual)
 }
 
-func (b *Binance) fetchBoard(ctx context.Context) (binanceBoard, error) {
+func fetchBinanceBoard(
+	ctx context.Context,
+	client *http.Client,
+	baseURL string,
+) (binanceBoard, error) {
 	var board binanceBoard
 	reads := []struct {
 		path string
@@ -85,15 +96,18 @@ func (b *Binance) fetchBoard(ctx context.Context) (binanceBoard, error) {
 		{"/fapi/v1/ticker/bookTicker", &board.books},
 	}
 	for _, r := range reads {
-		if err := getJSON(ctx, b.client, b.baseURL+r.path, r.out); err != nil {
+		if err := getJSON(ctx, client, baseURL+r.path, r.out); err != nil {
 			return binanceBoard{}, err
 		}
 	}
 	return board, nil
 }
 
-func (board binanceBoard) markets(venue string) ([]snapshot.Market, error) {
-	bases := board.perpetualBases()
+func (board binanceBoard) markets(
+	venue string,
+	listed func(binanceSymbol) bool,
+) ([]snapshot.Market, error) {
+	bases := board.bases(listed)
 	intervals := make(map[string]time.Duration, len(board.funding))
 	for _, f := range board.funding {
 		if f.FundingIntervalHours > 0 {
@@ -143,10 +157,10 @@ func (board binanceBoard) markets(venue string) ([]snapshot.Market, error) {
 	return markets, nil
 }
 
-func (board binanceBoard) perpetualBases() map[string]string {
+func (board binanceBoard) bases(listed func(binanceSymbol) bool) map[string]string {
 	bases := make(map[string]string)
 	for _, s := range board.info.Symbols {
-		if s.ContractType == "PERPETUAL" && s.QuoteAsset == "USDT" && s.Status == "TRADING" {
+		if listed(s) {
 			bases[s.Symbol] = s.BaseAsset
 		}
 	}
