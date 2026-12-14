@@ -207,13 +207,13 @@ export const dynamic = "force-dynamic";
  *
  * Consumer: the OpenChainBench Export Video modal, which needs honest
  * trajectories to drive race compositions. Designed to be cacheable at
- * the CDN edge (300s s-maxage, 900s swr): the data underneath only
+ * the CDN edge (RANGE_CONFIG sets the window per range): the data underneath only
  * refreshes when the spec loader re-runs.
  */
 
 const RECENT_RANGE_CACHE = "public, s-maxage=300, stale-while-revalidate=900";
 const LONG_RANGE_CACHE =
-  "public, s-maxage=3600, stale-while-revalidate=86400";
+  "public, s-maxage=3600, stale-while-revalidate=21600";
 
 const RANGE_CONFIG = {
   "24h": {

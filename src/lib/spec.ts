@@ -278,9 +278,9 @@ export function confineToPinnedRegion(b: Benchmark, spec: Spec): Benchmark {
 //   - extras.seriesByRegion7d, extras.seriesByRegion30d
 //   - metricPanels[].seriesByProvider7d, seriesByProvider30d
 //
-// /api/series serves these on demand, CDN-cached (60 s s-maxage + 300 s
+// /api/series serves these on demand, CDN-cached (300 s s-maxage + 900 s
 // SWR) so the cache miss only hits Prom once per (bench, range) per
-// minute regardless of concurrent visitor count.
+// five minutes regardless of concurrent visitor count.
 export function slimBenchmarkForCache(b: Benchmark): Benchmark {
   const slimPanels = b.metricPanels?.map((panel) => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
