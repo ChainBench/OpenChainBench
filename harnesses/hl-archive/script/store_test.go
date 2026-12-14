@@ -104,10 +104,7 @@ func TestRunCatchup_GapFill(t *testing.T) {
 	// instead we count gap-fill hits explicitly and only assert on the
 	// 22 pre-Aug days. Forward catchup will hit additional days but
 	// that's fine — the assertion is "gap days were all visited".
-	builders := []Builder{{
-		Slug: "test", Name: "Test",
-		Address: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-	}}
+	builders := publishedBuilders()
 
 	runCatchup(context.Background(), store, builders)
 
@@ -126,8 +123,8 @@ func TestRunCatchup_GapFill(t *testing.T) {
 	for d := parseDay("2025-07-10"); d.Before(parseDay("2025-08-01")); d = d.AddDate(0, 0, 1) {
 		gapHits += hitDays[d.Format("2006-01-02")]
 	}
-	if gapHits != 22 {
-		t.Errorf("expected 22 gap-fill fetches, got %d", gapHits)
+	if gapHits != 22*len(builders) {
+		t.Errorf("expected %d gap-fill fetches, got %d", 22*len(builders), gapHits)
 	}
 
 	// Existing range must remain processed (gap-fill did not wipe it).

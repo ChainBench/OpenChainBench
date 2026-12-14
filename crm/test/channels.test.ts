@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { AI_DOMAINS, classifyPath, classifyReferrer, referrerPredicate } from "../lib/channels";
+import { AI_DOMAINS, classifyPath, classifyReferrer, domainPattern, referrerPredicate, SOURCE_DOMAIN } from "../lib/channels";
 
 describe("classifyReferrer", () => {
   test("AI assistants", () => {
@@ -37,18 +37,29 @@ describe("classifyReferrer", () => {
   });
 });
 
+describe("domainPattern", () => {
+  test("every AI domain, with subdomains", () => {
+    const ai = new RegExp(domainPattern(AI_DOMAINS));
+    for (const d of AI_DOMAINS) {
+      expect(ai.test(d)).toBe(true);
+      expect(ai.test(`m.${d}`)).toBe(true);
+    }
+    expect(ai.test("notchatgpt.com")).toBe(false);
+    expect(ai.test("chatgpt.com.example.io")).toBe(false);
+  });
+});
+
 describe("referrerPredicate", () => {
   test("AI: exact list plus subdomains", () => {
     const sql = referrerPredicate("ai");
-    expect(sql).toContain("'chatgpt.com'");
-    expect(sql).toContain("endsWith(properties.$referring_domain, '.perplexity.ai')");
-    expect(sql.split("'").length).toBeGreaterThan(AI_DOMAINS.length * 2);
+    expect(sql).toContain(`match(${SOURCE_DOMAIN}, '(^|[.])(chatgpt[.]com|`);
+    expect(sql).toContain("|perplexity[.]ai|");
   });
   test("search: Google and Bing country hosts, Gemini excluded", () => {
     const sql = referrerPredicate("search");
     expect(sql).toContain("google[.][a-z.]+$");
     expect(sql).toContain("bing[.]com$");
-    expect(sql).toContain("NOT (properties.$referring_domain IN ('gemini.google.com'");
+    expect(sql).toContain(`NOT (${SOURCE_DOMAIN} IN ('gemini.google.com'`);
   });
 });
 

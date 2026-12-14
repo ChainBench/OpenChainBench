@@ -46,7 +46,7 @@ describe("the summary strip under zero_is_a_value", () => {
 
   test("keeps the spread, which an unmeasured zero destroys", () => {
     const s = computeFieldStats(board, true);
-    expect(s.tailMin).toBeGreaterThan(0);
+    expect(s.tailFrom).toBeGreaterThan(0);
     expect(s.tailSpread).toBeGreaterThan(1);
   });
 

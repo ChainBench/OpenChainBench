@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/prometheus/client_golang/prometheus/testutil"
 )
 
 func TestMakerAuditorTrust(t *testing.T) {
@@ -37,7 +39,17 @@ func TestMakerAuditorTrust(t *testing.T) {
 	}
 }
 
-func TestMakerAuditComparesEachFeedWithTheSigner(t *testing.T) {
+func TestMakerAuditorTrust_PerChain(t *testing.T) {
+	m := newMakerAuditor(nil)
+	for range makerAuditMinSamples {
+		m.record("okx", "bnb", true)
+	}
+	if got := m.trust("okx", "solana"); got != rejectMakerUnverified {
+		t.Errorf("solana trust after bnb samples only = %q, want %q", got, rejectMakerUnverified)
+	}
+}
+
+func TestMakerAudit_Compare(t *testing.T) {
 	const region = "maker-audit-test"
 	m := newMakerAuditor(func(_ context.Context, chain, hash string) (string, error) {
 		if chain != "bnb" || hash != bnbFixtureHash {
@@ -49,10 +61,10 @@ func TestMakerAuditComparesEachFeedWithTheSigner(t *testing.T) {
 		"birdeye": bnbFixtureSigner,
 		"okx":     bnbFixtureRouter,
 	}})
-	if got := metricValue(t, headLagMakerAudit.WithLabelValues("birdeye", "bnb", region, "match")); got != 1 {
+	if got := testutil.ToFloat64(headLagMakerAudit.WithLabelValues("birdeye", "bnb", region, "match")); got != 1 {
 		t.Errorf("birdeye matches = %v, want 1", got)
 	}
-	if got := metricValue(t, headLagMakerAudit.WithLabelValues("okx", "bnb", region, "mismatch")); got != 1 {
+	if got := testutil.ToFloat64(headLagMakerAudit.WithLabelValues("okx", "bnb", region, "mismatch")); got != 1 {
 		t.Errorf("okx mismatches = %v, want 1", got)
 	}
 }

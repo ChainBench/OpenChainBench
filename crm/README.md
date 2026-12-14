@@ -8,9 +8,9 @@ One shared password, per-login sessions, one Railway service, no database.
 
 | Page | Source | Numbers |
 |---|---|---|
-| Overview | PostHog, blob, Prometheus | visitors, pageviews, sessions (7 d vs previous 7 d), **AI-referred visitors** (ChatGPT, Perplexity, Claude, Gemini, Copilot, …), search-referred visitors, 28 d daily series, 12 w weekly series with the AI share, channels, AI domains, sections |
-| Pages | PostHog | sections week over week, biggest gains and losses, top 100 pages (filter by section), entry pages |
-| Audience | PostHog | new vs returning, bounce, Core Web Vitals p75 by device, time on page by section, countries, devices, UTM sources, referring domains with their channel |
+| Overview | PostHog, blob, Prometheus | status line (harness, benches, bot data), six headline figures (7 d vs previous 7 d) including **AI-referred visitors** (ChatGPT, Perplexity, Claude, Gemini, Copilot, …); each switches the 28 d daily chart; top 8 sources (domains or channels), pages (or entry pages), outbound hosts, countries (or devices) |
+| Pages | PostHog | biggest gains and losses, every page with a filter by path and section, sort by visitors, change or pageviews, 25 per page, entry pages |
+| Audience | PostHog | week by week over 4, 8 or 12 weeks of 7 full days (visitors, pageviews, sessions, pages per visitor, bounce, new visitors, returning share, came back the next week, search, AI), new vs returning, bounce, Core Web Vitals p75 by device, time on page by section, countries, devices, UTM sources, referring domains with their channel |
 | Actions | PostHog custom events | outbound clicks by destination host (visitors sent to providers), copies (endpoint, API URL, MCP, embed) per bench, searches with no result (content gaps), search queries with the result picked |
 | Data health | index blob, Prometheus, Dune | live / stale (> 24 h) / expired (> 7 d) benches per category, benches needing attention, scrape targets down, Dune credits and period end, the daily history kept on the volume |
 

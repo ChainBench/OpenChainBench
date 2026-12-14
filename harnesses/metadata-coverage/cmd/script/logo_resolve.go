@@ -29,7 +29,8 @@ import (
 // documented change.
 
 var logoHTTPClient = &http.Client{
-	Timeout: 4 * time.Second,
+	Timeout:   4 * time.Second,
+	Transport: publicOnlyTransport(),
 	CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 4 {
 			return http.ErrUseLastResponse
