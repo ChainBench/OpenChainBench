@@ -411,6 +411,7 @@ const RAW: Record<string, string> = {
   // FluxRPC (FluxBeam): the mark they supplied, white background cut to
   // transparent so it sits on both themes, 256px square.
   fluxrpc: "/logos/fluxrpc.png",
+  holosol: "/logos/holosol.png",
   // ─── Sui providers (bench 211) ───
   fullnode: "/logos/mysten.svg",
   blockvision: "/logos/blockvision.svg",
@@ -1183,12 +1184,14 @@ const ALIASES: Record<string, string> = {
   "trnch-same-block": "trnch",
   "alchemy-cold": "alchemy",
   "blockmachine-cold": "blockmachine",
+  "holosol-cold": "holosol",
   "alchemy-heavy": "alchemy",
   "chainstack-heavy": "chainstack",
   "getblock-heavy": "getblock",
   "quicknode-heavy": "quicknode",
   "dwellir-heavy": "dwellir",
   "blockmachine-heavy": "blockmachine",
+  "holosol-heavy": "holosol",
   "chainstack-cold": "chainstack",
   "dwellir-cold": "dwellir",
   "helius-cold": "helius",
