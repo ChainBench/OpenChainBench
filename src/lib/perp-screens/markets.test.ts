@@ -127,6 +127,20 @@ describe("price and book", () => {
     expect(s.tightestSpread?.venue).toBe("b");
     expect(s.tightestSpread?.bps).toBeCloseTo(2, 6);
   });
+
+  test("an even venue count takes the mean of the two middle marks", () => {
+    const s = summaryOf(
+      [venue("a", "cex"), venue("b", "dex"), venue("c", "dex"), venue("d", "cex")],
+      [
+        market("a", { markUsd: 100 }),
+        market("b", { markUsd: 300 }),
+        market("c", { markUsd: 104 }),
+        market("d", { markUsd: 90 }),
+      ],
+    );
+
+    expect(s.markUsd).toBe(102);
+  });
 });
 
 describe("venue freshness", () => {
@@ -158,6 +172,23 @@ describe("venue freshness", () => {
 
     expect(index.markets.map((m) => m.symbol)).toEqual(["BTC"]);
     expect(details.map((d) => d.summary.slug)).toEqual(["btc"]);
+  });
+});
+
+describe("venue names", () => {
+  test("a venue name that does not start with the symbol is an alias", () => {
+    const s = summaryOf(
+      [venue("hl", "dex"), venue("bn", "cex"), venue("by", "cex")],
+      [
+        market("hl", { symbol: "PEPE", venueSymbol: "kPEPE" }),
+        market("bn", { symbol: "PEPE", venueSymbol: "1000PEPEUSDT" }),
+        market("by", { symbol: "PEPE", venueSymbol: "PEPEUSDT" }),
+      ],
+      "PEPE",
+    );
+
+    expect(s.aliases).toEqual(["1000pepeusdt", "kpepe"]);
+    expect(summaryOf([venue("by", "cex")], [market("by")]).aliases).toBeUndefined();
   });
 });
 

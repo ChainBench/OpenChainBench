@@ -9,7 +9,7 @@ import {
   type VenueCoverage,
 } from "./funding-arb";
 
-export const MIN_INDEXED_VENUES = 2;
+const MIN_INDEXED_VENUES = 2;
 
 const BPS_PER_UNIT = 10_000;
 const POOL_SIDES = 2;
@@ -34,6 +34,7 @@ const marketSummarySchema = z.object({
   symbol: z.string().min(1),
   slug: z.string().min(1),
   venues: z.array(z.string()).min(1),
+  aliases: z.array(z.string().min(1)).optional(),
   cexCount: count,
   dexCount: count,
   openInterest: coveredTotalSchema.optional(),
@@ -95,7 +96,7 @@ export type MarketsExplorer = { index: MarketsIndex; details: MarketDetail[] };
 
 type Market = PerpMarketsSnapshot["markets"][number];
 
-export function marketSlug(symbol: string): string {
+function marketSlug(symbol: string): string {
   return symbol.toLowerCase();
 }
 
@@ -103,7 +104,7 @@ export function isIndexedMarket(summary: MarketSummary): boolean {
   return summary.venues.length >= MIN_INDEXED_VENUES;
 }
 
-export function oneSidedOpenInterestUsd(
+function oneSidedOpenInterestUsd(
   market: Pick<VenueMarket, "openInterestUsd" | "openInterestSplit">,
 ): number | undefined {
   if (market.openInterestUsd !== undefined) return market.openInterestUsd;
@@ -210,10 +211,19 @@ function tightestSpread(markets: readonly VenueMarket[]) {
   return best;
 }
 
+function venueAliases(slug: string, markets: readonly VenueMarket[]) {
+  const renamed = markets
+    .map((m) => m.venueSymbol.toLowerCase())
+    .filter((name) => !name.startsWith(slug));
+  return [...new Set(renamed)].sort(byText);
+}
+
 function summarise(
   symbol: string,
   fresh: readonly VenueMarket[],
 ): MarketSummary {
+  const slug = marketSlug(symbol);
+  const aliases = venueAliases(slug, fresh);
   const venues = [...new Set(fresh.map((m) => m.venue))].sort(byText);
   const kindOf = new Map(fresh.map((m) => [m.venue, m.kind]));
   const ofKind = (kind: VenueMarket["kind"]) =>
@@ -224,8 +234,9 @@ function summarise(
   const spread = tightestSpread(fresh);
   return {
     symbol,
-    slug: marketSlug(symbol),
+    slug,
     venues,
+    ...(aliases.length > 0 && { aliases }),
     cexCount: ofKind("cex"),
     dexCount: ofKind("dex"),
     ...(openInterest && { openInterest }),

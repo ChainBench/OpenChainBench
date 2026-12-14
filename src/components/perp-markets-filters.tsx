@@ -36,13 +36,17 @@ function matchesMix(m: MarketSummary, mix: VenueMix): boolean {
   return true;
 }
 
+function matchesQuery(m: MarketSummary, needle: string): boolean {
+  if (!needle || m.slug.includes(needle)) return true;
+  return m.aliases?.some((alias) => alias.includes(needle)) ?? false;
+}
+
 export function matchesMarketFilters(
   m: MarketSummary,
   f: MarketFilterState,
 ): boolean {
-  const needle = f.query.trim().toLowerCase();
   return (
-    (!needle || m.slug.includes(needle)) &&
+    matchesQuery(m, f.query.trim().toLowerCase()) &&
     (f.venue === "all" || m.venues.includes(f.venue)) &&
     matchesMix(m, f.mix)
   );
