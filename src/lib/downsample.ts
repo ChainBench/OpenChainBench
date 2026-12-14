@@ -38,3 +38,23 @@ export const MINI_CHART_POINTS = 28;
  *  and ~70 KB of markup on /benchmarks; the legend and the card footer
  *  still count every provider. */
 export const MINI_CHART_MAX_LINES = 12;
+
+const SPARKLINE_LEVELS = 10_000;
+
+export function roundForSparkline(
+  series: Record<string, number[]>,
+): Record<string, number[]> {
+  const all = Object.values(series).flat();
+  const range = Math.max(...all) - Math.min(...all);
+  if (!(range > 0)) return series;
+  const decimals = Math.max(
+    0,
+    Math.ceil(-Math.log10(range / SPARKLINE_LEVELS)),
+  );
+  return Object.fromEntries(
+    Object.entries(series).map(([slug, values]) => [
+      slug,
+      values.map((v) => Number(v.toFixed(decimals))),
+    ]),
+  );
+}
