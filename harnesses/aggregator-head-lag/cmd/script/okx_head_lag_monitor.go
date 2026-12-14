@@ -161,22 +161,22 @@ type okxFrame struct {
 // Observed live: this channel sends one object per frame. The array form is
 // accepted too because the documented v6 `trades` channel uses it, and a
 // provider that quietly switches shape should not take the monitor silent.
-func okxFrameTrades(raw json.RawMessage) ([]okxTrade, error) {
+func okxFrameTrades(raw json.RawMessage) ([]okxTrade, bool) {
 	if len(raw) == 0 {
-		return nil, nil
+		return nil, true
 	}
 	var many []okxTrade
 	if err := json.Unmarshal(raw, &many); err == nil {
-		return many, nil
+		return many, true
 	}
 	var one okxTrade
 	if err := json.Unmarshal(raw, &one); err != nil {
-		return nil, fmt.Errorf("okx data: %w", err)
+		return nil, false
 	}
 	if one.TxHash == "" {
-		return nil, nil
+		return nil, true
 	}
-	return []okxTrade{one}, nil
+	return []okxTrade{one}, true
 }
 
 // okxExtraParams is the arg shape the gateway actually honours. Flat keys are
@@ -279,6 +279,7 @@ func okxConnectAndStream(config *Config, chainName, okxChain, token string, stop
 		return fmt.Errorf("dial: %w", err)
 	}
 	defer conn.Close()
+	conn.SetReadLimit(feedReadLimit)
 
 	// One writer only. Both the ping goroutine and the subscribe below go
 	// through this, because gorilla panics on concurrent writes.
@@ -392,8 +393,8 @@ func okxConnectAndStream(config *Config, chainName, okxChain, token string, stop
 			log.Printf("[HEAD-LAG][OKX][%s] subscribe acked, waiting for frames", chainName)
 			continue
 		}
-		trades, err := okxFrameTrades(f.Data)
-		if err != nil {
+		trades, ok := okxFrameTrades(f.Data)
+		if !ok {
 			RecordHeadLagError("okx", chainName, frameDecode, config.MonitorRegion)
 			continue
 		}

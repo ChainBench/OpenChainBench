@@ -132,6 +132,7 @@ func baseFlashblockConnect(url string, stopChan <-chan struct{}) error {
 		return fmt.Errorf("dial: %w", err)
 	}
 	defer conn.Close()
+	conn.SetReadLimit(feedReadLimit)
 	fmt.Printf("[HEAD-LAG][REF][base] flashblocks connected to %s\n", url)
 
 	// The server pushes without a subscription frame. A silent socket is a

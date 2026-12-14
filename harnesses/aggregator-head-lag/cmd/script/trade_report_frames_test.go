@@ -37,9 +37,7 @@ func decodeRaw(t *testing.T, feed string, raw []byte) tradeReport {
 	t.Helper()
 	switch feed {
 	case "birdeye":
-		var f birdeyeFrame
-		mustDecode(t, raw, &f)
-		return f.Data[0].report()
+		return birdeyeFrameTrades(raw, "bnb", "frame-fixture-test")[0].report()
 	case "okx":
 		var f struct {
 			Data json.RawMessage `json:"data"`
@@ -48,13 +46,17 @@ func decodeRaw(t *testing.T, feed string, raw []byte) tradeReport {
 		trades, _ := okxFrameTrades(f.Data)
 		return trades[0].report()
 	case "metastreams":
-		var f metastreamsFrame
-		mustDecode(t, raw, &f)
-		return f.Data.report()
+		_, trade, ok := metastreamsFrameTrade(raw, "frame-fixture-test")
+		if !ok {
+			t.Fatalf("metastreams frame did not decode: %s", raw)
+		}
+		return trade.report()
 	case "serialized":
-		var ev serializedStreamEvent
-		mustDecode(t, raw, &ev)
-		return ev.Data.report()
+		_, d := serializedEventTrade(raw, "frame-fixture-test")
+		if d == nil {
+			t.Fatalf("serialized frame did not decode: %s", raw)
+		}
+		return d.report()
 	case "mobula":
 		var ev MobulaTradeEvent
 		mustDecode(t, raw, &ev)
@@ -150,12 +152,14 @@ func TestLiveBNBTradeVerdicts(t *testing.T) {
 
 func TestMetastreamsFrame_TradeShapeChange(t *testing.T) {
 	raw := []byte(`{"type":"update","channel":"spot.fastSwaps","data":{"txHash":"` + bnbFixtureHash + `","dex":"pancake_v3","trade":{"price":"449.7","value":["36.2"]}}}`)
-	var f metastreamsFrame
-	mustDecode(t, raw, &f)
-	if f.Data.TxHash != bnbFixtureHash {
-		t.Errorf("txHash = %q, want %q", f.Data.TxHash, bnbFixtureHash)
+	_, trade, ok := metastreamsFrameTrade(raw, "frame-fixture-test")
+	if !ok {
+		t.Fatal("frame did not decode")
 	}
-	if got := f.Data.report().missing(); got != rejectDecodeError {
+	if trade.TxHash != bnbFixtureHash {
+		t.Errorf("txHash = %q, want %q", trade.TxHash, bnbFixtureHash)
+	}
+	if got := trade.report().missing(); got != rejectDecodeError {
 		t.Errorf("report verdict = %q, want %q", got, rejectDecodeError)
 	}
 }

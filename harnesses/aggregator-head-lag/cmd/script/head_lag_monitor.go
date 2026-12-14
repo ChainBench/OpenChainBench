@@ -164,6 +164,17 @@ func runMobulaHeadLagMonitor(config *Config, stopChan <-chan struct{}, wg *sync.
 	}
 }
 
+func decodeMobulaTrade(raw []byte, trade any, region string) bool {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil {
+		return false
+	}
+	if _, ok := fields["hash"]; !ok {
+		return false
+	}
+	return decodeFeedFrame(raw, trade, "mobula", unknownChain, region)
+}
+
 func connectAndMonitorMobula(config *Config, stopChan <-chan struct{}) error {
 	// Use direct connection for Mobula (no proxy needed, avoids latency spikes)
 	dialer := &websocket.Dialer{}
@@ -172,6 +183,7 @@ func connectAndMonitorMobula(config *Config, stopChan <-chan struct{}) error {
 		return fmt.Errorf("dial failed: %w", err)
 	}
 	defer conn.Close()
+	conn.SetReadLimit(feedReadLimit)
 
 	// Build subscription items
 	var items []map[string]interface{}
@@ -232,7 +244,7 @@ func connectAndMonitorMobula(config *Config, stopChan <-chan struct{}) error {
 
 			// Parse message
 			var trade MobulaTradeEvent
-			if !decodeFeedFrame(message, &trade, "mobula", mobulaUnknownChain, config.MonitorRegion) {
+			if !decodeMobulaTrade(message, &trade, config.MonitorRegion) {
 				continue
 			}
 
@@ -574,6 +586,7 @@ func connectAndMonitorCodex(config *Config, stopChan <-chan struct{}, sockets *c
 		return fmt.Errorf("dial failed: %w", err)
 	}
 	defer conn.Close()
+	conn.SetReadLimit(feedReadLimit)
 
 	// Codex takes the raw API key, no "Bearer" prefix.
 	log.Printf("%s Step 2/2: Sending connection_init...", tag)

@@ -2,9 +2,6 @@ package main
 
 import (
 	"errors"
-	"net/http"
-	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"github.com/gorilla/websocket"
@@ -13,34 +10,26 @@ import (
 
 func runCodexFrames(t *testing.T, region string, frames ...string) error {
 	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		conn, err := (&websocket.Upgrader{Subprotocols: []string{"graphql-transport-ws"}}).Upgrade(w, r, nil)
-		if err != nil {
-			return
-		}
-		defer conn.Close()
+	endpoint := serveWS(t, []string{"graphql-transport-ws"}, func(conn *websocket.Conn) {
 		if _, _, err := conn.ReadMessage(); err != nil {
 			return
 		}
-		_ = conn.WriteMessage(websocket.TextMessage, []byte(`{"type":"connection_ack"}`))
+		_ = writeFrames(conn, `{"type":"connection_ack"}`)
 		for range 2 {
 			if _, _, err := conn.ReadMessage(); err != nil {
 				return
 			}
 		}
-		for _, frame := range frames {
-			if err := conn.WriteMessage(websocket.TextMessage, []byte(frame)); err != nil {
-				return
-			}
+		if writeFrames(conn, frames...) != nil {
+			return
 		}
 		_, _, _ = conn.ReadMessage()
-	}))
-	defer srv.Close()
-
-	endpoint := "ws" + strings.TrimPrefix(srv.URL, "http")
+	})
 	config := &Config{CodexAPIKey: "key", MonitorRegion: region}
 	pool := HeadLagPool{Name: "bnb pool", NetworkID: 56, Address: "0x172fcd41e0913e95784454622d1c3724f546f849", ChainName: "bnb"}
-	return connectAndMonitorCodex(config, make(chan struct{}), newCodexSockets(region, "graph"), "[test]", "graph", endpoint, []HeadLagPool{pool})
+	sockets := newCodexSockets(region, "graph")
+	return connectAndMonitorCodex(config, make(chan struct{}), sockets, "[test]", "graph", endpoint,
+		[]HeadLagPool{pool})
 }
 
 const codexRaceEnd = `{"type":"complete","id":"headlag_0"}`
