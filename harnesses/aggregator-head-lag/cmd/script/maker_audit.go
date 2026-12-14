@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"net/url"
@@ -23,6 +24,7 @@ const (
 	makerAuditTimeout     = 10 * time.Second
 	makerAuditDelay       = 15 * time.Second
 	makerAuditQueue       = 16
+	rpcMaxResponseBytes   = 4 << 20
 )
 
 var errTxNotFound = errors.New("transaction not found")
@@ -108,7 +110,7 @@ func (m *makerAuditor) audit(ctx context.Context, job makerAuditJob) {
 		return
 	}
 	if err != nil {
-		log.Printf("[HEAD-LAG][MAKER-AUDIT][%s] signer lookup for %s: %v", job.chain, job.hash, err)
+		log.Printf("[HEAD-LAG][MAKER-AUDIT][%s] signer lookup for %q: %q", job.chain, job.hash, err.Error())
 		RecordMakerAuditFailure(job.chain, job.region, "rpc_error")
 		return
 	}
@@ -223,7 +225,7 @@ func rpcCall(ctx context.Context, client *http.Client, endpoint, method string, 
 			Message string `json:"message"`
 		} `json:"error"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&env); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, rpcMaxResponseBytes)).Decode(&env); err != nil {
 		return fmt.Errorf("%s: %w", method, err)
 	}
 	if env.Error != nil {

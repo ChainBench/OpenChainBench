@@ -5,7 +5,7 @@ export const runtime = "nodejs";
 // and link unfurlers fetch them constantly. Without a revalidate the
 // image was regenerated (satori, ~1-2 s of CPU) on every request.
 export const revalidate = 86400;
-export const alt = "Perp DEX fee comparison. Compare taker fees between any two venues using real on-chain wallet data.";
+export const alt = "Perp DEX fee comparison. Compare taker fees between any two venues on one asset.";
 export const size = OG_SIZE;
 export const contentType = "image/png";
 
@@ -14,6 +14,6 @@ export default function OG() {
     kicker: "Fee compare",
     headline: "Perp DEX fees, head to head.",
     subline:
-      "Paste a wallet and compare what you paid on Hyperliquid or Gains against any other venue. Live on-chain data, no API key.",
+      "Pick two venues, an asset and a trade size: the taker fee each one charges. Live rates, no API key.",
   });
 }

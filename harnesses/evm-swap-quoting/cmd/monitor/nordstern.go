@@ -62,6 +62,9 @@ func (p *NordsternProvider) Probe(ctx context.Context, pair TestPair) (Quote, er
 
 	req, _ := http.NewRequestWithContext(ctx, "GET", endpoint, nil)
 	req.Header.Set("Accept", "application/json")
+	// Nordstern grants 10 rps without a key to callers that name their
+	// domain here (their CEO, 2026-12-10).
+	req.Header.Set("Referer", "https://openchainbench.com")
 
 	t0 := time.Now()
 	resp, err := p.client.Do(req)
