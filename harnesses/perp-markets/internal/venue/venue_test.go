@@ -50,7 +50,7 @@ func bySymbol(t *testing.T, markets []snapshot.Market) map[string]snapshot.Marke
 	return out
 }
 
-func near(got, want float64) bool { return math.Abs(got-want) <= 1e-9*math.Max(1, math.Abs(want)) }
+func near(got, want float64) bool { return math.Abs(got-want) <= 1e-9*math.Abs(want) }
 
 func TestHyperliquidMarkets(t *testing.T) {
 	t.Parallel()
@@ -94,8 +94,11 @@ func TestBinanceMarkets(t *testing.T) {
 		t.Fatalf("got %d markets, want BTC, ETH, 1000PEPE, XTZ", len(got))
 	}
 	if got["XTZUSDT"].Funding.IntervalHours != 4 || got["BTCUSDT"].Funding.IntervalHours != 8 {
-		t.Fatalf("intervals XTZ=%v BTC=%v, want 4h from fundingInfo and 8h default",
-			got["XTZUSDT"].Funding.IntervalHours, got["BTCUSDT"].Funding.IntervalHours)
+		t.Fatalf(
+			"intervals XTZ=%v BTC=%v, want 4h from fundingInfo and 8h when fundingInfo omits BTC",
+			got["XTZUSDT"].Funding.IntervalHours,
+			got["BTCUSDT"].Funding.IntervalHours,
+		)
 	}
 	pepe := got["1000PEPEUSDT"]
 	if pepe.Symbol != "PEPE" || pepe.Book == nil || pepe.Book.BidUsd >= pepe.Book.AskUsd ||
