@@ -40,7 +40,7 @@ func runCodexFrames(t *testing.T, region string, frames ...string) error {
 	endpoint := "ws" + strings.TrimPrefix(srv.URL, "http")
 	config := &Config{CodexAPIKey: "key", MonitorRegion: region}
 	pool := HeadLagPool{Name: "bnb pool", NetworkID: 56, Address: "0x172fcd41e0913e95784454622d1c3724f546f849", ChainName: "bnb"}
-	return connectAndMonitorCodex(config, make(chan struct{}), newCodexSockets(region, "bnb"), "[test]", "bnb", endpoint, []HeadLagPool{pool})
+	return connectAndMonitorCodex(config, make(chan struct{}), newCodexSockets(region, "graph"), "[test]", "graph", endpoint, []HeadLagPool{pool})
 }
 
 const codexRaceEnd = `{"type":"complete","id":"headlag_0"}`

@@ -45,7 +45,8 @@ func decodeRaw(t *testing.T, feed string, raw []byte) tradeReport {
 			Data json.RawMessage `json:"data"`
 		}
 		mustDecode(t, raw, &f)
-		return okxFrameTrades(f.Data)[0].report()
+		trades, _ := okxFrameTrades(f.Data)
+		return trades[0].report()
 	case "metastreams":
 		var f metastreamsFrame
 		mustDecode(t, raw, &f)

@@ -232,7 +232,7 @@ func connectAndMonitorMobula(config *Config, stopChan <-chan struct{}) error {
 
 			// Parse message
 			var trade MobulaTradeEvent
-			if err := json.Unmarshal(message, &trade); err != nil {
+			if !decodeFeedFrame(message, &trade, "mobula", mobulaUnknownChain, config.MonitorRegion) {
 				continue
 			}
 
