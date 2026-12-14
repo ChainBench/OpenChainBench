@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"slices"
 	"sync"
 	"time"
@@ -14,7 +15,10 @@ import (
 	"github.com/mobula/perp-markets/internal/snapshot"
 )
 
-const snapshotVersion = 1
+const (
+	snapshotVersion   = 1
+	referenceMarkBand = 0.20
+)
 
 type Source interface {
 	Name() string
@@ -29,12 +33,11 @@ type Policy struct {
 }
 
 type Config struct {
-	Sources    []Source
-	Policy     Policy
-	Now        func() time.Time
-	Logger     *slog.Logger
-	OnFailure  func(venue string, code snapshot.FetchErrorCode)
-	OnFiltered func(venue string, markets int)
+	Sources   []Source
+	Policy    Policy
+	Now       func() time.Time
+	Logger    *slog.Logger
+	OnFailure func(venue string, code snapshot.FetchErrorCode)
 }
 
 type referenceSource struct{ Source }
@@ -170,13 +173,14 @@ func codeOf(err error) snapshot.FetchErrorCode {
 	return snapshot.FetchErrorCodeUnreachable
 }
 
-func (c *Collector) Snapshot() snapshot.Snapshot {
+func (c *Collector) Snapshot() (snapshot.Snapshot, map[string]int) {
 	now := c.cfg.Now()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	known := c.knownCrypto(now)
+	medians := c.referenceMarks(now)
 	venues := make([]snapshot.VenueStatus, 0, len(c.cfg.Sources))
 	markets := []snapshot.Market{}
+	filtered := make(map[string]int)
 	for _, src := range c.cfg.Sources {
 		st := c.venues[src.Name()]
 		venues = append(venues, c.status(src, st, now))
@@ -185,8 +189,8 @@ func (c *Collector) Snapshot() snapshot.Snapshot {
 			markets = append(markets, rows...)
 			continue
 		}
-		kept := keepKnown(rows, known)
-		c.cfg.OnFiltered(src.Name(), len(rows)-len(kept))
+		kept := keepReferenced(rows, medians)
+		filtered[src.Name()] = len(rows) - len(kept)
 		markets = append(markets, kept...)
 	}
 	slices.SortStableFunc(markets, func(a, b snapshot.Market) int {
@@ -201,7 +205,7 @@ func (c *Collector) Snapshot() snapshot.Snapshot {
 		GeneratedAt: now.UTC(),
 		Venues:      venues,
 		Markets:     markets,
-	}
+	}, filtered
 }
 
 func (c *Collector) published(st venueState, now time.Time) []snapshot.Market {
@@ -211,23 +215,37 @@ func (c *Collector) published(st venueState, now time.Time) []snapshot.Market {
 	return st.markets
 }
 
-func (c *Collector) knownCrypto(now time.Time) map[string]bool {
-	known := make(map[string]bool)
+func (c *Collector) referenceMarks(now time.Time) map[string]float64 {
+	marks := make(map[string][]float64)
 	for _, src := range c.cfg.Sources {
 		if !isReference(src) {
 			continue
 		}
 		for _, m := range c.published(c.venues[src.Name()], now) {
-			known[m.Symbol] = true
+			marks[m.Symbol] = append(marks[m.Symbol], m.MarkUsd)
 		}
 	}
-	return known
+	medians := make(map[string]float64, len(marks))
+	for symbol, prices := range marks {
+		medians[symbol] = median(prices)
+	}
+	return medians
 }
 
-func keepKnown(markets []snapshot.Market, known map[string]bool) []snapshot.Market {
+func median(prices []float64) float64 {
+	slices.Sort(prices)
+	mid := len(prices) / 2
+	if len(prices)%2 == 1 {
+		return prices[mid]
+	}
+	return (prices[mid-1] + prices[mid]) / 2
+}
+
+func keepReferenced(markets []snapshot.Market, medians map[string]float64) []snapshot.Market {
 	kept := make([]snapshot.Market, 0, len(markets))
 	for _, m := range markets {
-		if known[m.Symbol] {
+		ref, listed := medians[m.Symbol]
+		if listed && math.Abs(m.MarkUsd/ref-1) <= referenceMarkBand {
 			kept = append(kept, m)
 		}
 	}

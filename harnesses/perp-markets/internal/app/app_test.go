@@ -58,7 +58,14 @@ func fixtureUpstream(url string) Upstream {
 	}
 }
 
-var fixtureVenues = map[string]bool{"hyperliquid": true, "binance": true, "bybit": true}
+var fixtureVenues = map[string]bool{
+	"hyperliquid": true, "binance": true, "bybit": true, "lighter": true,
+}
+
+var referenceVenues = map[string]bool{
+	"hyperliquid": true, "binance": true, "bybit": true, "extended": true, "backpack": true,
+	"okx": true, "bitget": true, "gate": true, "kucoin": true,
+}
 
 var discardLogger = slog.New(slog.NewTextHandler(io.Discard, nil))
 
@@ -138,7 +145,8 @@ func TestRefresh_AllVenues(t *testing.T) {
 		`perp_markets_venue_markets{venue="hyperliquid"} 3`,
 		`perp_markets_venue_markets{venue="binance"} 4`,
 		`perp_markets_venue_markets{venue="bybit"} 4`,
-		`perp_markets_venue_filtered_markets{venue="gmx"} 0`,
+		`perp_markets_venue_markets{venue="lighter"} 3`,
+		`perp_markets_venue_filtered_markets{venue="lighter"} 1`,
 		fmt.Sprintf("perp_markets_last_publish_unix %g", float64(testNow.Unix())),
 		`perp_markets_fetch_errors_total{code="timeout",venue="bybit"} 0`,
 	} {
@@ -146,8 +154,12 @@ func TestRefresh_AllVenues(t *testing.T) {
 			t.Errorf("/metrics lacks %s", want)
 		}
 	}
-	if strings.Contains(metrics, `perp_markets_venue_filtered_markets{venue="bybit"}`) {
-		t.Error("/metrics filters bybit, want a reference venue published whole")
+	for _, venue := range venueNames(sources(http.DefaultClient, fixtureUpstream(""))) {
+		gauge := fmt.Sprintf("perp_markets_venue_filtered_markets{venue=%q} ", venue)
+		if got := strings.Contains(metrics, gauge); got == referenceVenues[venue] {
+			t.Errorf("/metrics has a filtered gauge for %s: %v, want it on unflagged venues only",
+				venue, got)
+		}
 	}
 }
 
@@ -232,6 +244,9 @@ func TestRefresh_PublishFails(t *testing.T) {
 	}
 	if strings.Contains(metrics, "perp_markets_venue_stale{") {
 		t.Error("/metrics reports venue freshness after a failed publish")
+	}
+	if strings.Contains(metrics, "perp_markets_venue_filtered_markets{") {
+		t.Error("/metrics reports filtered markets after a failed publish")
 	}
 }
 

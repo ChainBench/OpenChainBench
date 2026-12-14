@@ -9,6 +9,8 @@ var fixtures = map[string]string{
 	"/fapi/v1/ticker/24hr":       "binance_ticker_24hr.json",
 	"/fapi/v1/ticker/bookTicker": "binance_book_ticker.json",
 	"/v5/market/tickers":         "bybit_tickers.json",
+	"/api/v1/orderBookDetails":   "lighter_order_book_details.json",
+	"/api/v1/funding-rates":      "lighter_funding_rates.json",
 }
 
 func Fixture(r *http.Request) string {
