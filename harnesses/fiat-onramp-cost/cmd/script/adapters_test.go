@@ -206,9 +206,18 @@ func TestOnramperAdapterFansOutPerRamp(t *testing.T) {
 
 func TestMeldAdapter(t *testing.T) {
 	serve(t, "meld", func(r *http.Request) {
-		q := r.URL.Query()
-		if !strings.HasPrefix(r.Header.Get("Authorization"), "BASIC ") || q.Get("countryCode") != "FR" || q.Get("sourceCurrencyCode") != "EUR" || q.Get("destinationCurrencyCode") != "BTC" || q.Get("sourceAmount") != "500" {
-			t.Errorf("%s", r.URL)
+		var body meldReq
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("body: %v", err)
+		}
+		want := meldReq{
+			CountryCode: "FR", SourceCurrencyCode: "EUR", SourceAmount: 500,
+			DestinationCurrencyCode: "BTC", PaymentMethodType: "SEPA",
+		}
+		auth := r.Header.Get("Authorization")
+		if r.Method != http.MethodPost || r.URL.Path != "/payments/crypto/quote" ||
+			auth != "BASIC bWs=" || body != want {
+			t.Errorf("%s %s auth=%q body=%+v", r.Method, r.URL.Path, auth, body)
 		}
 	}, fixture(t, "meld_quote.json"), 200)
 	a := &meldAdapter{key: "mk"}

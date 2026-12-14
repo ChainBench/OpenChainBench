@@ -13,7 +13,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { budget, BudgetExhausted, HOURLY_BUDGET, posthogConfigured, RateLimited } from "@/lib/posthog";
 import { loadBenchHealth, loadDuneUsage, loadHarnessHealth, type BenchHealth, type DuneUsage, type HarnessHealth } from "@/lib/ocb";
-import { isWindowed, loadTrafficSection, TRAFFIC_SECTIONS, type Traffic } from "@/lib/traffic";
+import { DAILY_SECTIONS, isWindowed, loadTrafficSection, TRAFFIC_SECTIONS, type Traffic } from "@/lib/traffic";
 import { loadAgentTraffic, vercelObsConfigured, type AgentTraffic } from "@/lib/vercel-obs";
 import { loadCosts, type Costs } from "@/lib/costs";
 import { WINDOWS, type ReportWindow, type WindowKey } from "@/lib/window";
@@ -31,6 +31,10 @@ const FILE = path.join(DIR, "snapshot.json");
 const HISTORY = path.join(DIR, "history.jsonl");
 
 export type SectionStatus = { at: string | null; error: string | null };
+
+export function computedToday(s: SectionStatus | undefined, now: Date): boolean {
+  return s != null && s.error == null && s.at?.slice(0, 10) === now.toISOString().slice(0, 10);
+}
 
 export type Snapshot = {
   v: 1;
@@ -214,7 +218,9 @@ async function doRefresh(reason: string): Promise<RefreshResult> {
       // list and this loop is sequential, so the ids are known by the time
       // any other query is built).
       for (const section of TRAFFIC_SECTIONS) {
-        await step(statusKey(section, WINDOWS["7d"]), async () => {
+        const key = statusKey(section, WINDOWS["7d"]);
+        if (DAILY_SECTIONS.has(section) && computedToday(prev.status[key], new Date())) continue;
+        await step(key, async () => {
           Object.assign(next.traffic, await loadTrafficSection(section, WINDOWS["7d"]));
         });
       }

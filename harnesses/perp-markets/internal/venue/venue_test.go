@@ -14,6 +14,7 @@ import (
 
 	"github.com/mobula/perp-markets/internal/collect"
 	"github.com/mobula/perp-markets/internal/snapshot"
+	"github.com/mobula/perp-markets/internal/venue/venuetest"
 )
 
 func serveFixtures(t *testing.T, route func(r *http.Request) string) *httptest.Server {
@@ -53,12 +54,7 @@ func near(got, want float64) bool { return math.Abs(got-want) <= 1e-9*math.Max(1
 
 func TestHyperliquidMarkets(t *testing.T) {
 	t.Parallel()
-	srv := serveFixtures(t, func(r *http.Request) string {
-		if r.Method == http.MethodPost && r.URL.Path == "/info" {
-			return "hyperliquid_meta_and_asset_ctxs.json"
-		}
-		return ""
-	})
+	srv := serveFixtures(t, venuetest.Fixture)
 	markets, err := NewHyperliquid(srv.Client(), srv.URL).Markets(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -83,14 +79,7 @@ func TestHyperliquidMarkets(t *testing.T) {
 
 func TestBinanceMarkets(t *testing.T) {
 	t.Parallel()
-	files := map[string]string{
-		"/fapi/v1/exchangeInfo":      "binance_exchange_info.json",
-		"/fapi/v1/premiumIndex":      "binance_premium_index.json",
-		"/fapi/v1/fundingInfo":       "binance_funding_info.json",
-		"/fapi/v1/ticker/24hr":       "binance_ticker_24hr.json",
-		"/fapi/v1/ticker/bookTicker": "binance_book_ticker.json",
-	}
-	srv := serveFixtures(t, func(r *http.Request) string { return files[r.URL.Path] })
+	srv := serveFixtures(t, venuetest.Fixture)
 	markets, err := NewBinance(srv.Client(), srv.URL).Markets(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -120,17 +109,7 @@ func TestBinanceMarkets(t *testing.T) {
 
 func TestBybitMarkets(t *testing.T) {
 	t.Parallel()
-	srv := serveFixtures(t, func(r *http.Request) string {
-		switch {
-		case r.URL.Path == "/v5/market/tickers":
-			return "bybit_tickers.json"
-		case r.URL.Path == "/v5/market/instruments-info" && r.URL.Query().Get("cursor") == "page2":
-			return "bybit_instruments_page2.json"
-		case r.URL.Path == "/v5/market/instruments-info":
-			return "bybit_instruments_page1.json"
-		}
-		return ""
-	})
+	srv := serveFixtures(t, venuetest.Fixture)
 	markets, err := NewBybit(srv.Client(), srv.URL).Markets(context.Background())
 	if err != nil {
 		t.Fatal(err)
