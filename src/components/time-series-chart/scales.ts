@@ -338,6 +338,28 @@ export function seriesUrl(
   return `/api/series/${slug}?${qs.toString()}`;
 }
 
+export type SeriesResponse = {
+  timestamps?: number[];
+  providers: { slug: string; values: (number | null)[] }[];
+};
+
+export function seriesMapAtNow(
+  data: SeriesResponse,
+  nowMs: number,
+): Record<string, (number | null)[]> {
+  const ts = data.timestamps ?? [];
+  const stepMs = ts.length > 1 ? ts[1] - ts[0] : 0;
+  const lag =
+    stepMs > 0 ? Math.max(0, Math.floor((nowMs - ts[ts.length - 1]) / stepMs)) : 0;
+  return Object.fromEntries(
+    data.providers.map((p) => {
+      const kept = p.values.slice(Math.min(lag, p.values.length));
+      const gap = new Array<null>(p.values.length - kept.length).fill(null);
+      return [p.slug, [...kept, ...gap]];
+    }),
+  );
+}
+
 export type ViewSeries = { key: string; series: Record<string, (number | null)[]> };
 
 export function seriesForView(
