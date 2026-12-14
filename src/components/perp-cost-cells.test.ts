@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { computeCostModel, type Market, type Side } from "@/lib/perp-cost-model";
-import { centsApart, costBreakdown, usdCents } from "./perp-cost-cells";
+import { centsApart, costBreakdown, usdCents, versusNext } from "./perp-cost-cells";
 
 const dollarsIn = (text: string) =>
   [...text.matchAll(/\$([\d,]+(?:\.\d+)?)/g)].map((m) => Number(m[1].replaceAll(",", "")));
 
-const rowOf = (id: string, margin: number, move: number, market: Market = "BTC") =>
-  computeCostModel({ side: "long", margin, leverage: 500, market, move }).live.find(
+const rowOf = (id: string, margin: number, move: number, market: Market = "BTC", leverage = 500) =>
+  computeCostModel({ side: "long", margin, leverage, market, move }).live.find(
     (r) => r.venue.id === id,
   )!;
 
@@ -29,8 +29,13 @@ describe("centsApart", () => {
       move: 0.005,
     }).live;
     expect([first.venue.id, second.venue.id].sort()).toEqual(["gains-degen", "nova-degen"]);
-    expect(centsApart(second.cost, first.cost)).toBe(0);
+    expect(versusNext(centsApart(second.cost, first.cost))).toBe("same cost as");
     expect(centsApart(1150.225, 1000)).toBe(150.22);
+  });
+
+  test("two costs under a cent apart read as the cells round them", () => {
+    expect(centsApart(0.0151, 0.0049)).toBe(0.02);
+    expect(versusNext(centsApart(200.004, 199.996))).toBe("same cost as");
   });
 });
 
@@ -54,9 +59,10 @@ describe("costBreakdown", () => {
     expect(costBreakdown(flat)).toBe("$137.50 open + $137.77 close");
   });
 
-  test("names a fee charged on margin", () => {
-    const row = { ...rowOf("gains-degen", 1000, 0.002), openFeeUsd: 10, cost: 210 };
-    expect(costBreakdown(row)).toBe("$100.00 open + $10.00 on margin + $100.00 close");
+  test("leaves out a cost too small to split in cents", () => {
+    const gmx = rowOf("gmx", 1, 0.002, "BTC", 10);
+    expect(usdCents(gmx.cost)).toBe("$0.01");
+    expect(costBreakdown(gmx)).toBeNull();
   });
 
   test("leaves out venues with no fee on notional", () => {

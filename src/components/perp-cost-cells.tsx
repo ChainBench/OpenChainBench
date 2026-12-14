@@ -36,6 +36,10 @@ export function centsApart(a: number, b: number): number {
   return roundTo(roundTo(a, 2) - roundTo(b, 2), 2);
 }
 
+export function versusNext(gapUsd: number): "same cost as" | "cheaper than" {
+  return gapUsd === 0 ? "same cost as" : "cheaper than";
+}
+
 export function costBreakdown(row: CostRow): string | null {
   if (row.openLeg <= 0) return null;
   const digits = centsDigits(row.cost);
