@@ -16,6 +16,7 @@ const RESULT_PCT: Record<string, number> = {
 
 async function highLeverageEv(
   values: Record<string, number> = RESULT_PCT,
+  successRate: Record<string, number> = {},
 ): Promise<Benchmark> {
   const spec = (await loadSpecsUncached()).find((s) => s.slug === "perp-high-leverage-ev");
   if (!spec) throw new Error("perp-high-leverage-ev spec missing");
@@ -28,7 +29,8 @@ async function highLeverageEv(
       return {
         ...r,
         ms: { p50: v, p90: v, p99: v, mean: v },
-        successRate: 100,
+        availability: "live" as const,
+        successRate: successRate[r.slug] ?? 100,
         unrankedLabel: r.slug === "moon" ? "Provisional" : undefined,
       };
     }),
@@ -83,5 +85,28 @@ describe("Δ field next to a row left out of the ranking", () => {
     const board = await highLeverageEv({ ...RESULT_PCT, moon: 5 });
     const html = renderToStaticMarkup(<LedgerTable benchmark={board} />);
     expect(deltaCell(html, "Nova x500")).toBe("+22%");
+  });
+
+  test("a row under the success floor above zero leaves the ranked deltas", async () => {
+    const board = await highLeverageEv({ ...RESULT_PCT, "aster-shield-profit": 12.5 }, { "aster-shield-profit": 30 });
+    const html = renderToStaticMarkup(<LedgerTable benchmark={board} />);
+    expect(deltaCell(html, "Nova x500")).toBe("+25%");
+  });
+});
+
+describe("Δ field on a lower-is-better column with a gap", () => {
+  test("a provider without a value leaves the others' deltas", async () => {
+    const base = await highLeverageEv();
+    const cost: Record<string, number> = { nova: 1, gains: 2, papertrade: 3 };
+    const board: Benchmark = {
+      ...base,
+      higherIsBetter: false,
+      ledgerColumns: [{ label: "Cost", panel: "cost" }],
+      metricPanels: [
+        { id: "cost", label: "Cost", metric: "cost", unit: "pct", higherIsBetter: false, values: cost, seriesByProvider: {} },
+      ],
+    };
+    const html = renderToStaticMarkup(<LedgerTable benchmark={board} />);
+    expect(deltaCell(html, "Nova x500")).toBe("−50%");
   });
 });

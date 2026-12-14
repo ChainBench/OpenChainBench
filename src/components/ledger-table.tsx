@@ -397,23 +397,25 @@ export function LedgerTable({
     if (benchmark.zeroIsAValue) return true;
     return r.ms.p50 !== 0 || r.ms.p90 !== 0 || r.ms.p99 !== 0 || (r.ms.mean ?? 0) !== 0;
   });
-  const fieldInputs = rankableRows.map((r) => pickValueOrNull(r));
+  const ranked = rankedSlugs(benchmark);
+  const fieldInputs = rankableRows.filter((r) => ranked.has(r.slug)).map((r) => pickValueOrNull(r));
   const fieldCrossesZero = crossesZero(fieldInputs);
   const fieldMeanRaw = fieldCrossesZero ? 0 : fieldMean(fieldInputs);
   const deltaForSort = (r: ProviderResult): number =>
     deltaFromField(pickValueOrNull(r), fieldMeanRaw) ?? -Infinity;
+  const activeSortKey = sortKey === "delta" && fieldCrossesZero ? null : sortKey;
   const shownRows = [...rankableRows]
     .sort((a, b) => {
       // Default branch: preserve the EXACT comparator that shipped before
       // sortable columns. OG renders, share cards, and snapshot tests all
       // pin against this ordering — diverging here breaks them silently.
-      if (sortKey == null) {
+      if (activeSortKey == null) {
         const av = pickValue(a);
         const bv = pickValue(b);
         return higherIsBetter ? bv - av : av - bv;
       }
-      const av = pickSortValue(a, sortKey);
-      const bv = pickSortValue(b, sortKey);
+      const av = pickSortValue(a, activeSortKey);
+      const bv = pickSortValue(b, activeSortKey);
       const dir = sortDir === "asc" ? 1 : -1;
       if (typeof av === "string" && typeof bv === "string") {
         return av.localeCompare(bv) * dir;
@@ -422,7 +424,6 @@ export function LedgerTable({
       const nb = typeof bv === "number" ? bv : 0;
       return (na - nb) * dir;
     });
-  const ranked = rankedSlugs(benchmark);
   const sortedAll = rankedFirst(shownRows, ranked);
   const sorted = topN == null ? sortedAll : sortedAll.slice(0, topN);
   const rankedShown = sorted.filter((r) => ranked.has(r.slug));
@@ -448,9 +449,7 @@ export function LedgerTable({
   // scored set) so the field mean isn't pulled to zero by augmented
   // unavailable rows, which would flatten every delta to +999%.
   const maxValue = barScale(sorted.map((r) => pickValueOrNull(r)));
-  const fieldValue = fieldCrossesZero
-    ? 0
-    : sorted.reduce((s, r) => s + pickValue(r), 0) / Math.max(1, sorted.length);
+  const fieldValue = fieldCrossesZero ? 0 : fieldMean(rankedShown.map((r) => pickValueOrNull(r)));
   const columnCount =
     (customCols
       ? 7 + customCols.length - (dense ? 2 : 0) - (showRel ? 0 : 1)
