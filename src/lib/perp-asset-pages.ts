@@ -287,7 +287,8 @@ export async function fetchPerpAssetPages(): Promise<PerpAssetPagesSnapshot | nu
   try {
     return await fetchPerpAssetPagesCached();
   } catch (err) {
-    console.warn(`perp-asset-pages read failed: ${err instanceof Error ? err.message : String(err)}`);
+    const detail = err instanceof Error ? err.message : String(err);
+    console.warn(`perp-asset-pages read failed: ${detail}`);
     return null;
   }
 }

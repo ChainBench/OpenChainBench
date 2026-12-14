@@ -2,7 +2,7 @@ import { z } from "zod";
 import { readCohortSnapshotResult } from "@/lib/cohort-snapshot";
 
 export const PERP_SCREEN_REVALIDATE_SEC = 300;
-export const SNAPSHOT_DELAYED_AFTER_MS = 10 * 60_000;
+const SNAPSHOT_DELAYED_AFTER_MS = 10 * 60_000;
 
 const DETAIL_MAX_CHARS = 500;
 
