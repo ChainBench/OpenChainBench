@@ -37,7 +37,8 @@ subtitle: One-line dek        # required
 category: Data                # required: Aggregators | Bridges | Data | Wallets | RPCs
 status: live                  # default: live; "draft" hides results, keeps editorial
 metric: Field coverage        # required, label rendered above the values
-unit: pct                     # required: ms | s | pct | bps | count
+unit: pct                     # required: ms | s | sec | pct | bps | bp | count | slots | usd | gwei | x | sol
+                              # "s" expects milliseconds and stops at minutes; "sec" takes seconds and reaches hours and days
 higher_is_better: true        # default false. Set true for coverage / count benches.
 abstract: |                   # required, ≥40 chars, lead paragraph for "About"
   Why this benchmark, what it measures...

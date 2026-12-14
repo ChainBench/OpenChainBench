@@ -98,7 +98,7 @@ function compareLabel(b: Benchmark, delta: number): string {
   // "bp" is the basis-point unit that prints basis points; "bps" is the
   // legacy one that converts to percent. Both are costs.
   const isCost = b.unit === "pct" || b.unit === "bps" || b.unit === "bp";
-  const isLatency = b.unit === "ms" || b.unit === "s";
+  const isLatency = b.unit === "ms" || b.unit === "s" || b.unit === "sec";
   if (b.higherIsBetter) {
     return delta >= 0 ? "Covers less by" : "Covers more by";
   }
