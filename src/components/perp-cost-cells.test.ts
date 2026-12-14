@@ -29,13 +29,14 @@ describe("centsApart", () => {
       move: 0.005,
     }).live;
     expect([first.venue.id, second.venue.id].sort()).toEqual(["gains-degen", "nova-degen"]);
-    expect(versusNext(centsApart(second.cost, first.cost))).toBe("same cost as");
+    expect(versusNext(first.cost, second.cost)).toEqual({ gap: "$0.00", verdict: "same cost as" });
     expect(centsApart(1150.225, 1000)).toBe(150.22);
   });
 
   test("two costs under a cent apart read as the cells round them", () => {
     expect(centsApart(0.0151, 0.0049)).toBe(0.02);
-    expect(versusNext(centsApart(200.004, 199.996))).toBe("same cost as");
+    expect(versusNext(199.996, 200.004).verdict).toBe("same cost as");
+    expect(versusNext(0.0049, 0.0151)).toEqual({ gap: "$0.02", verdict: "cheaper than" });
   });
 });
 
