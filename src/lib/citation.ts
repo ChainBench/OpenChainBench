@@ -458,7 +458,7 @@ export function viewHeadlineSentence(b: Benchmark, view: string[]): string {
   if (!top || b.dataConfidence === "insufficient" || view.length === 0) return headlineSentence(b);
   const ranked = rankedCandidates(b).length;
   const verb = b.higherIsBetter ? "leads" : "posts the lowest figure";
-  const priced = b.ledgerReliability === false && b.unit === "usd" ? ", from published list prices" : "";
+  const priced = b.pricedFromList ? ", from published list prices" : "";
   return `${top.name} ${verb} on the ${view.join(", ")} view at ${fmtUnit(top.value, b.unit)}${windowSuffix(b) ? ` ${windowSuffix(b)}` : ""} across ${ranked} ranked ${nounFor(b, ranked)}${priced}.`;
 }
 

@@ -115,6 +115,7 @@ prometheus:
 # (10,000 agents); see bench 309 for the convention.
 zero_is_a_value: true
 ledger_reliability: false
+priced_from_list: true
 ledger_columns:
   - { label: Monthly bill, slot: p50, unit: usd }
   - { label: Per transaction, panel: per_tx, unit: usd }

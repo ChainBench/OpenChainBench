@@ -132,6 +132,7 @@ prometheus:
 # the app), not a missing value.
 zero_is_a_value: true
 ledger_reliability: false
+priced_from_list: true
 ledger_columns:
   - { label: Monthly bill, slot: p50, unit: usd }
   - { label: Per user, panel: per_user, unit: usd }
