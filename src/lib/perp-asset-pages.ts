@@ -286,7 +286,8 @@ const fetchPerpAssetPagesCached = unstable_cache(
 export async function fetchPerpAssetPages(): Promise<PerpAssetPagesSnapshot | null> {
   try {
     return await fetchPerpAssetPagesCached();
-  } catch {
+  } catch (err) {
+    console.warn(`perp-asset-pages read failed: ${err instanceof Error ? err.message : String(err)}`);
     return null;
   }
 }

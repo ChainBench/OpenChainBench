@@ -5,8 +5,10 @@ import { safeJsonLd, buildBreadcrumbJsonLd } from "@/lib/jsonld";
 import { SITE } from "@/data/site";
 import { buildCitationMeta, CREATOR_PUBLISHER, DATASET_LICENSE } from "@/lib/dataset-jsonld";
 import { fmtAsOfUtc, fmtSignedPct } from "@/lib/format";
-import { PERP_VENUES } from "@/lib/perp-stats";
+import { perpVenueDisplayName } from "@/lib/perp-venue-name";
 import { fetchPerpFundingArb } from "@/lib/perp-funding-arb";
+import type { ScreenRead } from "@/lib/perp-screen-read";
+import { legsPublishOi } from "@/lib/perp-screens/funding-arb-legs";
 import {
   COST_NOTIONAL_USD,
   NET_CARRY_HORIZON_DAYS,
@@ -17,7 +19,7 @@ import { PerpSummaryCard } from "@/components/perp-summary-card";
 import { PerpFundingArbTable } from "@/components/perp-funding-arb-table";
 import { PerpFundingArbMethodology } from "@/components/perp-funding-arb-methodology";
 
-export const revalidate = 3600;
+export const revalidate = 300;
 
 const FUNDING_ARB_PATH = "/perps/funding-arb";
 const FUNDING_ARB_URL = `${SITE.url}${FUNDING_ARB_PATH}`;
@@ -33,21 +35,29 @@ const NOTICE = [
   "mb-4 rounded-lg border border-ink/15 bg-paper-soft/40 p-3",
   "text-sm text-ink-soft space-y-2",
 ].join(" ");
+const OPPORTUNITIES_TIP = [
+  "Symbols quoted on two or more fresh venues",
+  "with a gross APR above zero.",
+].join(" ");
+const TOP_APR_TIP = [
+  "What the two legs collect together per year, before cost.",
+  "A pair with a leg that publishes no open interest is not ranked here.",
+].join(" ");
 const FOOTER = [
   "mt-16 pt-6 border-t border-ink/10",
   "text-[12px] text-ink-soft leading-relaxed",
 ].join(" ");
 
-function perpVenueDisplayName(slug: string): string {
-  return PERP_VENUES.find((v) => v.slug === slug)?.name ?? slug;
-}
-
 function dollars(amount: number): string {
   return `$${amount.toLocaleString("en-US")}`;
 }
 
+function screenOf(read: ScreenRead<FundingArbScreen>) {
+  return read.state === "live" || read.state === "delayed" ? read.screen : null;
+}
+
 function fundingArbDescription(screen: FundingArbScreen | null): string {
-  const top = screen?.rows[0];
+  const top = screen?.rows.find(legsPublishOi);
   if (!screen || !top) {
     return [
       "Cross-venue perp funding arbitrage: every symbol quoted on two or",
@@ -56,7 +66,7 @@ function fundingArbDescription(screen: FundingArbScreen | null): string {
     ].join(" ");
   }
   return [
-    `${screen.rows.length} perp symbols quoted with funding on two or more`,
+    `${screen.rows.length} perp symbols quoted on two or more`,
     `venues. Widest gross carry: ${top.symbol} at`,
     `${fmtSignedPct(top.grossAprPct)} a year. Funding normalised to 8h`,
     "and annualised.",
@@ -64,7 +74,7 @@ function fundingArbDescription(screen: FundingArbScreen | null): string {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const screen = await fetchPerpFundingArb();
+  const screen = screenOf(await fetchPerpFundingArb());
   return {
     ...pageMetadata({
       path: FUNDING_ARB_PATH,
@@ -121,8 +131,15 @@ function fundingArbJsonLd(screen: FundingArbScreen | null) {
   return { "@context": "https://schema.org", "@graph": graph };
 }
 
-function KpiStrip({ screen }: { screen: FundingArbScreen }) {
-  const top = screen.rows[0];
+function KpiStrip({
+  screen,
+  delayed,
+}: {
+  screen: FundingArbScreen;
+  delayed: boolean;
+}) {
+  const top = screen.rows.find(legsPublishOi);
+  const positive = screen.rows.filter((r) => r.grossAprPct > 0).length;
   const fresh = screen.venues.filter((v) => !v.stale).length;
   const asOf = fmtAsOfUtc(screen.snapshotAt);
   return (
@@ -132,13 +149,13 @@ function KpiStrip({ screen }: { screen: FundingArbScreen }) {
     >
       <PerpSummaryCard
         label="Opportunities"
-        value={String(screen.rows.length)}
-        tip="Symbols quoted with funding on two or more fresh venues."
+        value={String(positive)}
+        tip={OPPORTUNITIES_TIP}
       />
       <PerpSummaryCard
         label={top ? `Top gross APR, ${top.symbol}` : "Top gross APR"}
         value={top ? fmtSignedPct(top.grossAprPct) : "none"}
-        tip="What the two legs collect together per year, before cost."
+        tip={TOP_APR_TIP}
       />
       <PerpSummaryCard
         label="Venues covered"
@@ -146,7 +163,7 @@ function KpiStrip({ screen }: { screen: FundingArbScreen }) {
         tip="Venues read fresh. A stale venue is left out of every pair."
       />
       <PerpSummaryCard
-        label="Snapshot"
+        label={delayed ? "Delayed, data from" : "Snapshot"}
         value={asOf ? asOf.slice(11) : "unknown"}
         tip={asOf ? `Venue funding read at ${asOf}.` : undefined}
       />
@@ -165,11 +182,25 @@ function staleLine(v: VenueCoverage): string {
   return `${perpVenueDisplayName(v.venue)}: ${read}${error}.`;
 }
 
-function ScreenNotices({ screen }: { screen: FundingArbScreen }) {
-  const stale = screen.venues.filter((v) => v.stale);
-  if (stale.length === 0 && screen.costTiers === "read") return null;
+function ScreenNotices({
+  screen,
+  delayed,
+}: {
+  screen: FundingArbScreen;
+  delayed: boolean;
+}) {
+  const stale = delayed ? [] : screen.venues.filter((v) => v.stale);
+  if (!delayed && stale.length === 0 && screen.costTiers === "read") {
+    return null;
+  }
   return (
     <div className={NOTICE}>
+      {delayed && (
+        <p className="font-medium text-ink">
+          Delayed: this is the last snapshot that could be read, more than
+          10 minutes old. Rates and pairs may have moved since.
+        </p>
+      )}
       {stale.length > 0 && (
         <div>
           <p className="font-medium text-ink">Left out of this snapshot</p>
@@ -190,26 +221,54 @@ function ScreenNotices({ screen }: { screen: FundingArbScreen }) {
   );
 }
 
-function ScreenBody({ screen }: { screen: FundingArbScreen | null }) {
-  if (!screen) {
-    return (
-      <p className="text-sm text-ink-faint italic">
-        The funding arbitrage screen is warming up: no recent snapshot has
-        been published yet. Per-venue funding is live on{" "}
-        <Link href="/benchmarks/perp-funding" className="underline">
-          /benchmarks/perp-funding
-        </Link>
-        .
-      </p>
-    );
+function Unavailable({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="text-sm text-ink-faint italic">
+      {children} Per-venue funding is live on{" "}
+      <Link href="/benchmarks/perp-funding" className="underline">
+        /benchmarks/perp-funding
+      </Link>
+      .
+    </p>
+  );
+}
+
+function ScreenBody({ read }: { read: ScreenRead<FundingArbScreen> }) {
+  switch (read.state) {
+    case "missing":
+      return (
+        <Unavailable>
+          No funding arbitrage snapshot could be read in the last 10 minutes.
+        </Unavailable>
+      );
+    case "error":
+      return (
+        <Unavailable>
+          The funding arbitrage snapshot could not be read.
+        </Unavailable>
+      );
+    case "live":
+    case "delayed":
+      return (
+        <ScreenTable screen={read.screen} delayed={read.state === "delayed"} />
+      );
   }
+}
+
+function ScreenTable({
+  screen,
+  delayed,
+}: {
+  screen: FundingArbScreen;
+  delayed: boolean;
+}) {
   const venueNames = Object.fromEntries(
     screen.venues.map((v) => [v.venue, perpVenueDisplayName(v.venue)]),
   );
   return (
     <>
-      <KpiStrip screen={screen} />
-      <ScreenNotices screen={screen} />
+      <KpiStrip screen={screen} delayed={delayed} />
+      <ScreenNotices screen={screen} delayed={delayed} />
       {screen.rows.length > 0 ? (
         <PerpFundingArbTable
           rows={screen.rows}
@@ -219,7 +278,7 @@ function ScreenBody({ screen }: { screen: FundingArbScreen | null }) {
         />
       ) : (
         <p className="text-sm text-ink-soft">
-          No symbol is quoted with funding on two fresh venues in this
+          No symbol is quoted on two fresh venues in this
           snapshot, so there is no pair to show. The screen fills again as
           soon as a second venue reads fresh.
         </p>
@@ -229,7 +288,8 @@ function ScreenBody({ screen }: { screen: FundingArbScreen | null }) {
 }
 
 export default async function PerpFundingArbPage() {
-  const screen = await fetchPerpFundingArb();
+  const read = await fetchPerpFundingArb();
+  const screen = screenOf(read);
   const asOf = screen ? fmtAsOfUtc(screen.snapshotAt) : null;
 
   return (
@@ -261,7 +321,9 @@ export default async function PerpFundingArbPage() {
         </p>
         {screen && asOf && (
           <p className="mt-2 text-xs text-ink-muted">
-            Funding as of <time dateTime={screen.snapshotAt}>{asOf}</time>.
+            {read.state === "delayed" ? "Delayed: data from" : "Funding as of"}
+            {" "}
+            <time dateTime={screen.snapshotAt}>{asOf}</time>.
           </p>
         )}
         <div className="mt-4 flex flex-wrap items-center gap-2 text-[12px]">
@@ -279,7 +341,7 @@ export default async function PerpFundingArbPage() {
         </div>
       </header>
 
-      <ScreenBody screen={screen} />
+      <ScreenBody read={read} />
 
       <PerpFundingArbMethodology
         horizonDays={screen?.horizonDays ?? NET_CARRY_HORIZON_DAYS}
