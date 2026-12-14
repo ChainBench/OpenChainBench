@@ -87,6 +87,7 @@ const PRODUCT_ALIASES: Record<string, string> = {
   "helius-cold": "helius",
   "fluxrpc-cold": "fluxrpc",
   "blockmachine-cold": "blockmachine",
+  "holosol-cold": "holosol",
   // The heavy-call arm, added 2026-11-03: the same endpoints measured on a
   // Multicall3 of fifty state reads. A measurement arm, not a product, and
   // the same rule as the cold tier above: without a line here each slug
@@ -97,6 +98,7 @@ const PRODUCT_ALIASES: Record<string, string> = {
   "quicknode-heavy": "quicknode",
   "dwellir-heavy": "dwellir",
   "blockmachine-heavy": "blockmachine",
+  "holosol-heavy": "holosol",
   "validationcloud-cold": "validationcloud",
   // The cost benches 282 and 283 priced Validation Cloud under its hyphenated
   // slug while the RPC cohort uses the one-word one, which built two product
@@ -1103,7 +1105,9 @@ const buildProvidersCached = unstable_cache(
   //      appearance. Lockstep with bench-unfiltered-v221.
   // v91: perp venues gain a bench 276 appearance on production.
   //      Lockstep with bench-unfiltered-v223.
-  ["providers-v91"],
+  // v92: Holosol joins the keyed RPC cohort on eight chains (warm, cold and
+  //      heavy where the chain has a heavy arm). New rows and a new product.
+  ["providers-v92"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).

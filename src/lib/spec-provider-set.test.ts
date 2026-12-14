@@ -53,6 +53,10 @@ describe("the provider set behind the cache keys", () => {
     const hash = createHash("sha256").update(sets.join("\n")).digest("hex").slice(0, 16);
     const count = sets.reduce((n, s) => n + s.split(":")[1].split(",").length, 0);
 
+    // An ADDITION on 2026-12-14: Holosol joins the keyed RPC cohort on
+    // eight chains (holosol, holosol-cold, holosol-heavy). New to the site,
+    // so a product page too: v224/v217/v134 and providers-v92.
+    //
     // An ADDITION on 2026-11-16: True Markets joins bench 030 as its
     // 109th Hyperliquid builder (#3615), opened by the operator. New to
     // the SITE, so providers-v moves with the other two; bench 030
@@ -270,6 +274,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("b866925200eeacbb");
+    ).toBe("6781dc874bcbfd96");
   });
 });
