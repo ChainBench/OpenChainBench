@@ -37,19 +37,20 @@ describe("perp-markets explorer worker job", () => {
     const { index, details } = await fetchPerpMarketsExplorerFresh(NOW);
 
     const symbols = index.markets.map((m) => m.symbol);
-    expect(symbols).toEqual(["BTC", "ETH", "PEPE", "SHIB", "XTZ"]);
+    expect(symbols).toEqual(["AIGENSYN", "BTC", "ETH", "PEPE", "SHIB", "XTZ"]);
     expect(details.map((d) => d.summary)).toEqual(index.markets);
-    const btc = index.markets[0];
-    expect(btc.venues).toEqual(["binance", "bybit", "hyperliquid"]);
+    const btc = index.markets[1];
+    expect(btc.venues).toEqual(["binance", "bybit", "hyperliquid", "lighter"]);
     expect(btc.openInterest).toEqual({
-      usd: Math.round(1661967993.03 + 2209574808.513005),
-      venueCount: 2,
+      usd: Math.round(1661967993.03 + 1104787404.2565024 + 92889986.74536),
+      venueCount: 3,
     });
-    expect(btc.volume24h?.venueCount).toBe(3);
+    expect(btc.volume24h?.venueCount).toBe(4);
     expect(index.venues.filter((v) => !v.stale).map((v) => v.venue)).toEqual([
       "hyperliquid",
       "binance",
       "bybit",
+      "lighter",
     ]);
   });
 });
