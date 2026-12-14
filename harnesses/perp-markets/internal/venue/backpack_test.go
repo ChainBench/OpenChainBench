@@ -56,9 +56,10 @@ func TestBackpackTradeablePerp(t *testing.T) {
 		edit func(*backpackMarket)
 		want bool
 	}{
-		"post only": {func(m *backpackMarket) { m.OrderBookState = "PostOnly" }, false},
-		"closed":    {func(m *backpackMarket) { m.OrderBookState = "Closed" }, false},
-		"spot":      {func(m *backpackMarket) { m.MarketType = "SPOT" }, false},
+		"post only":  {func(m *backpackMarket) { m.OrderBookState = "PostOnly" }, false},
+		"closed":     {func(m *backpackMarket) { m.OrderBookState = "Closed" }, false},
+		"spot":       {func(m *backpackMarket) { m.MarketType = "SPOT" }, false},
+		"usdt quote": {func(m *backpackMarket) { m.QuoteSymbol = "USDT" }, false},
 	}
 	for name, c := range cases {
 		m := open
