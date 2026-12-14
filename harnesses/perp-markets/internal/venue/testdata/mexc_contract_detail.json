@@ -1147,6 +1147,125 @@
    ],
    "tempMaxLeverageLimited": false,
    "regularMaxLeverage": 20
+  },
+  {
+   "symbol": "EUR_USDT",
+   "displayNameEn": "EUR_USDT PERPETUAL",
+   "baseCoin": "EUR",
+   "quoteCoin": "USDT",
+   "baseCoinName": "EUR",
+   "futureType": 1,
+   "settleCoin": "USDT",
+   "contractSize": 1,
+   "state": 0,
+   "isHidden": false,
+   "type": 1,
+   "preMarket": false,
+   "conceptPlate": [
+    "mc-trade-zone-web3",
+    "mc-trade-zone-tradfi",
+    "mc-trade-zone-Forex"
+   ],
+   "baseCoinId": "3e2dd24f788d4d899386fab956792733"
+  },
+  {
+   "symbol": "XAU_USDT",
+   "displayNameEn": "GOLD(XAU)_USDT PERPETUAL",
+   "baseCoin": "XAU",
+   "quoteCoin": "USDT",
+   "baseCoinName": "GOLD(XAU)",
+   "futureType": 1,
+   "settleCoin": "USDT",
+   "contractSize": 0.001,
+   "state": 0,
+   "isHidden": false,
+   "type": 1,
+   "preMarket": false,
+   "conceptPlate": [
+    "mc-trade-zone-metals",
+    "mc-trade-zone-tradfi",
+    "mc-trade-zone-metalsfutures",
+    "mc-trade-zone-Commodities"
+   ],
+   "baseCoinId": ""
+  },
+  {
+   "symbol": "XAUT_USDT",
+   "displayNameEn": "GOLD(XAUT)_USDT PERPETUAL",
+   "baseCoin": "XAUT",
+   "quoteCoin": "USDT",
+   "baseCoinName": "GOLD(XAUT)",
+   "futureType": 1,
+   "settleCoin": "USDT",
+   "contractSize": 0.001,
+   "state": 0,
+   "isHidden": false,
+   "type": 1,
+   "preMarket": false,
+   "conceptPlate": [
+    "mc-trade-zone-metals",
+    "mc-trade-zone-tradfi",
+    "mc-trade-zone-metalsfutures",
+    "mc-trade-zone-Commodities"
+   ],
+   "baseCoinId": "da0e8daab98b485eb8fce727907e4098"
+  },
+  {
+   "symbol": "MAGIC_USDT",
+   "displayNameEn": "MAGIC_USDT PERPETUAL",
+   "baseCoin": "MAGIC",
+   "quoteCoin": "USDT",
+   "baseCoinName": "MAGIC",
+   "futureType": 1,
+   "settleCoin": "USDT",
+   "contractSize": 100,
+   "state": 4,
+   "isHidden": false,
+   "type": 1,
+   "preMarket": false,
+   "conceptPlate": [
+    "mc-trade-zone-mainly",
+    "mc-trade-zone-GameFi"
+   ],
+   "baseCoinId": "1d7c71bcc3cc49bd924c76acca2570e0"
+  },
+  {
+   "symbol": "OMG_USDT",
+   "displayNameEn": "OMG_USDT PERPETUAL",
+   "baseCoin": "OMG",
+   "quoteCoin": "USDT",
+   "baseCoinName": "OMG",
+   "futureType": 1,
+   "settleCoin": "USDT",
+   "contractSize": 100,
+   "state": 0,
+   "isHidden": true,
+   "type": 1,
+   "preMarket": false,
+   "conceptPlate": [
+    "mc-trade-zone-mainly",
+    "mc-trade-zone-GameFi"
+   ],
+   "baseCoinId": "1d7c71bcc3cc49bd924c76acca2570e0"
+  },
+  {
+   "symbol": "ETH_USDT_260327",
+   "displayNameEn": "ETH_USDT 260327",
+   "baseCoin": "ETH",
+   "quoteCoin": "USDT",
+   "baseCoinName": "ETH",
+   "futureType": 2,
+   "settleCoin": "USDT",
+   "contractSize": 100,
+   "state": 0,
+   "isHidden": false,
+   "type": 1,
+   "preMarket": false,
+   "conceptPlate": [
+    "mc-trade-zone-mainly",
+    "mc-trade-zone-GameFi"
+   ],
+   "baseCoinId": "1d7c71bcc3cc49bd924c76acca2570e0"
   }
  ]
 }

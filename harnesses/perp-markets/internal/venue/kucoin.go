@@ -58,11 +58,11 @@ type kucoinTicker struct {
 
 func (k *KuCoin) Markets(ctx context.Context) ([]snapshot.Market, error) {
 	var contracts []kucoinContract
-	if err := k.api.get(ctx, "/api/v1/contracts/active", &contracts); err != nil {
-		return nil, err
-	}
 	var tickers []kucoinTicker
-	if err := k.api.get(ctx, "/api/v1/allTickers", &tickers); err != nil {
+	if err := getLists(ctx, k.api.get,
+		list("/api/v1/contracts/active", &contracts),
+		list("/api/v1/allTickers", &tickers),
+	); err != nil {
 		return nil, err
 	}
 	books := indexBy(tickers, func(t kucoinTicker) string { return t.Symbol })
@@ -94,10 +94,11 @@ func kucoinMarket(l listing, c kucoinContract, t kucoinTicker) (snapshot.Market,
 	multiplier := n.optional("multiplier", string(c.Multiplier))
 	turnover := n.optional("turnoverOf24h", string(c.TurnoverOf24h))
 	rate := n.optional("fundingFeeRate", string(c.FundingFeeRate))
-	intervalMs := n.optional("fundingRateGranularity", string(cmp.Or(
-		c.CurrentFundingRateGranularity,
-		c.FundingRateGranularity,
-	)))
+	currentMs := n.optional(
+		"currentFundingRateGranularity",
+		string(c.CurrentFundingRateGranularity),
+	)
+	configuredMs := n.optional("fundingRateGranularity", string(c.FundingRateGranularity))
 	nextMs := n.optional("nextFundingRateDateTime", string(c.NextFundingRateDateTime))
 	if n.err != nil {
 		return snapshot.Market{}, false, n.err
@@ -113,7 +114,7 @@ func kucoinMarket(l listing, c kucoinContract, t kucoinTicker) (snapshot.Market,
 	}
 	m.Funding = fundingWhenKnown(
 		rate,
-		durationOf(intervalMs, time.Millisecond),
+		durationOf(cmp.Or(currentMs, configuredMs), time.Millisecond),
 		unixMillis(int64(zeroIfAbsent(nextMs))),
 	)
 	return m, true, nil

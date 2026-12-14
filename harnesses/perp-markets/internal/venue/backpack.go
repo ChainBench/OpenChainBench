@@ -8,6 +8,8 @@ import (
 	"github.com/mobula/perp-markets/internal/snapshot"
 )
 
+const backpackOpenInterestSides = 2
+
 type Backpack struct {
 	client  *http.Client
 	baseURL string
@@ -98,7 +100,7 @@ func (board backpackBoard) rows(venue string) ([]snapshot.Market, error) {
 		n := numbers{venueSymbol: p.Symbol}
 		mark := n.required("markPrice", p.MarkPrice)
 		rate := n.optional("fundingRate", p.FundingRate)
-		openInterest := n.optional("openInterest", openInterests[p.Symbol])
+		bothSides := n.optional("openInterest", openInterests[p.Symbol])
 		volume := nonNegative(n.optional("quoteVolume", volumes[p.Symbol]))
 		if n.err != nil {
 			return nil, n.err
@@ -108,7 +110,10 @@ func (board backpackBoard) rows(venue string) ([]snapshot.Market, error) {
 		if !ok {
 			continue
 		}
-		m.OpenInterestUsd = usdOf(openInterest, mark)
+		if bothSidesUsd := usdOf(bothSides, mark); bothSidesUsd != nil {
+			oneSide := *bothSidesUsd / backpackOpenInterestSides
+			m.OpenInterestUsd = &oneSide
+		}
 		m.Volume24HUsd = volume
 		interval := time.Duration(perp.FundingInterval) * time.Millisecond
 		if rate != nil && interval > 0 {

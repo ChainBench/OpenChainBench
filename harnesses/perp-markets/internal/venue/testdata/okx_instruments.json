@@ -456,6 +456,28 @@
    "tradeQuoteCcyList": [],
    "uly": "XAU-USDT",
    "upcChg": []
+  },
+  {
+   "instId": "MAGIC-USDT-SWAP",
+   "instType": "SWAP",
+   "ctType": "linear",
+   "ctVal": "100",
+   "ctValCcy": "MAGIC",
+   "settleCcy": "USDT",
+   "state": "suspend",
+   "ruleType": "normal",
+   "instCategory": "1"
+  },
+  {
+   "instId": "MEGA-USDT-SWAP",
+   "instType": "SWAP",
+   "ctType": "linear",
+   "ctVal": "100",
+   "ctValCcy": "MEGA",
+   "settleCcy": "USDT",
+   "state": "live",
+   "ruleType": "pre_market",
+   "instCategory": "1"
   }
  ],
  "msg": ""

@@ -335,6 +335,54 @@
     0,
     0
    ]
+  },
+  {
+   "symbol": "XAU_USDT",
+   "bid1": 3730.83,
+   "ask1": 3730.84,
+   "holdVol": 110477444,
+   "amount24": 88177804.72493,
+   "fairPrice": 3729.87
+  },
+  {
+   "symbol": "EUR_USDT",
+   "bid1": 1.079,
+   "ask1": 1.0793,
+   "holdVol": 1959951,
+   "amount24": 103933.1459,
+   "fairPrice": 1.079
+  },
+  {
+   "symbol": "XAUT_USDT",
+   "bid1": 3706.98,
+   "ask1": 3706.99,
+   "holdVol": 41851054,
+   "amount24": 8386112.45748,
+   "fairPrice": 3705.51
+  },
+  {
+   "symbol": "MAGIC_USDT",
+   "bid1": 0.1123,
+   "ask1": 0.1123,
+   "holdVol": 1000,
+   "amount24": 5000,
+   "fairPrice": 0.1123
+  },
+  {
+   "symbol": "OMG_USDT",
+   "bid1": 0.2131,
+   "ask1": 0.2131,
+   "holdVol": 1000,
+   "amount24": 5000,
+   "fairPrice": 0.2131
+  },
+  {
+   "symbol": "ETH_USDT_260327",
+   "bid1": 1690.5,
+   "ask1": 1690.5,
+   "holdVol": 1000,
+   "amount24": 5000,
+   "fairPrice": 1690.5
   }
  ]
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -17,6 +18,8 @@ const (
 	mexcCryptoType    = 1
 	mexcStockSuffix   = "STOCK_USDT"
 	mexcRateLimitCode = 510
+	mexcTradFiZone    = "mc-trade-zone-tradfi"
+	mexcForexZone     = "mc-trade-zone-Forex"
 )
 
 type MEXC struct {
@@ -50,6 +53,8 @@ type mexcContract struct {
 	IsHidden     bool        `json:"isHidden"`
 	PreMarket    bool        `json:"preMarket"`
 	ContractSize json.Number `json:"contractSize"`
+	ConceptPlate []string    `json:"conceptPlate"`
+	BaseCoinID   string      `json:"baseCoinId"`
 }
 
 type mexcTicker struct {
@@ -76,11 +81,11 @@ type mexcBoard struct {
 
 func (mx *MEXC) Markets(ctx context.Context) ([]snapshot.Market, error) {
 	var board mexcBoard
-	if err := getEach(ctx, mx.get, []read{
-		{"/api/v1/contract/detail", &board.contracts},
-		{"/api/v1/contract/ticker", &board.tickers},
-		{"/api/v1/contract/funding_rate", &board.funding},
-	}); err != nil {
+	if err := getLists(ctx, mx.get,
+		list("/api/v1/contract/detail", &board.contracts),
+		list("/api/v1/contract/ticker", &board.tickers),
+		list("/api/v1/contract/funding_rate", &board.funding),
+	); err != nil {
 		return nil, err
 	}
 	return board.markets(mx.Name())
@@ -150,7 +155,14 @@ func mexcMarket(
 func (c mexcContract) listed() bool {
 	return c.QuoteCoin == "USDT" && c.SettleCoin == "USDT" && c.FutureType == mexcPerpetual &&
 		c.State == mexcEnabled && c.Type == mexcCryptoType && !c.IsHidden && !c.PreMarket &&
-		!strings.HasSuffix(c.Symbol, mexcStockSuffix)
+		!strings.HasSuffix(c.Symbol, mexcStockSuffix) && !c.offChainAsset()
+}
+
+func (c mexcContract) offChainAsset() bool {
+	if slices.Contains(c.ConceptPlate, mexcForexZone) {
+		return true
+	}
+	return slices.Contains(c.ConceptPlate, mexcTradFiZone) && c.BaseCoinID == ""
 }
 
 func (mx *MEXC) get(ctx context.Context, path string, data any) error {
