@@ -23,6 +23,7 @@ import { isPairLinkable } from "@/lib/related-providers";
 import { isExpiredPage, THIN_RPC_MIN_RESULTS } from "@/lib/provider-filters";
 import type { Answer } from "@/lib/answers";
 import { fetchPerpMarketsIndex } from "@/lib/perp-markets-explorer";
+import type { ScreenRead } from "@/lib/perp-screen-read";
 import { isIndexedMarket, type MarketsIndex } from "@/lib/perp-screens/markets";
 import { perpMarketHref } from "@/lib/perp-screens/market-href";
 
@@ -696,10 +697,12 @@ async function buildFullSitemap(): Promise<MetadataRoute.Sitemap> {
 }
 
 function perpMarketRoutes(
-  index: MarketsIndex | null,
+  read: ScreenRead<MarketsIndex> | null,
   lastModified: Date,
 ): MetadataRoute.Sitemap {
-  return (index?.markets ?? []).filter(isIndexedMarket).map((m) => ({
+  const readable = read?.state === "live" || read?.state === "delayed";
+  const markets = readable ? read.screen.markets : [];
+  return markets.filter(isIndexedMarket).map((m) => ({
     url: `${SITE.url}${perpMarketHref(m.slug)}`,
     lastModified,
     changeFrequency: "hourly" as const,

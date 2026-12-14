@@ -6,6 +6,7 @@ import { SITE } from "@/data/site";
 import { buildCitationMeta, CREATOR_PUBLISHER, DATASET_LICENSE } from "@/lib/dataset-jsonld";
 import { fmtAsOfUtc } from "@/lib/format";
 import { fetchPerpMarketsIndex } from "@/lib/perp-markets-explorer";
+import type { ScreenRead } from "@/lib/perp-screen-read";
 import { isIndexedMarket, type MarketsIndex } from "@/lib/perp-screens/markets";
 import { perpVenueNames } from "@/lib/perp-venue-name";
 import { PerpStaleVenues } from "@/components/perp-stale-venues";
@@ -13,22 +14,21 @@ import { PerpSummaryCard } from "@/components/perp-summary-card";
 import { PerpScreenLink } from "@/components/perp-screen-link";
 import { PerpMarketsTable } from "@/components/perp-markets-table";
 import { PerpMarketsMethodology } from "@/components/perp-markets-methodology";
+import {
+  PERP_SCREEN_FOOTER,
+  PERP_SCREEN_LEDE,
+  PERP_SCREEN_NOTICE,
+} from "@/components/perp-screen-styles";
 
 export const revalidate = 300;
 
 const MARKETS_PATH = "/perps/markets";
 const MARKETS_URL = `${SITE.url}${MARKETS_PATH}`;
 const MARKETS_TITLE = "Perp markets explorer: every symbol on every venue";
-const LEDE =
-  "mt-4 max-w-2xl text-base sm:text-lg text-ink-soft leading-snug";
-const NOTICE = [
-  "mb-4 rounded-lg border border-ink/15 bg-paper-soft/40 p-3",
-  "text-sm text-ink-soft",
-].join(" ");
-const FOOTER = [
-  "mt-16 pt-6 border-t border-ink/10",
-  "text-[12px] text-ink-soft leading-relaxed",
-].join(" ");
+
+function indexOf(read: ScreenRead<MarketsIndex>): MarketsIndex | null {
+  return read.state === "live" || read.state === "delayed" ? read.screen : null;
+}
 
 function freshVenues(index: MarketsIndex) {
   return index.venues.filter((v) => !v.stale);
@@ -51,7 +51,7 @@ function marketsDescription(index: MarketsIndex | null): string {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const index = await fetchPerpMarketsIndex();
+  const index = indexOf(await fetchPerpMarketsIndex());
   return {
     ...pageMetadata({
       path: MARKETS_PATH,
@@ -96,7 +96,13 @@ function marketsJsonLd(index: MarketsIndex | null) {
   return { "@context": "https://schema.org", "@graph": [breadcrumb, dataset] };
 }
 
-function KpiStrip({ index }: { index: MarketsIndex }) {
+function KpiStrip({
+  index,
+  delayed,
+}: {
+  index: MarketsIndex;
+  delayed: boolean;
+}) {
   const multi = index.markets.filter(isIndexedMarket).length;
   const asOf = fmtAsOfUtc(index.snapshotAt);
   return (
@@ -120,7 +126,7 @@ function KpiStrip({ index }: { index: MarketsIndex }) {
         tip="Venues read fresh. A stale venue is left out of every total."
       />
       <PerpSummaryCard
-        label="Snapshot"
+        label={delayed ? "Delayed, data from" : "Snapshot"}
         value={asOf ? asOf.slice(11) : "unknown"}
         tip={asOf ? `Venues read at ${asOf}.` : undefined}
       />
@@ -128,33 +134,70 @@ function KpiStrip({ index }: { index: MarketsIndex }) {
   );
 }
 
-function StaleNotice({ index }: { index: MarketsIndex }) {
-  const stale = index.venues.filter((v) => v.stale);
-  if (stale.length === 0) return null;
+function ExplorerNotices({
+  index,
+  delayed,
+}: {
+  index: MarketsIndex;
+  delayed: boolean;
+}) {
+  const stale = delayed ? [] : index.venues.filter((v) => v.stale);
+  if (!delayed && stale.length === 0) return null;
   return (
-    <div className={NOTICE}>
-      <PerpStaleVenues venues={stale} />
+    <div className={PERP_SCREEN_NOTICE}>
+      {delayed && (
+        <p className="font-medium text-ink">
+          Delayed: this is the last snapshot that could be read, more than
+          10 minutes old. Listings, open interest and funding may have moved
+          since.
+        </p>
+      )}
+      {stale.length > 0 && <PerpStaleVenues venues={stale} />}
     </div>
   );
 }
 
-function ExplorerBody({ index }: { index: MarketsIndex | null }) {
-  if (!index) {
-    return (
-      <p className="text-sm text-ink-faint italic">
-        The markets explorer is warming up: no recent snapshot has been
-        published yet. Funding across venues is live on{" "}
-        <Link href="/benchmarks/perp-funding" className="underline">
-          /benchmarks/perp-funding
-        </Link>
-        .
-      </p>
-    );
+function Unavailable({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="text-sm text-ink-faint italic">
+      {children} Funding across venues is live on{" "}
+      <Link href="/benchmarks/perp-funding" className="underline">
+        /benchmarks/perp-funding
+      </Link>
+      .
+    </p>
+  );
+}
+
+function ExplorerBody({ read }: { read: ScreenRead<MarketsIndex> }) {
+  switch (read.state) {
+    case "missing":
+      return (
+        <Unavailable>
+          No markets snapshot could be read in the last 10 minutes.
+        </Unavailable>
+      );
+    case "error":
+      return <Unavailable>The markets snapshot could not be read.</Unavailable>;
+    case "live":
+    case "delayed":
+      return (
+        <ExplorerTable index={read.screen} delayed={read.state === "delayed"} />
+      );
   }
+}
+
+function ExplorerTable({
+  index,
+  delayed,
+}: {
+  index: MarketsIndex;
+  delayed: boolean;
+}) {
   return (
     <>
-      <KpiStrip index={index} />
-      <StaleNotice index={index} />
+      <KpiStrip index={index} delayed={delayed} />
+      <ExplorerNotices index={index} delayed={delayed} />
       {index.markets.length > 0 ? (
         <PerpMarketsTable
           markets={index.markets}
@@ -171,7 +214,8 @@ function ExplorerBody({ index }: { index: MarketsIndex | null }) {
 }
 
 export default async function PerpMarketsPage() {
-  const index = await fetchPerpMarketsIndex();
+  const read = await fetchPerpMarketsIndex();
+  const index = indexOf(read);
   const asOf = index ? fmtAsOfUtc(index.snapshotAt) : null;
 
   return (
@@ -192,7 +236,7 @@ export default async function PerpMarketsPage() {
         <h1 className="display text-4xl sm:text-5xl text-ink">
           Every perp symbol, every venue
         </h1>
-        <p className={LEDE}>
+        <p className={PERP_SCREEN_LEDE}>
           Each crypto perpetual listed on the centralised and on-chain venues
           OpenChainBench reads, one row per symbol: how many venues list it,
           open interest and 24h volume summed across them, the median mark,
@@ -201,7 +245,8 @@ export default async function PerpMarketsPage() {
         </p>
         {index && asOf && (
           <p className="mt-2 text-xs text-ink-muted">
-            Snapshot of <time dateTime={index.snapshotAt}>{asOf}</time>.
+            {read.state === "delayed" ? "Delayed: data from" : "Snapshot of"}{" "}
+            <time dateTime={index.snapshotAt}>{asOf}</time>.
           </p>
         )}
         <div className="mt-4 flex flex-wrap items-center gap-2 text-[12px]">
@@ -217,11 +262,11 @@ export default async function PerpMarketsPage() {
         </div>
       </header>
 
-      <ExplorerBody index={index} />
+      <ExplorerBody read={read} />
 
       <PerpMarketsMethodology />
 
-      <footer className={FOOTER}>
+      <footer className={PERP_SCREEN_FOOTER}>
         <h2 className="label-mono text-ink-faint mb-2">
           How OpenChainBench measures
         </h2>

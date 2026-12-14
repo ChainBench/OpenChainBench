@@ -1,10 +1,14 @@
 import { unstable_cache } from "next/cache";
-import type { z } from "zod";
-import { readCohortSnapshot } from "@/lib/cohort-snapshot";
 import {
   perpMarketsSnapshotUrl,
   readPerpMarketsSnapshot,
 } from "@/lib/perp-markets/snapshot-source";
+import {
+  PERP_SCREEN_REVALIDATE_SEC,
+  readScreen,
+  readScreenBlob,
+  type ScreenRead,
+} from "@/lib/perp-screen-read";
 import {
   buildMarketsExplorer,
   marketDetailSchema,
@@ -12,11 +16,12 @@ import {
   type MarketDetail,
   type MarketsExplorer,
   type MarketsIndex,
+  type MarketSummary,
 } from "@/lib/perp-screens/markets";
 
 export const PERP_MARKETS_INDEX_KEY = "perp-markets-index";
 
-const READ_REVALIDATE_SEC = 300;
+const READ_LABEL = "perp-markets";
 const READ_TAGS = ["perp-markets"];
 
 export function perpMarketKey(slug: string): string {
@@ -31,61 +36,64 @@ export async function fetchPerpMarketsExplorerFresh(
   return buildMarketsExplorer({ snapshot, now });
 }
 
-export type PerpMarketsBlobErrorCode = "missing" | "decode";
-
-export class PerpMarketsBlobError extends Error {
-  readonly code: PerpMarketsBlobErrorCode;
-
-  constructor(
-    code: PerpMarketsBlobErrorCode,
-    key: string,
-    options?: { cause?: unknown },
-  ) {
-    super(`perp-markets blob ${code}: ${key}`, options);
-    this.name = "PerpMarketsBlobError";
-    this.code = code;
-  }
-}
-
-async function readBlob<T>(key: string, schema: z.ZodType<T>): Promise<T> {
-  const blob = await readCohortSnapshot<unknown>(key);
-  if (!blob) throw new PerpMarketsBlobError("missing", key);
-  const parsed = schema.safeParse(blob.data);
-  if (!parsed.success) {
-    throw new PerpMarketsBlobError("decode", key, { cause: parsed.error });
-  }
-  return parsed.data;
-}
-
-const readIndexCached = unstable_cache(
-  () => readBlob(PERP_MARKETS_INDEX_KEY, marketsIndexSchema),
-  ["perp-markets-index-v1"],
-  { revalidate: READ_REVALIDATE_SEC, tags: READ_TAGS },
+const readIndexBlob = unstable_cache(
+  () => readScreenBlob(PERP_MARKETS_INDEX_KEY, marketsIndexSchema),
+  ["perp-markets-index-v2"],
+  { revalidate: PERP_SCREEN_REVALIDATE_SEC, tags: READ_TAGS },
 );
 
-const readMarketCached = unstable_cache(
-  (slug: string) => readBlob(perpMarketKey(slug), marketDetailSchema),
-  ["perp-market-v1"],
-  { revalidate: READ_REVALIDATE_SEC, tags: READ_TAGS },
+const readMarketBlob = unstable_cache(
+  (slug: string) => readScreenBlob(perpMarketKey(slug), marketDetailSchema),
+  ["perp-market-v2"],
+  { revalidate: PERP_SCREEN_REVALIDATE_SEC, tags: READ_TAGS },
 );
 
-async function orNull<T>(read: () => Promise<T>): Promise<T | null> {
+export function fetchPerpMarketsIndex(
+  now: Date = new Date(),
+): Promise<ScreenRead<MarketsIndex>> {
+  return readScreen(READ_LABEL, readIndexBlob, now);
+}
+
+export type PerpMarketPage =
+  | { state: "unlisted" }
+  | { state: "alias"; slug: string }
+  | {
+      state: "listed";
+      summary: MarketSummary;
+      detail: ScreenRead<MarketDetail>;
+    };
+
+function segmentSlug(segment: string): string | null {
   try {
-    return await read();
+    return decodeURIComponent(segment).toLowerCase();
   } catch (err) {
-    if (err instanceof PerpMarketsBlobError && err.code === "missing") {
-      return null;
-    }
-    const detail = err instanceof Error ? err.message : String(err);
-    console.warn(`[perp-markets] read failed: ${detail}`);
-    return null;
+    if (err instanceof URIError) return null;
+    throw err;
   }
 }
 
-export function fetchPerpMarketsIndex(): Promise<MarketsIndex | null> {
-  return orNull(readIndexCached);
-}
-
-export function fetchPerpMarket(slug: string): Promise<MarketDetail | null> {
-  return orNull(() => readMarketCached(slug));
+export async function fetchPerpMarketPage(
+  segment: string,
+  now: Date = new Date(),
+): Promise<PerpMarketPage> {
+  const slug = segmentSlug(segment);
+  if (slug === null) return { state: "unlisted" };
+  const index = await fetchPerpMarketsIndex(now);
+  if (index.state !== "live" && index.state !== "delayed") {
+    return { state: "unlisted" };
+  }
+  const { markets } = index.screen;
+  const summary = markets.find((m) => m.slug === slug);
+  if (!summary) {
+    const renamed = markets.find((m) => m.aliases?.includes(slug));
+    return renamed
+      ? { state: "alias", slug: renamed.slug }
+      : { state: "unlisted" };
+  }
+  const detail = await readScreen(
+    READ_LABEL,
+    () => readMarketBlob(slug),
+    now,
+  );
+  return { state: "listed", summary, detail };
 }

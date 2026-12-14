@@ -51,11 +51,13 @@ export function PerpMarketsMethodology() {
           the lowest across the venues that publish their top of book.
         </PerpMethodItem>
         <PerpMethodItem term="Fresh venues only">
-          The perp-markets harness reads every venue each minute. A venue
-          whose last successful read is older than{" "}
-          {VENUE_STALE_AFTER_MS / MINUTE_MS} minutes is left out of every
-          total and listed above the table. The symbol page still shows its
-          last rows, marked stale.
+          The perp-markets harness reads every venue each minute, and the
+          explorer is rebuilt from it every minute. A venue whose last
+          successful read was older than {VENUE_STALE_AFTER_MS / MINUTE_MS}{" "}
+          minutes when the explorer was built is left out of every total and
+          listed above the table. The symbol page still shows its last rows,
+          marked stale. An explorer snapshot more than 10 minutes old is
+          shown as delayed.
         </PerpMethodItem>
       </dl>
     </section>
