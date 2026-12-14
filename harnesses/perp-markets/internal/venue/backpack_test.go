@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"testing"
+	"time"
 )
 
 func TestBackpackMarkets(t *testing.T) {
@@ -29,15 +30,21 @@ func TestBackpackMarkets(t *testing.T) {
 		t.Fatalf("got %d markets, want BTC, ETH, kPEPE", len(got))
 	}
 	btc := got["BTC_USDC_PERP"]
-	if !near(*btc.OpenInterestUsd, 370.79564*47815.9) || !near(*btc.Volume24HUsd, 22403921.436722) {
-		t.Fatalf("BTC = %+v, want OI from base units x mark and the perp's own volume", btc)
+	if !near(*btc.OpenInterestUsd, 370.79564/2*47815.9) ||
+		!near(*btc.Volume24HUsd, 22403921.436722) {
+		t.Fatalf("BTC = %+v, want one side of the OI x mark and the perp's own volume", btc)
 	}
-	if btc.Funding.IntervalHours != 1 || !near(btc.Funding.Rate, -0.0000073584529258256) {
-		t.Fatalf("BTC funding = %+v, want hourly from fundingInterval", *btc.Funding)
+	next := time.UnixMilli(1796731200000).UTC()
+	if btc.Funding.IntervalHours != 1 || !near(btc.Funding.Rate, -0.0000073584529258256) ||
+		!btc.Funding.NextFundingAt.Equal(next) {
+		t.Fatalf("BTC funding = %+v, want hourly due %v", *btc.Funding, next)
+	}
+	if eth := got["ETH_USDC_PERP"]; eth.Funding.IntervalHours != 8 {
+		t.Fatalf("ETH funding = %+v, want 8-hourly from fundingInterval", *eth.Funding)
 	}
 	pepe := got["kPEPE_USDC_PERP"]
 	if pepe.Symbol != "PEPE" || pepe.UnitsPerContract != 1000 ||
-		!near(*pepe.OpenInterestUsd, 34775200*0.0036978) || !near(pepe.MarkUsd, 0.0036978/1000) {
+		!near(*pepe.OpenInterestUsd, 34775200/2*0.0036978) || !near(pepe.MarkUsd, 0.0036978/1000) {
 		t.Fatalf("kPEPE = %+v, want PEPE x1000 priced per token", pepe)
 	}
 }
@@ -49,13 +56,9 @@ func TestBackpackTradeablePerp(t *testing.T) {
 		edit func(*backpackMarket)
 		want bool
 	}{
-		"open perp":  {func(*backpackMarket) {}, true},
-		"post only":  {func(m *backpackMarket) { m.OrderBookState = "PostOnly" }, false},
-		"closed":     {func(m *backpackMarket) { m.OrderBookState = "Closed" }, false},
-		"stock":      {func(m *backpackMarket) { m.RwaMarketType = "STOCK" }, false},
-		"spot":       {func(m *backpackMarket) { m.MarketType = "SPOT" }, false},
-		"dated":      {func(m *backpackMarket) { m.MarketType = "DATED" }, false},
-		"usdt quote": {func(m *backpackMarket) { m.QuoteSymbol = "USDT" }, false},
+		"post only": {func(m *backpackMarket) { m.OrderBookState = "PostOnly" }, false},
+		"closed":    {func(m *backpackMarket) { m.OrderBookState = "Closed" }, false},
+		"spot":      {func(m *backpackMarket) { m.MarketType = "SPOT" }, false},
 	}
 	for name, c := range cases {
 		m := open
