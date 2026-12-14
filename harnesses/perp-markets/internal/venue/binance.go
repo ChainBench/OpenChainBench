@@ -85,7 +85,7 @@ func fetchBinanceBoard(
 	baseURL string,
 ) (binanceBoard, error) {
 	var board binanceBoard
-	err := getEach(ctx, client, baseURL, []read{
+	err := getEach(ctx, plainGet(client, baseURL), []read{
 		{"/fapi/v1/exchangeInfo", &board.info},
 		{"/fapi/v1/premiumIndex", &board.premiums},
 		{"/fapi/v1/fundingInfo", &board.funding},

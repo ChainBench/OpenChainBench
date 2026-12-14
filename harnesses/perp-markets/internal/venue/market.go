@@ -51,6 +51,39 @@ func fundingEvery(rate float64, interval time.Duration, next time.Time) *snapsho
 	return f
 }
 
+func fundingWhenKnown(rate *float64, interval time.Duration, next time.Time) *snapshot.Funding {
+	if rate == nil || interval <= 0 {
+		return nil
+	}
+	return fundingEvery(*rate, interval, next)
+}
+
+func durationOf(v *float64, unit time.Duration) time.Duration {
+	if v == nil {
+		return 0
+	}
+	return time.Duration(*v * float64(unit))
+}
+
+func product(factors ...*float64) *float64 {
+	total := 1.0
+	for _, f := range factors {
+		if f == nil {
+			return nil
+		}
+		total *= *f
+	}
+	return &total
+}
+
+func indexBy[T any](rows []T, key func(T) string) map[string]T {
+	out := make(map[string]T, len(rows))
+	for _, r := range rows {
+		out[key(r)] = r
+	}
+	return out
+}
+
 type numbers struct {
 	venueSymbol string
 	err         error

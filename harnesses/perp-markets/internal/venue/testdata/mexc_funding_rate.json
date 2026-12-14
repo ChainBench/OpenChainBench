@@ -1,0 +1,126 @@
+{
+ "success": true,
+ "code": 0,
+ "data": [
+  {
+   "symbol": "BTC_USDT",
+   "fundingRate": 1.6e-05,
+   "maxFundingRate": 0.0018,
+   "minFundingRate": -0.0018,
+   "collectCycle": 8,
+   "nextSettleTime": 1796745600000,
+   "timestamp": 1796730572768,
+   "idxPrice": 47877.5,
+   "fairPrice": 47852.4,
+   "fundingType": 0
+  },
+  {
+   "symbol": "ETH_USDT",
+   "fundingRate": 9e-06,
+   "maxFundingRate": 0.0018,
+   "minFundingRate": -0.0018,
+   "collectCycle": 8,
+   "nextSettleTime": 1796745600000,
+   "timestamp": 1796730572768,
+   "idxPrice": 1458.99,
+   "fairPrice": 1458.47,
+   "fundingType": 0
+  },
+  {
+   "symbol": "MUSTOCK_USDT",
+   "fundingRate": 4e-06,
+   "maxFundingRate": 0.03,
+   "minFundingRate": -0.03,
+   "collectCycle": 8,
+   "nextSettleTime": 1796745600000,
+   "timestamp": 1796730572768,
+   "idxPrice": 694.59,
+   "fairPrice": 694.86,
+   "fundingType": 0
+  },
+  {
+   "symbol": "NVIDIA_USDT",
+   "fundingRate": 0.000466,
+   "maxFundingRate": 0.03,
+   "minFundingRate": -0.03,
+   "collectCycle": 8,
+   "nextSettleTime": 1796745600000,
+   "timestamp": 1796730572768,
+   "idxPrice": 133.62,
+   "fairPrice": 133.71,
+   "fundingType": 0
+  },
+  {
+   "symbol": "BIGTIME_USDT",
+   "fundingRate": -2.7e-05,
+   "maxFundingRate": 0.03,
+   "minFundingRate": -0.03,
+   "collectCycle": 1,
+   "nextSettleTime": 1796731200000,
+   "timestamp": 1796730572768,
+   "idxPrice": 0.00431,
+   "fairPrice": 0.004308,
+   "fundingType": 0
+  },
+  {
+   "symbol": "1000BONK_USDT",
+   "fundingRate": 6e-06,
+   "maxFundingRate": 0.03,
+   "minFundingRate": -0.03,
+   "collectCycle": 4,
+   "nextSettleTime": 1796731200000,
+   "timestamp": 1796730572768,
+   "idxPrice": 0.001933,
+   "fairPrice": 0.00193,
+   "fundingType": 0
+  },
+  {
+   "symbol": "DANGOTESTOCK_USDT",
+   "fundingRate": 0.0002,
+   "maxFundingRate": 0.0002,
+   "minFundingRate": -0.0002,
+   "collectCycle": 8,
+   "nextSettleTime": 1796745600000,
+   "timestamp": 1796730572769,
+   "idxPrice": 0.5521,
+   "fairPrice": 0.5521,
+   "fundingType": 0
+  },
+  {
+   "symbol": "PEPE_USDC",
+   "fundingRate": -0.000312,
+   "maxFundingRate": 0.03,
+   "minFundingRate": -0.03,
+   "collectCycle": 8,
+   "nextSettleTime": 1796745600000,
+   "timestamp": 1796730572769,
+   "idxPrice": 3.694e-06,
+   "fairPrice": 3.693e-06,
+   "fundingType": 0
+  },
+  {
+   "symbol": "PREDICT_USDT",
+   "fundingRate": 5e-05,
+   "maxFundingRate": 0.03,
+   "minFundingRate": -0.03,
+   "collectCycle": 4,
+   "nextSettleTime": 1796731200000,
+   "timestamp": 1796730572769,
+   "idxPrice": 0.9745,
+   "fairPrice": 0.9745,
+   "fundingType": 0
+  },
+  {
+   "symbol": "MX_USDT",
+   "fundingRate": 0,
+   "maxFundingRate": 0.0002,
+   "minFundingRate": -0.0001,
+   "collectCycle": 8,
+   "nextSettleTime": 1796745600000,
+   "timestamp": 1796730572770,
+   "idxPrice": 1.431,
+   "fairPrice": 1.431,
+   "fundingType": 0
+  }
+ ]
+}

@@ -1,0 +1,122 @@
+{
+ "code": "200000",
+ "data": [
+  {
+   "sequence": 1699938278155,
+   "symbol": "BIGTIMEUSDTM",
+   "side": "buy",
+   "size": 112,
+   "tradeId": "1700038226816",
+   "price": "0.00431",
+   "bestBidPrice": "0.004304",
+   "bestBidSize": 11875,
+   "bestAskPrice": "0.004311",
+   "bestAskSize": 10992,
+   "ts": 1796730559163000000
+  },
+  {
+   "sequence": 1707788310226,
+   "symbol": "1000BONKUSDTM",
+   "side": "sell",
+   "size": 5,
+   "tradeId": "1708094306761",
+   "price": "0.001929",
+   "bestBidPrice": "0.001929",
+   "bestBidSize": 200,
+   "bestAskPrice": "0.00193",
+   "bestAskSize": 300,
+   "ts": 1796730563883000000
+  },
+  {
+   "sequence": 1751292741681,
+   "symbol": "XBTUSDTM",
+   "side": "buy",
+   "size": 35,
+   "tradeId": "1960732740224",
+   "price": "47845",
+   "bestBidPrice": "47852.9",
+   "bestBidSize": 72,
+   "bestAskPrice": "47853",
+   "bestAskSize": 97,
+   "ts": 1796730550668000000
+  },
+  {
+   "sequence": 1775689352033,
+   "symbol": "AAPLUSDTM",
+   "side": "buy",
+   "size": 6,
+   "tradeId": "1775973266764",
+   "price": "348.75",
+   "bestBidPrice": "348.49",
+   "bestBidSize": 860,
+   "bestAskPrice": "348.83",
+   "bestAskSize": 240,
+   "ts": 1796730571235000000
+  },
+  {
+   "sequence": 1705638578393,
+   "symbol": "XBTUSDM",
+   "side": "buy",
+   "size": 27,
+   "tradeId": "1707174178924",
+   "price": "47824.1",
+   "bestBidPrice": "47787.5",
+   "bestBidSize": 500,
+   "bestAskPrice": "47848",
+   "bestAskSize": 999,
+   "ts": 1796730564362000000
+  },
+  {
+   "sequence": 1711065522100,
+   "symbol": "DOGEUSDTM",
+   "side": "buy",
+   "size": 168,
+   "tradeId": "1713880663185",
+   "price": "0.04906",
+   "bestBidPrice": "0.04905",
+   "bestBidSize": 365,
+   "bestAskPrice": "0.04906",
+   "bestAskSize": 669,
+   "ts": 1796730568185000000
+  },
+  {
+   "sequence": 1738953956149,
+   "symbol": "ETHUSDTM",
+   "side": "sell",
+   "size": 1,
+   "tradeId": "1840504522571",
+   "price": "1458.26",
+   "bestBidPrice": "1458.39",
+   "bestBidSize": 138,
+   "bestAskPrice": "1458.4",
+   "bestAskSize": 51,
+   "ts": 1796730567203000000
+  },
+  {
+   "sequence": 1793000438892,
+   "symbol": "PREDICTUSDTM",
+   "side": "sell",
+   "size": 6,
+   "tradeId": "1793007495424",
+   "price": "0.9727",
+   "bestBidPrice": "0.9583",
+   "bestBidSize": 186,
+   "bestAskPrice": "0.9895",
+   "bestAskSize": 20,
+   "ts": 1796730492163000000
+  },
+  {
+   "sequence": 1748418946630,
+   "symbol": "SOLUSDCM",
+   "side": "sell",
+   "size": 931,
+   "tradeId": "1748832304735",
+   "price": "60.27",
+   "bestBidPrice": "60.2",
+   "bestBidSize": 3330,
+   "bestAskPrice": "60.28",
+   "bestAskSize": 20,
+   "ts": 1796730567870000000
+  }
+ ]
+}
