@@ -952,7 +952,7 @@ export const SpecSchema = z
             slot: z.enum(["p50", "p90", "p99", "mean"]).optional(),
             panel: z.string().min(1).max(40).optional(),
             unit: z
-              .enum(["ms", "s", "pct", "bps", "count", "slots", "usd", "gwei"])
+              .enum(["ms", "s", "sec", "pct", "bps", "count", "slots", "usd", "gwei"])
               .optional(),
             /** Per-window value sources for the ledger's timeframe toggle.
              *  Maps a window key to a metric_panels id whose values hold

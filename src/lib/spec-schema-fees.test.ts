@@ -56,3 +56,10 @@ describe("venue_type validation", () => {
     expect(issuePaths(raw)).toEqual([`providers.${at}.venue_type`]);
   });
 });
+
+test("a ledger column in true seconds is accepted", () => {
+  const column = { label: "Age", slot: "p50", unit: "sec" };
+  const raw = { ...perpFees(), ledger_columns: [column] };
+
+  expect(issuePaths(raw)).toEqual([]);
+});
