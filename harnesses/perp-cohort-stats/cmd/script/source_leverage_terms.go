@@ -50,8 +50,8 @@ import (
 // the 1000x case and get "a move of about 0.052%", which is 1/1000 minus the
 // buffer, not the buffer.
 type LeverageTermsSource struct {
-	client    *http.Client
-	inDefault map[productKey]bool
+	client      *http.Client
+	defaultView map[highLeverageKey]string
 }
 
 func NewLeverageTermsSource() *LeverageTermsSource {
@@ -201,6 +201,18 @@ func leverageTermsErrorLabel(err error) string {
 	}
 }
 
+func logDefaultViewChange(c defaultViewChange) {
+	switch c.event {
+	case viewOutside:
+		logHighLeverageDrop(c.key.id, c.key.market, "outside the default view: "+c.reason)
+	case viewLeft:
+		logHighLeverageDrop(c.key.id, c.key.market, "left the default view: "+c.reason)
+	case viewBack:
+		fmt.Printf("[perp-cohort][%s][%s] high-leverage EV %q back in the default view\n",
+			c.key.id, srcLeverageTerms, c.key.market)
+	}
+}
+
 func (s *LeverageTermsSource) Fetch() (*SourceResult, error) {
 	// Each venue is independent and publishes its own gauges, so a venue that
 	// is down costs its own rows and nothing else. The result is empty on
@@ -215,12 +227,11 @@ func (s *LeverageTermsSource) Fetch() (*SourceResult, error) {
 	all = append(all, s.fetchPapertrade()...)
 	all = append(all, s.fetchHyperliquid()...)
 	all = append(all, s.fetchDydx()...)
-	inDefault := publishHighLeverageEV(all)
-	for _, k := range leftDefaultView(s.inDefault, inDefault) {
-		fmt.Printf("[perp-cohort][%s][%s] high-leverage EV: %q left the default view\n",
-			k.id, srcLeverageTerms, k.market)
+	changes, view := defaultViewChanges(s.defaultView, publishHighLeverageEV(all))
+	for _, c := range changes {
+		logDefaultViewChange(c)
 	}
-	s.inDefault = inDefault
+	s.defaultView = view
 
 	// Clear every series before republishing. A gauge keeps its last value
 	// forever, so a venue that lowered its maximum leverage would keep a row
@@ -381,6 +392,7 @@ func (s *LeverageTermsSource) gtradePair(venue, diamond, market string, idx int6
 	}
 	maxLev := bigToFloat(lw[0], 1e3)
 	if maxLev <= 0 {
+		perpCohortFetchErrors.WithLabelValues(venue, srcLeverageTerms, "parse").Inc()
 		fmt.Printf("[perp-cohort][%s][%s] maxLeverage %s pair %d: read %v\n", venue, srcLeverageTerms, market, idx, maxLev)
 		return venueTerms{}, false
 	}
@@ -415,6 +427,7 @@ func (s *LeverageTermsSource) gtradePair(venue, diamond, market string, idx int6
 	// term: it would describe a position liquidated before it opens.
 	if startTh <= 0 || startTh >= 100 || endTh <= 0 || endTh >= 100 {
 		perpCohortFetchErrors.WithLabelValues(venue, srcLeverageTerms, "parse").Inc()
+		fmt.Printf("[perp-cohort][%s][%s] liqParams %s pair %d: thresholds %v and %v outside (0, 100)\n", venue, srcLeverageTerms, market, idx, startTh, endTh)
 		return venueTerms{}, false
 	}
 
@@ -564,6 +577,7 @@ func (s *LeverageTermsSource) fetchPapertrade() []venueTerms {
 	resp, err := s.client.Do(req)
 	if err != nil {
 		perpCohortFetchErrors.WithLabelValues("papertrade", srcLeverageTerms, classifyError(err.Error())).Inc()
+		fmt.Printf("[perp-cohort][papertrade][%s] state/trading: %v\n", srcLeverageTerms, err)
 		return nil
 	}
 	defer resp.Body.Close()
@@ -576,10 +590,12 @@ func (s *LeverageTermsSource) fetchPapertrade() []venueTerms {
 		return nil
 	}
 	var out []venueTerms
+	unread := 0
 	for _, inst := range st.Instruments {
 		symbol, lev, buffer, ok := papertradeTerms(inst)
 		if !ok {
 			perpCohortFetchErrors.WithLabelValues("papertrade", srcLeverageTerms, "parse").Inc()
+			unread++
 			continue
 		}
 		if !leverageTermsMarkets[symbol] {
@@ -604,6 +620,9 @@ func (s *LeverageTermsSource) fetchPapertrade() []venueTerms {
 			forfeitsAll: true,
 			haircut:     haircut,
 		})
+	}
+	if unread > 0 {
+		fmt.Printf("[perp-cohort][papertrade][%s] state/trading: %d of %d instruments not read\n", srcLeverageTerms, unread, len(st.Instruments))
 	}
 	return out
 }

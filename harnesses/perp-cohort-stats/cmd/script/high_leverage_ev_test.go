@@ -151,16 +151,20 @@ func TestPublishHighLeverageEV_OnlyOpenProducts(t *testing.T) {
 	}
 }
 
+func termsWithout(terms []venueTerms, venue string) []venueTerms {
+	var out []venueTerms
+	for _, v := range terms {
+		if v.venue != venue {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
 func TestPublishHighLeverageEV_ClearsDroppedProducts(t *testing.T) {
 	terms := fixtureHighLeverageTerms(t)
 	publishHighLeverageEV(terms)
-	var withoutGains []venueTerms
-	for _, v := range terms {
-		if v.venue != "gains" {
-			withoutGains = append(withoutGains, v)
-		}
-	}
-	publishHighLeverageEV(withoutGains)
+	publishHighLeverageEV(termsWithout(terms, "gains"))
 	if _, ok := published("gains-x500", "BTC", "all"); ok {
 		t.Error("gains-x500 BTC still published after its read failed")
 	}
@@ -169,22 +173,36 @@ func TestPublishHighLeverageEV_ClearsDroppedProducts(t *testing.T) {
 	}
 }
 
-func TestPublishHighLeverageEV_LeftDefaultView(t *testing.T) {
+func TestDefaultViewChanges(t *testing.T) {
 	terms := fixtureHighLeverageTerms(t)
-	before := publishHighLeverageEV(terms)
-	if got := leftDefaultView(before, publishHighLeverageEV(terms)); len(got) != 0 {
-		t.Errorf("unchanged pass reports %v leaving the default view", got)
+	raised := append([]venueTerms{}, terms...)
+	raised[1] = gtradeDegen(t, "gains", "BTC", 300, 750, 0.02)
+	gainsBTC := highLeverageKey{"gains-x500", "BTC"}
+	gainsETH := highLeverageKey{"gains-x500", "ETH"}
+
+	boot, view := defaultViewChanges(nil, publishHighLeverageEV(terms))
+	wantBoot := []defaultViewChange{{highLeverageKey{"nova-x1000", "BTC"}, viewOutside, "cannot open at 500x, its minimum is 1000x"}}
+	if !reflect.DeepEqual(boot, wantBoot) {
+		t.Errorf("boot = %v, want %v", boot, wantBoot)
 	}
-	var withoutGains []venueTerms
-	for _, v := range terms {
-		if v.venue != "gains" {
-			withoutGains = append(withoutGains, v)
+
+	passes := []struct {
+		name  string
+		terms []venueTerms
+		want  []defaultViewChange
+	}{
+		{"unchanged", terms, nil},
+		{"degen minimum raised to 750x", raised, []defaultViewChange{{gainsBTC, viewLeft, "cannot open at 500x, its minimum is 750x"}}},
+		{"raised again", raised, nil},
+		{"gains read failed", termsWithout(terms, "gains"), []defaultViewChange{{gainsETH, viewLeft, absentThisPass}}},
+		{"gains read again", terms, []defaultViewChange{{gainsBTC, viewBack, ""}, {gainsETH, viewBack, ""}}},
+	}
+	for _, p := range passes {
+		var got []defaultViewChange
+		got, view = defaultViewChanges(view, publishHighLeverageEV(p.terms))
+		if !reflect.DeepEqual(got, p.want) {
+			t.Errorf("%s: changes = %v, want %v", p.name, got, p.want)
 		}
-	}
-	got := leftDefaultView(before, publishHighLeverageEV(withoutGains))
-	want := []productKey{{"gains-x500", "BTC"}, {"gains-x500", "ETH"}}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("left the default view = %v, want %v", got, want)
 	}
 }
 

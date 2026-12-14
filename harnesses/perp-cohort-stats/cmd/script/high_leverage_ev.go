@@ -1,11 +1,13 @@
 package main
 
 import (
+	"cmp"
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
-	"sort"
+	"slices"
 )
 
 const (
@@ -213,19 +215,19 @@ func liveHighLeverageProduct(t venueTerms) (highLeverageProduct, bool) {
 		p.charge = chargePapertradeHaircut
 		p.haircut = t.haircut
 		if t.haircut.rateMultiplier <= 0 || t.haircut.positionMultiplier <= 0 {
-			logHighLeverageDrop(p, "haircut curve not read")
+			logHighLeverageDrop(p.id, p.market, "haircut curve not read")
 			return highLeverageProduct{}, false
 		}
 	default:
 		return highLeverageProduct{}, false
 	}
 	if _, known := costParams.RealizedVolatility[t.market]; !known {
-		logHighLeverageDrop(p, "no volatility for this market")
+		logHighLeverageDrop(p.id, p.market, "no volatility for this market")
 		return highLeverageProduct{}, false
 	}
 	if t.maxLev < highLeverageFloor {
 		reason := fmt.Sprintf("max leverage %.0fx is below %.0fx", t.maxLev, highLeverageFloor)
-		logHighLeverageDrop(p, reason)
+		logHighLeverageDrop(p.id, p.market, reason)
 		return highLeverageProduct{}, false
 	}
 	return p, true
@@ -348,16 +350,29 @@ func (p highLeverageProduct) expectedResultPct(lev, move float64) (float64, bool
 	return -(fees + forfeited + borrowing) / margin * 100, true
 }
 
-func logHighLeverageDrop(p highLeverageProduct, reason string) {
+func logHighLeverageDrop(id, market, reason string) {
 	fmt.Printf("[perp-cohort][%s][%s] high-leverage EV skips %q: %s\n",
-		p.id, srcLeverageTerms, p.market, reason)
+		id, srcLeverageTerms, market, reason)
 }
 
-type productKey struct{ id, market string }
+func (p highLeverageProduct) cannotOpen(lev float64) string {
+	switch {
+	case lev < p.minLev:
+		return fmt.Sprintf("cannot open at %.0fx, its minimum is %.0fx", lev, p.minLev)
+	case lev > p.maxLev:
+		return fmt.Sprintf("cannot open at %.0fx, its maximum is %.0fx", lev, p.maxLev)
+	default:
+		return fmt.Sprintf("no room before liquidation at %.0fx", lev)
+	}
+}
 
-func publishHighLeverageEV(terms []venueTerms) map[productKey]bool {
+type highLeverageKey struct{ id, market string }
+
+const absentThisPass = "absent from this pass"
+
+func publishHighLeverageEV(terms []venueTerms) map[highLeverageKey]string {
 	perpHighLeverageEVPct.Reset()
-	inDefault := map[productKey]bool{}
+	outside := map[highLeverageKey]string{}
 	for _, p := range highLeverageProducts(terms) {
 		for _, b := range highLeverageBuckets {
 			lev := b.lev
@@ -365,37 +380,66 @@ func publishHighLeverageEV(terms []venueTerms) map[productKey]bool {
 				lev = p.maxLev
 			}
 			ev, ok := p.expectedResultPct(lev, b.move)
+			if b.label == defaultBucket {
+				outside[highLeverageKey{p.id, p.market}] = ""
+				if !ok {
+					outside[highLeverageKey{p.id, p.market}] = p.cannotOpen(lev)
+				}
+			}
 			if !ok {
 				if b.label == maxBucket {
-					logHighLeverageDrop(p, fmt.Sprintf("cannot open at its max %.0fx", lev))
+					logHighLeverageDrop(p.id, p.market, fmt.Sprintf("cannot open at its max %.0fx", lev))
 				}
 				continue
 			}
 			perpHighLeverageEVPct.WithLabelValues(p.id, p.market, b.label).Set(ev)
-			if b.label == defaultBucket {
-				inDefault[productKey{p.id, p.market}] = true
-			}
 			if b.label == maxBucket {
 				fmt.Printf("[perp-cohort][%s][%s] %s at max %.0fx, TP %.1f%%: EV %.2f%%\n",
 					p.id, srcLeverageTerms, p.market, lev, b.move*100, ev)
 			}
 		}
 	}
-	return inDefault
+	return outside
 }
 
-func leftDefaultView(before, now map[productKey]bool) []productKey {
-	var left []productKey
+type defaultViewEvent int
+
+const (
+	viewOutside defaultViewEvent = iota
+	viewLeft
+	viewBack
+)
+
+type defaultViewChange struct {
+	key    highLeverageKey
+	event  defaultViewEvent
+	reason string
+}
+
+func defaultViewChanges(before, now map[highLeverageKey]string) ([]defaultViewChange, map[highLeverageKey]string) {
+	state := maps.Clone(now)
+	if state == nil {
+		state = map[highLeverageKey]string{}
+	}
 	for k := range before {
-		if !now[k] {
-			left = append(left, k)
+		if _, present := state[k]; !present {
+			state[k] = absentThisPass
 		}
 	}
-	sort.Slice(left, func(i, j int) bool {
-		if left[i].id != left[j].id {
-			return left[i].id < left[j].id
+	var changes []defaultViewChange
+	for k, reason := range state {
+		was, seen := before[k]
+		switch {
+		case !seen && reason != "":
+			changes = append(changes, defaultViewChange{k, viewOutside, reason})
+		case seen && was == "" && reason != "":
+			changes = append(changes, defaultViewChange{k, viewLeft, reason})
+		case seen && was != "" && reason == "":
+			changes = append(changes, defaultViewChange{k, viewBack, ""})
 		}
-		return left[i].market < left[j].market
+	}
+	slices.SortFunc(changes, func(a, b defaultViewChange) int {
+		return cmp.Or(cmp.Compare(a.key.id, b.key.id), cmp.Compare(a.key.market, b.key.market))
 	})
-	return left
+	return changes, state
 }
