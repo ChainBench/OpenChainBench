@@ -9,6 +9,7 @@ const board = perpFeesBoard({
   slug: SLUG,
   unit: "pct",
   results: [{ ...perpFeesRow("papertrade", undefined, -22), availability: "live" }],
+  extras: { regions: {}, series24h: { papertrade: [-22, -21] } },
   dimensions: {
     kind: [
       { value: "BTC", label: "BTC" },
@@ -34,7 +35,7 @@ beforeEach(() => {
     () => board,
     (sig) => {
       blobSigs.push(sig);
-      return { bench: { ...board, extras: { series24h: {}, regions: {}, series7d: { papertrade: [-22, -21] } } } };
+      return { bench: { ...board, extras: { series24h: {}, regions: {}, series7d: { papertrade: [-22, -21] }, series30d: { papertrade: [-22, -21] } } } };
     },
   );
   spyOn(globalThis, "fetch").mockImplementation((async (input: RequestInfo | URL) => {
@@ -91,5 +92,20 @@ describe("series beyond 24h follow the market and the bucket", () => {
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "unknown_panel", panel: "nope" });
     expect(promQueries).toEqual([]);
+  });
+});
+
+describe("series edge cache", () => {
+  test.each([
+    ["24h", "public, s-maxage=300, stale-while-revalidate=900"],
+    ["7d", "public, s-maxage=300, stale-while-revalidate=900"],
+    ["30d", "public, s-maxage=300, stale-while-revalidate=900"],
+    ["90d", "public, s-maxage=3600, stale-while-revalidate=21600"],
+    ["1y", "public, s-maxage=3600, stale-while-revalidate=21600"],
+  ])("%s is served with %s", async (r, cacheControl) => {
+    const res = await series(`range=${r}&raw=1`);
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe(cacheControl);
   });
 });

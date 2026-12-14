@@ -27,6 +27,8 @@ import {
   mean,
   type Range,
   type LineWithColor,
+  type SeriesResponse,
+  seriesMapAtNow,
   type ViewSeries,
 } from "./scales";
 import { Chart } from "./chart";
@@ -191,9 +193,9 @@ export function TimeSeriesChart({
   // 2 MB ceiling, silently breaking the cache and forcing every render
   // to re-query Prom. They are now lazy-fetched via /api/series on the
   // first 7d or 30d tab click, then cached in component state for the
-  // rest of the session. CDN cache-control on /api/series (60 s
-  // s-maxage + 300 s SWR) absorbs concurrent visitors so Prom sees at
-  // most one fan-out per (bench, range) per minute.
+  // rest of the session. CDN cache-control on /api/series (300 s
+  // s-maxage + 900 s SWR) absorbs concurrent visitors so Prom sees at
+  // most one fan-out per (bench, range) per five minutes.
   const viewQuery = seriesViewQuery({
     region: regionProp,
     chain: chainProp,
@@ -240,7 +242,7 @@ export function TimeSeriesChart({
   // Pre-fetch 7d AND 30d in the background as soon as the chart mounts,
   // not just when the user clicks the tab. The fetches are non-blocking
   // (24h renders synchronously from props) and the CDN dedupes
-  // concurrent visitors (60 s s-maxage + 300 s SWR on /api/series), so
+  // concurrent visitors (300 s s-maxage + 900 s SWR on /api/series), so
   // by the time the reader actually flips to a longer range the data is
   // already in component state. Removes the 5–15 s cold-fetch lag that
   // made the first tab click feel broken.
@@ -259,11 +261,10 @@ export function TimeSeriesChart({
       if (cancelled || done[range]) return;
       fetch(seriesUrl(benchmark.slug, range, viewQuery))
         .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-        .then((data: { providers: { slug: string; values: (number | null)[] }[] }) => {
+        .then((data: SeriesResponse) => {
           if (cancelled) return;
           done[range] = true;
-          const map: Record<string, (number | null)[]> = {};
-          for (const p of data.providers) map[p.slug] = p.values;
+          const map = seriesMapAtNow(data, Date.now());
           if (range === "7d") setStored7d({ key: viewKey, series: map });
           else setStored30d({ key: viewKey, series: map });
         })
@@ -296,10 +297,9 @@ export function TimeSeriesChart({
     let cancelled = false;
     fetch(seriesUrl(benchmark.slug, "90d", viewQuery))
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then((data: { providers: { slug: string; values: (number | null)[] }[] }) => {
+      .then((data: SeriesResponse) => {
         if (cancelled) return;
-        const map: Record<string, (number | null)[]> = {};
-        for (const p of data.providers) map[p.slug] = p.values;
+        const map = seriesMapAtNow(data, Date.now());
         setStored90d({ key: viewKey, series: map });
       })
       .catch(() => {
@@ -316,10 +316,9 @@ export function TimeSeriesChart({
     let cancelled = false;
     fetch(seriesUrl(benchmark.slug, "1y", viewQuery))
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then((data: { providers: { slug: string; values: (number | null)[] }[] }) => {
+      .then((data: SeriesResponse) => {
         if (cancelled) return;
-        const map: Record<string, (number | null)[]> = {};
-        for (const p of data.providers) map[p.slug] = p.values;
+        const map = seriesMapAtNow(data, Date.now());
         setStored1y({ key: viewKey, series: map });
       })
       .catch(() => {
@@ -350,11 +349,10 @@ export function TimeSeriesChart({
       if (cancelled || done[range]) return;
       fetch(seriesUrl(benchmark.slug, range, viewQuery, activePanelId))
         .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-        .then((data: { providers: { slug: string; values: (number | null)[] }[] }) => {
+        .then((data: SeriesResponse) => {
           if (cancelled) return;
           done[range] = true;
-          const map: Record<string, (number | null)[]> = {};
-          for (const p of data.providers) map[p.slug] = p.values;
+          const map = seriesMapAtNow(data, Date.now());
           if (range === "7d") {
             setLazyPanel7d((prev) => ({ ...prev, [panelCacheKey]: map }));
           } else {
@@ -400,10 +398,9 @@ export function TimeSeriesChart({
       if (cancelled) return;
       fetch(seriesUrl(benchmark.slug, r, viewQuery, activePanelId))
         .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
-        .then((data: { providers: { slug: string; values: (number | null)[] }[] }) => {
+        .then((data: SeriesResponse) => {
           if (cancelled) return;
-          const map: Record<string, (number | null)[]> = {};
-          for (const p of data.providers) map[p.slug] = p.values;
+          const map = seriesMapAtNow(data, Date.now());
           if (r === "90d") setLazyPanel90d((prev) => ({ ...prev, [panelCacheKey]: map }));
           else setLazyPanel1y((prev) => ({ ...prev, [panelCacheKey]: map }));
         })
