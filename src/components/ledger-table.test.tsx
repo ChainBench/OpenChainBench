@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { draftPlaceholderForSpec, loadSpecsUncached } from "@/lib/materialize/load";
 import { LedgerTable } from "./ledger-table";
-import type { Benchmark } from "@/types/benchmark";
+import type { Benchmark, MetricPanel } from "@/types/benchmark";
 
 const RESULT_PCT: Record<string, number> = {
   nova: -32.5,
@@ -72,6 +72,23 @@ describe("Δ field on a board whose values cross zero", () => {
     expect(deltaCell(html, name)).toBe("-");
   });
 
+  test("the Δ field header does not offer a sort when no ranked row has a value", async () => {
+    const base = await highLeverageEv(RESULT_PCT, { "aster-shield-profit": 30 });
+    const cost: MetricPanel = {
+      id: "cost",
+      label: "Cost",
+      metric: "cost",
+      unit: "pct",
+      higherIsBetter: false,
+      values: { "aster-shield-profit": 5 },
+      seriesByProvider: {},
+    };
+    const html = renderToStaticMarkup(
+      <LedgerTable benchmark={{ ...base, metricPanels: [cost] }} activePanel={cost} />,
+    );
+    expect(html).toMatch(/<th[^>]*>\s*Δ field\s*<\/th>/);
+  });
+
   test("the Δ field header does not offer a sort", async () => {
     const board = await highLeverageEv({ ...RESULT_PCT, nova: 400 });
     const html = renderToStaticMarkup(<LedgerTable benchmark={board} />);
@@ -87,7 +104,7 @@ describe("Δ field next to a row left out of the ranking", () => {
     expect(deltaCell(html, "Nova x500")).toBe("+22%");
   });
 
-  test("a row under the success floor above zero leaves the ranked deltas", async () => {
+  test("a row under the success floor stays out of the field mean", async () => {
     const board = await highLeverageEv({ ...RESULT_PCT, "aster-shield-profit": 12.5 }, { "aster-shield-profit": 30 });
     const html = renderToStaticMarkup(<LedgerTable benchmark={board} />);
     expect(deltaCell(html, "Nova x500")).toBe("+25%");

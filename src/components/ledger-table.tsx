@@ -302,7 +302,7 @@ export function LedgerTable({
   ): number | string => {
     if (k === "name") return r.name.toLowerCase();
     if (k === "value") {
-      const v = activePanel?.values[r.slug];
+      const v = pickValueOrNull(r);
       return v != null && Number.isFinite(v) ? v : -Infinity;
     }
     if (k === "p50") return r.ms.p50;
@@ -403,7 +403,20 @@ export function LedgerTable({
   const fieldMeanRaw = fieldCrossesZero ? 0 : fieldMean(fieldInputs);
   const deltaForSort = (r: ProviderResult): number =>
     deltaFromField(pickValueOrNull(r), fieldMeanRaw) ?? -Infinity;
-  const activeSortKey = sortKey === "delta" && fieldCrossesZero ? null : sortKey;
+  const deltaSortable = fieldMeanRaw !== 0;
+  const sortableKeys = new Set<SortKey>([
+    "name",
+    ...(customCols
+      ? customCols.map((_, idx) => `col_${idx}` as SortKey)
+      : panelActive || singleValueColumn
+        ? (["value"] as const)
+        : (["p50", "p90", "p99", "mean"] as const)),
+    ...(!dense && deltaSortable ? (["delta"] as const) : []),
+    ...(showRel ? (["success"] as const) : []),
+    ...(!dense && showRel ? (["errors"] as const) : []),
+    ...(hasSlots ? (["slot_p50"] as const) : []),
+  ]);
+  const activeSortKey = sortKey != null && sortableKeys.has(sortKey) ? sortKey : null;
   const shownRows = [...rankableRows]
     .sort((a, b) => {
       // Default branch: preserve the EXACT comparator that shipped before
@@ -445,11 +458,7 @@ export function LedgerTable({
   const sparkMin = allSeries.length ? Math.min(...allSeries) : 0;
   const sparkMax = allSeries.length ? Math.max(...allSeries) : 1;
 
-  // Max + field-mean of the active column. Computed off `sorted` (the
-  // scored set) so the field mean isn't pulled to zero by augmented
-  // unavailable rows, which would flatten every delta to +999%.
   const maxValue = barScale(sorted.map((r) => pickValueOrNull(r)));
-  const fieldValue = fieldCrossesZero ? 0 : fieldMean(rankedShown.map((r) => pickValueOrNull(r)));
   const columnCount =
     (customCols
       ? 7 + customCols.length - (dense ? 2 : 0) - (showRel ? 0 : 1)
@@ -465,7 +474,7 @@ export function LedgerTable({
       i={-1}
       unit={unit}
       value={pickValueOrNull(r)}
-      fieldValue={fieldValue}
+      fieldValue={fieldMeanRaw}
       maxValue={maxValue}
       panelActive={panelActive}
       singleValueColumn={singleValueColumn}
@@ -507,7 +516,7 @@ export function LedgerTable({
       notRanked={i < 0 ? successFloorReason(r) : null}
       unit={unit}
       value={pickValueOrNull(r)}
-      fieldValue={fieldValue}
+      fieldValue={fieldMeanRaw}
       maxValue={maxValue}
       panelActive={panelActive}
       singleValueColumn={singleValueColumn}
@@ -648,7 +657,7 @@ export function LedgerTable({
             </th>
             <SortableHeader
               sortKey="name"
-              activeKey={sortKey}
+              activeKey={activeSortKey}
               dir={sortDir}
               onClick={handleHeaderClick}
               align="left"
@@ -661,7 +670,7 @@ export function LedgerTable({
                 <SortableHeader
                   key={c.label}
                   sortKey={`col_${idx}` as SortKey}
-                  activeKey={sortKey}
+                  activeKey={activeSortKey}
                   dir={sortDir}
                   onClick={handleHeaderClick}
                   align="right"
@@ -676,7 +685,7 @@ export function LedgerTable({
               // (a USD volume sort labeled "p50" reads as a bug).
               <SortableHeader
                 sortKey="value"
-                activeKey={sortKey}
+                activeKey={activeSortKey}
                 dir={sortDir}
                 onClick={handleHeaderClick}
                 align="right"
@@ -688,7 +697,7 @@ export function LedgerTable({
               <>
                 <SortableHeader
                   sortKey="p50"
-                  activeKey={sortKey}
+                  activeKey={activeSortKey}
                   dir={sortDir}
                   onClick={handleHeaderClick}
                   align="right"
@@ -698,7 +707,7 @@ export function LedgerTable({
                 </SortableHeader>
                 <SortableHeader
                   sortKey="p90"
-                  activeKey={sortKey}
+                  activeKey={activeSortKey}
                   dir={sortDir}
                   onClick={handleHeaderClick}
                   align="right"
@@ -708,7 +717,7 @@ export function LedgerTable({
                 </SortableHeader>
                 <SortableHeader
                   sortKey="p99"
-                  activeKey={sortKey}
+                  activeKey={activeSortKey}
                   dir={sortDir}
                   onClick={handleHeaderClick}
                   align="right"
@@ -718,7 +727,7 @@ export function LedgerTable({
                 </SortableHeader>
                 <SortableHeader
                   sortKey="mean"
-                  activeKey={sortKey}
+                  activeKey={activeSortKey}
                   dir={sortDir}
                   onClick={handleHeaderClick}
                   align="right"
@@ -728,15 +737,15 @@ export function LedgerTable({
                 </SortableHeader>
               </>
             )}
-            {!dense && fieldCrossesZero && (
+            {!dense && !deltaSortable && (
               <th scope="col" className="py-2 px-3 text-right text-ink-muted hidden md:table-cell">
                 Δ field
               </th>
             )}
-            {!dense && !fieldCrossesZero && (
+            {!dense && deltaSortable && (
               <SortableHeader
                 sortKey="delta"
-                activeKey={sortKey}
+                activeKey={activeSortKey}
                 dir={sortDir}
                 onClick={handleHeaderClick}
                 align="right"
@@ -748,7 +757,7 @@ export function LedgerTable({
             {showRel && (
               <SortableHeader
                 sortKey="success"
-                activeKey={sortKey}
+                activeKey={activeSortKey}
                 dir={sortDir}
                 onClick={handleHeaderClick}
                 align="right"
@@ -760,7 +769,7 @@ export function LedgerTable({
             {!dense && showRel && (
               <SortableHeader
                 sortKey="errors"
-                activeKey={sortKey}
+                activeKey={activeSortKey}
                 dir={sortDir}
                 onClick={handleHeaderClick}
                 align="right"
@@ -777,7 +786,7 @@ export function LedgerTable({
             {hasSlots && (
               <SortableHeader
                 sortKey="slot_p50"
-                activeKey={sortKey}
+                activeKey={activeSortKey}
                 dir={sortDir}
                 onClick={handleHeaderClick}
                 align="right"
@@ -830,7 +839,7 @@ export function LedgerTable({
               i={-1}
               unit={unit}
               value={0}
-              fieldValue={fieldValue}
+              fieldValue={fieldMeanRaw}
               maxValue={maxValue}
               panelActive={panelActive}
               singleValueColumn={singleValueColumn}
