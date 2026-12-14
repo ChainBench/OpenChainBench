@@ -411,6 +411,7 @@ const RAW: Record<string, string> = {
   // FluxRPC (FluxBeam): the mark they supplied, white background cut to
   // transparent so it sits on both themes, 256px square.
   fluxrpc: "/logos/fluxrpc.png",
+  holosol: "/logos/holosol.png",
   // ─── Sui providers (bench 211) ───
   fullnode: "/logos/mysten.svg",
   blockvision: "/logos/blockvision.svg",
