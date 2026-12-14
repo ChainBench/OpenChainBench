@@ -37,28 +37,28 @@ type httpStatusError struct {
 
 func (e *httpStatusError) Error() string { return fmt.Sprintf("GET %s: HTTP %d", e.URL, e.Status) }
 
-type APIError struct {
+type rejectedError struct {
 	Venue   string
 	Path    string
 	Code    string
 	Message string
 }
 
-func (e *APIError) Error() string {
+func (e *rejectedError) Error() string {
 	return fmt.Sprintf("%s %s: code %s %s", e.Venue, e.Path, e.Code, e.Message)
 }
 
 func apiError(venue, path, code, message string) error {
 	return &FetchError{
 		Code: snapshot.FetchErrorCodeUpstreamStatus,
-		Err:  &APIError{Venue: venue, Path: path, Code: code, Message: message},
+		Err:  &rejectedError{Venue: venue, Path: path, Code: code, Message: message},
 	}
 }
 
 func rateLimitError(venue, path, code, message string) error {
 	return &FetchError{
 		Code: snapshot.FetchErrorCodeRateLimited,
-		Err:  &APIError{Venue: venue, Path: path, Code: code, Message: message},
+		Err:  &rejectedError{Venue: venue, Path: path, Code: code, Message: message},
 	}
 }
 
