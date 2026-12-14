@@ -54,7 +54,15 @@ const ALLOWED_BY_UNIT: Record<Benchmark["unit"], ViewType[]> = {
  * config to maintain.
  */
 export function viewsForBenchmark(b: Benchmark): ViewType[] {
-  return ALLOWED_BY_UNIT[b.unit] ?? ["timeseries"];
+  const views = ALLOWED_BY_UNIT[b.unit] ?? ["timeseries"];
+  return isNegativeField(b.results)
+    ? views.filter((v) => v !== "distribution" && v !== "donut")
+    : views;
+}
+
+export function isNegativeField(results: Benchmark["results"]): boolean {
+  const values = results.filter((r) => r.availability !== "unavailable").map((r) => r.ms.p50);
+  return values.some((v) => v < 0) && values.every((v) => v <= 0);
 }
 
 /**

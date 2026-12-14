@@ -13,8 +13,9 @@
  *    last 80ms of motion). Emissive glows in brand accent while spinning
  *    fast and fades back as the spin decays.
  *
- * This component is desktop-only. It is mounted by <SiteLogoSwitcher>
- * via next/dynamic, so the three.js bundle never ships to touch users.
+ * This component is desktop-only. <SiteLogoSwitcher> imports it with a
+ * dynamic import() once its slot matches, so the three.js bundle never
+ * ships to touch users.
  * `frameloop="demand"` keeps the GPU idle until there is motion;
  * `prefers-reduced-motion` disables the auto-tracking (drag still works).
  */

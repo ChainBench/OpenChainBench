@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getBenchmarksSafe, toBenchmarkCardData } from "@/data/benchmarks";
 import { isThinRpcBench, isExpiredRpcPage } from "@/lib/provider-filters";
 import { BenchmarkGrid } from "@/components/benchmark-grid";
+import { VenueSiteLink } from "@/components/venue-site-link";
 import { safeJsonLd } from "@/lib/jsonld";
 import { hubDateModified, datedCollectionLd } from "@/lib/hub-dates";
 import { pageMetadata } from "@/lib/page-metadata";
@@ -94,6 +96,17 @@ export default async function BenchmarksPage() {
         <h1 className="display text-4xl sm:text-5xl text-ink">All benchmarks</h1>
         <p className="mt-4 max-w-2xl text-base sm:text-lg text-ink-soft leading-snug">
           {DESCRIPTION}
+        </p>
+        <p className="mt-2 max-w-2xl text-sm text-ink-faint">
+          Trading at 500x or 1000x? The{" "}
+          <Link href="/benchmarks/high-leverage" className="underline">
+            high-leverage perp benchmark
+          </Link>{" "}
+          compares Gains, Nova, Papertrade, Aster Shield and{" "}
+          <VenueSiteLink slug="moon" className="underline">
+            moon.com
+          </VenueSiteLink>{" "}
+          on the same trade.
         </p>
       </header>
       <BenchmarkGrid benchmarks={benchmarks.map(toBenchmarkCardData)} />
