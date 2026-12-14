@@ -39,7 +39,34 @@ function needsAttention(href: string, s: Snapshot): boolean {
   return Boolean((b && b.stale + b.expired > 0) || (s.harness && s.harness.down.length > 0));
 }
 
-export function Shell({ current, snapshot, refreshFlag, window: w, children }: { current: string; snapshot: Snapshot; refreshFlag?: string; window: ReportWindow; children: React.ReactNode }) {
+function RefreshNotice({ flag }: { flag: string | string[] | undefined }) {
+  if (typeof flag !== "string" || flag === "") return null;
+  return (
+    <p className="panel mb-4 px-3 py-2 text-xs" style={{ color: "var(--muted)" }}>
+      {flag === "ok" && "Refreshed."}
+      {flag === "joined" && "A refresh was already running; this is its result."}
+      {flag === "errors" && "Refreshed; some sections failed and kept their previous values (see below)."}
+      {flag === "partial" && "Refresh stopped early (PostHog rate limit or local budget); the remaining sections kept their previous values."}
+      {flag.startsWith("cooldown:") && `Last refresh is too recent; try again in ${flag.split(":")[1]} min.`}
+    </p>
+  );
+}
+
+export function Shell({
+  current,
+  view,
+  snapshot,
+  refreshFlag,
+  window: w,
+  children,
+}: {
+  current: string;
+  view?: string;
+  snapshot: Snapshot;
+  refreshFlag?: string | string[];
+  window: ReportWindow;
+  children: React.ReactNode;
+}) {
   const age = snapshotAgeMinutes(snapshot);
   const errors = Object.entries(snapshot.status).filter(([, s]) => s.error);
   const canRefresh = age == null || age >= MANUAL_COOLDOWN_MINUTES;
@@ -95,21 +122,13 @@ export function Shell({ current, snapshot, refreshFlag, window: w, children }: {
           </span>
           <nav className="seg ml-auto" aria-label="Reporting window">
             {WINDOW_KEYS.map((k) => (
-              <Link key={k} href={withWindow(current, WINDOWS[k])} aria-current={w.key === k ? "true" : undefined}>
+              <Link key={k} href={withWindow(view ? `${current}?${view}` : current, WINDOWS[k])} aria-current={w.key === k ? "true" : undefined}>
                 {WINDOWS[k].label}
               </Link>
             ))}
           </nav>
         </header>
-        {refreshFlag && (
-          <p className="panel mb-4 px-3 py-2 text-xs" style={{ color: "var(--muted)" }}>
-            {refreshFlag === "ok" && "Refreshed."}
-            {refreshFlag === "joined" && "A refresh was already running; this is its result."}
-            {refreshFlag === "errors" && "Refreshed; some sections failed and kept their previous values (see below)."}
-            {refreshFlag === "partial" && "Refresh stopped early (PostHog rate limit or local budget); the remaining sections kept their previous values."}
-            {refreshFlag.startsWith("cooldown:") && `Last refresh is too recent; try again in ${refreshFlag.split(":")[1]} min.`}
-          </p>
-        )}
+        <RefreshNotice flag={refreshFlag} />
         {!snapshot.posthogConfigured && (
           <p className="panel mb-4 px-3 py-2 text-xs" style={{ color: "var(--warn)" }}>
             PostHog is not configured on this deployment (POSTHOG_PERSONAL_API_KEY, POSTHOG_PROJECT_ID). Traffic sections are empty; data health still works.

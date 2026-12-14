@@ -81,8 +81,23 @@ export default async function AudiencePage({ searchParams }: { searchParams: Pro
   const detail = kpi ? kpiSeries(t, kpi, grain) : [];
   const detailShown = grain === "day" ? detail.slice(-28) : detail;
   const fmtVal = (v: number) => (kpi === "bounce" ? fmtPct(v) : fmtInt(v));
-  const kpiHref = (k: Kpi) => withWindow(`/audience?kpi=${k}&g=${grain}${sp.range ? `&range=${sp.range}` : ""}`, w);
-  const grainHref = (g: Grain) => withWindow(`/audience?kpi=${kpi}&g=${g}${sp.range ? `&range=${sp.range}` : ""}`, w);
+  const wk = WEEK_SPANS.find((n) => String(n) === sp.wk);
+  const audienceView = (next: { kpi: Kpi | null; g: Grain; wk: number | undefined }) => {
+    const q = new URLSearchParams();
+    if (next.kpi) {
+      q.set("kpi", next.kpi);
+      q.set("g", next.g);
+    }
+    if (sp.range) q.set("range", sp.range);
+    if (next.wk && next.wk !== WEEK_SPANS[0]) q.set("wk", String(next.wk));
+    return q.toString();
+  };
+  const audienceHref = (next: { kpi: Kpi | null; g: Grain; wk: number | undefined }) => {
+    const s = audienceView(next);
+    return withWindow(s ? `/audience?${s}` : "/audience", w);
+  };
+  const kpiHref = (k: Kpi) => audienceHref({ kpi: k, g: grain, wk });
+  const grainHref = (g: Grain) => audienceHref({ kpi, g, wk });
   const range = sp.range === "all" ? "all" : "28";
   const surfacesAll = t.surfaces ?? [];
   const surfaces = range === "all" ? surfacesAll : surfacesAll.slice(-28);
@@ -96,10 +111,9 @@ export default async function AudiencePage({ searchParams }: { searchParams: Pro
   })();
   const referrers = (t.referrers ?? []).filter((r) => r.channel !== "direct" && r.channel !== "internal" && (r.visitors > 0 || r.prevVisitors > 0)).slice(0, 40);
 
-
   return (
-    <Shell current="/audience" snapshot={snap} refreshFlag={sp.refresh} window={w}>
-      <WeekByWeek snap={snap} span={sp.wk} hrefFor={(n) => withWindow(n === WEEK_SPANS[0] ? "/audience" : `/audience?wk=${n}`, w)} />
+    <Shell current="/audience" view={audienceView({ kpi, g: grain, wk })} snapshot={snap} refreshFlag={sp.refresh} window={w}>
+      <WeekByWeek snap={snap} span={sp.wk} hrefFor={(n) => audienceHref({ kpi, g: grain, wk: n })} />
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-5">
         {(
@@ -111,7 +125,7 @@ export default async function AudiencePage({ searchParams }: { searchParams: Pro
             ["bounce", `Bounce rate, ${w.label}`, fmtPct(t.engagement?.bounceRate), "single-pageview sessions"],
           ] as const
         ).map(([k, label, value, sub]) => (
-          <a key={k} href={kpi === k ? `/audience${sp.range ? `?range=${sp.range}` : ""}` : kpiHref(k)} className="block" style={kpi === k ? { outline: "1px solid var(--accent)", borderRadius: 8 } : undefined}>
+          <a key={k} href={kpi === k ? audienceHref({ kpi: null, g: grain, wk }) : kpiHref(k)} className="block" style={kpi === k ? { outline: "1px solid var(--accent)", borderRadius: 8 } : undefined}>
             <Kpi label={label} value={value} sub={sub} />
           </a>
         ))}

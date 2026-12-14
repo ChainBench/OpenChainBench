@@ -10,7 +10,11 @@ const PAGE_SIZE = 25;
 
 const isSection = (s: string | undefined): s is Section => s != null && Object.hasOwn(SECTION_LABEL, s);
 
-export function parsePageQuery(sp: { q?: string; section?: string; sort?: string; all?: string; p?: string }): PageQuery {
+type Param = string | string[] | undefined;
+const single = (v: Param): string | undefined => (typeof v === "string" ? v : undefined);
+
+export function parsePageQuery(raw: { q?: Param; section?: Param; sort?: Param; all?: Param; p?: Param }): PageQuery {
+  const sp = { q: single(raw.q), section: single(raw.section), sort: single(raw.sort), all: single(raw.all), p: single(raw.p) };
   const page = Number.parseInt(sp.p ?? "", 10);
   return {
     q: (sp.q ?? "").trim().toLowerCase(),

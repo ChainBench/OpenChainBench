@@ -118,8 +118,9 @@ function Change({ m, now, prev }: { m: Metric; now: number | null; prev: number 
 }
 
 function WeekTable({ rows, shown }: { rows: WeekRow[]; shown: number }) {
-  const cols = rows.slice(-shown).reverse();
-  const chronological = [...cols].reverse();
+  const chronological = rows.filter((w) => w.block < shown);
+  const cols = [...chronological].reverse();
+  const byBlock = new Map(rows.map((w) => [w.block, w]));
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm tabular-nums">
@@ -127,11 +128,11 @@ function WeekTable({ rows, shown }: { rows: WeekRow[]; shown: number }) {
           <tr className="border-b text-xs" style={{ borderColor: "var(--line)", color: "var(--muted)" }}>
             <th className="px-4 py-2.5 text-left font-medium">Metric</th>
             <th className="px-2 py-2.5 text-left font-medium">Trend</th>
-            {cols.map((w, i) => (
-              <th key={w.start} className="whitespace-nowrap px-3 py-2.5 text-right font-medium" style={i === 0 ? { color: "var(--ink)", background: "var(--accent-soft)" } : undefined}>
+            {cols.map((w) => (
+              <th key={w.start} className="whitespace-nowrap px-3 py-2.5 text-right font-medium" style={w.block === 0 ? { color: "var(--ink)", background: "var(--accent-soft)" } : undefined}>
                 {span(w)}
                 <span className="block font-normal" style={{ color: "var(--faint)" }}>
-                  {i === 0 ? "last 7 days" : `${i * 7 + 1}–${(i + 1) * 7} days ago`}
+                  {w.block === 0 ? "last 7 days" : `${w.block * 7 + 1}–${(w.block + 1) * 7} days ago`}
                 </span>
               </th>
             ))}
@@ -144,7 +145,7 @@ function WeekTable({ rows, shown }: { rows: WeekRow[]; shown: number }) {
                 {group}
               </td>
             </tr>,
-            ...metrics.map((m) => <MetricRow key={m.label} m={m} cols={cols} rows={rows} chronological={chronological} />),
+            ...metrics.map((m) => <MetricRow key={m.label} m={m} cols={cols} byBlock={byBlock} chronological={chronological} />),
           ])}
         </tbody>
       </table>
@@ -152,7 +153,7 @@ function WeekTable({ rows, shown }: { rows: WeekRow[]; shown: number }) {
   );
 }
 
-function MetricRow({ m, cols, rows, chronological }: { m: Metric; cols: WeekRow[]; rows: WeekRow[]; chronological: WeekRow[] }) {
+function MetricRow({ m, cols, byBlock, chronological }: { m: Metric; cols: WeekRow[]; byBlock: Map<number, WeekRow>; chronological: WeekRow[] }) {
   return (
     <tr
       className="border-b"
@@ -171,8 +172,8 @@ function MetricRow({ m, cols, rows, chronological }: { m: Metric; cols: WeekRow[
       <td className="w-24 px-2 py-2">
         <Spark series={chronological.map(m.value).filter((v): v is number => v != null)} height={22} width={80} />
       </td>
-      {cols.map((w, i) => (
-        <WeekCell key={w.start} m={m} week={w} before={rows[rows.length - 2 - i]} latest={i === 0} />
+      {cols.map((w) => (
+        <WeekCell key={w.start} m={m} week={w} before={byBlock.get(w.block + 1)} latest={w.block === 0} />
       ))}
     </tr>
   );
@@ -201,8 +202,11 @@ function WeekCell({ m, week, before, latest }: { m: Metric; week: WeekRow; befor
 export const WEEK_SPANS = [4, 8, 12] as const;
 
 export function WeekByWeek({ snap, span, hrefFor }: { snap: Snapshot; span: string | undefined; hrefFor: (n: number) => string }) {
-  const asOf = snap.status["traffic.weeks"]?.at;
-  const rows = asOf ? weekRows(snap.traffic, asOf) : [];
+  const rows = weekRows(snap.traffic, {
+    weeks: snap.status["traffic.weeks"]?.at,
+    weekSessions: snap.status["traffic.weekSessions"]?.at,
+    weekLoyalty: snap.status["traffic.weekLoyalty"]?.at,
+  });
   const shown = WEEK_SPANS.find((n) => String(n) === span) ?? WEEK_SPANS[0];
   return (
     <section className="panel mb-6">
@@ -220,7 +224,7 @@ export function WeekByWeek({ snap, span, hrefFor }: { snap: Snapshot; span: stri
         </nav>
       </div>
       {rows.length > 0 ? <WeekTable rows={rows} shown={shown} /> : <Empty text="No weekly data yet: it appears after the next refresh." />}
-      {rows.length > 0 && rows.length <= shown && (
+      {rows.length > 0 && rows[0].block < shown && (
         <p className="px-4 py-2 text-xs" style={{ color: "var(--faint)" }}>
           PostHog history starts on {rows[0].start}: the first week counts every visitor as new.
         </p>

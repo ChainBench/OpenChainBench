@@ -417,6 +417,8 @@ export const WINDOWED_SECTIONS = new Set<TrafficSection>([
 ]);
 export const isWindowed = (s: TrafficSection): boolean => WINDOWED_SECTIONS.has(s);
 
+export const DAILY_SECTIONS = new Set<TrafficSection>(["weeks", "weekSessions", "weekLoyalty"]);
+
 /** Runs one section; the caller decides what a failure means for the snapshot. */
 export async function loadTrafficSection(section: TrafficSection, w: ReportWindow = WINDOWS["7d"]): Promise<Partial<Traffic>> {
   const rows = await queryHogQL(isWindowed(section) ? `${section}:${w.key}` : section, query(section, w));
