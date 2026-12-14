@@ -9,9 +9,14 @@ import {
   DATASET_LICENSE,
 } from "@/lib/dataset-jsonld";
 import { fmtAsOfUtc, fmtUnit } from "@/lib/format";
-import { perpVenueDisplayName } from "@/lib/perp-venue-name";
+import { perpVenueDisplayName, perpVenueNames } from "@/lib/perp-venue-name";
 import { fetchPerpOiSkew } from "@/lib/perp-oi-skew";
 import { screenOf, type ScreenRead } from "@/lib/perp-screen-read";
+import {
+  PERP_SCREEN_FOOTER,
+  PERP_SCREEN_LEDE,
+  PERP_SCREEN_NOTICE,
+} from "@/components/perp-screen-styles";
 import { POOL_MIN_SIDE_OI_USD } from "@/lib/perp-screens/funding-arb";
 import type { OiSkewScreen } from "@/lib/perp-screens/oi-skew";
 import {
@@ -29,15 +34,6 @@ export const revalidate = 300;
 const OI_SKEW_PATH = "/perps/oi-skew";
 const OI_SKEW_URL = `${SITE.url}${OI_SKEW_PATH}`;
 const OI_SKEW_TITLE = "Perp open interest skew on pool venues, live";
-const LEDE = "mt-4 max-w-2xl text-base sm:text-lg text-ink-soft leading-snug";
-const NOTICE = [
-  "mb-4 rounded-lg border border-ink/15 bg-paper-soft/40 p-3",
-  "text-sm text-ink-soft space-y-2",
-].join(" ");
-const FOOTER = [
-  "mt-16 pt-6 border-t border-ink/10",
-  "text-[12px] text-ink-soft leading-relaxed",
-].join(" ");
 
 function oiSkewDescription(screen: OiSkewScreen | null): string {
   const top = screen?.rows[0];
@@ -157,7 +153,7 @@ function ScreenNotices({
   const stale = delayed ? [] : screen.venues.filter((v) => v.stale);
   if (!delayed && stale.length === 0) return null;
   return (
-    <div className={NOTICE}>
+    <div className={PERP_SCREEN_NOTICE}>
       {delayed && (
         <p className="font-medium text-ink">
           Delayed: this is the last snapshot that could be read, more than 10
@@ -194,9 +190,7 @@ function ScreenTable({
   screen: OiSkewScreen;
   delayed: boolean;
 }) {
-  const venueNames = Object.fromEntries(
-    screen.venues.map((v) => [v.venue, perpVenueDisplayName(v.venue)]),
-  );
+  const venueNames = perpVenueNames(screen.venues);
   return (
     <>
       <OiSkewKpis screen={screen} delayed={delayed} />
@@ -272,7 +266,7 @@ export default async function PerpOiSkewPage() {
         <h1 className="display text-4xl sm:text-5xl text-ink">
           Perp open interest skew
         </h1>
-        <p className={LEDE}>
+        <p className={PERP_SCREEN_LEDE}>
           Where open positions lean one way. On Gains, GMX, Ostium and Jupiter
           Perps, which publish long and short open interest separately: the
           share held by each side, and what each side pays or is paid a year to
@@ -296,7 +290,7 @@ export default async function PerpOiSkewPage() {
         thinMarkets={screen?.thinMarkets ?? null}
       />
 
-      <footer className={FOOTER}>
+      <footer className={PERP_SCREEN_FOOTER}>
         <h2 className="label-mono text-ink-faint mb-2">
           How OpenChainBench measures
         </h2>

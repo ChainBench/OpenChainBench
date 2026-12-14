@@ -335,3 +335,11 @@ export function fmtHeadline(
   }
   return fmtUnit(value, bench.unit);
 }
+
+const PRICE_DIGITS = 6;
+
+export function fmtPriceUsd(value: number): string {
+  return `$${value.toLocaleString("en-US", {
+    maximumSignificantDigits: PRICE_DIGITS,
+  })}`;
+}

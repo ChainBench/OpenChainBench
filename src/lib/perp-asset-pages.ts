@@ -16,6 +16,7 @@ import { Prometheus } from "@/lib/prometheus";
 import { readCohortSnapshot, writeCohortSnapshot } from "@/lib/cohort-snapshot";
 import { PERP_VENUES, promUrl } from "@/lib/perp-stats";
 import { PERP_VENUE_META } from "@/lib/perp-venue-context";
+import { perpProductSlug } from "@/lib/perp-product-slug";
 
 export const PERP_ASSET_PAGES_KEY = "perp-asset-pages";
 
@@ -110,11 +111,6 @@ async function queryVector(prom: Prometheus, promql: string): Promise<Sample[]> 
   }
 }
 
-/** The perp-fees harness labels GMX "gmx"; the cohort uses "gmx-v2". */
-function venueSlug(label: string): string {
-  return label === "gmx" ? "gmx-v2" : label;
-}
-
 export async function fetchPerpAssetPagesFresh(): Promise<PerpAssetPagesSnapshot | null> {
   const url = promUrl();
   if (!url) return null;
@@ -203,19 +199,20 @@ export async function fetchPerpAssetPagesFresh(): Promise<PerpAssetPagesSnapshot
     // The registry row wins the display name (Coinbase International on
     // the hub and here alike); the map only covers a CEX the registry lacks.
     for (const [slug, name] of Object.entries(CEX_FUNDING_VENUES)) if (!rows.has(slug)) rows.set(slug, blank(slug, name, "cex"));
+    const byProduct = new Map([...rows.values()].map((r) => [perpProductSlug(r.slug), r]));
 
     // First writer wins: samples are ordered cohort feed then bench feed.
     const put = (samples: Sample[], labelKey: "asset" | "chain", field: keyof PerpAssetVenueRow) => {
       for (const s of samples) {
         if (s.labels[labelKey] !== asset) continue;
-        const row = rows.get(venueSlug(s.labels.venue ?? ""));
+        const row = byProduct.get(perpProductSlug(s.labels.venue ?? ""));
         if (!row) continue;
         const target = row as unknown as Record<string, number | null>;
         if (target[field] == null) target[field] = s.value;
       }
     };
     const pick = (samples: Sample[], slug: string): number | null =>
-      samples.find((s) => s.labels.asset === asset && venueSlug(s.labels.venue ?? "") === slug)?.value ?? null;
+      samples.find((s) => s.labels.asset === asset && perpProductSlug(s.labels.venue ?? "") === perpProductSlug(slug))?.value ?? null;
     for (const row of rows.values()) {
       const nA = pick(fundingFeeds[0].n30, row.slug) ?? 0;
       const nB = pick(fundingFeeds[1].n30, row.slug) ?? 0;
