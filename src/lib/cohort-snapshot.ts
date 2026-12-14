@@ -127,48 +127,71 @@ export async function readCohortSnapshot<T>(
   key: string,
   maxAgeMs: number = DEFAULT_MAX_AGE_MS,
 ): Promise<{ data: T; asOfMs: number; ageMs: number } | null> {
-  if (!isConfigured()) return null;
+  const read = await readCohortSnapshotResult<T>(key, maxAgeMs);
+  if (read.status === "unreachable") {
+    console.warn(`cohort-snapshot read failed for ${key}: ${read.detail}`);
+  }
+  if (read.status !== "ok") return null;
+  return { data: read.data, asOfMs: read.asOfMs, ageMs: read.ageMs };
+}
+
+export type CohortSnapshotRead<T> =
+  | { status: "ok"; data: T; asOfMs: number; ageMs: number }
+  | { status: "unconfigured" }
+  | { status: "missing" }
+  | { status: "expired"; asOfMs: number }
+  | { status: "malformed" }
+  | { status: "unreachable"; detail: string };
+
+function decodeEnvelope<T>(
+  raw: string,
+  maxAgeMs: number,
+): CohortSnapshotRead<T> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { status: "malformed" };
+  }
+  if (
+    !parsed ||
+    typeof parsed !== "object" ||
+    !("data" in parsed) ||
+    !("asOf" in parsed)
+  ) {
+    return { status: "malformed" };
+  }
+  const envelope = parsed as Envelope<T>;
+  const asOfMs = Number(envelope.asOf);
+  if (!Number.isFinite(asOfMs) || asOfMs <= 0) return { status: "malformed" };
+  const ageMs = Date.now() - asOfMs;
+  if (ageMs > maxAgeMs) return { status: "expired", asOfMs };
+  return { status: "ok", data: envelope.data, asOfMs, ageMs };
+}
+
+export async function readCohortSnapshotResult<T>(
+  key: string,
+  maxAgeMs: number = DEFAULT_MAX_AGE_MS,
+): Promise<CohortSnapshotRead<T>> {
+  if (!isConfigured()) return { status: "unconfigured" };
+  let raw: unknown;
   try {
     // One retry on transient failure: a single timed-out KV GET during
     // an ISR regeneration used to cache a degraded render for the whole
     // revalidate window (KPI sections flapping in and out on product
     // pages, coherence audit 2026-07-12). A missing key still returns
     // null immediately; only the network path retries.
-    let raw: unknown;
     try {
       raw = await redisCommand(["GET", blobKey(key)], 3_000);
     } catch {
       raw = await redisCommand(["GET", blobKey(key)], 3_000);
     }
-    if (typeof raw !== "string" || !raw) return null;
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      return null;
-    }
-    if (
-      !parsed ||
-      typeof parsed !== "object" ||
-      !("data" in parsed) ||
-      !("asOf" in parsed)
-    ) {
-      return null;
-    }
-    const envelope = parsed as Envelope<T>;
-    const asOfMs = Number(envelope.asOf);
-    if (!Number.isFinite(asOfMs) || asOfMs <= 0) return null;
-    const ageMs = Date.now() - asOfMs;
-    if (ageMs > maxAgeMs) return null;
-    return { data: envelope.data, asOfMs, ageMs };
   } catch (err) {
-    console.warn(
-      `cohort-snapshot read failed for ${key}: ${
-        err instanceof Error ? err.message : String(err)
-      }`,
-    );
-    return null;
+    const detail = err instanceof Error ? err.message : String(err);
+    return { status: "unreachable", detail };
   }
+  if (typeof raw !== "string" || !raw) return { status: "missing" };
+  return decodeEnvelope<T>(raw, maxAgeMs);
 }
 
 export function cohortSnapshotConfigured(): boolean {

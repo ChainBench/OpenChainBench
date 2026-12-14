@@ -78,3 +78,5 @@ export const snapshotSchema = z
     venues: z.array(venueStatusSchema),
     markets: z.array(marketSchema),
   });
+
+export type PerpMarketsSnapshot = z.infer<typeof snapshotSchema>;
