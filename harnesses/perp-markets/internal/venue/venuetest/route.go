@@ -26,6 +26,10 @@ func Fixture(r *http.Request) string {
 		return "binance_ticker_24hr.json"
 	case "/fapi/v1/ticker/bookTicker":
 		return "binance_book_ticker.json"
+	case "/api/v1/orderBookDetails":
+		return "lighter_order_book_details.json"
+	case "/api/v1/funding-rates":
+		return "lighter_funding_rates.json"
 	}
 	return ""
 }

@@ -10,6 +10,7 @@ type Metrics struct {
 	markets     *prometheus.GaugeVec
 	lastSuccess *prometheus.GaugeVec
 	stale       *prometheus.GaugeVec
+	filtered    *prometheus.GaugeVec
 	fetchErrors *prometheus.CounterVec
 	lastPublish prometheus.Gauge
 }
@@ -38,6 +39,10 @@ func NewMetrics(reg prometheus.Registerer, venues []string) *Metrics {
 			Name: "perp_markets_venue_stale",
 			Help: "1 when the venue's rows are older than the stale window or missing.",
 		}, []string{"venue"}),
+		filtered: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "perp_markets_venue_filtered_markets",
+			Help: "Markets left out: no fresh reference venue lists the symbol near their mark.",
+		}, []string{"venue"}),
 		fetchErrors: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "perp_markets_fetch_errors_total",
 			Help: "Failed venue reads by error code.",
@@ -47,7 +52,7 @@ func NewMetrics(reg prometheus.Registerer, venues []string) *Metrics {
 			Help: "Unix time of the snapshot last written to the file and served.",
 		}),
 	}
-	reg.MustRegister(m.markets, m.lastSuccess, m.stale, m.fetchErrors, m.lastPublish)
+	reg.MustRegister(m.markets, m.lastSuccess, m.stale, m.filtered, m.fetchErrors, m.lastPublish)
 	for _, venue := range venues {
 		for _, code := range fetchErrorCodes() {
 			m.fetchErrors.WithLabelValues(venue, string(code)).Add(0)
@@ -60,7 +65,7 @@ func (m *Metrics) FetchFailed(venue string, code snapshot.FetchErrorCode) {
 	m.fetchErrors.WithLabelValues(venue, string(code)).Inc()
 }
 
-func (m *Metrics) Observe(s snapshot.Snapshot) {
+func (m *Metrics) Observe(s snapshot.Snapshot, filtered map[string]int) {
 	m.lastPublish.Set(float64(s.GeneratedAt.Unix()))
 	counts := make(map[string]int, len(s.Venues))
 	for _, market := range s.Markets {
@@ -72,6 +77,9 @@ func (m *Metrics) Observe(s snapshot.Snapshot) {
 		if v.AsOf != nil {
 			m.lastSuccess.WithLabelValues(v.Venue).Set(float64(v.AsOf.Unix()))
 		}
+	}
+	for venue, markets := range filtered {
+		m.filtered.WithLabelValues(venue).Set(float64(markets))
 	}
 }
 

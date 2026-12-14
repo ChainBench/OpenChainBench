@@ -26,6 +26,15 @@ func bybitRateLimited(retCode int) bool {
 	}
 }
 
+func bybitCrypto(symbolType string) bool {
+	switch symbolType {
+	case "", "innovation":
+		return true
+	default:
+		return false
+	}
+}
+
 type Bybit struct {
 	client  *http.Client
 	baseURL string
@@ -47,11 +56,12 @@ type bybitEnvelope struct {
 
 type bybitInstrumentPage struct {
 	List []struct {
-		Symbol       string `json:"symbol"`
-		BaseCoin     string `json:"baseCoin"`
-		QuoteCoin    string `json:"quoteCoin"`
-		ContractType string `json:"contractType"`
-		Status       string `json:"status"`
+		Symbol       string  `json:"symbol"`
+		BaseCoin     string  `json:"baseCoin"`
+		QuoteCoin    string  `json:"quoteCoin"`
+		ContractType string  `json:"contractType"`
+		Status       string  `json:"status"`
+		SymbolType   *string `json:"symbolType"`
 	} `json:"list"`
 	NextPageCursor string `json:"nextPageCursor"`
 }
@@ -139,8 +149,11 @@ func (b *Bybit) perpetualBases(ctx context.Context) (map[string]string, error) {
 			return nil, err
 		}
 		for _, s := range page.List {
+			if s.SymbolType == nil {
+				return nil, decodeError("bybit instruments: %s has no symbolType", s.Symbol)
+			}
 			if s.ContractType == "LinearPerpetual" && s.QuoteCoin == "USDT" &&
-				s.Status == "Trading" {
+				s.Status == "Trading" && bybitCrypto(*s.SymbolType) {
 				bases[s.Symbol] = s.BaseCoin
 			}
 		}

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"math"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -73,7 +74,7 @@ func TestVenueLifecycle(t *testing.T) {
 		name:    "bybit",
 		markets: []snapshot.Market{{Venue: "bybit", Symbol: "BTC", MarkUsd: 1}},
 	}
-	c := newTestCollector(clk, &failures, src)
+	c := newTestCollector(clk, &failures, Reference(src))
 	ctx := context.Background()
 	fetchedAt := clk.now
 
@@ -94,7 +95,7 @@ func TestVenueLifecycle(t *testing.T) {
 	for _, s := range steps {
 		clk.advance(s.advance)
 		c.Poll(ctx, src)
-		snap := c.Snapshot()
+		snap, _ := c.Snapshot()
 		v := snap.Venues[0]
 		if len(snap.Markets) != s.wantMarkets || v.Stale != s.wantStale ||
 			(v.LastError != nil) != s.wantErr {
@@ -116,8 +117,8 @@ func TestVenueLifecycle(t *testing.T) {
 
 	src.markets, src.err = []snapshot.Market{{Venue: "bybit", Symbol: "ETH", MarkUsd: 1}}, nil
 	c.Poll(ctx, src)
-	v := c.Snapshot().Venues[0]
-	if v.Stale || v.LastError != nil {
+	snap, _ := c.Snapshot()
+	if v := snap.Venues[0]; v.Stale || v.LastError != nil {
 		t.Fatalf("after recovery: %+v, want fresh with no error", v)
 	}
 }
@@ -127,11 +128,11 @@ func TestSnapshot_NeverFetched(t *testing.T) {
 	clk := &clock{now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)}
 	var failures []snapshot.FetchErrorCode
 	src := &scriptedSource{name: "binance", err: errors.New("dial tcp: connection refused")}
-	c := newTestCollector(clk, &failures, src)
+	c := newTestCollector(clk, &failures, Reference(src))
 
 	c.Poll(context.Background(), src)
 
-	snap := c.Snapshot()
+	snap, _ := c.Snapshot()
 	v := snap.Venues[0]
 	if !v.Stale || v.AsOf != nil || v.LastError == nil ||
 		*v.LastError != snapshot.FetchErrorCodeUnreachable {
@@ -147,15 +148,94 @@ func TestPoll_Shutdown(t *testing.T) {
 	clk := &clock{now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)}
 	var failures []snapshot.FetchErrorCode
 	src := &scriptedSource{name: "hyperliquid", err: context.Canceled}
-	c := newTestCollector(clk, &failures, src)
+	c := newTestCollector(clk, &failures, Reference(src))
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
 	c.Poll(ctx, src)
 
-	if len(failures) != 0 || c.Snapshot().Venues[0].LastError != nil {
+	snap, _ := c.Snapshot()
+	if len(failures) != 0 || snap.Venues[0].LastError != nil {
 		t.Fatalf("failures = %v, want none recorded on shutdown", failures)
 	}
+}
+
+func TestSnapshot_UnreferencedVenue(t *testing.T) {
+	t.Parallel()
+	clk := &clock{now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)}
+	var failures []snapshot.FetchErrorCode
+	bybit := &scriptedSource{name: "bybit", markets: []snapshot.Market{
+		{Venue: "bybit", Symbol: "BTC", MarkUsd: 1},
+		{Venue: "bybit", Symbol: "PEPE", MarkUsd: 1},
+	}}
+	okx := &scriptedSource{
+		name:    "okx",
+		markets: []snapshot.Market{{Venue: "okx", Symbol: "BTC", MarkUsd: 1}},
+	}
+	lighter := &scriptedSource{name: "lighter", markets: []snapshot.Market{
+		{Venue: "lighter", Symbol: "BTC", MarkUsd: 1},
+		{Venue: "lighter", Symbol: "PEPE", MarkUsd: 1},
+		{Venue: "lighter", Symbol: "TSLA", MarkUsd: 1},
+	}}
+	c := newTestCollector(clk, &failures, Reference(bybit), Reference(okx), lighter)
+	ctx := context.Background()
+
+	c.Poll(ctx, lighter)
+	if got, filtered := lighterRows(c); got != "" || filtered != 3 {
+		t.Fatalf("before any reference read: lighter = %q, %d filtered, want none and 3",
+			got, filtered)
+	}
+
+	c.Poll(ctx, bybit)
+	c.Poll(ctx, okx)
+	if got, filtered := lighterRows(c); got != "BTC,PEPE" || filtered != 1 {
+		t.Fatalf("lighter = %s, %d filtered, want BTC,PEPE and TSLA filtered", got, filtered)
+	}
+
+	bybit.markets, bybit.err = nil, codeErr(snapshot.FetchErrorCodeTimeout)
+	clk.advance(11 * time.Minute)
+	c.Poll(ctx, bybit)
+	c.Poll(ctx, okx)
+	c.Poll(ctx, lighter)
+	if got, _ := lighterRows(c); got != "BTC" {
+		t.Fatalf("lighter = %s, want BTC only once bybit's rows are past the drop window", got)
+	}
+}
+
+func TestSnapshot_TickerCollision(t *testing.T) {
+	t.Parallel()
+	clk := &clock{now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)}
+	var failures []snapshot.FetchErrorCode
+	bybit := &scriptedSource{name: "bybit", markets: []snapshot.Market{
+		{Venue: "bybit", Symbol: "BB", MarkUsd: 0.0039},
+		{Venue: "bybit", Symbol: "BTC", MarkUsd: 90_100},
+	}}
+	okx := &scriptedSource{name: "okx", markets: []snapshot.Market{
+		{Venue: "okx", Symbol: "BB", MarkUsd: 0.0040},
+		{Venue: "okx", Symbol: "BTC", MarkUsd: 90_000},
+	}}
+	lighter := &scriptedSource{name: "lighter", markets: []snapshot.Market{
+		{Venue: "lighter", Symbol: "BB", MarkUsd: 10.56},
+		{Venue: "lighter", Symbol: "BTC", MarkUsd: 90_050},
+	}}
+	c := newTestCollector(clk, &failures, Reference(bybit), Reference(okx), lighter)
+
+	c.PollAll(context.Background())
+
+	if got, filtered := lighterRows(c); got != "BTC" || filtered != 1 {
+		t.Fatalf("lighter = %s, %d filtered, want BTC and the BB stock filtered", got, filtered)
+	}
+}
+
+func lighterRows(c *Collector) (string, int) {
+	snap, filtered := c.Snapshot()
+	var symbols []string
+	for _, m := range snap.Markets {
+		if m.Venue == "lighter" {
+			symbols = append(symbols, m.Symbol)
+		}
+	}
+	return strings.Join(symbols, ","), filtered["lighter"]
 }
 
 func TestPoll_EmptyBoard(t *testing.T) {
@@ -163,17 +243,17 @@ func TestPoll_EmptyBoard(t *testing.T) {
 	clk := &clock{now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)}
 	var failures []snapshot.FetchErrorCode
 	src := &scriptedSource{
-		name:    "gate",
-		markets: []snapshot.Market{{Venue: "gate", Symbol: "BTC", MarkUsd: 1}},
+		name:    "bybit",
+		markets: []snapshot.Market{{Venue: "bybit", Symbol: "BTC", MarkUsd: 1}},
 	}
-	c := newTestCollector(clk, &failures, src)
+	c := newTestCollector(clk, &failures, Reference(src))
 	c.Poll(context.Background(), src)
 
 	src.markets = []snapshot.Market{}
 	clk.advance(time.Minute)
 	c.Poll(context.Background(), src)
 
-	snap := c.Snapshot()
+	snap, _ := c.Snapshot()
 	v := snap.Venues[0]
 	if len(snap.Markets) != 1 || v.LastError == nil ||
 		*v.LastError != snapshot.FetchErrorCodeDecode {
@@ -226,11 +306,11 @@ func TestPoll_UnencodableRow(t *testing.T) {
 				name:    "good",
 				markets: []snapshot.Market{{Venue: "good", Symbol: "ETH", MarkUsd: 1}},
 			}
-			c := newTestCollector(clk, &failures, bad, good)
+			c := newTestCollector(clk, &failures, Reference(bad), Reference(good))
 
 			c.PollAll(context.Background())
 
-			snap := c.Snapshot()
+			snap, _ := c.Snapshot()
 			if _, err := json.Marshal(snap); err != nil {
 				t.Fatalf("snapshot does not encode: %v", err)
 			}

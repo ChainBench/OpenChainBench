@@ -59,7 +59,14 @@ func fixtureUpstream(url string) Upstream {
 	}
 }
 
-var fixtureVenues = map[string]bool{"hyperliquid": true, "binance": true, "bybit": true}
+var fixtureVenues = map[string]bool{
+	"hyperliquid": true, "binance": true, "bybit": true, "lighter": true,
+}
+
+var referenceVenues = map[string]bool{
+	"hyperliquid": true, "binance": true, "bybit": true, "extended": true, "backpack": true,
+	"okx": true, "bitget": true, "gate": true, "kucoin": true,
+}
 
 var discardLogger = slog.New(slog.NewTextHandler(io.Discard, nil))
 
@@ -138,12 +145,21 @@ func TestRefresh_AllVenues(t *testing.T) {
 	for _, want := range []string{
 		`perp_markets_venue_markets{venue="hyperliquid"} 3`,
 		`perp_markets_venue_markets{venue="binance"} 4`,
-		`perp_markets_venue_markets{venue="bybit"} 4`,
+		`perp_markets_venue_markets{venue="bybit"} 5`,
+		`perp_markets_venue_markets{venue="lighter"} 3`,
+		`perp_markets_venue_filtered_markets{venue="lighter"} 1`,
 		fmt.Sprintf("perp_markets_last_publish_unix %g", float64(testNow.Unix())),
 		`perp_markets_fetch_errors_total{code="timeout",venue="bybit"} 0`,
 	} {
 		if !strings.Contains(metrics, want) {
 			t.Errorf("/metrics lacks %s", want)
+		}
+	}
+	for _, venue := range venueNames(sources(http.DefaultClient, fixtureUpstream(""))) {
+		gauge := fmt.Sprintf("perp_markets_venue_filtered_markets{venue=%q} ", venue)
+		if got := strings.Contains(metrics, gauge); got == referenceVenues[venue] {
+			t.Errorf("/metrics has a filtered gauge for %s: %v, want it on unflagged venues only",
+				venue, got)
 		}
 	}
 }
@@ -168,7 +184,7 @@ func TestRefresh_VenueDown(t *testing.T) {
 	for _, m := range snap.Markets {
 		perVenue[m.Venue]++
 	}
-	if perVenue["binance"] != 0 || perVenue["bybit"] != 4 || perVenue["hyperliquid"] != 3 {
+	if perVenue["binance"] != 0 || perVenue["bybit"] != 5 || perVenue["hyperliquid"] != 3 {
 		t.Fatalf("markets per venue = %v, want binance absent and the others whole", perVenue)
 	}
 	for _, v := range snap.Venues {
@@ -237,6 +253,9 @@ func TestRefresh_PublishFails(t *testing.T) {
 	}
 	if strings.Contains(metrics, "perp_markets_venue_stale{") {
 		t.Error("/metrics reports venue freshness after a failed publish")
+	}
+	if strings.Contains(metrics, "perp_markets_venue_filtered_markets{") {
+		t.Error("/metrics reports filtered markets after a failed publish")
 	}
 }
 
