@@ -138,7 +138,7 @@ export function BenchmarkCard({ benchmark }: { benchmark: BenchmarkCardData }) {
         />
         <Footer
           label={`N · ${b.win}`}
-          value={b.sampleSize.toLocaleString()}
+          value={b.sampleSize.toLocaleString("en-US")}
           srSuffix={`samples over the ${b.win} window.`}
         />
         <Footer

@@ -53,7 +53,7 @@ export function useViewPreference(
   const storedView =
     stored && (allowed as string[]).includes(stored) ? (stored as ViewType) : null;
   const view =
-    override && override.slug === benchmarkSlug
+    override && override.slug === benchmarkSlug && allowed.includes(override.view)
       ? override.view
       : storedView ?? defaultView;
 
