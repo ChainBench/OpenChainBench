@@ -131,7 +131,7 @@ describe("perp-funding-arb worker job", () => {
     const pepe = row("PEPE");
     expect([pepe?.long.venue, pepe?.short.venue]).toEqual([
       "hyperliquid",
-      "bybit",
+      "lighter",
     ]);
     expect(pepe?.netAprPct).toBeUndefined();
     const binance = pepe?.quotes.find((q) => q.venue === "binance");
