@@ -417,6 +417,12 @@ describe("a kind or bucket view names itself", () => {
     expect(s).not.toContain("10,000 AI agents");
     expect(s).toContain("from published list prices");
   });
+
+  test("a computed percentage is not called a list price", () => {
+    const ev: Benchmark = { ...b, metric: "Expected result", unit: "pct" };
+    const s = viewHeadlineSentence(ev, viewLabels(ev, { kind: "bot", bucket: "large" }));
+    expect(s).not.toContain("list prices");
+  });
 });
 
 describe("WebSocket race headline", () => {
