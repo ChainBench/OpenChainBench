@@ -123,6 +123,7 @@ func basePreconfConnect(url string, stopChan <-chan struct{}) error {
 		return fmt.Errorf("dial: %w", err)
 	}
 	defer conn.Close()
+	conn.SetReadLimit(feedReadLimit)
 
 	kind := basePreconfSubscription()
 	sub := map[string]any{

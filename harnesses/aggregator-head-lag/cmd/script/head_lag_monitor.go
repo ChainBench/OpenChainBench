@@ -105,21 +105,21 @@ var headLagPools = []HeadLagPool{
 // ============================================================================
 
 type MobulaTradeEvent struct {
-	Blockchain     string    `json:"blockchain"`
-	Date           int64     `json:"date"`      // On-chain timestamp (ms)
-	Timestamp      int64     `json:"timestamp"` // When Mobula processed it (ms)
-	Hash           string    `json:"hash"`
-	Pair           string    `json:"pair"`
-	Type           string    `json:"type"`
-	TokenPrice     float64   `json:"tokenPrice"`
-	TokenPriceVs   flexFloat `json:"tokenPriceVs"`
-	TokenAmountUSD flexFloat `json:"tokenAmountUsd"`
-	Sender         string    `json:"sender"`
+	Blockchain     string     `json:"blockchain"`
+	Date           int64      `json:"date"`      // On-chain timestamp (ms)
+	Timestamp      int64      `json:"timestamp"` // When Mobula processed it (ms)
+	Hash           string     `json:"hash"`
+	Pair           string     `json:"pair"`
+	Type           flexString `json:"type"`
+	TokenPrice     flexFloat  `json:"tokenPrice"`
+	TokenPriceVs   flexFloat  `json:"tokenPriceVs"`
+	TokenAmountUSD flexFloat  `json:"tokenAmountUsd"`
+	Sender         flexString `json:"sender"`
 }
 
 func (t MobulaTradeEvent) report() tradeReport {
-	prices := []float64{t.TokenPrice, float64(t.TokenPriceVs)}
-	return newTradeReport(prices, float64(t.TokenAmountUSD), t.Sender, "", t.Type)
+	prices := []flexFloat{t.TokenPrice, t.TokenPriceVs}
+	return newTradeReport(prices, t.TokenAmountUSD, t.Sender, flexString{}, t.Type)
 }
 
 func runMobulaHeadLagMonitor(config *Config, stopChan <-chan struct{}, wg *sync.WaitGroup) {
@@ -164,6 +164,17 @@ func runMobulaHeadLagMonitor(config *Config, stopChan <-chan struct{}, wg *sync.
 	}
 }
 
+func decodeMobulaTrade(raw []byte, trade any, region string) bool {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil {
+		return false
+	}
+	if _, ok := fields["hash"]; !ok {
+		return false
+	}
+	return decodeFeedFrame(raw, trade, "mobula", unknownChain, region)
+}
+
 func connectAndMonitorMobula(config *Config, stopChan <-chan struct{}) error {
 	// Use direct connection for Mobula (no proxy needed, avoids latency spikes)
 	dialer := &websocket.Dialer{}
@@ -172,6 +183,7 @@ func connectAndMonitorMobula(config *Config, stopChan <-chan struct{}) error {
 		return fmt.Errorf("dial failed: %w", err)
 	}
 	defer conn.Close()
+	conn.SetReadLimit(feedReadLimit)
 
 	// Build subscription items
 	var items []map[string]interface{}
@@ -232,7 +244,7 @@ func connectAndMonitorMobula(config *Config, stopChan <-chan struct{}) error {
 
 			// Parse message
 			var trade MobulaTradeEvent
-			if err := json.Unmarshal(message, &trade); err != nil {
+			if !decodeMobulaTrade(message, &trade, config.MonitorRegion) {
 				continue
 			}
 
@@ -574,6 +586,7 @@ func connectAndMonitorCodex(config *Config, stopChan <-chan struct{}, sockets *c
 		return fmt.Errorf("dial failed: %w", err)
 	}
 	defer conn.Close()
+	conn.SetReadLimit(feedReadLimit)
 
 	// Codex takes the raw API key, no "Bearer" prefix.
 	log.Printf("%s Step 2/2: Sending connection_init...", tag)
@@ -601,10 +614,11 @@ func connectAndMonitorCodex(config *Config, stopChan <-chan struct{}, sockets *c
 	log.Printf("%s Step 2/2: ✅ Received connection_ack", tag)
 
 	log.Printf("%s Subscribing to %d pools...", tag, len(pools))
+	reportChains := codexReportChains(pools)
 	for i, pool := range pools {
 		for _, sub := range []struct{ id, fields string }{
 			{fmt.Sprintf("headlag_%d", i), codexRaceEventFields},
-			{fmt.Sprintf("%s%d", codexReportSubPrefix, i), codexReportEventFields},
+			{codexReportSubID(i), codexReportEventFields},
 		} {
 			if err := conn.WriteJSON(codexPoolSubscription(sub.id, pool, endpoint, sub.fields)); err != nil {
 				return fmt.Errorf("subscribe to %s failed: %w", pool.Name, err)
@@ -719,7 +733,7 @@ func connectAndMonitorCodex(config *Config, stopChan <-chan struct{}, sockets *c
 			}
 
 			if strings.HasPrefix(wsMsg.ID, codexReportSubPrefix) {
-				codexHandleReportMessage(config, tag, wsMsg, time.Now().UTC())
+				codexHandleReportMessage(config, tag, reportChains[wsMsg.ID], wsMsg, time.Now().UTC())
 				continue
 			}
 
@@ -731,14 +745,14 @@ func connectAndMonitorCodex(config *Config, stopChan <-chan struct{}, sockets *c
 			// Codex killed the Solana sub exactly this way. Force a full
 			// reconnect + resubscribe instead.
 			if wsMsg.Type == "complete" || wsMsg.Type == "error" {
-				return fmt.Errorf("subscription %q terminated by server (type=%s)", wsMsg.ID, wsMsg.Type)
+				return codexSubscriptionEnded{id: wsMsg.ID, reason: "type=" + wsMsg.Type}
 			}
 			// The edge nodes end a subscription a third way: one "next" whose
 			// payload carries only errors (EDGE_ORIGIN_UNAVAILABLE, seen
 			// 2026-10-23 on iad), then nothing, with the socket left open.
 			// Waiting for the flow watchdog costs 10 minutes per occurrence.
 			if reason, dead := codexNextError(wsMsg); dead {
-				return fmt.Errorf("subscription %q terminated by server (next with errors: %s)", wsMsg.ID, reason)
+				return codexSubscriptionEnded{id: wsMsg.ID, reason: "next with errors: " + reason}
 			}
 
 			// Skip non-data messages

@@ -4,8 +4,12 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"testing"
 	"time"
+
+	"github.com/prometheus/client_golang/prometheus/testutil"
 )
 
 const (
@@ -26,26 +30,33 @@ func readFrame(t *testing.T, name string) []byte {
 
 func decodeFrame(t *testing.T, feed string) tradeReport {
 	t.Helper()
-	raw := readFrame(t, feed)
+	return decodeRaw(t, feed, readFrame(t, feed))
+}
+
+func decodeRaw(t *testing.T, feed string, raw []byte) tradeReport {
+	t.Helper()
 	switch feed {
 	case "birdeye":
-		var f birdeyeFrame
-		mustDecode(t, raw, &f)
-		return f.Data[0].report()
+		return birdeyeFrameTrades(raw, "bnb", "frame-fixture-test")[0].report()
 	case "okx":
 		var f struct {
 			Data json.RawMessage `json:"data"`
 		}
 		mustDecode(t, raw, &f)
-		return okxFrameTrades(f.Data)[0].report()
+		trades, _ := okxFrameTrades(f.Data)
+		return trades[0].report()
 	case "metastreams":
-		var f metastreamsFrame
-		mustDecode(t, raw, &f)
-		return f.Data.report()
+		_, trade, ok := metastreamsFrameTrade(raw, "frame-fixture-test")
+		if !ok {
+			t.Fatalf("metastreams frame did not decode: %s", raw)
+		}
+		return trade.report()
 	case "serialized":
-		var ev serializedStreamEvent
-		mustDecode(t, raw, &ev)
-		return ev.Data.report()
+		_, d := serializedEventTrade(raw, "frame-fixture-test")
+		if d == nil {
+			t.Fatalf("serialized frame did not decode: %s", raw)
+		}
+		return d.report()
 	case "mobula":
 		var ev MobulaTradeEvent
 		mustDecode(t, raw, &ev)
@@ -125,7 +136,7 @@ func TestLiveBNBTradeVerdicts(t *testing.T) {
 		"birdeye":     reportComplete,
 	}
 	for feed, verdict := range want {
-		if got := metricValue(t, headLagReportVerdict.WithLabelValues(feed, "bnb", region, string(verdict))); got != 1 {
+		if got := testutil.ToFloat64(headLagReportVerdict.WithLabelValues(feed, "bnb", region, string(verdict))); got != 1 {
 			t.Errorf("%s: %s verdicts = %v, want 1", feed, verdict, got)
 		}
 	}
@@ -139,14 +150,79 @@ func TestLiveBNBTradeVerdicts(t *testing.T) {
 	}
 }
 
-func TestMetastreamsFrameKeepsHashWhenTradeShapeChanges(t *testing.T) {
+func TestMetastreamsFrame_TradeShapeChange(t *testing.T) {
 	raw := []byte(`{"type":"update","channel":"spot.fastSwaps","data":{"txHash":"` + bnbFixtureHash + `","dex":"pancake_v3","trade":{"price":"449.7","value":["36.2"]}}}`)
-	var f metastreamsFrame
-	mustDecode(t, raw, &f)
-	if f.Data.TxHash != bnbFixtureHash {
-		t.Errorf("txHash = %q, want %q", f.Data.TxHash, bnbFixtureHash)
+	_, trade, ok := metastreamsFrameTrade(raw, "frame-fixture-test")
+	if !ok {
+		t.Fatal("frame did not decode")
 	}
-	if got := f.Data.report().missing(); got != rejectMissingPrice {
-		t.Errorf("report verdict = %q, want %q", got, rejectMissingPrice)
+	if trade.TxHash != bnbFixtureHash {
+		t.Errorf("txHash = %q, want %q", trade.TxHash, bnbFixtureHash)
+	}
+	if got := trade.report().missing(); got != rejectDecodeError {
+		t.Errorf("report verdict = %q, want %q", got, rejectDecodeError)
+	}
+}
+
+func TestLiveFrames_FieldTypeChange(t *testing.T) {
+	cases := []struct{ feed, field string }{
+		{"birdeye", "owner"},
+		{"birdeye", "volumeUSD"},
+		{"birdeye", "source"},
+		{"birdeye", "side"},
+		{"okx", "userAddress"},
+		{"okx", "isBuy"},
+		{"okx", "dexName"},
+		{"serialized", "maker"},
+		{"mobula", "sender"},
+		{"mobula", "type"},
+		{"mobula", "tokenPrice"},
+		{"metastreams", "dex"},
+		{"metastreams", "sender"},
+		{"metastreams", "usd"},
+		{"codex", "maker"},
+		{"codex", "eventDisplayType"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.feed+"_"+tc.field, func(t *testing.T) {
+			field := regexp.MustCompile(`"` + tc.field + `":\s*("[^"]*"|[-0-9.eE]+|true|false)`)
+			raw := readFrame(t, tc.feed)
+			loc := field.FindIndex(raw)
+			if loc == nil {
+				t.Fatalf("%s fixture has no %q", tc.feed, tc.field)
+			}
+			changed := slices.Concat(raw[:loc[0]], []byte(`"`+tc.field+`": {"changed": true}`), raw[loc[1]:])
+
+			if got := decodeRaw(t, tc.feed, changed).missing(); got != rejectDecodeError {
+				t.Errorf("verdict = %q, want %q", got, rejectDecodeError)
+			}
+		})
+	}
+}
+
+func TestLiveFrames_FieldValueChange(t *testing.T) {
+	cases := []struct {
+		feed, field, value string
+		want               rejection
+	}{
+		{"birdeye", "tokenPrice", `"Infinity"`, rejectDecodeError},
+		{"birdeye", "tokenPrice", `null`, rejectMissingPrice},
+		{"birdeye", "tokenPrice", `""`, rejectMissingPrice},
+		{"okx", "isBuy", `null`, rejectMissingSide},
+	}
+	for _, tc := range cases {
+		t.Run(tc.feed+"_"+tc.field+"_"+tc.value, func(t *testing.T) {
+			field := regexp.MustCompile(`"` + tc.field + `":\s*("[^"]*"|[-0-9.eE]+|true|false)`)
+			raw := readFrame(t, tc.feed)
+			loc := field.FindIndex(raw)
+			if loc == nil {
+				t.Fatalf("%s fixture has no %q", tc.feed, tc.field)
+			}
+			changed := slices.Concat(raw[:loc[0]], []byte(`"`+tc.field+`": `+tc.value), raw[loc[1]:])
+
+			if got := decodeRaw(t, tc.feed, changed).missing(); got != tc.want {
+				t.Errorf("verdict = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

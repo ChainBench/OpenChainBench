@@ -131,6 +131,7 @@ func connectAndMonitorGecko(config *Config, stopChan <-chan struct{}) error {
 		return fmt.Errorf("dial failed: %w", err)
 	}
 	defer conn.Close()
+	conn.SetReadLimit(feedReadLimit)
 
 	// Channel for messages
 	done := make(chan struct{})
@@ -179,7 +180,7 @@ func connectAndMonitorGecko(config *Config, stopChan <-chan struct{}) error {
 
 func handleGeckoMessage(config *Config, conn *websocket.Conn, message []byte) {
 	var msg GeckoActionCableMessage
-	if err := json.Unmarshal(message, &msg); err != nil {
+	if !decodeFeedFrame(message, &msg, "geckoterminal", unknownChain, config.MonitorRegion) {
 		return
 	}
 
@@ -208,17 +209,21 @@ func handleGeckoMessage(config *Config, conn *websocket.Conn, message []byte) {
 	}
 }
 
+func geckoSwap(message json.RawMessage, chain, region string) (GeckoSwapData, bool) {
+	var head struct {
+		Type string `json:"type"`
+	}
+	if json.Unmarshal(message, &head) != nil || head.Type != "newSwap" {
+		return GeckoSwapData{}, false
+	}
+	var swap GeckoSwapData
+	if !decodeFeedFrame(message, &swap, "geckoterminal", chain, region) {
+		return GeckoSwapData{}, false
+	}
+	return swap, true
+}
+
 func handleGeckoDataMessage(config *Config, identifier string, message json.RawMessage) {
-	// Parse swap data
-	var swapData GeckoSwapData
-	if err := json.Unmarshal(message, &swapData); err != nil {
-		return
-	}
-
-	if swapData.Type != "newSwap" {
-		return
-	}
-
 	// Extract channel info to get pool
 	var channelIdent GeckoChannelIdentifier
 	if err := json.Unmarshal([]byte(identifier), &channelIdent); err != nil {
@@ -235,6 +240,11 @@ func handleGeckoDataMessage(config *Config, identifier string, message json.RawM
 	}
 
 	if poolChain == "" {
+		return
+	}
+
+	swapData, ok := geckoSwap(message, poolChain, config.MonitorRegion)
+	if !ok {
 		return
 	}
 

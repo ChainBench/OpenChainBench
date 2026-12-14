@@ -113,18 +113,18 @@ type okxTrade struct {
 	// REST endpoint of the same product sends the same field quoted. Declaring
 	// it string made every WS frame fail to decode on this one field, with the
 	// hash already parsed correctly just above it: 136 of 136 frames rejected.
-	Timestamp      okxMillis `json:"timestamp"`
-	DexName        string    `json:"dexName"`
-	UserAddress    string    `json:"userAddress"`
-	IsBuy          flexBool  `json:"isBuy"`
-	Price          flexFloat `json:"price"`
-	BaseTokenPrice flexFloat `json:"baseTokenPrice"`
-	Volume         flexFloat `json:"volume"`
+	Timestamp      okxMillis  `json:"timestamp"`
+	DexName        flexString `json:"dexName"`
+	UserAddress    flexString `json:"userAddress"`
+	IsBuy          flexBool   `json:"isBuy"`
+	Price          flexFloat  `json:"price"`
+	BaseTokenPrice flexFloat  `json:"baseTokenPrice"`
+	Volume         flexFloat  `json:"volume"`
 }
 
 func (t okxTrade) report() tradeReport {
-	prices := []float64{float64(t.Price), float64(t.BaseTokenPrice)}
-	return newTradeReport(prices, float64(t.Volume), t.UserAddress, t.DexName, t.IsBuy.side())
+	prices := []flexFloat{t.Price, t.BaseTokenPrice}
+	return newTradeReport(prices, t.Volume, t.UserAddress, t.DexName, t.IsBuy.side())
 }
 
 // okxMillis accepts the timestamp in either shape, quoted or bare.
@@ -161,19 +161,22 @@ type okxFrame struct {
 // Observed live: this channel sends one object per frame. The array form is
 // accepted too because the documented v6 `trades` channel uses it, and a
 // provider that quietly switches shape should not take the monitor silent.
-func okxFrameTrades(raw json.RawMessage) []okxTrade {
+func okxFrameTrades(raw json.RawMessage) ([]okxTrade, bool) {
 	if len(raw) == 0 {
-		return nil
+		return nil, true
 	}
 	var many []okxTrade
 	if err := json.Unmarshal(raw, &many); err == nil {
-		return many
+		return many, true
 	}
 	var one okxTrade
-	if err := json.Unmarshal(raw, &one); err == nil && one.TxHash != "" {
-		return []okxTrade{one}
+	if err := json.Unmarshal(raw, &one); err != nil {
+		return nil, false
 	}
-	return nil
+	if one.TxHash == "" {
+		return nil, true
+	}
+	return []okxTrade{one}, true
 }
 
 // okxExtraParams is the arg shape the gateway actually honours. Flat keys are
@@ -276,6 +279,7 @@ func okxConnectAndStream(config *Config, chainName, okxChain, token string, stop
 		return fmt.Errorf("dial: %w", err)
 	}
 	defer conn.Close()
+	conn.SetReadLimit(feedReadLimit)
 
 	// One writer only. Both the ping goroutine and the subscribe below go
 	// through this, because gorilla panics on concurrent writes.
@@ -379,7 +383,7 @@ func okxConnectAndStream(config *Config, chainName, okxChain, token string, stop
 		}
 
 		var f okxFrame
-		if err := json.Unmarshal(raw, &f); err != nil {
+		if !decodeFeedFrame(raw, &f, "okx", chainName, config.MonitorRegion) {
 			continue
 		}
 		if f.Event == "error" {
@@ -389,7 +393,11 @@ func okxConnectAndStream(config *Config, chainName, okxChain, token string, stop
 			log.Printf("[HEAD-LAG][OKX][%s] subscribe acked, waiting for frames", chainName)
 			continue
 		}
-		trades := okxFrameTrades(f.Data)
+		trades, ok := okxFrameTrades(f.Data)
+		if !ok {
+			RecordHeadLagError("okx", chainName, frameDecode, config.MonitorRegion)
+			continue
+		}
 		if len(trades) == 0 {
 			continue
 		}

@@ -190,8 +190,8 @@ func TestOKXFrameTradesAcceptsBothShapes(t *testing.T) {
 	// The wire form: timestamp BARE, not quoted. This is what the gateway
 	// actually sends and what a `string` field rejected 136 frames out of 136.
 	object := []byte(`{"chainId":"8453","txHash":"0xabc","timestamp":1790963535000,"dexName":"Uniswap V3"}`)
-	got := okxFrameTrades(object)
-	if len(got) != 1 {
+	got, ok := okxFrameTrades(object)
+	if !ok || len(got) != 1 {
 		t.Fatalf("a single object must yield one trade, got %d", len(got))
 	}
 	if got[0].TxHash != "0xabc" || got[0].ChainID != "8453" {
@@ -199,8 +199,8 @@ func TestOKXFrameTradesAcceptsBothShapes(t *testing.T) {
 	}
 
 	array := []byte(`[{"chainId":"501","txHash":"sig1"},{"chainId":"501","txHash":"sig2"}]`)
-	got = okxFrameTrades(array)
-	if len(got) != 2 {
+	got, ok = okxFrameTrades(array)
+	if !ok || len(got) != 2 {
 		t.Fatalf("an array must yield every trade, got %d", len(got))
 	}
 	if got[1].TxHash != "sig2" {
@@ -212,15 +212,24 @@ func TestOKXFrameTradesAcceptsBothShapes(t *testing.T) {
 // empty hash would be enqueued and never match, and a zero timestamp would
 // publish a 56-year lag.
 func TestOKXFrameTradesRejectsUnusable(t *testing.T) {
-	for name, raw := range map[string]string{
-		"empty":          ``,
-		"null":           `null`,
-		"number":         `42`,
-		"object no hash": `{"chainId":"8453","dexName":"Uniswap V3"}`,
-		"empty array":    `[]`,
+	for name, c := range map[string]struct {
+		raw    string
+		wantOK bool
+	}{
+		"empty":            {``, true},
+		"null":             {`null`, true},
+		"number":           {`42`, false},
+		"object no hash":   {`{"chainId":"8453","dexName":"Uniswap V3"}`, true},
+		"empty array":      {`[]`, true},
+		"numeric chainId":  {`{"chainId":56,"txHash":"0xa"}`, false},
+		"array of numbers": {`[{"chainId":56,"txHash":"0xa"}]`, false},
 	} {
-		if got := okxFrameTrades([]byte(raw)); len(got) != 0 {
+		got, ok := okxFrameTrades([]byte(c.raw))
+		if len(got) != 0 {
 			t.Errorf("%s: expected no trades, got %d (%+v)", name, len(got), got)
+		}
+		if ok != c.wantOK {
+			t.Errorf("%s: decoded = %v, want %v", name, ok, c.wantOK)
 		}
 	}
 }
@@ -242,7 +251,7 @@ func TestOKXTimestampAcceptsBothJSONShapes(t *testing.T) {
 		"junk":                    {`{"txHash":"0xa","timestamp":"abc"}`, 0},
 	}
 	for name, c := range cases {
-		got := okxFrameTrades([]byte(c.raw))
+		got, _ := okxFrameTrades([]byte(c.raw))
 		if len(got) != 1 {
 			t.Errorf("%s: the trade must survive, got %d trades", name, len(got))
 			continue

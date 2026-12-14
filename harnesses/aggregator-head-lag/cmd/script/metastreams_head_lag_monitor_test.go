@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -56,12 +55,12 @@ func TestMetastreamsHandleTradeRacesHash(t *testing.T) {
 			race, pending = newTestBook(), &pendingQueue{}
 			t.Cleanup(func() { race, pending = savedRace, savedPending })
 
-			var f metastreamsFrame
 			raw := `{"type":"update","channel":"spot.fastSwaps","data":` + tc.data + `}`
-			if err := json.Unmarshal([]byte(raw), &f); err != nil {
-				t.Fatalf("frame did not decode: %v", err)
+			_, trade, ok := metastreamsFrameTrade([]byte(raw), "eu-west")
+			if !ok {
+				t.Fatal("frame did not decode")
 			}
-			metastreamsHandleTrade(&Config{MonitorRegion: "eu-west"}, tc.chain, f.Data, time.Now())
+			metastreamsHandleTrade(&Config{MonitorRegion: "eu-west"}, tc.chain, trade, time.Now())
 
 			var got []string
 			for k := range race.entries {

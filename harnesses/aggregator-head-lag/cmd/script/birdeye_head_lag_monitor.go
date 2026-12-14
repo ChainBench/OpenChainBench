@@ -100,22 +100,34 @@ var birdeyeChains = []struct {
 }
 
 type birdeyeTrade struct {
-	TxHash        string    `json:"txHash"`
-	BlockUnixTime float64   `json:"blockUnixTime"`
-	Source        string    `json:"source"`
-	Side          string    `json:"side"`
-	Owner         string    `json:"owner"`
-	TokenPrice    flexFloat `json:"tokenPrice"`
-	VolumeUSD     flexFloat `json:"volumeUSD"`
+	TxHash        string     `json:"txHash"`
+	BlockUnixTime float64    `json:"blockUnixTime"`
+	Source        flexString `json:"source"`
+	Side          flexString `json:"side"`
+	Owner         flexString `json:"owner"`
+	TokenPrice    flexFloat  `json:"tokenPrice"`
+	VolumeUSD     flexFloat  `json:"volumeUSD"`
 }
 
 func (t birdeyeTrade) report() tradeReport {
-	return newTradeReport([]float64{float64(t.TokenPrice)}, float64(t.VolumeUSD), t.Owner, t.Source, t.Side)
+	return newTradeReport([]flexFloat{t.TokenPrice}, t.VolumeUSD, t.Owner, t.Source, t.Side)
 }
 
 type birdeyeFrame struct {
-	Type string         `json:"type"`
-	Data []birdeyeTrade `json:"data"`
+	Type string          `json:"type"`
+	Data json.RawMessage `json:"data"`
+}
+
+func birdeyeFrameTrades(raw []byte, chainName, region string) []birdeyeTrade {
+	var f birdeyeFrame
+	if !decodeFeedFrame(raw, &f, "birdeye", chainName, region) || f.Type != "TXS_DATA" {
+		return nil
+	}
+	var trades []birdeyeTrade
+	if !decodeFeedFrame(f.Data, &trades, "birdeye", chainName, region) {
+		return nil
+	}
+	return trades
 }
 
 // birdeyeTLSDial performs the TLS handshake with a pinned Chrome ClientHello.
@@ -294,6 +306,7 @@ func birdeyeConnectAndStream(config *Config, chainName, path, token string, stop
 		return fmt.Errorf("dial: %w", err)
 	}
 	defer conn.Close()
+	conn.SetReadLimit(feedReadLimit)
 
 	var writeMu sync.Mutex
 	if err := func() error {
@@ -353,13 +366,8 @@ func birdeyeConnectAndStream(config *Config, chainName, path, token string, stop
 		}
 		receiveTime := time.Now()
 
-		var f birdeyeFrame
-		if err := json.Unmarshal([]byte(birdeyeInflate(raw)), &f); err != nil {
-			continue
-		}
-		// WELLCOME (their spelling) and ACK arrive before any trade. Neither is
-		// evidence the subscription is live.
-		if f.Type != "TXS_DATA" || len(f.Data) == 0 {
+		trades := birdeyeFrameTrades([]byte(birdeyeInflate(raw)), chainName, config.MonitorRegion)
+		if len(trades) == 0 {
 			continue
 		}
 
@@ -372,7 +380,7 @@ func birdeyeConnectAndStream(config *Config, chainName, path, token string, stop
 		lastTrade = receiveTime
 		lastMu.Unlock()
 
-		for _, t := range f.Data {
+		for _, t := range trades {
 			birdeyeHandleTrade(config, chainName, t, receiveTime)
 		}
 	}

@@ -244,6 +244,7 @@ func refConnect(
 		return fmt.Errorf("dial: %w", err)
 	}
 	defer conn.Close()
+	conn.SetReadLimit(feedReadLimit)
 
 	var sub any
 	if p.ChainName == "solana" {

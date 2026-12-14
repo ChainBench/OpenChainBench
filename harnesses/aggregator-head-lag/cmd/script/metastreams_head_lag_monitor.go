@@ -70,13 +70,13 @@ type metastreamsTrade struct {
 	Timestamp       int64           `json:"timestamp"` // spot.trades: ms, block time rounded to the second
 	TxHash          string          `json:"txHash"`    // spot.fastSwaps' name for transactionHash
 	Removed         bool            `json:"removed"`   // spot.fastSwaps re-sends a reorged-out swap with this set
-	Dex             string          `json:"dex"`
-	Sender          string          `json:"sender"`
+	Dex             flexString      `json:"dex"`
+	Sender          flexString      `json:"sender"`
 	Trade           json.RawMessage `json:"trade"`
 }
 
 type metastreamsTradeFields struct {
-	Side        string           `json:"side"`
+	Side        flexString       `json:"side"`
 	Price       metastreamsPrice `json:"price"`
 	Token0Price metastreamsPrice `json:"token0Price"`
 	Token1Price metastreamsPrice `json:"token1Price"`
@@ -88,21 +88,35 @@ type metastreamsPrice struct {
 }
 
 func (t metastreamsTrade) report() tradeReport {
+	if len(t.Trade) == 0 {
+		return newTradeReport(nil, 0, t.Sender, t.Dex, flexString{})
+	}
 	var f metastreamsTradeFields
 	if json.Unmarshal(t.Trade, &f) != nil {
-		return newTradeReport(nil, 0, t.Sender, t.Dex, "")
+		return tradeReport{undecodable: true}
 	}
-	prices := []float64{float64(f.Price.USD), float64(f.Token0Price.USD), float64(f.Token1Price.USD)}
-	return newTradeReport(prices, float64(f.Value.USD), t.Sender, t.Dex, f.Side)
+	prices := []flexFloat{f.Price.USD, f.Token0Price.USD, f.Token1Price.USD}
+	return newTradeReport(prices, f.Value.USD, t.Sender, t.Dex, f.Side)
 }
 
 type metastreamsFrame struct {
-	Type    string           `json:"type"`
-	Channel string           `json:"channel"`
-	ID      string           `json:"id"`
-	Status  string           `json:"status"`
-	Message string           `json:"message"`
-	Data    metastreamsTrade `json:"data"`
+	Type string          `json:"type"`
+	Data json.RawMessage `json:"data"`
+}
+
+func metastreamsFrameTrade(raw []byte, region string) (string, metastreamsTrade, bool) {
+	var f metastreamsFrame
+	if !decodeFeedFrame(raw, &f, "metastreams", unknownChain, region) {
+		return "", metastreamsTrade{}, false
+	}
+	if f.Type != "update" {
+		return f.Type, metastreamsTrade{}, false
+	}
+	var t metastreamsTrade
+	if !decodeFeedFrame(f.Data, &t, "metastreams", unknownChain, region) {
+		return f.Type, metastreamsTrade{}, false
+	}
+	return f.Type, t, true
 }
 
 func runMetastreamsHeadLagMonitor(config *Config, stopChan <-chan struct{}, wg *sync.WaitGroup) {
@@ -198,6 +212,7 @@ func metastreamsDial(route metastreamsRoute) (*websocket.Conn, error) {
 	h.Set("Authorization", "Bearer "+route.Bearer)
 	conn, resp, err := dialer.Dial(route.URL, h)
 	if err == nil {
+		conn.SetReadLimit(feedReadLimit)
 		return conn, nil
 	}
 	if resp != nil && resp.StatusCode == http.StatusUnauthorized && !route.Direct {
@@ -295,20 +310,14 @@ func metastreamsConnectAndStream(config *Config, stopChan <-chan struct{}) error
 		}
 		receiveTime := time.Now()
 
-		var f metastreamsFrame
-		if err := json.Unmarshal(raw, &f); err != nil {
-			continue
-		}
-		switch f.Type {
-		case "update":
-		case "error":
+		frameType, trade, ok := metastreamsFrameTrade(raw, config.MonitorRegion)
+		if frameType == "error" {
 			log.Printf("[HEAD-LAG][METASTREAMS] error frame: %s", strings.TrimSpace(string(raw)))
-			continue
-		default:
-			// An ack proves nothing; only decoded trades do.
+		}
+		if !ok {
 			continue
 		}
-		chain, ok := slugToChain[f.Data.Chain]
+		chain, ok := slugToChain[trade.Chain]
 		if !ok {
 			continue
 		}
@@ -320,7 +329,7 @@ func metastreamsConnectAndStream(config *Config, stopChan <-chan struct{}) error
 		lastMu.Lock()
 		lastTrade[chain] = receiveTime
 		lastMu.Unlock()
-		metastreamsHandleTrade(config, chain, f.Data, receiveTime)
+		metastreamsHandleTrade(config, chain, trade, receiveTime)
 	}
 }
 

@@ -58,7 +58,8 @@ func TestOKXLiveFeed(t *testing.T) {
 		if json.Unmarshal(msg, &f) != nil || f.Event != "" {
 			continue
 		}
-		for _, tr := range okxFrameTrades(f.Data) {
+		trades, _ := okxFrameTrades(f.Data)
+		for _, tr := range trades {
 			decoded++
 			if len(tr.TxHash) >= 10 {
 				withHash++
