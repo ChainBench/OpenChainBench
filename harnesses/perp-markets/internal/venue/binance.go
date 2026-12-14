@@ -85,20 +85,15 @@ func fetchBinanceBoard(
 	baseURL string,
 ) (binanceBoard, error) {
 	var board binanceBoard
-	reads := []struct {
-		path string
-		out  any
-	}{
+	err := getEach(ctx, client, baseURL, []read{
 		{"/fapi/v1/exchangeInfo", &board.info},
 		{"/fapi/v1/premiumIndex", &board.premiums},
 		{"/fapi/v1/fundingInfo", &board.funding},
 		{"/fapi/v1/ticker/24hr", &board.tickers},
 		{"/fapi/v1/ticker/bookTicker", &board.books},
-	}
-	for _, r := range reads {
-		if err := getJSON(ctx, client, baseURL+r.path, r.out); err != nil {
-			return binanceBoard{}, err
-		}
+	})
+	if err != nil {
+		return binanceBoard{}, err
 	}
 	return board, nil
 }

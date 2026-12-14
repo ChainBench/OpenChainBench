@@ -70,8 +70,7 @@ func (d *Dydx) market(l listing, dm dydxMarket) (snapshot.Market, bool, error) {
 	if !ok {
 		return snapshot.Market{}, false, nil
 	}
-	oiUsd := openInterest * mark
-	m.OpenInterestUsd = nonNegative(&oiUsd)
+	m.OpenInterestUsd = usdOf(&openInterest, mark)
 	m.Volume24HUsd = volume
 	if rate != nil {
 		m.Funding = fundingEvery(*rate, dydxFundingInterval, time.Time{})
