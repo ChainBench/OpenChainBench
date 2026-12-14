@@ -74,24 +74,24 @@ metric_panels:
   - id: maker_rate
     label: Maker rate
     label_key: venue
-    metric: perp_fees_maker_fee_bps{}
+    metric: min by (venue) (perp_fees_maker_fee_bps{})
     unit: bps
     higher_is_better: false
-    description: "The venue's own published maker rate, read from its API. The floor of the band: flow filling entirely on the maker side cannot average less than this. Absent where the venue publishes no maker rate, or has no order book."
+    description: "The lowest maker rate the venue publishes across the markets measured (BTC, ETH, SOL, and HYPE where listed), read from its API. The floor of the band: flow filling entirely on the maker side cannot average less than this. Absent where the venue publishes no maker rate, or has no order book."
   - id: taker_rate
     label: Taker rate
     label_key: venue
-    metric: perp_fees_taker_fee_bps{}
+    metric: max by (venue) (perp_fees_taker_fee_bps{})
     unit: bps
     higher_is_better: false
-    description: "The venue's own published taker rate, read from its API. The ceiling of the band: flow filling entirely on the taker side cannot average more than this."
+    description: "The highest taker rate the venue publishes across the markets measured (BTC, ETH, SOL, and HYPE where listed), read from its API. The ceiling of the band: flow filling entirely on the taker side cannot average more than this."
   - id: spread
     label: Spread
     label_key: venue
-    metric: perp_fees_spread_bps{}
+    metric: avg by (venue) (perp_fees_spread_bps{chain=~"BTC|ETH|SOL"})
     unit: bps
     higher_is_better: false
-    description: "Half-spread plus impact at $1,000 notional, measured on the book. What a taker pays on top of the fee, and not part of the fee revenue the band is checked against."
+    description: "Half-spread plus impact at $1,000 notional, measured on the book and averaged across BTC, ETH and SOL, the three markets every venue here lists. What a taker pays on top of the fee, and not part of the fee revenue the band is checked against."
 
 faq:
   - q: "What does 'effective fee' mean here?"

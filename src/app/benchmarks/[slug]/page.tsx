@@ -21,7 +21,8 @@ import {
   PaymasterCostCalculator,
   PaymasterCostGrid,
 } from "@/components/cost-calculators-lazy";
-import { LinkifiedText } from "@/components/linkified-text";
+import { CollapsibleCard } from "@/components/collapsible-card";
+import { MethodologyBullets } from "@/components/methodology-bullets";
 import { splitMethodology } from "@/lib/methodology-split";
 import { Breadcrumb } from "@/components/breadcrumb";
 import { ChainHeadingsSummary } from "@/components/chain-headings-summary";
@@ -246,31 +247,6 @@ export async function generateMetadata({
       citation_journal_title: "OpenChainBench",
     },
   };
-}
-
-/** The methodology bullets, rendered the same way wherever they appear.
- *
- *  Extracted because they now appear twice: the lead bullets above the board
- *  and the remainder below it. See METHODOLOGY_SPLIT_WORDS. */
-function MethodologyBullets({ bullets }: { bullets: string[] }) {
-  if (bullets.length === 0) return null;
-  return (
-    <ul className="mt-4 space-y-2 border-t border-ink/10 pt-4 max-w-3xl">
-      {bullets.map((bullet, i) => (
-        <li
-          key={i}
-          className="flex gap-2.5 text-sm leading-relaxed text-ink-soft break-words"
-        >
-          <span aria-hidden className="text-ink-faint select-none">
-            &middot;
-          </span>
-          <span>
-            <LinkifiedText text={bullet} />
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 export default async function BenchmarkPage({
@@ -1021,36 +997,20 @@ export default async function BenchmarkPage({
           extractor reads in DOM order and bench 311's Results heading sat at
           word 1,986 of 2,898 (SEO audit 2026-10-30). */}
       {!isDraft && (
-        <details
-          open
-          id="methodology"
-          className="mt-8 group card-soft px-5 py-1"
-        >
-          <summary className="flex cursor-pointer items-center justify-between py-3 list-none">
-            <h2 className="label-mono text-ink">
-              Methodology
-            </h2>
-            <ChevronDown
-              size={16}
-              strokeWidth={2}
-              className="text-ink-muted transition-transform group-open:rotate-180"
-            />
-          </summary>
-          <div className="pb-4 pt-1">
-            <p className="text-sm leading-relaxed text-ink-soft max-w-3xl break-words">
-              {benchmark.abstract}
-            </p>
-            {/* The methodology bullets. Every spec is required to carry
-                them and they went to JSON-LD, the API and the Markdown
-                view, but never to the page: this section rendered the
-                abstract alone, so a reader could not see how a number was
-                produced without leaving the page. Several bullets name the
-                upstream they read from and its URL, which is how seven
-                benches came to be built on tehcscreener's free API while
-                linking to it nowhere. */}
-            <MethodologyBullets bullets={leadBullets} />
-          </div>
-        </details>
+        <CollapsibleCard id="methodology" title="Methodology" open className="mt-8">
+          <p className="text-sm leading-relaxed text-ink-soft max-w-3xl break-words">
+            {benchmark.abstract}
+          </p>
+          {/* The methodology bullets. Every spec is required to carry
+              them and they went to JSON-LD, the API and the Markdown
+              view, but never to the page: this section rendered the
+              abstract alone, so a reader could not see how a number was
+              produced without leaving the page. Several bullets name the
+              upstream they read from and its URL, which is how seven
+              benches came to be built on tehcscreener's free API while
+              linking to it nowhere. */}
+          <MethodologyBullets bullets={leadBullets} />
+        </CollapsibleCard>
       )}
 
       {/* Body: chain tabs + summary + chart + ledger + share. Receives every
@@ -1194,21 +1154,13 @@ export default async function BenchmarkPage({
           deliberately looking for it. The heading says how much is in
           here, so it does not read as a hidden section. */}
       {!isDraft && methodologyNotes.length > 0 && (
-        <details id="methodology-notes" className="mt-8 group card-soft px-5 py-1">
-          <summary className="flex cursor-pointer items-center justify-between py-3 list-none">
-            <h2 className="label-mono text-ink">
-              Methodology notes ({methodologyNotes.length} more)
-            </h2>
-            <ChevronDown
-              size={16}
-              strokeWidth={2}
-              className="text-ink-muted transition-transform group-open:rotate-180"
-            />
-          </summary>
-          <div className="pb-4 pt-1">
-            <MethodologyBullets bullets={methodologyNotes} />
-          </div>
-        </details>
+        <CollapsibleCard
+          id="methodology-notes"
+          title={`Methodology notes (${methodologyNotes.length} more)`}
+          className="mt-8"
+        >
+          <MethodologyBullets bullets={methodologyNotes} />
+        </CollapsibleCard>
       )}
 
       {/* Source code link. bottom of page. The URL goes 'github.com/Org/Repo/tree/main/harnesses/<slug>'

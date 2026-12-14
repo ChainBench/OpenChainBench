@@ -33,16 +33,13 @@ func TestProcessDay_EndToEnd(t *testing.T) {
 	}
 	defer store.Close()
 
-	builders := []Builder{{
-		Slug: "test", Name: "Test",
-		Address: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-	}}
+	builders := publishedBuilders()
 	day := time.Date(2026, 5, 31, 0, 0, 0, 0, time.UTC)
 	res, err := ProcessDay(context.Background(), store, builders, day, "test", 2)
 	if err != nil {
 		t.Fatalf("process day: %v", err)
 	}
-	if res.Rows != 2 { // BTC + ETH buckets
+	if res.Rows != int64(2*len(builders)) {
 		t.Fatalf("rows: %d", res.Rows)
 	}
 	processed, err := store.IsDayProcessed(context.Background(), day)
@@ -53,7 +50,7 @@ func TestProcessDay_EndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stats: %v", err)
 	}
-	if st.BuildersCount != 1 {
+	if st.BuildersCount != int64(len(builders)) {
 		t.Errorf("builders count: %d", st.BuildersCount)
 	}
 	if st.DaysCount != 1 {

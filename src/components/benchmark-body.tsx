@@ -976,7 +976,7 @@ export function BenchmarkBody({
     .filter((v): v is string => !!v && v !== "all")
     .join(" · ");
   const isDraft = viewBenchmark.status === "draft";
-  const { fieldMin, fieldMedian, fieldMax, tailMin, tailMax, tailSpread, fieldCount } =
+  const { fieldMin, fieldMedian, fieldMax, tailFrom, tailTo, tailSpread, fieldCount } =
     computeFieldStats(rankedCandidates(viewBenchmark), viewBenchmark.zeroIsAValue);
 
   // Warm / cold toggle, shown only on the private cohort and only next to the
@@ -1258,7 +1258,7 @@ export function BenchmarkBody({
               value={tailSpread > 0 ? `${tailSpread.toFixed(1)}×` : "-"}
               hint={
                 tailSpread > 0
-                  ? `${fmtUnit(tailMin, benchmark.unit)} → ${fmtUnit(tailMax, benchmark.unit)}`
+                  ? `${fmtUnit(tailFrom, benchmark.unit)} → ${fmtUnit(tailTo, benchmark.unit)}`
                   : undefined
               }
             />
@@ -1365,6 +1365,9 @@ export function BenchmarkBody({
                     }
                     chain={effectiveChain ?? undefined}
                     tier={effectiveTier ?? undefined}
+                    kind={effectiveKind ?? undefined}
+                    bucket={effectiveBucket ?? undefined}
+                    venue={effectiveVenue ?? undefined}
                     fees={shownFees ?? undefined}
                     key={shownFees ?? "included"}
                     excluded={excluded}

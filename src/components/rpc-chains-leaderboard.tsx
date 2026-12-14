@@ -385,7 +385,7 @@ export function RpcChainsLeaderboard({
                     mono
                     tip={
                       r.bestArchiveDepthBlocks
-                        ? `${r.bestArchiveDepthBlocks.toLocaleString()} blocks of historical state, served by: ${
+                        ? `${r.bestArchiveDepthBlocks.toLocaleString("en-US")} blocks of historical state, served by: ${
                             r.bestArchiveProviders?.join(", ") || "(none listed)"
                           }. Depth set = {300, 7.2k, 216k, 1.3M, 5M}: 300 is Geth default pruned; 5M is genesis-era full archive. On sub-second-block chains (Arbitrum, Sei) 5M translates to weeks not years, see the per-chain bench page for the exact wall-clock window.`
                         : "No provider on this chain reports archive support (either the archive probe is skipped for the chain family, Solana / Substrate, or every listed provider serves only the default pruned window)."
@@ -617,5 +617,5 @@ function fmtArchive(blocks: number): string {
   if (blocks >= 216_000) return "216k";
   if (blocks >= 7200) return "7.2k";
   if (blocks >= 300) return "300";
-  return blocks.toLocaleString();
+  return blocks.toLocaleString("en-US");
 }

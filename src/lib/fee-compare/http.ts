@@ -42,3 +42,20 @@ export function postJson<T>(
     body: JSON.stringify(body),
   });
 }
+
+export function cachedFor<T>(
+  ttlMs: number,
+  load: (key: string) => Promise<T>,
+): (key: string) => Promise<T> {
+  const entries = new Map<string, { at: number; value: Promise<T> }>();
+  return (key) => {
+    const hit = entries.get(key);
+    if (hit && Date.now() - hit.at < ttlMs) return hit.value;
+    const value = load(key);
+    entries.set(key, { at: Date.now(), value });
+    value.catch(() => {
+      if (entries.get(key)?.value === value) entries.delete(key);
+    });
+    return value;
+  };
+}
