@@ -17,6 +17,10 @@ export type ScreenRead<T> =
   | { state: "missing" }
   | { state: "error" };
 
+export function screenOf<T>(read: ScreenRead<T>): T | null {
+  return read.state === "live" || read.state === "delayed" ? read.screen : null;
+}
+
 class ScreenUnreachableError extends Error {
   readonly code = "screen_unreachable";
 }

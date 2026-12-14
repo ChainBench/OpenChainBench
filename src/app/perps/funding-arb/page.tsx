@@ -7,17 +7,17 @@ import { buildCitationMeta, CREATOR_PUBLISHER, DATASET_LICENSE } from "@/lib/dat
 import { fmtAsOfUtc, fmtSignedPct } from "@/lib/format";
 import { perpVenueDisplayName } from "@/lib/perp-venue-name";
 import { fetchPerpFundingArb } from "@/lib/perp-funding-arb";
-import type { ScreenRead } from "@/lib/perp-screen-read";
+import { screenOf, type ScreenRead } from "@/lib/perp-screen-read";
 import { legsPublishOi } from "@/lib/perp-screens/funding-arb-legs";
 import {
   COST_NOTIONAL_USD,
   NET_CARRY_HORIZON_DAYS,
   type FundingArbScreen,
-  type VenueCoverage,
 } from "@/lib/perp-screens/funding-arb";
 import { PerpSummaryCard } from "@/components/perp-summary-card";
 import { PerpFundingArbTable } from "@/components/perp-funding-arb-table";
 import { PerpFundingArbMethodology } from "@/components/perp-funding-arb-methodology";
+import { PerpStaleVenues } from "@/components/perp-stale-venues";
 
 export const revalidate = 300;
 
@@ -50,10 +50,6 @@ const FOOTER = [
 
 function dollars(amount: number): string {
   return `$${amount.toLocaleString("en-US")}`;
-}
-
-function screenOf(read: ScreenRead<FundingArbScreen>) {
-  return read.state === "live" || read.state === "delayed" ? read.screen : null;
 }
 
 function fundingArbDescription(screen: FundingArbScreen | null): string {
@@ -171,17 +167,6 @@ function KpiStrip({
   );
 }
 
-function staleLine(v: VenueCoverage): string {
-  const lastRead = v.asOf ? fmtAsOfUtc(v.asOf) : null;
-  const read = lastRead
-    ? `last fresh read ${lastRead}`
-    : "no successful read yet";
-  const error = v.lastError
-    ? `, last error ${v.lastError.replace("_", " ")}`
-    : "";
-  return `${perpVenueDisplayName(v.venue)}: ${read}${error}.`;
-}
-
 function ScreenNotices({
   screen,
   delayed,
@@ -201,16 +186,7 @@ function ScreenNotices({
           10 minutes old. Rates and pairs may have moved since.
         </p>
       )}
-      {stale.length > 0 && (
-        <div>
-          <p className="font-medium text-ink">Left out of this snapshot</p>
-          <ul className="mt-1 space-y-0.5">
-            {stale.map((v) => (
-              <li key={v.venue}>{staleLine(v)}</li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {stale.length > 0 && <PerpStaleVenues venues={stale} />}
       {screen.costTiers === "unavailable" && (
         <p>
           Trading costs could not be read for this snapshot, so no pair shows
