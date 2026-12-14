@@ -17,6 +17,10 @@ export type ScreenRead<T> =
   | { state: "missing" }
   | { state: "error" };
 
+export function screenOf<T>(read: ScreenRead<T>): T | null {
+  return read.state === "live" || read.state === "delayed" ? read.screen : null;
+}
+
 type ScreenVenue = { asOf?: string | undefined; stale: boolean };
 type TimedScreen = { snapshotAt: string; venues: readonly ScreenVenue[] };
 

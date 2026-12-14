@@ -10,7 +10,8 @@ import {
 } from "@/lib/dataset-jsonld";
 import { fmtAsOfUtc, fmtUnit } from "@/lib/format";
 import { perpVenueDisplayName } from "@/lib/perp-venue-name";
-import { fetchPerpOiSkew, type OiSkewRead } from "@/lib/perp-oi-skew";
+import { fetchPerpOiSkew } from "@/lib/perp-oi-skew";
+import { screenOf, type ScreenRead } from "@/lib/perp-screen-read";
 import { POOL_MIN_SIDE_OI_USD } from "@/lib/perp-screens/funding-arb";
 import type { OiSkewScreen } from "@/lib/perp-screens/oi-skew";
 import {
@@ -23,7 +24,7 @@ import { PerpOiSkewTable } from "@/components/perp-oi-skew-table";
 import { PerpOiSkewSymbols } from "@/components/perp-oi-skew-symbols";
 import { PerpOiSkewMethodology } from "@/components/perp-oi-skew-methodology";
 
-export const revalidate = 3600;
+export const revalidate = 300;
 
 const OI_SKEW_PATH = "/perps/oi-skew";
 const OI_SKEW_URL = `${SITE.url}${OI_SKEW_PATH}`;
@@ -31,15 +32,15 @@ const OI_SKEW_TITLE = "Perp open interest skew on pool venues, live";
 const LEDE = "mt-4 max-w-2xl text-base sm:text-lg text-ink-soft leading-snug";
 const NOTICE = [
   "mb-4 rounded-lg border border-ink/15 bg-paper-soft/40 p-3",
-  "text-sm text-ink-soft",
+  "text-sm text-ink-soft space-y-2",
 ].join(" ");
 const FOOTER = [
   "mt-16 pt-6 border-t border-ink/10",
   "text-[12px] text-ink-soft leading-relaxed",
 ].join(" ");
 
-function oiSkewDescription(read: OiSkewRead): string {
-  const top = read.state === "ready" ? read.screen.rows[0] : undefined;
+function oiSkewDescription(screen: OiSkewScreen | null): string {
+  const top = screen?.rows[0];
   if (!top) {
     return [
       "Where perp open interest is lopsided: long and short open interest",
@@ -51,28 +52,28 @@ function oiSkewDescription(read: OiSkewRead): string {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const read = await fetchPerpOiSkew();
+  const screen = screenOf(await fetchPerpOiSkew());
   return {
     ...pageMetadata({
       path: OI_SKEW_PATH,
       title: OI_SKEW_TITLE,
-      description: oiSkewDescription(read),
+      description: oiSkewDescription(screen),
     }),
     other: buildCitationMeta({
       title: OI_SKEW_TITLE,
       url: OI_SKEW_URL,
-      asOfIso: read.state === "ready" ? read.screen.snapshotAt : null,
+      asOfIso: screen?.snapshotAt ?? null,
     }),
   };
 }
 
-function oiSkewJsonLd(read: OiSkewRead) {
+function oiSkewJsonLd(screen: OiSkewScreen | null) {
   const breadcrumb = buildBreadcrumbJsonLd([
     { name: "Home", item: SITE.url },
     { name: "Perp DEX leaderboard", item: `${SITE.url}/perps` },
     { name: "Open interest skew", item: OI_SKEW_URL },
   ]);
-  if (read.state !== "ready" || read.screen.rows.length === 0) {
+  if (!screen || screen.rows.length === 0) {
     return { "@context": "https://schema.org", "@graph": [breadcrumb] };
   }
   const dataset = {
@@ -90,7 +91,7 @@ function oiSkewJsonLd(read: OiSkewRead) {
     creator: CREATOR_PUBLISHER,
     publisher: CREATOR_PUBLISHER,
     isAccessibleForFree: true,
-    dateModified: read.screen.snapshotAt,
+    dateModified: screen.snapshotAt,
     variableMeasured: [
       "Long share of open interest",
       "Open interest skew",
@@ -104,7 +105,13 @@ function oiSkewJsonLd(read: OiSkewRead) {
   return { "@context": "https://schema.org", "@graph": [breadcrumb, dataset] };
 }
 
-function OiSkewKpis({ screen }: { screen: OiSkewScreen }) {
+function OiSkewKpis({
+  screen,
+  delayed,
+}: {
+  screen: OiSkewScreen;
+  delayed: boolean;
+}) {
   const top = screen.rows[0];
   const fresh = screen.venues.filter((v) => !v.stale).length;
   const asOf = fmtAsOfUtc(screen.snapshotAt);
@@ -132,7 +139,7 @@ function OiSkewKpis({ screen }: { screen: OiSkewScreen }) {
         tip="Venues read fresh. A stale venue is left out."
       />
       <PerpSummaryCard
-        label="Snapshot"
+        label={delayed ? "Delayed, data from" : "Snapshot"}
         value={asOf ? asOf.slice(11) : "unknown"}
         tip={asOf ? `Open interest read at ${asOf}.` : undefined}
       />
@@ -140,27 +147,64 @@ function OiSkewKpis({ screen }: { screen: OiSkewScreen }) {
   );
 }
 
-function ReadyBody({ screen }: { screen: OiSkewScreen }) {
-  const stale = screen.venues.filter((v) => v.stale);
+function ScreenNotices({
+  screen,
+  delayed,
+}: {
+  screen: OiSkewScreen;
+  delayed: boolean;
+}) {
+  const stale = delayed ? [] : screen.venues.filter((v) => v.stale);
+  if (!delayed && stale.length === 0) return null;
+  return (
+    <div className={NOTICE}>
+      {delayed && (
+        <p className="font-medium text-ink">
+          Delayed: this is the last snapshot that could be read, more than 10
+          minutes old. Open interest and rates may have moved since.
+        </p>
+      )}
+      {stale.length > 0 && <PerpStaleVenues venues={stale} />}
+    </div>
+  );
+}
+
+function NoRows({ screen }: { screen: OiSkewScreen }) {
+  if (screen.thinMarkets === 0) {
+    return (
+      <p className="text-sm text-ink-soft">
+        No pool venue was read fresh in this snapshot, so there is no open
+        interest split to show. The table fills again as soon as one is.
+      </p>
+    );
+  }
+  return (
+    <p className="text-sm text-ink-soft">
+      No fresh pool market has {fmtUnit(screen.minSideUsd, "usd")} open on both
+      sides in this snapshot, so there is no split worth reading. The table
+      fills again when one does.
+    </p>
+  );
+}
+
+function ScreenTable({
+  screen,
+  delayed,
+}: {
+  screen: OiSkewScreen;
+  delayed: boolean;
+}) {
   const venueNames = Object.fromEntries(
     screen.venues.map((v) => [v.venue, perpVenueDisplayName(v.venue)]),
   );
   return (
     <>
-      <OiSkewKpis screen={screen} />
-      {stale.length > 0 && (
-        <div className={NOTICE}>
-          <PerpStaleVenues venues={stale} />
-        </div>
-      )}
+      <OiSkewKpis screen={screen} delayed={delayed} />
+      <ScreenNotices screen={screen} delayed={delayed} />
       {screen.rows.length > 0 ? (
         <PerpOiSkewTable rows={screen.rows} venueNames={venueNames} />
       ) : (
-        <p className="text-sm text-ink-soft">
-          No fresh pool market has {fmtUnit(screen.minSideUsd, "usd")} open on
-          both sides in this snapshot, so there is no split worth reading. The
-          table fills again when one does.
-        </p>
+        <NoRows screen={screen} />
       )}
       <PerpOiSkewSymbols
         fundingBySymbol={screen.fundingBySymbol}
@@ -171,42 +215,50 @@ function ReadyBody({ screen }: { screen: OiSkewScreen }) {
   );
 }
 
-function OiSkewBody({ read }: { read: OiSkewRead }) {
-  if (read.state === "ready") return <ReadyBody screen={read.screen} />;
-  if (read.state === "warming") {
-    return (
-      <p className="text-sm text-ink-faint italic">
-        The open interest skew screen is warming up: no snapshot has been
-        published in the last 10 minutes. Open interest per venue is on{" "}
-        <Link href="/perps" className="underline">
-          the perps hub
-        </Link>{" "}
-        meanwhile.
-      </p>
-    );
-  }
+function Unavailable({ children }: { children: React.ReactNode }) {
   return (
-    <p role="alert" className={NOTICE}>
-      The latest open interest snapshot could not be read, so no table is shown
-      rather than a partial one. The page tries again within 5 minutes;{" "}
-      <a href={OI_SKEW_PATH} className="underline">
-        reload the page
-      </a>{" "}
-      to check.
+    <p className="text-sm text-ink-faint italic">
+      {children} Open interest per venue is on{" "}
+      <Link href="/perps" className="underline">
+        the perps hub
+      </Link>
+      .
     </p>
   );
 }
 
+function ScreenBody({ read }: { read: ScreenRead<OiSkewScreen> }) {
+  switch (read.state) {
+    case "missing":
+      return (
+        <Unavailable>
+          No open interest skew snapshot could be read in the last 10 minutes.
+        </Unavailable>
+      );
+    case "error":
+      return (
+        <Unavailable>
+          The open interest skew snapshot could not be read.
+        </Unavailable>
+      );
+    case "live":
+    case "delayed":
+      return (
+        <ScreenTable screen={read.screen} delayed={read.state === "delayed"} />
+      );
+  }
+}
+
 export default async function PerpOiSkewPage() {
   const read = await fetchPerpOiSkew();
-  const screen = read.state === "ready" ? read.screen : null;
+  const screen = screenOf(read);
   const asOf = screen ? fmtAsOfUtc(screen.snapshotAt) : null;
 
   return (
     <article className="mx-auto max-w-[1400px] px-4 sm:px-6 py-10 sm:py-14">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: safeJsonLd(oiSkewJsonLd(read)) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(oiSkewJsonLd(screen)) }}
       />
       <nav aria-label="Breadcrumb" className="text-[12px] text-ink-faint mb-4">
         <Link href="/perps" className="hover:text-ink">
@@ -229,13 +281,15 @@ export default async function PerpOiSkewPage() {
         </p>
         {screen && asOf && (
           <p className="mt-2 text-xs text-ink-muted">
-            Open interest as of <time dateTime={screen.snapshotAt}>{asOf}</time>
-            .
+            {read.state === "delayed"
+              ? "Delayed: data from"
+              : "Open interest as of"}{" "}
+            <time dateTime={screen.snapshotAt}>{asOf}</time>.
           </p>
         )}
       </header>
 
-      <OiSkewBody read={read} />
+      <ScreenBody read={read} />
 
       <PerpOiSkewMethodology
         minSideUsd={screen?.minSideUsd ?? POOL_MIN_SIDE_OI_USD}
