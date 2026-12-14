@@ -1,0 +1,27 @@
+[
+  {
+    "openInterest": "2901.6",
+    "symbol": "NVDA.US_USDC_PERP",
+    "timestamp": 1796730513133
+  },
+  {
+    "openInterest": "3348.537",
+    "symbol": "ETH_USDC_PERP",
+    "timestamp": 1796730513133
+  },
+  {
+    "openInterest": "0",
+    "symbol": "MSFT.US_USDC_PERP",
+    "timestamp": 1796730513133
+  },
+  {
+    "openInterest": "370.79564",
+    "symbol": "BTC_USDC_PERP",
+    "timestamp": 1796730513133
+  },
+  {
+    "openInterest": "34775200",
+    "symbol": "kPEPE_USDC_PERP",
+    "timestamp": 1796730513133
+  }
+]

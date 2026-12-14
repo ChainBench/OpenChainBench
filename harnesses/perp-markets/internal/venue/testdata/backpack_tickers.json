@@ -1,0 +1,62 @@
+[
+  {
+    "firstPrice": "47467.3",
+    "high": "48206",
+    "lastPrice": "47803",
+    "low": "46026.9",
+    "priceChange": "335.7",
+    "priceChangePercent": "0.007072",
+    "quoteVolume": "22403921.436722",
+    "symbol": "BTC_USDC_PERP",
+    "trades": "20564",
+    "volume": "474.40221"
+  },
+  {
+    "firstPrice": "47506.3",
+    "high": "48235",
+    "lastPrice": "47847.9",
+    "low": "46052.3",
+    "priceChange": "341.6",
+    "priceChangePercent": "0.007191",
+    "quoteVolume": "4218493.180979",
+    "symbol": "BTC_USDC",
+    "trades": "14960",
+    "volume": "89.10417"
+  },
+  {
+    "firstPrice": "1474.87",
+    "high": "1483.48",
+    "lastPrice": "1458.06",
+    "low": "1422.84",
+    "priceChange": "-16.81",
+    "priceChangePercent": "-0.011398",
+    "quoteVolume": "9927759.62656",
+    "symbol": "ETH_USDC_PERP",
+    "trades": "18411",
+    "volume": "6819.1905"
+  },
+  {
+    "firstPrice": "134.12",
+    "high": "134.61",
+    "lastPrice": "133.69",
+    "low": "126.66",
+    "priceChange": "-0.43",
+    "priceChangePercent": "-0.003206",
+    "quoteVolume": "756863.3996",
+    "symbol": "NVDA.US_USDC_PERP",
+    "trades": "3666",
+    "volume": "5777.94"
+  },
+  {
+    "firstPrice": "0.0036318",
+    "high": "0.0037754",
+    "lastPrice": "0.0036975",
+    "low": "0.0035648",
+    "priceChange": "0.0000657",
+    "priceChangePercent": "0.01809",
+    "quoteVolume": "115095.60619",
+    "symbol": "kPEPE_USDC_PERP",
+    "trades": "2046",
+    "volume": "31598800"
+  }
+]

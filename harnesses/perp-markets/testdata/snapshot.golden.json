@@ -223,6 +223,24 @@
       "lastError": "upstream_status",
       "stale": true,
       "venue": "aster"
+    },
+    {
+      "kind": "dex",
+      "lastError": "upstream_status",
+      "stale": true,
+      "venue": "extended"
+    },
+    {
+      "kind": "dex",
+      "lastError": "upstream_status",
+      "stale": true,
+      "venue": "orderly"
+    },
+    {
+      "kind": "dex",
+      "lastError": "upstream_status",
+      "stale": true,
+      "venue": "backpack"
     }
   ],
   "version": 1
