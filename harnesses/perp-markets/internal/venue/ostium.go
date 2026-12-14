@@ -11,9 +11,10 @@ import (
 const (
 	ostiumQuote           = "USD"
 	ostiumScale           = 1e18
-	ostiumBlocksPerSecond = 4
+	ostiumBlocksPerSecond = 10.0 / 3
 	ostiumPairsQuery      = `{ pairs(first: 1000) { from to longOI shortOI ` +
-		`lastRolloverLongPure brokerPremium isNegativeRolloverAllowed } }`
+		`lastRolloverLongPure brokerPremium isNegativeRolloverAllowed ` +
+		`maxFundingFeePerBlock } }`
 )
 
 type Ostium struct {
@@ -38,6 +39,7 @@ type ostiumPair struct {
 	LastRolloverLongPure      string `json:"lastRolloverLongPure"`
 	BrokerPremium             string `json:"brokerPremium"`
 	IsNegativeRolloverAllowed bool   `json:"isNegativeRolloverAllowed"`
+	MaxFundingFeePerBlock     string `json:"maxFundingFeePerBlock"`
 }
 
 type ostiumPairsResponse struct {
@@ -111,8 +113,13 @@ func (o *Ostium) market(p ostiumPair, price ostiumPrice) (snapshot.Market, bool,
 	shortTokens := n.required("shortOI", p.ShortOI) / ostiumScale
 	pure := n.required("lastRolloverLongPure", p.LastRolloverLongPure) / ostiumScale
 	premium := n.required("brokerPremium", p.BrokerPremium) / ostiumScale
+	fundingCap := n.required("maxFundingFeePerBlock", p.MaxFundingFeePerBlock)
 	if n.err != nil {
 		return snapshot.Market{}, false, n.err
+	}
+	if fundingCap != 0 {
+		return snapshot.Market{}, false, decodeError(
+			"%s: funding enabled, maxFundingFeePerBlock %s", venueSymbol, p.MaxFundingFeePerBlock)
 	}
 	l := listing{venue: o.Name(), venueSymbol: venueSymbol, base: strings.ToUpper(p.From)}
 	m, ok := newMarket(l, contractPrices{mark: price.Mid, bid: price.Bid, ask: price.Ask})
