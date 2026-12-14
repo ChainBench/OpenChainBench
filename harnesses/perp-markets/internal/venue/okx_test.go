@@ -2,20 +2,27 @@ package venue
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"testing"
 	"time"
+
+	"github.com/mobula/perp-markets/internal/snapshot"
 )
 
-func TestOKXMarkets(t *testing.T) {
-	t.Parallel()
-	files := map[string]string{
+func okxFixtures() map[string]string {
+	return map[string]string{
 		"/api/v5/public/instruments":   "okx_instruments.json",
 		"/api/v5/market/tickers":       "okx_tickers.json",
 		"/api/v5/public/mark-price":    "okx_mark_price.json",
 		"/api/v5/public/open-interest": "okx_open_interest.json",
 		"/api/v5/public/funding-rate":  "okx_funding_rate.json",
 	}
+}
+
+func TestOKXMarkets(t *testing.T) {
+	t.Parallel()
+	files := okxFixtures()
 	srv := serveFixtures(t, func(r *http.Request) string { return files[r.URL.Path] })
 	markets, err := NewOKX(srv.Client(), srv.URL).Markets(context.Background())
 	if err != nil {
@@ -24,6 +31,7 @@ func TestOKXMarkets(t *testing.T) {
 	got := bySymbol(t, markets)
 	for _, excluded := range []string{
 		"BTC-USD-SWAP", "AAPL-USDT-SWAP", "XAU-USDT-SWAP", "OPENAI-USDT-SWAP",
+		"MAGIC-USDT-SWAP", "MEGA-USDT-SWAP",
 	} {
 		if _, ok := got[excluded]; ok {
 			t.Errorf("%s published, want USDT crypto perpetuals in normal trading only", excluded)
@@ -43,10 +51,22 @@ func TestOKXMarkets(t *testing.T) {
 	}
 	aztec := got["AZTEC-USDT-SWAP"]
 	if aztec.Funding.IntervalHours != 2 || aztec.OpenInterestUsd != nil {
-		t.Fatalf("AZTEC = %+v, want a 2h interval and no OI without an OI row", aztec)
+		t.Fatalf("AZTEC = %+v, want the 2h period since prevFundingTime and no OI", aztec)
 	}
 	pepe := got["PEPE-USDT-SWAP"]
 	if pepe.Symbol != "PEPE" || pepe.UnitsPerContract != 1 || !near(pepe.MarkUsd, 0.0000036975) {
 		t.Fatalf("PEPE = %+v, want the price per token whatever ctVal is", pepe)
+	}
+}
+
+func TestOKXMarkets_EmptyFunding(t *testing.T) {
+	t.Parallel()
+	files := okxFixtures()
+	files["/api/v5/public/funding-rate"] = "okx_funding_rate_empty.json"
+	srv := serveFixtures(t, func(r *http.Request) string { return files[r.URL.Path] })
+	_, err := NewOKX(srv.Client(), srv.URL).Markets(context.Background())
+	var fe *FetchError
+	if !errors.As(err, &fe) || fe.Code != snapshot.FetchErrorCodeDecode {
+		t.Fatalf("err = %v, want decode when funding lists no instrument", err)
 	}
 }

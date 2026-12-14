@@ -21,7 +21,7 @@ func TestGMXMarkets(t *testing.T) {
 	got := bySymbol(t, markets)
 	if len(got) != 4 {
 		t.Fatalf(
-			"got %d markets %v, want the four perpetual pools without swap-only ones",
+			"got %d markets %v, want the four listed perpetual pools",
 			len(got),
 			got,
 		)

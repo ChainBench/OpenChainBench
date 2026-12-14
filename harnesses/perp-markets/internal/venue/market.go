@@ -22,7 +22,14 @@ type contractPrices struct {
 }
 
 func newMarket(l listing, prices contractPrices) (snapshot.Market, bool) {
-	c := symbol.Resolve(l.base)
+	return canonicalMarket(l, symbol.Resolve(l.base), prices)
+}
+
+func canonicalMarket(
+	l listing,
+	c symbol.Canonical,
+	prices contractPrices,
+) (snapshot.Market, bool) {
 	if prices.mark <= 0 || c.Symbol == "" {
 		return snapshot.Market{}, false
 	}

@@ -35,6 +35,14 @@
     "contractType": "LinearPerpetual",
     "status": "Trading",
     "symbolType": "stock"
+   },
+   {
+    "symbol": "AIGENSYNUSDT",
+    "baseCoin": "AIGENSYN",
+    "quoteCoin": "USDT",
+    "contractType": "LinearPerpetual",
+    "status": "Trading",
+    "symbolType": "innovation"
    }
   ],
   "nextPageCursor": ""

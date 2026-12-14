@@ -202,6 +202,24 @@
    "maxMarketOrderQty": "6800",
    "maxOrderQty": "37000",
    "isRwa": "YES"
+  },
+  {
+   "symbol": "MAGICUSDT",
+   "baseCoin": "MAGIC",
+   "quoteCoin": "USDT",
+   "symbolType": "perpetual",
+   "symbolStatus": "maintain",
+   "deliveryTime": "",
+   "isRwa": "NO"
+  },
+  {
+   "symbol": "ETHUSDT_260327",
+   "baseCoin": "ETH",
+   "quoteCoin": "USDT",
+   "symbolType": "delivery",
+   "symbolStatus": "normal",
+   "deliveryTime": "1806134400000",
+   "isRwa": "NO"
   }
  ]
 }

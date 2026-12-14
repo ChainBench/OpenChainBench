@@ -18,47 +18,53 @@ var (
 	kiloPrefix       = regexp.MustCompile(`^k([A-Z0-9]{2,})$`)
 )
 
-func aliases() map[string]string {
-	return map[string]string{
-		"XBT":           "BTC",
-		"RNDR":          "RENDER",
-		"TON":           "GRAM",
-		"SPX6900":       "SPX",
-		"FILECOIN":      "FIL",
-		"ZKSYNC":        "ZK",
-		"MONAD":         "MON",
-		"TRUMPOFFICIAL": "TRUMP",
-		"SOONNETWORK":   "SOON",
-		"OPENLEDGER":    "OPEN",
-		"AEON1":         "AEON",
-		"ARCSOL":        "ARC",
-		"LUNA2":         "LUNA",
-		"LUNANEW":       "LUNA",
-		"RAYDIUM":       "RAY",
-		"RAYSOL":        "RAY",
-		"PUMPFUN":       "PUMP",
-		"NEIROCTO":      "NEIRO",
-		"BEAMX":         "BEAM",
-		"DODOX":         "DODO",
-		"BROCCOLI714":   "BROCCOLI",
-		"DATAIP":        "DATA",
-		"SOLAYER":       "LAYER",
-		"MARS":          "MARSCOIN",
-		"NESA":          "NES",
-		"SKYAI1":        "SKYAI",
-		"REDSTONE":      "RED",
-		"TSTBSC":        "TST",
-		"BINANCELIFE":   "币安人生",
-		"BIANRENSHENG":  "币安人生",
-		"WOTAMALAILE":   "我踏马来了",
+type alias struct{ listed, canonical string }
+
+func renamed(symbol string) string {
+	aliases := [...]alias{
+		{"XBT", "BTC"},
+		{"RNDR", "RENDER"},
+		{"TON", "GRAM"},
+		{"SPX6900", "SPX"},
+		{"FILECOIN", "FIL"},
+		{"ZKSYNC", "ZK"},
+		{"MONAD", "MON"},
+		{"TRUMPOFFICIAL", "TRUMP"},
+		{"SOONNETWORK", "SOON"},
+		{"OPENLEDGER", "OPEN"},
+		{"AEON1", "AEON"},
+		{"ARCSOL", "ARC"},
+		{"LUNA2", "LUNA"},
+		{"LUNANEW", "LUNA"},
+		{"RAYDIUM", "RAY"},
+		{"RAYSOL", "RAY"},
+		{"PUMPFUN", "PUMP"},
+		{"NEIROCTO", "NEIRO"},
+		{"BEAMX", "BEAM"},
+		{"DODOX", "DODO"},
+		{"BROCCOLI714", "BROCCOLI"},
+		{"DATAIP", "DATA"},
+		{"SOLAYER", "LAYER"},
+		{"MARS", "MARSCOIN"},
+		{"NESA", "NES"},
+		{"SKYAI1", "SKYAI"},
+		{"REDSTONE", "RED"},
+		{"TSTBSC", "TST"},
+		{"BINANCELIFE", "币安人生"},
+		{"BIANRENSHENG", "币安人生"},
+		{"WOTAMALAILE", "我踏马来了"},
 	}
+	for i := range aliases {
+		if aliases[i].listed == symbol {
+			return aliases[i].canonical
+		}
+	}
+	return symbol
 }
 
 func Resolve(base string) Canonical {
 	c := resolveUnits(base)
-	if renamed, ok := aliases()[c.Symbol]; ok {
-		c.Symbol = renamed
-	}
+	c.Symbol = renamed(c.Symbol)
 	return c
 }
 

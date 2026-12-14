@@ -127,6 +127,22 @@
    "deliveryStatus": "",
    "open24h": "348.46",
    "markPrice": "348.63"
+  },
+  {
+   "symbol": "MAGICUSDT",
+   "markPrice": "0.1123",
+   "bidPr": "0.004308",
+   "askPr": "0.004312",
+   "holdingAmount": "92777078",
+   "usdtVolume": "381368.719158"
+  },
+  {
+   "symbol": "ETHUSDT_260327",
+   "markPrice": "1690.5",
+   "bidPr": "0.004308",
+   "askPr": "0.004312",
+   "holdingAmount": "92777078",
+   "usdtVolume": "381368.719158"
   }
  ]
 }
