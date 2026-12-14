@@ -4,6 +4,7 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { IntentPrefetchLink } from "@/components/intent-prefetch-link";
 import { SearchTrigger } from "@/components/search/search-trigger";
 import { SiteLogoSwitcher } from "@/components/site-logo-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -239,7 +240,7 @@ export function SiteSidebar({ hiddenRoutes = [] }: { hiddenRoutes?: readonly str
                   const Icon = item.icon;
                   return (
                     <li key={item.href}>
-                      <Link
+                      <IntentPrefetchLink
                         href={item.href}
                         aria-current={active ? "page" : undefined}
                         // The label is clipped when narrow, so the title
@@ -262,7 +263,7 @@ export function SiteSidebar({ hiddenRoutes = [] }: { hiddenRoutes?: readonly str
                           aria-hidden
                         />
                         <span className="site-rail-label truncate whitespace-nowrap">{item.label}</span>
-                      </Link>
+                      </IntentPrefetchLink>
                     </li>
                   );
                 })}
