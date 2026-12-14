@@ -7,7 +7,7 @@ import { buildCitationMeta, CREATOR_PUBLISHER, DATASET_LICENSE } from "@/lib/dat
 import { fmtAsOfUtc, fmtSignedPct } from "@/lib/format";
 import { perpVenueNames } from "@/lib/perp-venue-name";
 import { fetchPerpFundingArb } from "@/lib/perp-funding-arb";
-import type { ScreenRead } from "@/lib/perp-screen-read";
+import { screenOf, type ScreenRead } from "@/lib/perp-screen-read";
 import { legsPublishOi } from "@/lib/perp-screens/funding-arb-legs";
 import {
   COST_NOTIONAL_USD,
@@ -45,10 +45,6 @@ const TOP_APR_TIP = [
 
 function dollars(amount: number): string {
   return `$${amount.toLocaleString("en-US")}`;
-}
-
-function screenOf(read: ScreenRead<FundingArbScreen>) {
-  return read.state === "live" || read.state === "delayed" ? read.screen : null;
 }
 
 function fundingArbDescription(screen: FundingArbScreen | null): string {

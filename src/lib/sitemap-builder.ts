@@ -45,7 +45,6 @@ import { perpMarketHref } from "@/lib/perp-screens/market-href";
 // a top-level try/catch so a transient outage falls back to a static
 // surface (static routes + chains + answers) and the build still
 // succeeds; the next ISR refresh recovers automatically.
-export const dynamic = "force-dynamic";
 
 // Stable per deploy, not per request. process.env.NEXT_PUBLIC_BUILD_TIME
 // is injected in next.config.ts at build time. Falling back to new Date()
@@ -196,6 +195,17 @@ function perpScreenRoutes(lastModified: Date): MetadataRoute.Sitemap {
   }));
 }
 
+function perpHubRoutes(catalogTs: Date): MetadataRoute.Sitemap {
+  return [
+    { url: `${SITE.url}/perps`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.9 },
+    { url: `${SITE.url}/perps/leaderboard`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.85 },
+    ...perpScreenRoutes(catalogTs),
+    { url: `${SITE.url}/perps/eth`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.8 },
+    { url: `${SITE.url}/perps/btc`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.8 },
+    { url: `${SITE.url}/perps/sol`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.8 },
+  ];
+}
+
 function staticHubRoutes(catalogTs: Date): MetadataRoute.Sitemap {
   return [
     { url: SITE.url, lastModified: catalogTs, changeFrequency: "daily", priority: 1.0 },
@@ -204,12 +214,7 @@ function staticHubRoutes(catalogTs: Date): MetadataRoute.Sitemap {
     { url: `${SITE.url}/hyperliquid`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.9 },
     { url: `${SITE.url}/prediction-markets`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.9 },
     { url: `${SITE.url}/rpc`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.9 },
-    { url: `${SITE.url}/perps`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.9 },
-    { url: `${SITE.url}/perps/leaderboard`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.85 },
-    ...perpScreenRoutes(catalogTs),
-    { url: `${SITE.url}/perps/eth`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.8 },
-    { url: `${SITE.url}/perps/btc`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.8 },
-    { url: `${SITE.url}/perps/sol`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.8 },
+    ...perpHubRoutes(catalogTs),
     { url: `${SITE.url}/rwa`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.9 },
     { url: `${SITE.url}/bridge`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.9 },
     { url: `${SITE.url}/trading-apps`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.9 },

@@ -3,6 +3,7 @@ import type { PerpMarketsSnapshot } from "@/lib/perp-markets/snapshot-schema";
 import { annualisedPct } from "./funding";
 import {
   byText,
+  carryAprPct,
   isDeepPool,
   POOL_MIN_SIDE_OI_USD,
   roundSignificant,
@@ -69,13 +70,10 @@ function paidSide(longAprPct: number, shortAprPct: number): PaidSide {
   return "neither";
 }
 
-function poolCarry({ intervalHours, longRate, shortRate }: Carry) {
-  const aprOf = (rate: number) =>
-    roundSignificant(annualisedPct({ rate, intervalHours }));
-  const longAprPct = aprOf(longRate);
-  const shortAprPct = aprOf(shortRate);
+function poolCarry(carry: Carry) {
+  const { longAprPct, shortAprPct } = carryAprPct(carry);
   return {
-    intervalHours,
+    intervalHours: carry.intervalHours,
     longAprPct,
     shortAprPct,
     paid: paidSide(longAprPct, shortAprPct),

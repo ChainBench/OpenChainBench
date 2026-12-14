@@ -71,30 +71,64 @@ beforeEach(() => {
   store.clear();
 });
 
+const MINUTE_MS = 60_000;
+const minutesAfter = (iso: string, minutes: number) =>
+  new Date(Date.parse(iso) + minutes * MINUTE_MS);
+
+async function loggedRead() {
+  const logged = spyOn(console, "error").mockImplementation(() => {});
+  const read = await fetchPerpOiSkew(NOW);
+  const lines = logged.mock.calls.map((c) => String(c[0]));
+  logged.mockRestore();
+  return { read, lines };
+}
+
 describe("perp-oi-skew from worker to page", () => {
   test("the blob the worker writes is the screen the page reads", async () => {
     const screen = await fetchPerpOiSkewFresh(NOW);
     await writeCohortSnapshot(PERP_OI_SKEW_KEY, screen);
 
-    const read = await fetchPerpOiSkew();
+    const read = await fetchPerpOiSkew(minutesAfter(screen.snapshotAt, 9));
 
-    expect(read).toEqual({ state: "ready", screen });
+    expect(read).toEqual({ state: "live", screen });
     expect(screen.rows[0]).toMatchObject({ venue: "jupiter", symbol: "SOL" });
   });
 
-  test("no blob yet: the page is warming up", async () => {
-    expect(await fetchPerpOiSkew()).toEqual({ state: "warming" });
+  test("past ten minutes the snapshot reads delayed", async () => {
+    const screen = await fetchPerpOiSkewFresh(NOW);
+    await writeCohortSnapshot(PERP_OI_SKEW_KEY, screen);
+
+    const read = await fetchPerpOiSkew(minutesAfter(screen.snapshotAt, 11));
+
+    expect(read.state).toBe("delayed");
+    if (read.state !== "delayed") return;
+    expect(read.screen.rows).toEqual(screen.rows);
+    expect(read.screen.venues.filter((v) => !v.stale)).toEqual([]);
   });
 
-  test("a blob off the schema: an error state, logged", async () => {
-    const logged = spyOn(console, "error").mockImplementation(() => {});
+  test("no blob reads missing", async () => {
+    expect(await fetchPerpOiSkew(NOW)).toEqual({ state: "missing" });
+  });
+
+  test("a blob off the schema reads as an error, logged", async () => {
     await writeCohortSnapshot(PERP_OI_SKEW_KEY, { rows: "none" });
 
-    const read = await fetchPerpOiSkew();
+    const { read, lines } = await loggedRead();
 
     expect(read).toEqual({ state: "error" });
-    expect(logged).toHaveBeenCalledTimes(1);
-    expect(logged.mock.calls[0][1]).toMatchObject({ code: "decode" });
-    logged.mockRestore();
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toStartWith("[perp-oi-skew] snapshot unreadable: decode");
+  });
+
+  test("KV not configured reads as an error, logged", async () => {
+    delete process.env.COHORT_KV_REST_API_TOKEN;
+
+    const { read, lines } = await loggedRead();
+
+    process.env.COHORT_KV_REST_API_TOKEN = "worker";
+    expect(read).toEqual({ state: "error" });
+    expect(lines).toEqual([
+      "[perp-oi-skew] snapshot unreadable: cohort KV is not configured",
+    ]);
   });
 });
