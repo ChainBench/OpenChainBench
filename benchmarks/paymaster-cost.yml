@@ -107,6 +107,7 @@ prometheus:
 # operations a month); see bench 309 for the convention.
 zero_is_a_value: true
 ledger_reliability: false
+priced_from_list: true
 ledger_columns:
   - { label: Monthly charge, slot: p50, unit: usd }
   - { label: Per operation, panel: per_tx, unit: usd }

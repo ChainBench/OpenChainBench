@@ -139,6 +139,7 @@ export function overlayEditorial(stored: Benchmark, spec: Spec): Benchmark {
     seoDescription: spec.seo_description ?? stored.seoDescription,
     seoIntro: spec.seo_intro ?? stored.seoIntro,
     headlineSlice: spec.headline_slice ?? stored.headlineSlice,
+    pricedFromList: spec.priced_from_list,
     faq: spec.faq ?? stored.faq,
     excludedProviders: spec.excluded_providers ?? stored.excludedProviders,
     window: spec.prometheus?.window ?? stored.window,

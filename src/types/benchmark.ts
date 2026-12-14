@@ -443,6 +443,7 @@ export type Benchmark = {
   ledgerColumns?: LedgerColumn[];
   /** false: the success query is a publication gate; hide Success and Reliability. */
   ledgerReliability?: boolean;
+  pricedFromList?: boolean;
 };
 
 export type LedgerColumn = {
