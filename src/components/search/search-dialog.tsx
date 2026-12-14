@@ -20,7 +20,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearch } from "@/components/search/search-provider";
 import { useRecentSearches, type RecentEntry } from "@/components/search/use-recent-searches";
 import { ProviderLogo } from "@/components/provider-logo";
-import { fmtUnit as fmtBenchUnit } from "@/lib/format";
+import { fmtLiveValue } from "@/lib/search/live-value";
 import type { SearchItem, SearchKind } from "@/lib/search/types";
 
 const KIND_ORDER: SearchKind[] = [
@@ -94,25 +94,6 @@ function SectionHeader({ label, action }: { label: string; action?: React.ReactN
 function KindIcon({ kind, size = 14 }: { kind: SearchKind; size?: number }) {
   const Icon = KIND_ICON[kind];
   return <Icon size={size} aria-hidden className="text-ink-faint shrink-0" />;
-}
-
-function fmtUnit(value: number | null | undefined, unit: string): string {
-  if (value == null) return "—";
-  if (unit === "ms") {
-    if (value < 1000) return `${Math.round(value)} ms`;
-    return `${(value / 1000).toFixed(2)} s`;
-  }
-  if (unit === "s" || unit === "sec") return fmtBenchUnit(value, unit);
-  if (unit === "pct") return `${value.toFixed(1)}%`;
-  if (unit === "bps" || unit === "bp") return `${value.toFixed(1)} bp`;
-  if (unit === "usd") {
-    if (value > 1e9) return `$${(value / 1e9).toFixed(1)}B`;
-    if (value > 1e6) return `$${(value / 1e6).toFixed(1)}M`;
-    if (value > 1e3) return `$${(value / 1e3).toFixed(1)}k`;
-    return `$${value.toFixed(0)}`;
-  }
-  if (unit === "count") return value.toLocaleString();
-  return String(value);
 }
 
 export default function SearchDialog() {
@@ -429,7 +410,7 @@ export default function SearchDialog() {
                                       </span>
                                     </div>
                                     <span className="text-xs font-mono text-accent tabular-nums shrink-0">
-                                      {fmtUnit(live.value, live.unit)}
+                                      {fmtLiveValue(live.value, live.unit)}
                                     </span>
                                   </>
                                 ) : isLoading ? (
@@ -485,7 +466,7 @@ export default function SearchDialog() {
                                   <>
                                     #1 {live.leader.name} ·{" "}
                                     <span className="font-mono tabular-nums text-ink-muted">
-                                      {fmtUnit(live.value, live.unit)}
+                                      {fmtLiveValue(live.value, live.unit)}
                                     </span>
                                   </>
                                 ) : isLoading ? (
