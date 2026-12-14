@@ -8,6 +8,10 @@ import type {
   FundingQuote,
 } from "@/lib/perp-screens/funding-arb";
 import {
+  legQuote,
+  publishesOi,
+} from "@/lib/perp-screens/funding-arb-legs";
+import {
   ArbFilters,
   matchesArbFilters,
   PAIR_LABEL,
@@ -241,13 +245,12 @@ function LegCell({
           {quote.venueSymbol}
         </span>
       )}
+      {quote && !publishesOi(quote) && (
+        <span className="block text-[11px] text-ink-faint">
+          OI not published
+        </span>
+      )}
     </td>
-  );
-}
-
-function findQuote(row: FundingArbRow, leg: FundingArbRow["long"]) {
-  return row.quotes.find(
-    (q) => q.venue === leg.venue && q.venueSymbol === leg.venueSymbol,
   );
 }
 
@@ -305,12 +308,12 @@ function ArbRow({
           {measuredPct(row.netAprPct)}
         </td>
         <LegCell
-          quote={findQuote(row, row.long)}
+          quote={legQuote(row, row.long)}
           side="long"
           name={name(row.long.venue)}
         />
         <LegCell
-          quote={findQuote(row, row.short)}
+          quote={legQuote(row, row.short)}
           side="short"
           name={name(row.short.venue)}
         />
