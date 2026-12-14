@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseHistory } from "../lib/snapshot";
+import { computedToday, parseHistory } from "../lib/snapshot";
 
 describe("parseHistory", () => {
   test("last line of a day wins, torn lines are skipped, sorted by day", () => {
@@ -16,5 +16,17 @@ describe("parseHistory", () => {
   });
   test("empty file", () => {
     expect(parseHistory("")).toEqual([]);
+  });
+});
+
+describe("computedToday", () => {
+  const now = new Date("2026-12-14T09:30:00Z");
+  test("a section computed earlier the same UTC day is not run again", () => {
+    expect(computedToday({ at: "2026-12-14T00:05:00Z", error: null }, now)).toBe(true);
+  });
+  test("yesterday's, failed or never computed sections run", () => {
+    expect(computedToday({ at: "2026-12-13T23:55:00Z", error: null }, now)).toBe(false);
+    expect(computedToday({ at: "2026-12-14T00:05:00Z", error: "429" }, now)).toBe(false);
+    expect(computedToday(undefined, now)).toBe(false);
   });
 });
