@@ -8,6 +8,7 @@ type IntentPrefetchLinkProps = Omit<ComponentProps<typeof Link>, "prefetch">;
 export function IntentPrefetchLink({
   onMouseEnter,
   onFocus,
+  onTouchStart,
   ...props
 }: IntentPrefetchLinkProps) {
   const [intent, setIntent] = useState(false);
@@ -22,6 +23,10 @@ export function IntentPrefetchLink({
       onFocus={(e) => {
         setIntent(true);
         onFocus?.(e);
+      }}
+      onTouchStart={(e) => {
+        setIntent(true);
+        onTouchStart?.(e);
       }}
     />
   );
