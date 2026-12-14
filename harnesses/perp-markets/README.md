@@ -25,7 +25,7 @@ Only USDT-margined perpetuals in trading status are listed. Dated futures, USDC 
 
 - `symbol` is the canonical base shared across venues. `1000PEPE`, `kPEPE` and `SHIB1000` resolve to `PEPE` and `SHIB` with `unitsPerContract` 1000.
 - `markUsd` and `book` are the price of one canonical token, i.e. the venue price divided by `unitsPerContract`.
-- `openInterestUsd` counts one side. Bybit's `openInterestValue` counts both sides, so the harness reads `singleOpenInterestValue`. Hyperliquid's contract count times the mark price gives the same quantity.
+- `openInterestUsd` counts one side. Bybit's `openInterestValue` counts both sides, so the harness reads `singleOpenInterestValue`. Hyperliquid's `openInterest` counts both sides too (in lots it is always even, twice one side), so the harness halves it before multiplying by the mark price.
 - `funding.rate` is the venue's rate per its own interval (`intervalHours`: 1 on Hyperliquid, 4 or 8 on Binance and Bybit). Normalisation to a common period is the consumer's job.
 - A field missing from a row means the venue does not publish it. It never means zero.
 

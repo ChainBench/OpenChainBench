@@ -147,7 +147,7 @@
         "rate": 0.0000125
       },
       "markUsd": 47655,
-      "openInterestUsd": 2209574808.513005,
+      "openInterestUsd": 1104787404.2565024,
       "symbol": "BTC",
       "unitsPerContract": 1,
       "venue": "hyperliquid",
@@ -160,7 +160,7 @@
         "rate": 0.0000125
       },
       "markUsd": 1453.04,
-      "openInterestUsd": 1134435450.3778086,
+      "openInterestUsd": 567217725.1889043,
       "symbol": "ETH",
       "unitsPerContract": 1,
       "venue": "hyperliquid",
@@ -173,7 +173,7 @@
         "rate": -0.0000519249
       },
       "markUsd": 0.0000036719999999999997,
-      "openInterestUsd": 14654752.111008,
+      "openInterestUsd": 7327376.055504,
       "symbol": "PEPE",
       "unitsPerContract": 1000,
       "venue": "hyperliquid",
