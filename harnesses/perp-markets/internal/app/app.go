@@ -56,12 +56,11 @@ func New(cfg Config, logger *slog.Logger) *App {
 		cfg:    cfg,
 		logger: logger,
 		collector: collect.New(collect.Config{
-			Sources:    srcs,
-			Policy:     cfg.Policy,
-			Now:        cfg.Now,
-			Logger:     logger,
-			OnFailure:  metrics.FetchFailed,
-			OnFiltered: metrics.MarketsFiltered,
+			Sources:   srcs,
+			Policy:    cfg.Policy,
+			Now:       cfg.Now,
+			Logger:    logger,
+			OnFailure: metrics.FetchFailed,
 		}),
 		metrics:   metrics,
 		publisher: publisher,
@@ -86,11 +85,11 @@ func (a *App) Refresh(ctx context.Context) error {
 }
 
 func (a *App) publish() error {
-	snap := a.collector.Snapshot()
+	snap, filtered := a.collector.Snapshot()
 	if err := a.publisher.Publish(snap); err != nil {
 		return fmt.Errorf("publish snapshot: %w", err)
 	}
-	a.metrics.Observe(snap)
+	a.metrics.Observe(snap, filtered)
 	return nil
 }
 

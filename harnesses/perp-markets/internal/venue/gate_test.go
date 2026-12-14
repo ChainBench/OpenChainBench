@@ -19,9 +19,11 @@ func TestGateMarkets(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := bySymbol(t, markets)
-	for _, excluded := range []string{"AAL_USDT", "XAU_USDT", "PREDICT_USDT"} {
+	for _, excluded := range []string{
+		"AAL_USDT", "XAU_USDT", "PREDICT_USDT", "MAGIC_USDT", "SRM_USDT",
+	} {
 		if _, ok := got[excluded]; ok {
-			t.Errorf("%s published, want crypto perpetuals out of pre-market only", excluded)
+			t.Errorf("%s published, want crypto perpetuals trading out of pre-market", excluded)
 		}
 	}
 	if len(got) != 4 {
@@ -32,9 +34,9 @@ func TestGateMarkets(t *testing.T) {
 		t.Fatalf("BTC OI = %v, want the long position_size, not total_size (both sides)",
 			*btc.OpenInterestUsd)
 	}
-	if !near(*btc.Volume24HUsd, 3828418263) ||
+	if !near(*btc.Volume24HUsd, 3828418263) || !near(btc.Funding.Rate, 0.0000507) ||
 		!btc.Funding.NextFundingAt.Equal(time.Unix(1796745600, 0)) {
-		t.Fatalf("BTC = %+v, want volume_24h_quote and the next apply time in seconds", btc)
+		t.Fatalf("BTC = %+v, want volume_24h_quote, funding_rate and next apply in seconds", btc)
 	}
 	pepe := got["PEPE_USDT"]
 	if !near(*pepe.OpenInterestUsd, 931245*10000000*0.000003698) ||
