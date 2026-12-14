@@ -37,28 +37,28 @@ type httpStatusError struct {
 
 func (e *httpStatusError) Error() string { return fmt.Sprintf("GET %s: HTTP %d", e.URL, e.Status) }
 
-type APIError struct {
+type rejectedError struct {
 	Venue   string
 	Path    string
 	Code    string
 	Message string
 }
 
-func (e *APIError) Error() string {
+func (e *rejectedError) Error() string {
 	return fmt.Sprintf("%s %s: code %s %s", e.Venue, e.Path, e.Code, e.Message)
 }
 
 func apiError(venue, path, code, message string) error {
 	return &FetchError{
 		Code: snapshot.FetchErrorCodeUpstreamStatus,
-		Err:  &APIError{Venue: venue, Path: path, Code: code, Message: message},
+		Err:  &rejectedError{Venue: venue, Path: path, Code: code, Message: message},
 	}
 }
 
 func rateLimitError(venue, path, code, message string) error {
 	return &FetchError{
 		Code: snapshot.FetchErrorCodeRateLimited,
-		Err:  &APIError{Venue: venue, Path: path, Code: code, Message: message},
+		Err:  &rejectedError{Venue: venue, Path: path, Code: code, Message: message},
 	}
 }
 
@@ -83,6 +83,37 @@ func getEach(ctx context.Context, get getter, reads []read) error {
 	for _, r := range reads {
 		if err := get(ctx, r.path, r.out); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+type listRead struct {
+	read
+	empty func() bool
+}
+
+func list[T any](path string, rows *[]T) listRead {
+	return listRead{
+		read:  read{path: path, out: rows},
+		empty: func() bool { return len(*rows) == 0 },
+	}
+}
+
+func getLists(ctx context.Context, get getter, instruments listRead, details ...listRead) error {
+	reads := []read{instruments.read}
+	for _, d := range details {
+		reads = append(reads, d.read)
+	}
+	if err := getEach(ctx, get, reads); err != nil {
+		return err
+	}
+	if instruments.empty() {
+		return nil
+	}
+	for _, d := range details {
+		if d.empty() {
+			return decodeError("%s: empty list while instruments are listed", d.path)
 		}
 	}
 	return nil

@@ -50,7 +50,7 @@ func bySymbol(t *testing.T, markets []snapshot.Market) map[string]snapshot.Marke
 	return out
 }
 
-func near(got, want float64) bool { return math.Abs(got-want) <= 1e-9*math.Max(1, math.Abs(want)) }
+func near(got, want float64) bool { return math.Abs(got-want) <= 1e-9*math.Abs(want) }
 
 func TestHyperliquidMarkets(t *testing.T) {
 	t.Parallel()
@@ -64,8 +64,8 @@ func TestHyperliquidMarkets(t *testing.T) {
 		t.Fatalf("got %d markets, want BTC, ETH, kPEPE without the delisted asset", len(got))
 	}
 	btc := got["BTC"]
-	if !near(*btc.OpenInterestUsd, 46366.0646000001*47655.0) || btc.Book != nil {
-		t.Fatalf("BTC = %+v, want OI in USD from contracts x mark and no book", btc)
+	if !near(*btc.OpenInterestUsd, 46366.0646000001/2*47655.0) || btc.Book != nil {
+		t.Fatalf("BTC = %+v, want one side: half the two-sided contracts x mark, no book", btc)
 	}
 	if btc.Funding.IntervalHours != 1 || !near(btc.Funding.Rate, 0.0000125) {
 		t.Fatalf("BTC funding = %+v, want hourly 0.0000125", *btc.Funding)
@@ -94,8 +94,11 @@ func TestBinanceMarkets(t *testing.T) {
 		t.Fatalf("got %d markets, want BTC, ETH, 1000PEPE, XTZ", len(got))
 	}
 	if got["XTZUSDT"].Funding.IntervalHours != 4 || got["BTCUSDT"].Funding.IntervalHours != 8 {
-		t.Fatalf("intervals XTZ=%v BTC=%v, want 4h from fundingInfo and 8h default",
-			got["XTZUSDT"].Funding.IntervalHours, got["BTCUSDT"].Funding.IntervalHours)
+		t.Fatalf(
+			"intervals XTZ=%v BTC=%v, want 4h from fundingInfo and 8h when fundingInfo omits BTC",
+			got["XTZUSDT"].Funding.IntervalHours,
+			got["BTCUSDT"].Funding.IntervalHours,
+		)
 	}
 	pepe := got["1000PEPEUSDT"]
 	if pepe.Symbol != "PEPE" || pepe.Book == nil || pepe.Book.BidUsd >= pepe.Book.AskUsd ||

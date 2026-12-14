@@ -44,7 +44,7 @@ func TestEnvelopeError(t *testing.T) {
 			t.Cleanup(srv.Close)
 			_, err := c.new(srv.Client(), srv.URL).Markets(context.Background())
 			var fe *FetchError
-			var api *APIError
+			var api *rejectedError
 			if !errors.As(err, &fe) || fe.Code != c.want ||
 				!errors.As(err, &api) || api.Venue != c.name {
 				t.Fatalf("err = %v, want %s carrying the venue code", err, c.want)

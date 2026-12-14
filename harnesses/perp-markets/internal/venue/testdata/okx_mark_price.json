@@ -48,6 +48,18 @@
    "instType": "SWAP",
    "markPx": "0.0000036975",
    "ts": "1796730572771"
+  },
+  {
+   "instId": "MAGIC-USDT-SWAP",
+   "instType": "SWAP",
+   "markPx": "0.1123",
+   "ts": "1796730572771"
+  },
+  {
+   "instId": "MEGA-USDT-SWAP",
+   "instType": "SWAP",
+   "markPx": "0.4512",
+   "ts": "1796730572771"
   }
  ],
  "msg": ""

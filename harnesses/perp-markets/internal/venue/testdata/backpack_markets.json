@@ -32,7 +32,7 @@
   {
     "baseSymbol": "ETH",
     "createdAt": "2025-01-21T06:34:54.691858",
-    "fundingInterval": 3600000,
+    "fundingInterval": 28800000,
     "fundingRateLowerBound": "-25",
     "fundingRateUpperBound": "25",
     "marketType": "PERP",

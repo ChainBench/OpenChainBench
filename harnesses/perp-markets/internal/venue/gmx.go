@@ -111,9 +111,10 @@ func (g *GMX) market(t gmxTicker, volume *float64) (snapshot.Market, bool, error
 	if err != nil {
 		return snapshot.Market{}, false, err
 	}
-	base := symbol.Resolve(index).Symbol
-	m, ok := newMarket(
-		listing{venue: g.Name(), venueSymbol: t.Symbol, base: base},
+	perToken := symbol.Canonical{Symbol: symbol.Resolve(index).Symbol, UnitsPerContract: 1}
+	m, ok := canonicalMarket(
+		listing{venue: g.Name(), venueSymbol: t.Symbol},
+		perToken,
 		contractPrices{mark: mark},
 	)
 	if !ok {

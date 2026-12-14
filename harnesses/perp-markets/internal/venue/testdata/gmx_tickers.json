@@ -100,5 +100,22 @@
   "borrowingRateShort": "0",
   "netRateLong": "0",
   "netRateShort": "0"
+ },
+ {
+  "symbol": "DOGE/USD [DOGE-USDC]",
+  "marketTokenAddress": "0x0000000000000000000000000000000000000007",
+  "minPrice": "180000000000000000000000000000",
+  "maxPrice": "180000000000000000000000000000",
+  "markPrice": "180000000000000000000000000000",
+  "longInterestUsd": "0",
+  "shortInterestUsd": "0",
+  "longInterestUsdMark": "0",
+  "shortInterestUsdMark": "0",
+  "fundingRateLong": "0",
+  "fundingRateShort": "0",
+  "borrowingRateLong": "0",
+  "borrowingRateShort": "0",
+  "netRateLong": "0",
+  "netRateShort": "0"
  }
 ]

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"testing"
+	"time"
 )
 
 func TestBitgetMarkets(t *testing.T) {
@@ -24,13 +25,22 @@ func TestBitgetMarkets(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := bySymbol(t, markets)
-	if _, ok := got["AAPLUSDT"]; ok || len(got) != 4 {
-		t.Fatalf("got %v, want BTC, ETH, 1000BONK, BIGTIME without the RWA stock", got)
+	for _, excluded := range []string{"AAPLUSDT", "MAGICUSDT", "ETHUSDT_260327"} {
+		if _, ok := got[excluded]; ok {
+			t.Errorf("%s published, want crypto perpetuals in normal trading only", excluded)
+		}
+	}
+	if len(got) != 4 {
+		t.Fatalf("got %d markets, want BTC, ETH, 1000BONK, BIGTIME", len(got))
 	}
 	btc := got["BTCUSDT"]
 	if !near(*btc.OpenInterestUsd, 36568.7609000004485*47850) ||
 		!near(*btc.Volume24HUsd, 2907146740.69107) || btc.Funding.IntervalHours != 8 {
 		t.Fatalf("BTC = %+v, want holdingAmount x mark, usdtVolume, 8h", btc)
+	}
+	if !near(btc.Funding.Rate, 0.000017) ||
+		!btc.Funding.NextFundingAt.Equal(time.UnixMilli(1796745600000)) {
+		t.Fatalf("BTC funding = %+v, want fundingRate due at nextUpdate", *btc.Funding)
 	}
 	bonk := got["1000BONKUSDT"]
 	if bonk.Symbol != "BONK" || bonk.UnitsPerContract != 1000 ||

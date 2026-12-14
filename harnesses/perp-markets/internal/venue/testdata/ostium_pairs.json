@@ -10,6 +10,7 @@
     "brokerPremium": "951293760",
     "isNegativeRolloverAllowed": true,
     "lastRolloverLongPure": "162065972",
+    "maxFundingFeePerBlock": "0",
     "longOI": "955555643112303362",
     "shortOI": "258568008553961174"
    },
@@ -22,6 +23,7 @@
     "brokerPremium": "951293760",
     "isNegativeRolloverAllowed": true,
     "lastRolloverLongPure": "-7031250",
+    "maxFundingFeePerBlock": "0",
     "longOI": "15511881752039407235",
     "shortOI": "16484096016654651172"
    },
@@ -34,6 +36,7 @@
     "brokerPremium": "951293760",
     "isNegativeRolloverAllowed": true,
     "lastRolloverLongPure": "334670429",
+    "maxFundingFeePerBlock": "0",
     "longOI": "154459385011984255833",
     "shortOI": "171813822644909612"
    },
@@ -46,6 +49,7 @@
     "brokerPremium": "951293760",
     "isNegativeRolloverAllowed": true,
     "lastRolloverLongPure": "334670429",
+    "maxFundingFeePerBlock": "0",
     "longOI": "7123960722810862578",
     "shortOI": "0"
    },
@@ -58,6 +62,7 @@
     "brokerPremium": "951293760",
     "isNegativeRolloverAllowed": true,
     "lastRolloverLongPure": "-260984480",
+    "maxFundingFeePerBlock": "0",
     "longOI": "322853882061505730928",
     "shortOI": "5224310545429592586473"
    },
@@ -70,6 +75,7 @@
     "brokerPremium": "951293760",
     "isNegativeRolloverAllowed": true,
     "lastRolloverLongPure": "351004888",
+    "maxFundingFeePerBlock": "0",
     "longOI": "249378594844319061212",
     "shortOI": "10945679405486908993"
    }

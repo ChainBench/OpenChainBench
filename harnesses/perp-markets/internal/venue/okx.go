@@ -59,8 +59,8 @@ type okxOpenInterest struct {
 type okxFunding struct {
 	InstID          string `json:"instId"`
 	FundingRate     string `json:"fundingRate"`
+	PrevFundingTime string `json:"prevFundingTime"`
 	FundingTime     string `json:"fundingTime"`
-	NextFundingTime string `json:"nextFundingTime"`
 }
 
 type okxBoard struct {
@@ -88,13 +88,13 @@ func (o *OKX) Markets(ctx context.Context) ([]snapshot.Market, error) {
 
 func (o *OKX) fetchBoard(ctx context.Context) (okxBoard, error) {
 	var board okxBoard
-	if err := getEach(ctx, o.api.get, []read{
-		{"/api/v5/public/instruments?instType=SWAP", &board.instruments},
-		{"/api/v5/market/tickers?instType=SWAP", &board.tickers},
-		{"/api/v5/public/mark-price?instType=SWAP", &board.marks},
-		{"/api/v5/public/open-interest?instType=SWAP", &board.openInterest},
-		{"/api/v5/public/funding-rate?instId=ANY", &board.funding},
-	}); err != nil {
+	if err := getLists(ctx, o.api.get,
+		list("/api/v5/public/instruments?instType=SWAP", &board.instruments),
+		list("/api/v5/market/tickers?instType=SWAP", &board.tickers),
+		list("/api/v5/public/mark-price?instType=SWAP", &board.marks),
+		list("/api/v5/public/open-interest?instType=SWAP", &board.openInterest),
+		list("/api/v5/public/funding-rate?instId=ANY", &board.funding),
+	); err != nil {
 		return okxBoard{}, err
 	}
 	return board, nil
@@ -139,8 +139,8 @@ func (row okxRow) market(l listing) (snapshot.Market, bool, error) {
 	baseVolume := n.optional("volCcy24h", row.ticker.VolCcy24h)
 	last := n.optional("last", row.ticker.Last)
 	rate := n.optional("fundingRate", row.funding.FundingRate)
+	previousMs := n.optional("prevFundingTime", row.funding.PrevFundingTime)
 	settleMs := n.optional("fundingTime", row.funding.FundingTime)
-	followingMs := n.optional("nextFundingTime", row.funding.NextFundingTime)
 	if n.err != nil {
 		return snapshot.Market{}, false, n.err
 	}
@@ -150,8 +150,8 @@ func (row okxRow) market(l listing) (snapshot.Market, bool, error) {
 	}
 	m.OpenInterestUsd = openInterest
 	m.Volume24HUsd = nonNegative(product(baseVolume, last))
-	if settleMs != nil && followingMs != nil {
-		interval := time.Duration(*followingMs-*settleMs) * time.Millisecond
+	if previousMs != nil && settleMs != nil {
+		interval := time.Duration(*settleMs-*previousMs) * time.Millisecond
 		m.Funding = fundingWhenKnown(rate, interval, unixMillis(int64(*settleMs)))
 	}
 	return m, true, nil

@@ -34,5 +34,11 @@
   "marketTokenAddress": "0x0000000000000000000000000000000000000006",
   "isListed": true,
   "isSpotOnly": true
+ },
+ {
+  "symbol": "DOGE/USD [DOGE-USDC]",
+  "marketTokenAddress": "0x0000000000000000000000000000000000000007",
+  "isListed": false,
+  "isSpotOnly": false
  }
 ]
