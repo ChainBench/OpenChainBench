@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"compress/zlib"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -354,7 +353,7 @@ func birdeyeConnectAndStream(config *Config, chainName, path, token string, stop
 		receiveTime := time.Now()
 
 		var f birdeyeFrame
-		if err := json.Unmarshal([]byte(birdeyeInflate(raw)), &f); err != nil {
+		if !decodeFeedFrame([]byte(birdeyeInflate(raw)), &f, "birdeye", chainName, config.MonitorRegion) {
 			continue
 		}
 		// WELLCOME (their spelling) and ACK arrive before any trade. Neither is

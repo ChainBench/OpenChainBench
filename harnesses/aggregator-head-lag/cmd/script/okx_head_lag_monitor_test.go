@@ -190,7 +190,7 @@ func TestOKXFrameTradesAcceptsBothShapes(t *testing.T) {
 	// The wire form: timestamp BARE, not quoted. This is what the gateway
 	// actually sends and what a `string` field rejected 136 frames out of 136.
 	object := []byte(`{"chainId":"8453","txHash":"0xabc","timestamp":1790963535000,"dexName":"Uniswap V3"}`)
-	got := okxFrameTrades(object)
+	got, _ := okxFrameTrades(object)
 	if len(got) != 1 {
 		t.Fatalf("a single object must yield one trade, got %d", len(got))
 	}
@@ -199,7 +199,7 @@ func TestOKXFrameTradesAcceptsBothShapes(t *testing.T) {
 	}
 
 	array := []byte(`[{"chainId":"501","txHash":"sig1"},{"chainId":"501","txHash":"sig2"}]`)
-	got = okxFrameTrades(array)
+	got, _ = okxFrameTrades(array)
 	if len(got) != 2 {
 		t.Fatalf("an array must yield every trade, got %d", len(got))
 	}
@@ -219,7 +219,7 @@ func TestOKXFrameTradesRejectsUnusable(t *testing.T) {
 		"object no hash": `{"chainId":"8453","dexName":"Uniswap V3"}`,
 		"empty array":    `[]`,
 	} {
-		if got := okxFrameTrades([]byte(raw)); len(got) != 0 {
+		if got, _ := okxFrameTrades([]byte(raw)); len(got) != 0 {
 			t.Errorf("%s: expected no trades, got %d (%+v)", name, len(got), got)
 		}
 	}
@@ -242,7 +242,7 @@ func TestOKXTimestampAcceptsBothJSONShapes(t *testing.T) {
 		"junk":                    {`{"txHash":"0xa","timestamp":"abc"}`, 0},
 	}
 	for name, c := range cases {
-		got := okxFrameTrades([]byte(c.raw))
+		got, _ := okxFrameTrades([]byte(c.raw))
 		if len(got) != 1 {
 			t.Errorf("%s: the trade must survive, got %d trades", name, len(got))
 			continue

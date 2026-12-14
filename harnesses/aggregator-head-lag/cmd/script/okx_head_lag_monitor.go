@@ -161,19 +161,22 @@ type okxFrame struct {
 // Observed live: this channel sends one object per frame. The array form is
 // accepted too because the documented v6 `trades` channel uses it, and a
 // provider that quietly switches shape should not take the monitor silent.
-func okxFrameTrades(raw json.RawMessage) []okxTrade {
+func okxFrameTrades(raw json.RawMessage) ([]okxTrade, error) {
 	if len(raw) == 0 {
-		return nil
+		return nil, nil
 	}
 	var many []okxTrade
 	if err := json.Unmarshal(raw, &many); err == nil {
-		return many
+		return many, nil
 	}
 	var one okxTrade
-	if err := json.Unmarshal(raw, &one); err == nil && one.TxHash != "" {
-		return []okxTrade{one}
+	if err := json.Unmarshal(raw, &one); err != nil {
+		return nil, fmt.Errorf("okx data: %w", err)
 	}
-	return nil
+	if one.TxHash == "" {
+		return nil, nil
+	}
+	return []okxTrade{one}, nil
 }
 
 // okxExtraParams is the arg shape the gateway actually honours. Flat keys are
@@ -379,7 +382,7 @@ func okxConnectAndStream(config *Config, chainName, okxChain, token string, stop
 		}
 
 		var f okxFrame
-		if err := json.Unmarshal(raw, &f); err != nil {
+		if !decodeFeedFrame(raw, &f, "okx", chainName, config.MonitorRegion) {
 			continue
 		}
 		if f.Event == "error" {
@@ -389,7 +392,11 @@ func okxConnectAndStream(config *Config, chainName, okxChain, token string, stop
 			log.Printf("[HEAD-LAG][OKX][%s] subscribe acked, waiting for frames", chainName)
 			continue
 		}
-		trades := okxFrameTrades(f.Data)
+		trades, err := okxFrameTrades(f.Data)
+		if err != nil {
+			RecordHeadLagError("okx", chainName, frameDecode, config.MonitorRegion)
+			continue
+		}
 		if len(trades) == 0 {
 			continue
 		}
