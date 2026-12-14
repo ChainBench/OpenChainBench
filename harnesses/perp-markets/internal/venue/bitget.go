@@ -61,11 +61,11 @@ type bitgetBoard struct {
 
 func (b *Bitget) Markets(ctx context.Context) ([]snapshot.Market, error) {
 	var board bitgetBoard
-	if err := getEach(ctx, b.api.get, []read{
-		{"/api/v2/mix/market/contracts" + bitgetProductQuery, &board.contracts},
-		{"/api/v2/mix/market/tickers" + bitgetProductQuery, &board.tickers},
-		{"/api/v2/mix/market/current-fund-rate" + bitgetProductQuery, &board.funding},
-	}); err != nil {
+	if err := getLists(ctx, b.api.get,
+		list("/api/v2/mix/market/contracts"+bitgetProductQuery, &board.contracts),
+		list("/api/v2/mix/market/tickers"+bitgetProductQuery, &board.tickers),
+		list("/api/v2/mix/market/current-fund-rate"+bitgetProductQuery, &board.funding),
+	); err != nil {
 		return nil, err
 	}
 	return board.markets(b.Name())
@@ -111,7 +111,7 @@ func bitgetMarket(l listing, t bitgetTicker, f bitgetFunding) (snapshot.Market, 
 	if !ok {
 		return snapshot.Market{}, false, nil
 	}
-	m.OpenInterestUsd = nonNegative(product(holding, &prices.mark))
+	m.OpenInterestUsd = usdOf(holding, prices.mark)
 	m.Volume24HUsd = volume
 	m.Funding = fundingWhenKnown(
 		rate,

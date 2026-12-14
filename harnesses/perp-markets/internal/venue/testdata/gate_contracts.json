@@ -383,5 +383,31 @@
   "market_order_slip_ratio": "0.015",
   "market_order_size_max": "20000000",
   "contract_type": "metals"
+ },
+ {
+  "name": "MAGIC_USDT",
+  "status": "trading",
+  "in_delisting": true,
+  "is_pre_market": false,
+  "contract_type": "",
+  "mark_price": "0.1123",
+  "quanto_multiplier": "100",
+  "position_size": 636644,
+  "funding_rate": "-0.0000406",
+  "funding_interval": 3600,
+  "funding_next_apply": 1796731200
+ },
+ {
+  "name": "SRM_USDT",
+  "status": "delisted",
+  "in_delisting": false,
+  "is_pre_market": false,
+  "contract_type": "",
+  "mark_price": "0.0213",
+  "quanto_multiplier": "100",
+  "position_size": 636644,
+  "funding_rate": "-0.0000406",
+  "funding_interval": 3600,
+  "funding_next_apply": 1796731200
  }
 ]

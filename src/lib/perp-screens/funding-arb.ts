@@ -103,8 +103,15 @@ export function isDeepPool({ openInterestSplit: split }: Market): boolean {
   return Math.min(split.longUsd, split.shortUsd) >= POOL_MIN_SIDE_OI_USD;
 }
 
+function isThinBook({ openInterestUsd }: Market): boolean {
+  return (
+    openInterestUsd !== undefined && openInterestUsd < POOL_MIN_SIDE_OI_USD
+  );
+}
+
 function holdingCost(market: Market) {
   if (market.funding) {
+    if (isThinBook(market)) return null;
     const apr = roundSignificant(annualisedPct(market.funding));
     return {
       basis: "funding" as const,

@@ -1,11 +1,16 @@
 import { unstable_cache } from "next/cache";
 import { Prometheus } from "@/lib/prometheus";
-import { readCohortSnapshot } from "@/lib/cohort-snapshot";
 import { promUrl } from "@/lib/perp-stats";
 import {
   perpMarketsSnapshotUrl,
   readPerpMarketsSnapshot,
 } from "@/lib/perp-markets/snapshot-source";
+import {
+  PERP_SCREEN_REVALIDATE_SEC,
+  readScreen,
+  readScreenBlob,
+  type ScreenRead,
+} from "@/lib/perp-screen-read";
 import {
   buildFundingArbScreen,
   COST_NOTIONAL_USD,
@@ -31,7 +36,8 @@ async function readTradingCosts(): Promise<TradingCost[] | null> {
       if (!venue || !chain || !Number.isFinite(allInBps)) return [];
       return [{ venue, symbol: chain, allInBps }];
     });
-  } catch {
+  } catch (err) {
+    console.error("[perp-funding-arb] trading cost read failed", err);
     return null;
   }
 }
@@ -46,20 +52,14 @@ export async function fetchPerpFundingArbFresh(
   return buildFundingArbScreen({ snapshot, costs, now });
 }
 
-const fetchPerpFundingArbCached = unstable_cache(
-  async () => {
-    const blob = await readCohortSnapshot<unknown>(PERP_FUNDING_ARB_KEY);
-    if (!blob) throw new Error("perp-funding-arb: no recent blob");
-    return fundingArbScreenSchema.parse(blob.data);
-  },
-  ["perp-funding-arb-v1"],
-  { revalidate: 300, tags: ["perp-funding-arb"] },
+const readFundingArbBlob = unstable_cache(
+  () => readScreenBlob(PERP_FUNDING_ARB_KEY, fundingArbScreenSchema),
+  ["perp-funding-arb-v2"],
+  { revalidate: PERP_SCREEN_REVALIDATE_SEC, tags: ["perp-funding-arb"] },
 );
 
-export async function fetchPerpFundingArb(): Promise<FundingArbScreen | null> {
-  try {
-    return await fetchPerpFundingArbCached();
-  } catch {
-    return null;
-  }
+export function fetchPerpFundingArb(
+  now: Date = new Date(),
+): Promise<ScreenRead<FundingArbScreen>> {
+  return readScreen("perp-funding-arb", readFundingArbBlob, now);
 }

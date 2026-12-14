@@ -255,6 +255,20 @@
    },
    "fee_provision_rate": "0.00045",
    "trading_mode": "STANDARD"
+  },
+  {
+   "symbol": "DOGE-USD-PERP",
+   "base_currency": "DOGE",
+   "quote_currency": "USD",
+   "settlement_currency": "USDC",
+   "asset_kind": "PERP"
+  },
+  {
+   "symbol": "SOL-USD-PERP",
+   "base_currency": "SOL",
+   "quote_currency": "USD",
+   "settlement_currency": "ETH",
+   "asset_kind": "PERP"
   }
  ]
 }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { PerpMarketsSnapshot } from "@/lib/perp-markets/snapshot-schema";
 import { buildFundingArbScreen, type TradingCost } from "./funding-arb";
+import { legsPublishOi } from "./funding-arb-legs";
 import { annualisedPct, funding8hPct } from "./funding";
 
 const NOW = new Date("2026-12-08T12:00:00Z");
@@ -131,6 +132,51 @@ describe("funding arbitrage pairing", () => {
       "b",
       "c",
     ]);
+  });
+
+  test("a venue is fresh up to three minutes after its last read", () => {
+    const { rows, venues: coverage } = screen(
+      [
+        venue("a", "cex", { asOf: "2026-12-08T11:56:59Z" }),
+        venue("b", "dex", { asOf: "2026-12-08T11:57:01Z" }),
+        venue("c", "cex", { asOf: undefined }),
+        venue("d", "dex"),
+      ],
+      ["a", "b", "c", "d"].map((v) => market(v, "BTC", 0.0001)),
+    );
+    expect(rows[0].quotes.map((q) => q.venue)).toEqual(["b", "d"]);
+    expect(coverage.filter((v) => v.stale).map((v) => v.venue)).toEqual([
+      "a",
+      "c",
+    ]);
+  });
+});
+
+describe("liquidity floor", () => {
+  const venues = [venue("a", "cex"), venue("b", "dex"), venue("c", "cex")];
+  const withOi = (m: Market, openInterestUsd: number): Market => ({
+    ...m,
+    openInterestUsd,
+  });
+
+  test("an order-book leg under ten times the notional is left out", () => {
+    const { rows } = screen(venues, [
+      withOi(market("a", "BTC", -0.01), 99_999),
+      withOi(market("b", "BTC", 0.0003), 100_000),
+      withOi(market("c", "BTC", 0.0001), 5_000_000),
+    ]);
+    expect(rows[0].quotes.map((q) => q.venue)).toEqual(["c", "b"]);
+  });
+
+  test("a leg without published OI stays but never heads the screen", () => {
+    const { rows } = screen(venues, [
+      market("a", "ETH", -0.01),
+      withOi(market("b", "ETH", 0.0003), 100_000),
+      withOi(market("a", "BTC", 0.0001), 100_000),
+      withOi(market("b", "BTC", 0.0003), 100_000),
+    ]);
+    expect(rows.map((r) => r.symbol)).toEqual(["ETH", "BTC"]);
+    expect(rows.map(legsPublishOi)).toEqual([false, true]);
   });
 });
 

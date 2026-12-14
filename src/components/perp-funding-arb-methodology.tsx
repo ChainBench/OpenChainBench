@@ -25,7 +25,7 @@ export function PerpFundingArbMethodology({
           shorts pay longs.
         </PerpMethodItem>
         <PerpMethodItem term="8h rate and APR">
-          Venues settle funding every 1, 4 or 8 hours. Each rate is scaled to
+          Venues settle funding every 1, 2, 4 or 8 hours. Each rate is scaled to
           an 8-hour period (rate × 8 ÷ interval hours) and annualised as rate
           × 8,760 ÷ interval hours × 100. The current rate is assumed to hold
           for the year; nothing is averaged.
@@ -41,6 +41,13 @@ export function PerpFundingArbMethodology({
           over a few dollars, and reads as thousands of percent a year. A pool
           venue can list several markets for one symbol; each is quoted, and
           a pair never uses two markets of the same venue.
+        </PerpMethodItem>
+        <PerpMethodItem term="Order-book depth">
+          An order-book market with less than{" "}
+          {fmtUnit(POOL_MIN_SIDE_OI_USD, "usd")} open interest is left out
+          for the same reason. A venue that publishes no open interest is
+          kept and its leg reads &quot;OI not published&quot;; a pair with
+          such a leg is never the top gross APR in the summary.
         </PerpMethodItem>
         <PerpMethodItem term="Long leg, short leg, gross APR">
           Each leg shows the annualised rate that side pays; a negative rate
