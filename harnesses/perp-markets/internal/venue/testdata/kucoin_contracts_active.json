@@ -145,7 +145,7 @@
    "fundingRateFloor": -0.00375,
    "period": 1,
    "effectiveFundingRateCycleStartTime": 1750147200000,
-   "currentFundingRateGranularity": 28800000,
+   "currentFundingRateGranularity": 14400000,
    "openInterest": "14243338",
    "turnoverOf24h": 471806753.5796,
    "volumeOf24h": 325024.0,
@@ -958,6 +958,25 @@
    "commonConfigItems": {},
    "lastTimeFundingRate": 6.1e-05,
    "st": false
+  },
+  {
+   "symbol": "MAGICUSDTM",
+   "type": "FFWCSX",
+   "status": "Paused",
+   "baseCurrency": "MAGIC",
+   "quoteCurrency": "USDT",
+   "settleCurrency": "USDT",
+   "isInverse": false,
+   "marketStage": "NORMAL",
+   "assetClass": "CRYPTO",
+   "multiplier": 10.0,
+   "markPrice": 0.1123,
+   "openInterest": "13674135",
+   "turnoverOf24h": 183442.53778,
+   "fundingFeeRate": -4.4e-05,
+   "currentFundingRateGranularity": 3600000,
+   "fundingRateGranularity": 3600000,
+   "nextFundingRateDateTime": 1796731200000
   }
  ]
 }

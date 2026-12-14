@@ -88,6 +88,37 @@ func getEach(ctx context.Context, get getter, reads []read) error {
 	return nil
 }
 
+type listRead struct {
+	read
+	empty func() bool
+}
+
+func list[T any](path string, rows *[]T) listRead {
+	return listRead{
+		read:  read{path: path, out: rows},
+		empty: func() bool { return len(*rows) == 0 },
+	}
+}
+
+func getLists(ctx context.Context, get getter, instruments listRead, details ...listRead) error {
+	reads := []read{instruments.read}
+	for _, d := range details {
+		reads = append(reads, d.read)
+	}
+	if err := getEach(ctx, get, reads); err != nil {
+		return err
+	}
+	if instruments.empty() {
+		return nil
+	}
+	for _, d := range details {
+		if d.empty() {
+			return decodeError("%s: empty list while instruments are listed", d.path)
+		}
+	}
+	return nil
+}
+
 type codedEnvelope struct {
 	Code string `json:"code"`
 	Msg  string `json:"msg"`

@@ -50,13 +50,12 @@ type gateTicker struct {
 }
 
 func (g *Gate) Markets(ctx context.Context) ([]snapshot.Market, error) {
-	futures := g.baseURL + gateFuturesPath
 	var contracts []gateContract
-	if err := getJSON(ctx, g.client, futures+"/contracts", &contracts); err != nil {
-		return nil, err
-	}
 	var tickers []gateTicker
-	if err := getJSON(ctx, g.client, futures+"/tickers", &tickers); err != nil {
+	if err := getLists(ctx, plainGet(g.client, g.baseURL+gateFuturesPath),
+		list("/contracts", &contracts),
+		list("/tickers", &tickers),
+	); err != nil {
 		return nil, err
 	}
 	byContract := indexBy(tickers, func(t gateTicker) string { return t.Contract })
