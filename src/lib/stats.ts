@@ -20,8 +20,8 @@ export function computeFieldStats(
   fieldMin: number;
   fieldMedian: number;
   fieldMax: number;
-  tailMin: number;
-  tailMax: number;
+  tailFrom: number;
+  tailTo: number;
   tailSpread: number;
   fieldCount: number;
 } {
@@ -68,7 +68,10 @@ export function computeFieldStats(
 
   const tailMin = p99s.length ? Math.min(...p99s) : 0;
   const tailMax = p99s.length ? Math.max(...p99s) : 0;
-  const tailSpread = tailMin > 0 ? tailMax / tailMin : 0;
+  const allLosses = tailMax < 0;
+  const tailFrom = allLosses ? tailMax : tailMin;
+  const tailTo = allLosses ? tailMin : tailMax;
+  const tailSpread = tailFrom !== 0 && Math.sign(tailFrom) === Math.sign(tailTo) ? tailTo / tailFrom : 0;
 
-  return { fieldMin, fieldMedian, fieldMax, tailMin, tailMax, tailSpread, fieldCount: live.length };
+  return { fieldMin, fieldMedian, fieldMax, tailFrom, tailTo, tailSpread, fieldCount: live.length };
 }

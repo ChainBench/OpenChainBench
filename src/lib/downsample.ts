@@ -6,16 +6,13 @@
  * series over the RSC wire without changing what the chart draws.
  */
 export function downsample(values: (number | null)[], target: number): number[] {
-  // Dense series carry nulls for empty Prom buckets. Sparkline-scale
-  // charts cannot usefully render a gap, so nulls are dropped: within a
-  // bucket the mean is taken over real samples only, and buckets with
-  // no sample at all are omitted (same behavior the pre-null code had
-  // for empty buckets).
-  if (values.length <= target) {
-    return values.filter((v): v is number => v != null);
-  }
+  return downsampleOnGrid(values, target).filter((v): v is number => v != null);
+}
+
+export function downsampleOnGrid(values: (number | null)[], target: number): (number | null)[] {
+  if (values.length <= target) return values;
   const bucketSize = values.length / target;
-  const out: number[] = [];
+  const out: (number | null)[] = [];
   for (let i = 0; i < target; i++) {
     const start = Math.floor(i * bucketSize);
     const end = Math.floor((i + 1) * bucketSize);
@@ -27,7 +24,7 @@ export function downsample(values: (number | null)[], target: number): number[] 
       sum += v;
       n++;
     }
-    if (n > 0) out.push(sum / n);
+    out.push(n > 0 ? sum / n : null);
   }
   return out;
 }
@@ -41,3 +38,23 @@ export const MINI_CHART_POINTS = 28;
  *  and ~70 KB of markup on /benchmarks; the legend and the card footer
  *  still count every provider. */
 export const MINI_CHART_MAX_LINES = 12;
+
+const SPARKLINE_LEVELS = 10_000;
+
+export function roundForSparkline(
+  series: Record<string, number[]>,
+): Record<string, number[]> {
+  const all = Object.values(series).flat();
+  const range = Math.max(...all) - Math.min(...all);
+  if (!(range > 0)) return series;
+  const decimals = Math.max(
+    0,
+    Math.ceil(-Math.log10(range / SPARKLINE_LEVELS)),
+  );
+  return Object.fromEntries(
+    Object.entries(series).map(([slug, values]) => [
+      slug,
+      values.map((v) => Number(v.toFixed(decimals))),
+    ]),
+  );
+}

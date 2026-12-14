@@ -64,6 +64,17 @@ describe("computeFieldStats", () => {
 
   test("empty field yields zeros", () => {
     const s = computeFieldStats([row("x", 0)]);
-    expect(s).toEqual({ fieldMin: 0, fieldMedian: 0, fieldMax: 0, tailMin: 0, tailMax: 0, tailSpread: 0, fieldCount: 0 });
+    expect(s).toEqual({ fieldMin: 0, fieldMedian: 0, fieldMax: 0, tailFrom: 0, tailTo: 0, tailSpread: 0, fieldCount: 0 });
+  });
+
+  test("spreads an all-negative board by magnitude", () => {
+    const s = computeFieldStats([row("nova", -32.5), row("papertrade", -46.15), row("aster-flat", -68.74)]);
+    expect(s.tailSpread).toBeCloseTo(2.115, 3);
+    expect([s.tailFrom, s.tailTo]).toEqual([-32.5, -68.74]);
+  });
+
+  test("gives no spread when the field crosses zero", () => {
+    expect(computeFieldStats([row("okx", -3), row("bybit", 2)]).tailSpread).toBe(0);
+    expect(computeFieldStats([row("flat", 0), row("loss", -4)], true).tailSpread).toBe(0);
   });
 });

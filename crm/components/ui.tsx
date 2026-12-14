@@ -7,11 +7,21 @@ export function fmtPct(x: number | null | undefined, digits = 0): string {
   return `${(x * 100).toFixed(digits)}%`;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+export function fmtDay(iso: string, opts: { month?: boolean; weekday?: boolean } = {}): string {
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  const day = `${d.getUTCDate()}${opts.month === false ? "" : ` ${MONTHS[d.getUTCMonth()]}`}`;
+  return opts.weekday ? `${WEEKDAYS[d.getUTCDay()]} ${day}` : day;
+}
+
 /** Week over week change, as a signed percentage. */
 export function Delta({ now, prev }: { now: number; prev: number }) {
   if (prev <= 0 && now <= 0) return <span className="flat">–</span>;
   if (prev <= 0) return <span className="up">new</span>;
   const d = (now - prev) / prev;
+  if (Math.abs(d) < 0.005) return <span className="flat">0%</span>;
   const cls = Math.abs(d) < 0.02 ? "flat" : d > 0 ? "up" : "down";
   return (
     <span className={cls}>

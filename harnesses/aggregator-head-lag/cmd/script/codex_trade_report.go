@@ -14,6 +14,18 @@ const (
 	codexReportSubPrefix = "report_"
 )
 
+func codexReportSubID(poolIndex int) string {
+	return fmt.Sprintf("%s%d", codexReportSubPrefix, poolIndex)
+}
+
+func codexReportChains(pools []HeadLagPool) map[string]string {
+	chains := make(map[string]string, len(pools))
+	for i, p := range pools {
+		chains[codexReportSubID(i)] = p.ChainName
+	}
+	return chains
+}
+
 func codexPoolSubscription(id string, pool HeadLagPool, endpoint, eventFields string) map[string]interface{} {
 	// Solana, Base, BNB and (on the edge node) Robinhood:
 	// commitmentLevel Processed. On Solana that is the pre-confirmation
@@ -62,13 +74,22 @@ func codexPoolSubscription(id string, pool HeadLagPool, endpoint, eventFields st
 	}
 }
 
+type codexSubscriptionEnded struct {
+	id     string
+	reason string
+}
+
+func (e codexSubscriptionEnded) Error() string {
+	return fmt.Sprintf("subscription %q terminated by server (%s)", e.id, e.reason)
+}
+
 type codexReportEvent struct {
-	TransactionHash    string    `json:"transactionHash"`
-	EventType          string    `json:"eventType"`
-	EventDisplayType   string    `json:"eventDisplayType"`
-	Maker              string    `json:"maker"`
-	Token0SwapValueUSD flexFloat `json:"token0SwapValueUsd"`
-	Token1SwapValueUSD flexFloat `json:"token1SwapValueUsd"`
+	TransactionHash    string     `json:"transactionHash"`
+	EventType          string     `json:"eventType"`
+	EventDisplayType   flexString `json:"eventDisplayType"`
+	Maker              flexString `json:"maker"`
+	Token0SwapValueUSD flexFloat  `json:"token0SwapValueUsd"`
+	Token1SwapValueUSD flexFloat  `json:"token1SwapValueUsd"`
 	Data               struct {
 		PriceUSD      flexFloat `json:"priceUsd"`
 		PriceUSDTotal flexFloat `json:"priceUsdTotal"`
@@ -85,11 +106,11 @@ type codexReportPayload struct {
 }
 
 func (e codexReportEvent) report() tradeReport {
-	prices := []float64{float64(e.Data.PriceUSD), float64(e.Token0SwapValueUSD), float64(e.Token1SwapValueUSD)}
-	return newTradeReport(prices, float64(e.Data.PriceUSDTotal), e.Maker, "", e.EventDisplayType)
+	prices := []flexFloat{e.Data.PriceUSD, e.Token0SwapValueUSD, e.Token1SwapValueUSD}
+	return newTradeReport(prices, e.Data.PriceUSDTotal, e.Maker, flexString{}, e.EventDisplayType)
 }
 
-func codexHandleReportMessage(config *Config, tag string, m CodexWSMessage, receiveTime time.Time) {
+func codexHandleReportMessage(config *Config, tag, chain string, m CodexWSMessage, receiveTime time.Time) {
 	if m.Type == "complete" || m.Type == "error" {
 		log.Printf("%s report subscription %q ended by server (type=%s), trade reports paused until the next reconnect", tag, m.ID, m.Type)
 		return
@@ -99,17 +120,15 @@ func codexHandleReportMessage(config *Config, tag string, m CodexWSMessage, rece
 		return
 	}
 	if m.Type == "next" && m.Payload != nil {
-		codexHandleReports(config, m.Payload, receiveTime)
+		codexHandleReports(config, chain, m.Payload, receiveTime)
 	}
 }
 
-func codexHandleReports(config *Config, payload map[string]interface{}, receiveTime time.Time) {
+func codexHandleReports(config *Config, chain string, payload map[string]interface{}, receiveTime time.Time) {
 	raw, err := json.Marshal(payload)
-	if err != nil {
-		return
-	}
 	var p codexReportPayload
-	if json.Unmarshal(raw, &p) != nil || p.Data.OnEventsCreated == nil {
+	if err != nil || json.Unmarshal(raw, &p) != nil || p.Data.OnEventsCreated == nil {
+		RecordHeadLagError("codex", chain, "report_decode", config.MonitorRegion)
 		return
 	}
 	chainName := getChainNameFromNetworkID(p.Data.OnEventsCreated.NetworkID)
