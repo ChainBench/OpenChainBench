@@ -67,15 +67,32 @@ type serializedStreamEvent struct {
 		Code    string `json:"code"`
 		Message string `json:"message"`
 	} `json:"error,omitempty"`
-	Data *struct {
-		TxHash       string `json:"txHash"`
-		ID           string `json:"id"`
-		At           int64  `json:"at"`
-		Block        int64  `json:"block"`
-		Preconfirmed bool   `json:"preconfirmed"`
-		PoolAddress  string `json:"poolAddress"`
-		serializedTrade
-	} `json:"data,omitempty"`
+	Data json.RawMessage `json:"data,omitempty"`
+}
+
+type serializedEventData struct {
+	TxHash       string `json:"txHash"`
+	ID           string `json:"id"`
+	At           int64  `json:"at"`
+	Block        int64  `json:"block"`
+	Preconfirmed bool   `json:"preconfirmed"`
+	PoolAddress  string `json:"poolAddress"`
+	serializedTrade
+}
+
+func serializedEventTrade(raw []byte, region string) (serializedStreamEvent, *serializedEventData) {
+	var ev serializedStreamEvent
+	if !decodeFeedFrame(raw, &ev, "serialized", unknownChain, region) {
+		return ev, nil
+	}
+	if ev.Op != "event" || len(ev.Data) == 0 || string(ev.Data) == "null" {
+		return ev, nil
+	}
+	var d serializedEventData
+	if !decodeFeedFrame(ev.Data, &d, "serialized", unknownChain, region) {
+		return ev, nil
+	}
+	return ev, &d
 }
 
 type serializedTrade struct {
@@ -202,6 +219,7 @@ func serializedConnectAndStream(config *Config, tokens map[string]string, poolCh
 		return fmt.Errorf("dial: %w", err)
 	}
 	defer conn.Close()
+	conn.SetReadLimit(feedReadLimit)
 
 	var writeMu sync.Mutex
 	send := func(v any) error {
@@ -324,26 +342,14 @@ func serializedConnectAndStream(config *Config, tokens map[string]string, poolCh
 		}
 		receiveTime := time.Now().UTC()
 
-		var ev serializedStreamEvent
-		if json.Unmarshal(raw, &ev) != nil {
+		ev, d := serializedEventTrade(raw, config.MonitorRegion)
+		if ev.Op == "error" && ev.Error != nil {
+			log.Printf("[HEAD-LAG][SERIALIZED] ⚠️ stream error on %q: %s %s",
+				ev.ID, ev.Error.Code, ev.Error.Message)
+		}
+		if d == nil {
 			continue
 		}
-		switch ev.Op {
-		case "pong", "subscribed", "auth.ok":
-			continue
-		case "error":
-			if ev.Error != nil {
-				log.Printf("[HEAD-LAG][SERIALIZED] ⚠️ stream error on %q: %s %s", ev.ID, ev.Error.Code, ev.Error.Message)
-			}
-			continue
-		case "event":
-		default:
-			continue
-		}
-		if ev.Data == nil {
-			continue
-		}
-		d := ev.Data
 		txHash := d.TxHash
 		if txHash == "" && d.ID != "" {
 			// Older events carry the hash only inside id as "<hash>:<idx>".

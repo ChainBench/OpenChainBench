@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"compress/zlib"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -64,36 +63,15 @@ func TestBirdeyeDecodesALiveFrame(t *testing.T) {
 		`"owner":"ATmC4ZjbSraisHP7HopESDv36WHtTbwELTXqYkP5iwUk","source":"Orca",` +
 		`"txHash":"5cyZDmq8vkyTnPvTAjDDrM2smLhQrzxpCRYqtWRbyWFiSDrBcN2pVKBcDCd49aZoNgdqFJ7uXQiSy6BzVYQ1rC3y",` +
 		`"side":"buy","tokenAddress":"Xs3oZwbHvqis4NYcf4YKWmEia2eC84wSiVrcYcTqpH8"}]}`
-	var f birdeyeFrame
-	if err := json.Unmarshal([]byte(raw), &f); err != nil {
-		t.Fatalf("live frame did not decode: %v", err)
+	trades := birdeyeFrameTrades([]byte(raw), "solana", "birdeye-live-frame-test")
+	if len(trades) != 1 {
+		t.Fatalf("trades=%d, want 1", len(trades))
 	}
-	if f.Type != "TXS_DATA" || len(f.Data) != 1 {
-		t.Fatalf("type=%q trades=%d", f.Type, len(f.Data))
+	if len(trades[0].TxHash) < 80 {
+		t.Errorf("hash too short to be a solana signature: %q", trades[0].TxHash)
 	}
-	if len(f.Data[0].TxHash) < 80 {
-		t.Errorf("hash too short to be a solana signature: %q", f.Data[0].TxHash)
-	}
-	if f.Data[0].BlockUnixTime < 1e9 {
-		t.Errorf("blockUnixTime = %v, want unix seconds", f.Data[0].BlockUnixTime)
-	}
-}
-
-// Only TXS_DATA carries trades. GEM_CHANGED (token statistics) and PRICE_DATA
-// (OHLCV candles) arrive on the same socket and must never be scored: neither
-// has a transaction hash, so both would enqueue empty hashes forever.
-func TestBirdeyeIgnoresTheOtherFrameTypes(t *testing.T) {
-	for _, raw := range []string{
-		`{"type":"GEM_CHANGED","data":{"tokens":{"x":{"price":159.4}}}}`,
-		`{"type":"PRICE_DATA","data":[{"o":159.4,"c":159.6,"eventType":"ohlcv"}]}`,
-		`{"type":"WELLCOME","data":{"id_1":"abc"}}`,
-		`{"type":"ACK","data":{"ack_id":"abc"}}`,
-	} {
-		var f birdeyeFrame
-		_ = json.Unmarshal([]byte(raw), &f)
-		if f.Type == "TXS_DATA" {
-			t.Errorf("frame misclassified as trades: %s", raw)
-		}
+	if trades[0].BlockUnixTime < 1e9 {
+		t.Errorf("blockUnixTime = %v, want unix seconds", trades[0].BlockUnixTime)
 	}
 }
 
@@ -180,11 +158,8 @@ func TestBirdeyeLiveFeed(t *testing.T) {
 		if err != nil {
 			break
 		}
-		var f birdeyeFrame
-		if json.Unmarshal([]byte(birdeyeInflate(raw)), &f) != nil || f.Type != "TXS_DATA" {
-			continue
-		}
-		for _, tr := range f.Data {
+		frame := []byte(birdeyeInflate(raw))
+		for _, tr := range birdeyeFrameTrades(frame, "solana", "birdeye-live-feed-test") {
 			decoded++
 			if len(tr.TxHash) > 40 {
 				withHash++

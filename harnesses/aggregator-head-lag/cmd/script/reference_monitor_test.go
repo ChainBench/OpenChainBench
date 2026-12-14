@@ -3,9 +3,6 @@ package main
 import (
 	"errors"
 	"net"
-	"net/http"
-	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
@@ -19,32 +16,23 @@ func TestRefConnect_SilentSubscription(t *testing.T) {
 	poolTrades = &refClock{seen: map[string]refEntry{}}
 	t.Cleanup(func() { reference, poolTrades = savedReference, savedPool })
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		conn, err := (&websocket.Upgrader{}).Upgrade(w, r, nil)
-		if err != nil {
-			return
-		}
-		defer conn.Close()
+	url := serveWS(t, nil, func(conn *websocket.Conn) {
 		if _, _, err := conn.ReadMessage(); err != nil {
 			return
 		}
-		for _, frame := range []string{
+		if writeFrames(conn,
 			`{"jsonrpc":"2.0","id":1,"result":"0x1"}`,
-			`{"method":"eth_subscription","params":{"result":{"transactionHash":"` + hash + `"}}}`,
-		} {
-			if err := conn.WriteMessage(websocket.TextMessage, []byte(frame)); err != nil {
-				return
-			}
+			`{"method":"eth_subscription","params":{"result":{"transactionHash":"`+hash+`"}}}`,
+		) != nil {
+			return
 		}
 		_, _, _ = conn.ReadMessage()
-	}))
-	t.Cleanup(srv.Close)
+	})
 	stop := make(chan struct{})
 	result := make(chan error, 1)
 
 	go func() {
 		pool := HeadLagPool{ChainName: "base", Address: "0xpool"}
-		url := "ws" + strings.TrimPrefix(srv.URL, "http")
 		result <- refConnect(pool, url, 200*time.Millisecond, stop)
 	}()
 

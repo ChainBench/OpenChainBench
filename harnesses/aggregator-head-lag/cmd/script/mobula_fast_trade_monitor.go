@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"time"
 
@@ -103,6 +102,7 @@ func connectAndMonitorFastTrade(config *Config, stopChan <-chan struct{}) error 
 		return fmt.Errorf("dial failed: %w", err)
 	}
 	defer conn.Close()
+	conn.SetReadLimit(feedReadLimit)
 
 	// Build subscription items
 	var items []map[string]interface{}
@@ -161,7 +161,7 @@ func connectAndMonitorFastTrade(config *Config, stopChan <-chan struct{}) error 
 
 			// Parse message
 			var trade MobulaFastTradeEvent
-			if err := json.Unmarshal(message, &trade); err != nil {
+			if !decodeMobulaTrade(message, &trade, config.MonitorRegion) {
 				continue
 			}
 
