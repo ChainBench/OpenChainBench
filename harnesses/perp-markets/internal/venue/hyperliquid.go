@@ -94,8 +94,7 @@ func (h *Hyperliquid) market(name string, c hyperliquidAssetCtx) (snapshot.Marke
 	if !ok {
 		return snapshot.Market{}, false, nil
 	}
-	oiUsd := openInterest * mark
-	m.OpenInterestUsd = nonNegative(&oiUsd)
+	m.OpenInterestUsd = usdOf(&openInterest, mark)
 	m.Volume24HUsd = volume
 	m.Funding = fundingEvery(rate, hyperliquidFundingInterval, time.Time{})
 	return m, true, nil

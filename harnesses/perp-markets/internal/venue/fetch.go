@@ -37,20 +37,20 @@ type httpStatusError struct {
 
 func (e *httpStatusError) Error() string { return fmt.Sprintf("GET %s: HTTP %d", e.URL, e.Status) }
 
-type RejectedError struct {
+type rejectedError struct {
 	Venue  string
 	Path   string
 	Status string
 }
 
-func (e *RejectedError) Error() string {
+func (e *rejectedError) Error() string {
 	return fmt.Sprintf("%s %s: status %q", e.Venue, e.Path, e.Status)
 }
 
 func rejected(venue, path, status string) error {
 	return &FetchError{
 		Code: snapshot.FetchErrorCodeUpstreamStatus,
-		Err:  &RejectedError{Venue: venue, Path: path, Status: status},
+		Err:  &rejectedError{Venue: venue, Path: path, Status: status},
 	}
 }
 

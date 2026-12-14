@@ -104,8 +104,7 @@ func (l *Lighter) market(lm lighterMarket, feedRate json.Number) (snapshot.Marke
 	if !ok {
 		return snapshot.Market{}, false, nil
 	}
-	oiUsd := openInterest * mark
-	m.OpenInterestUsd = nonNegative(&oiUsd)
+	m.OpenInterestUsd = usdOf(&openInterest, mark)
 	m.Volume24HUsd = volume
 	if eightHourRate != nil {
 		hourly := *eightHourRate / lighterFundingFeedPeriods
