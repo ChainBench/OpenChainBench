@@ -71,6 +71,24 @@
     },
     {
       "book": {
+        "askUsd": 0.01059,
+        "bidUsd": 0.01057
+      },
+      "funding": {
+        "intervalHours": 4,
+        "nextFundingAt": "2026-12-14T04:00:00Z",
+        "rate": 0.00005
+      },
+      "markUsd": 0.01058,
+      "openInterestUsd": 250910.1,
+      "symbol": "AIGENSYN",
+      "unitsPerContract": 1,
+      "venue": "bybit",
+      "venueSymbol": "AIGENSYNUSDT",
+      "volume24hUsd": 274138.8568
+    },
+    {
+      "book": {
         "askUsd": 47646.9,
         "bidUsd": 47646.8
       },
@@ -179,6 +197,45 @@
       "venue": "hyperliquid",
       "venueSymbol": "kPEPE",
       "volume24hUsd": 10273779.850604998
+    },
+    {
+      "funding": {
+        "intervalHours": 1,
+        "rate": 0.000011999999999999999
+      },
+      "markUsd": 47883.2,
+      "openInterestUsd": 92889986.74536,
+      "symbol": "BTC",
+      "unitsPerContract": 1,
+      "venue": "lighter",
+      "venueSymbol": "BTC",
+      "volume24hUsd": 1060919619.989086
+    },
+    {
+      "funding": {
+        "intervalHours": 1,
+        "rate": 0.00001
+      },
+      "markUsd": 1461.09,
+      "openInterestUsd": 59958540.51747599,
+      "symbol": "ETH",
+      "unitsPerContract": 1,
+      "venue": "lighter",
+      "venueSymbol": "ETH",
+      "volume24hUsd": 240915550.109717
+    },
+    {
+      "funding": {
+        "intervalHours": 1,
+        "rate": 0.000011999999999999999
+      },
+      "markUsd": 0.0000036970000000000003,
+      "openInterestUsd": 245076.987781,
+      "symbol": "PEPE",
+      "unitsPerContract": 1000,
+      "venue": "lighter",
+      "venueSymbol": "1000PEPE",
+      "volume24hUsd": 697376.869113
     }
   ],
   "venues": [
@@ -201,9 +258,9 @@
       "venue": "bybit"
     },
     {
+      "asOf": "2026-12-08T11:05:00Z",
       "kind": "dex",
-      "lastError": "upstream_status",
-      "stale": true,
+      "stale": false,
       "venue": "lighter"
     },
     {

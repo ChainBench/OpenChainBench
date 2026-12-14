@@ -9,21 +9,24 @@
     "baseCoin": "1000BONK",
     "quoteCoin": "USDC",
     "contractType": "LinearPerpetual",
-    "status": "Trading"
+    "status": "Trading",
+    "symbolType": ""
    },
    {
     "symbol": "1000PEPEUSDT",
     "baseCoin": "1000PEPE",
     "quoteCoin": "USDT",
     "contractType": "LinearPerpetual",
-    "status": "Trading"
+    "status": "Trading",
+    "symbolType": ""
    },
    {
     "symbol": "BTCUSDT",
     "baseCoin": "BTC",
     "quoteCoin": "USDT",
     "contractType": "LinearPerpetual",
-    "status": "Trading"
+    "status": "Trading",
+    "symbolType": ""
    }
   ],
   "nextPageCursor": "page2"
