@@ -8,7 +8,7 @@ import { buildCitationMeta, CREATOR_PUBLISHER, DATASET_LICENSE } from "@/lib/dat
 import { fmtAsOfUtc, fmtSignedPct, fmtUnit } from "@/lib/format";
 import { perpAssetBySlug } from "@/lib/perp-asset-pages";
 import { fetchPerpMarketLookup, type PerpMarketLookup } from "@/lib/perp-markets-explorer";
-import type { ScreenRead } from "@/lib/perp-screen-read";
+import { screenOf, type ScreenRead } from "@/lib/perp-screen-read";
 import { isIndexedMarket, type MarketDetail, type MarketSummary } from "@/lib/perp-screens/markets";
 import { perpMarketHref } from "@/lib/perp-screens/market-href";
 import { perpVenueNames } from "@/lib/perp-venue-name";
@@ -34,10 +34,6 @@ async function resolveMarket(segment: string): Promise<ListedMarket> {
   return page;
 }
 
-function detailOf(read: ScreenRead<MarketDetail>): MarketDetail | null {
-  return read.state === "live" || read.state === "delayed" ? read.screen : null;
-}
-
 function summaryLine(s: MarketSummary): string {
   const parts = [
     `${s.symbol} perpetuals on ${s.venues.length} venues`,
@@ -57,7 +53,7 @@ function summaryLine(s: MarketSummary): string {
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const listed = await resolveMarket((await params).symbol);
-  const detail = detailOf(listed.detail);
+  const detail = screenOf(listed.detail);
   const summary = detail?.summary ?? listed.summary;
   const path = perpMarketHref(summary.slug);
   const title = `${summary.symbol} perp on every venue: open interest, funding, spread`;
@@ -209,7 +205,7 @@ function MarketHeader({
   read: ScreenRead<MarketDetail>;
 }) {
   const { symbol, slug } = summary;
-  const detail = detailOf(read);
+  const detail = screenOf(read);
   const asOf = detail ? fmtAsOfUtc(detail.snapshotAt) : null;
   const curated = perpAssetBySlug(slug);
   return (
@@ -248,7 +244,7 @@ function MarketHeader({
 
 export default async function PerpMarketPage({ params }: Params) {
   const { summary, detail: read } = await resolveMarket((await params).symbol);
-  const jsonLd = marketJsonLd(summary, detailOf(read));
+  const jsonLd = marketJsonLd(summary, screenOf(read));
 
   return (
     <article className="mx-auto max-w-[1400px] px-4 sm:px-6 py-10 sm:py-14">

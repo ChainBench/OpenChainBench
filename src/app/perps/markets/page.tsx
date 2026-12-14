@@ -6,7 +6,7 @@ import { SITE } from "@/data/site";
 import { buildCitationMeta, CREATOR_PUBLISHER, DATASET_LICENSE } from "@/lib/dataset-jsonld";
 import { fmtAsOfUtc } from "@/lib/format";
 import { fetchPerpMarketsIndex } from "@/lib/perp-markets-explorer";
-import type { ScreenRead } from "@/lib/perp-screen-read";
+import { screenOf, type ScreenRead } from "@/lib/perp-screen-read";
 import { isIndexedMarket, type MarketsIndex } from "@/lib/perp-screens/markets";
 import { perpVenueNames } from "@/lib/perp-venue-name";
 import { PerpStaleVenues } from "@/components/perp-stale-venues";
@@ -25,10 +25,6 @@ export const revalidate = 300;
 const MARKETS_PATH = "/perps/markets";
 const MARKETS_URL = `${SITE.url}${MARKETS_PATH}`;
 const MARKETS_TITLE = "Perp markets explorer: every symbol on every venue";
-
-function indexOf(read: ScreenRead<MarketsIndex>): MarketsIndex | null {
-  return read.state === "live" || read.state === "delayed" ? read.screen : null;
-}
 
 function freshVenues(index: MarketsIndex) {
   return index.venues.filter((v) => !v.stale);
@@ -51,7 +47,7 @@ function marketsDescription(index: MarketsIndex | null): string {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const index = indexOf(await fetchPerpMarketsIndex());
+  const index = screenOf(await fetchPerpMarketsIndex());
   return {
     ...pageMetadata({
       path: MARKETS_PATH,
@@ -215,7 +211,7 @@ function ExplorerTable({
 
 export default async function PerpMarketsPage() {
   const read = await fetchPerpMarketsIndex();
-  const index = indexOf(read);
+  const index = screenOf(read);
   const asOf = index ? fmtAsOfUtc(index.snapshotAt) : null;
 
   return (
