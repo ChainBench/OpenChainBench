@@ -59,7 +59,7 @@ export function SiteHeader({ hiddenRoutes = [] }: { hiddenRoutes?: readonly stri
       <header className="border-b border-rule px-4 sm:px-6 shrink-0 text-sm relative">
         <div className="max-w-[1400px] mx-auto flex items-center gap-4 lg:gap-6 h-14 md:h-16">
           <div className="flex items-center gap-2 shrink-0">
-            <SiteLogoSwitcher size={22} />
+            <SiteLogoSwitcher slot="header" size={22} />
             <Link
               href="/"
               className="group"
