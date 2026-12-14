@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -165,6 +166,25 @@ func TestPublishHighLeverageEV_ClearsDroppedProducts(t *testing.T) {
 	}
 	if _, ok := published("nova-x500", "BTC", "all"); !ok {
 		t.Error("nova-x500 BTC dropped with gains")
+	}
+}
+
+func TestPublishHighLeverageEV_LeftDefaultView(t *testing.T) {
+	terms := fixtureHighLeverageTerms(t)
+	before := publishHighLeverageEV(terms)
+	if got := leftDefaultView(before, publishHighLeverageEV(terms)); len(got) != 0 {
+		t.Errorf("unchanged pass reports %v leaving the default view", got)
+	}
+	var withoutGains []venueTerms
+	for _, v := range terms {
+		if v.venue != "gains" {
+			withoutGains = append(withoutGains, v)
+		}
+	}
+	got := leftDefaultView(before, publishHighLeverageEV(withoutGains))
+	want := []productKey{{"gains-x500", "BTC"}, {"gains-x500", "ETH"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("left the default view = %v, want %v", got, want)
 	}
 }
 

@@ -50,7 +50,8 @@ import (
 // the 1000x case and get "a move of about 0.052%", which is 1/1000 minus the
 // buffer, not the buffer.
 type LeverageTermsSource struct {
-	client *http.Client
+	client    *http.Client
+	inDefault map[productKey]bool
 }
 
 func NewLeverageTermsSource() *LeverageTermsSource {
@@ -214,7 +215,12 @@ func (s *LeverageTermsSource) Fetch() (*SourceResult, error) {
 	all = append(all, s.fetchPapertrade()...)
 	all = append(all, s.fetchHyperliquid()...)
 	all = append(all, s.fetchDydx()...)
-	publishHighLeverageEV(all)
+	inDefault := publishHighLeverageEV(all)
+	for _, k := range leftDefaultView(s.inDefault, inDefault) {
+		fmt.Printf("[perp-cohort][%s][%s] high-leverage EV: %q left the default view\n",
+			k.id, srcLeverageTerms, k.market)
+	}
+	s.inDefault = inDefault
 
 	// Clear every series before republishing. A gauge keeps its last value
 	// forever, so a venue that lowered its maximum leverage would keep a row
@@ -375,6 +381,7 @@ func (s *LeverageTermsSource) gtradePair(venue, diamond, market string, idx int6
 	}
 	maxLev := bigToFloat(lw[0], 1e3)
 	if maxLev <= 0 {
+		fmt.Printf("[perp-cohort][%s][%s] maxLeverage %s pair %d: read %v\n", venue, srcLeverageTerms, market, idx, maxLev)
 		return venueTerms{}, false
 	}
 
@@ -390,6 +397,7 @@ func (s *LeverageTermsSource) gtradePair(venue, diamond, market string, idx int6
 	minLev := bigToFloat(mw[0], 1e3)
 	if minLev > maxLev {
 		perpCohortFetchErrors.WithLabelValues(venue, srcLeverageTerms, "parse").Inc()
+		fmt.Printf("[perp-cohort][%s][%s] minLeverage %s pair %d: %v above max %v\n", venue, srcLeverageTerms, market, idx, minLev, maxLev)
 		return venueTerms{}, false
 	}
 

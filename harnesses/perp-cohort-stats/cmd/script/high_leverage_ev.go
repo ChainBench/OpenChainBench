@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"sort"
 )
 
 const (
@@ -352,8 +353,11 @@ func logHighLeverageDrop(p highLeverageProduct, reason string) {
 		p.id, srcLeverageTerms, p.market, reason)
 }
 
-func publishHighLeverageEV(terms []venueTerms) {
+type productKey struct{ id, market string }
+
+func publishHighLeverageEV(terms []venueTerms) map[productKey]bool {
 	perpHighLeverageEVPct.Reset()
+	inDefault := map[productKey]bool{}
 	for _, p := range highLeverageProducts(terms) {
 		for _, b := range highLeverageBuckets {
 			lev := b.lev
@@ -362,19 +366,36 @@ func publishHighLeverageEV(terms []venueTerms) {
 			}
 			ev, ok := p.expectedResultPct(lev, b.move)
 			if !ok {
-				switch b.label {
-				case maxBucket:
+				if b.label == maxBucket {
 					logHighLeverageDrop(p, fmt.Sprintf("cannot open at its max %.0fx", lev))
-				case defaultBucket:
-					logHighLeverageDrop(p, fmt.Sprintf("cannot open at %.0fx, absent from the default view", lev))
 				}
 				continue
 			}
 			perpHighLeverageEVPct.WithLabelValues(p.id, p.market, b.label).Set(ev)
+			if b.label == defaultBucket {
+				inDefault[productKey{p.id, p.market}] = true
+			}
 			if b.label == maxBucket {
 				fmt.Printf("[perp-cohort][%s][%s] %s at max %.0fx, TP %.1f%%: EV %.2f%%\n",
 					p.id, srcLeverageTerms, p.market, lev, b.move*100, ev)
 			}
 		}
 	}
+	return inDefault
+}
+
+func leftDefaultView(before, now map[productKey]bool) []productKey {
+	var left []productKey
+	for k := range before {
+		if !now[k] {
+			left = append(left, k)
+		}
+	}
+	sort.Slice(left, func(i, j int) bool {
+		if left[i].id != left[j].id {
+			return left[i].id < left[j].id
+		}
+		return left[i].market < left[j].market
+	})
+	return left
 }
