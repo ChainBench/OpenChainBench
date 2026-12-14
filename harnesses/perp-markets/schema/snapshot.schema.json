@@ -1,0 +1,185 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+    },
+    "venues": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/VenueStatus"
+      }
+    },
+    "markets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Market"
+      }
+    }
+  },
+  "required": [
+    "version",
+    "generatedAt",
+    "venues",
+    "markets"
+  ],
+  "definitions": {
+    "VenueStatus": {
+      "type": "object",
+      "properties": {
+        "venue": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "$ref": "#/definitions/VenueKind"
+        },
+        "stale": {
+          "type": "boolean"
+        },
+        "asOf": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+        },
+        "lastError": {
+          "$ref": "#/definitions/FetchErrorCode"
+        }
+      },
+      "required": [
+        "venue",
+        "kind",
+        "stale"
+      ]
+    },
+    "VenueKind": {
+      "type": "string",
+      "enum": [
+        "cex",
+        "dex"
+      ]
+    },
+    "FetchErrorCode": {
+      "type": "string",
+      "enum": [
+        "rate_limited",
+        "timeout",
+        "upstream_status",
+        "decode",
+        "unreachable"
+      ]
+    },
+    "Market": {
+      "type": "object",
+      "properties": {
+        "venue": {
+          "type": "string",
+          "minLength": 1
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 1
+        },
+        "venueSymbol": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unitsPerContract": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "markUsd": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "book": {
+          "$ref": "#/definitions/BookTop"
+        },
+        "openInterestUsd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "openInterestSplit": {
+          "$ref": "#/definitions/OpenInterestSplit"
+        },
+        "volume24hUsd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "funding": {
+          "$ref": "#/definitions/Funding"
+        }
+      },
+      "required": [
+        "venue",
+        "symbol",
+        "venueSymbol",
+        "unitsPerContract",
+        "markUsd"
+      ]
+    },
+    "BookTop": {
+      "type": "object",
+      "properties": {
+        "bidUsd": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "askUsd": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "bidUsd",
+        "askUsd"
+      ]
+    },
+    "OpenInterestSplit": {
+      "type": "object",
+      "properties": {
+        "longUsd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shortUsd": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "longUsd",
+        "shortUsd"
+      ]
+    },
+    "Funding": {
+      "type": "object",
+      "properties": {
+        "rate": {
+          "type": "number"
+        },
+        "intervalHours": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "nextFundingAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+        }
+      },
+      "required": [
+        "rate",
+        "intervalHours"
+      ]
+    }
+  },
+  "title": "Snapshot"
+}

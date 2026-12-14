@@ -1,0 +1,31 @@
+{
+ "retCode": 0,
+ "retMsg": "OK",
+ "result": {
+  "category": "linear",
+  "list": [
+   {
+    "symbol": "BTCUSDT-11DEC26",
+    "baseCoin": "BTC",
+    "quoteCoin": "USDT",
+    "contractType": "LinearFutures",
+    "status": "Trading"
+   },
+   {
+    "symbol": "ETHUSDT",
+    "baseCoin": "ETH",
+    "quoteCoin": "USDT",
+    "contractType": "LinearPerpetual",
+    "status": "Trading"
+   },
+   {
+    "symbol": "SHIB1000USDT",
+    "baseCoin": "SHIB1000",
+    "quoteCoin": "USDT",
+    "contractType": "LinearPerpetual",
+    "status": "Trading"
+   }
+  ],
+  "nextPageCursor": ""
+ }
+}

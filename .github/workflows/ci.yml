@@ -65,6 +65,38 @@ jobs:
             echo "::endgroup::"
           done
 
+  perp-markets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    defaults:
+      run:
+        working-directory: harnesses/perp-markets
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
+        id: changed
+        with:
+          filters: |
+            harness:
+              - 'harnesses/perp-markets/**'
+              - 'src/lib/perp-markets/**'
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        if: steps.changed.outputs.harness == 'true'
+        with:
+          go-version-file: harnesses/perp-markets/go.mod
+          cache-dependency-path: harnesses/perp-markets/go.sum
+      - run: go vet ./...
+        if: steps.changed.outputs.harness == 'true'
+      - run: go test -race ./...
+        if: steps.changed.outputs.harness == 'true'
+      - run: go generate ./... && git diff --exit-code -- internal/snapshot
+        if: steps.changed.outputs.harness == 'true'
+        env:
+          GOTOOLCHAIN: auto
+
   # crm/ is its own package (Railway); the root typecheck excludes it, so it
   # gets its own check. Runs only when the app changes.
   crm:

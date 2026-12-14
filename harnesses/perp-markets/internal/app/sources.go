@@ -1,0 +1,16 @@
+package app
+
+import (
+	"net/http"
+
+	"github.com/mobula/perp-markets/internal/collect"
+	"github.com/mobula/perp-markets/internal/venue"
+)
+
+func sources(client *http.Client, upstream Upstream) []collect.Source {
+	return []collect.Source{
+		venue.NewHyperliquid(client, upstream("hyperliquid", "https://api.hyperliquid.xyz")),
+		venue.NewBinance(client, upstream("binance", "https://fapi.binance.com")),
+		venue.NewBybit(client, upstream("bybit", "https://api.bybit.com")),
+	}
+}
