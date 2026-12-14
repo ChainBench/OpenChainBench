@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
@@ -733,19 +732,6 @@ func RecordMakerAuditFailure(chain, region, reason string) {
 
 func RecordReportVerdict(aggregator, chain, region, verdict string) {
 	headLagReportVerdict.WithLabelValues(aggregator, chain, region, verdict).Inc()
-}
-
-const (
-	frameDecode        = "frame_decode"
-	mobulaUnknownChain = "unknown"
-)
-
-func decodeFeedFrame(raw []byte, v any, aggregator, chain, region string) bool {
-	if err := json.Unmarshal(raw, v); err != nil {
-		RecordHeadLagError(aggregator, chain, frameDecode, region)
-		return false
-	}
-	return true
 }
 
 // RecordHeadLagError records an error when fetching head lag data
