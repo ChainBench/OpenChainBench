@@ -254,6 +254,174 @@ function variantPath(slug: string, f: BenchmarkFilters): string {
   return `/api/bench/${slug}/variant${qs.size ? `?${qs.toString()}` : ""}`;
 }
 
+type CohortJob = { key: string; build: () => Promise<unknown> };
+type HlCohort = Awaited<ReturnType<typeof fetchHlCohortFresh>> | null;
+
+async function recordHeartbeat(): Promise<void> {
+  await heartbeat().then(
+    () => noteHeartbeat(true),
+    (e) => noteHeartbeat(false, e),
+  );
+}
+
+// Broadcast the fresh aggregate to a static file that Caddy serves
+// publicly. The site then reads that URL from the CDN edge instead of
+// fanning out ~150 concurrent Redis GETs per homepage render. See
+// worker/publish-aggregate.ts for the full rationale. No-op when
+// AGGREGATE_OUTPUT_PATH is unset (staged rollout).
+async function publishTierA(specs: Spec[], stagingBoards: ViewJob[]): Promise<Benchmark[]> {
+  if (!process.env.AGGREGATE_OUTPUT_PATH) return [];
+  await publishVariantBlobs(stagingBoards, "staging boards");
+  const pubStart = Date.now();
+  const result = await publishAggregate(specs);
+  const elapsedSec = ((Date.now() - pubStart) / 1000).toFixed(1);
+  if (result.ok) {
+    console.log(
+      `[worker] aggregate published in ${elapsedSec}s (${result.bytes} bytes, ${result.liveCount}/${result.total} live, revalidated=${result.revalidated})`,
+    );
+    return result.benches ?? [];
+  }
+  console.warn(
+    `[worker] aggregate publish failed in ${elapsedSec}s: ${result.error}`,
+  );
+  return [];
+}
+
+function cohortJobs(
+  hlCohort: HlCohort,
+  hlBuilders: string[],
+  perpMarketsRead: ReturnType<typeof fetchPerpMarketsExplorerFresh>,
+): CohortJob[] {
+  return [
+    { key: "perp-cohort", build: () => fetchPerpCohortFresh() },
+    { key: "perp-by-asset", build: () => fetchPerpByAssetMatrixFresh() },
+    // /perps/eth, /perps/btc, /perps/sol: per-asset cost, slippage and
+    // funding per venue, one blob for the three assets.
+    { key: PERP_ASSET_PAGES_KEY, build: () => fetchPerpAssetPagesFresh() },
+    { key: PERP_FUNDING_ARB_KEY, build: () => fetchPerpFundingArbFresh() },
+    { key: PERP_OI_SKEW_KEY, build: () => fetchPerpOiSkewFresh() },
+    {
+      key: PERP_MARKETS_INDEX_KEY,
+      build: async () => (await perpMarketsRead).index,
+    },
+    // Keys are shared with the readers in hl-builder-stats so a shape
+    // bump on one side (hl-hip3 -> hl-hip3-v2, 2026-09-24) cannot leave
+    // the site reading a key the worker no longer writes.
+    { key: HL_FRONTENDS_KEY, build: () => Promise.resolve(hlCohort) },
+    { key: HL_HIP3_KEY, build: () => fetchHlHip3CohortFresh() },
+    { key: HL_HISTORY_KEY, build: () => fetchHlHistoryFresh() },
+    { key: "pm-hub", build: () => fetchPmCohortFresh() },
+    // Cross-chain RPC hub (/rpc). Store-only builder: folds the
+    // `-rpc` bench blobs this sweep just published into one snapshot,
+    // so it must run AFTER the tier-A materialization above.
+    { key: RPC_HUB_KEY, build: () => buildRpcHubSnapshotFresh() },
+    { key: "search-featured", build: () => buildFeaturedLeadersFromStore() },
+    // One blob per chain slug so a stale reading on one chain doesn't
+    // pollute the others. Small enough that the Promise.allSettled loop
+    // absorbs 20+ jobs without meaningful sweep-time overhead.
+    ...CHAINS.map((c) => ({
+      key: `chain-kpis:${c.slug}`,
+      build: () => fetchChainKpisFresh(c.slug),
+    })),
+    // Per-builder dashboard payloads. Each fans out ~13 Prom queries,
+    // so ~91 builders × 13 = ~1200 queries; the Prom client's 64-slot
+    // global semaphore keeps the concurrency bounded and the whole
+    // batch typically completes in a few seconds.
+    ...hlBuilders.map((slug) => ({
+      key: hlBuilderKey(slug),
+      build: () => fetchHlBuilderStatsFresh(slug),
+    })),
+  ];
+}
+
+async function runCohortJobs(jobs: CohortJob[], cohortStart: number): Promise<void> {
+  const results = await Promise.allSettled(
+    jobs.map(async ({ key, build }) => {
+      const blob = await build();
+      if (!blob) throw new Error("builder returned null");
+      await writeCohortSnapshot(key, blob);
+      return key;
+    }),
+  );
+  const okCount = results.filter((r) => r.status === "fulfilled").length;
+  const failures = results
+    .map((r, i) =>
+      r.status === "rejected"
+        ? `${jobs[i].key}: ${r.reason instanceof Error ? r.reason.message : r.reason}`
+        : null,
+    )
+    .filter(Boolean) as string[];
+  console.log(
+    `[worker] cohort done in ${((Date.now() - cohortStart) / 1000).toFixed(1)}s (${okCount}/${jobs.length} ok)${failures.length ? `: ${failures.join("; ")}` : ""}`,
+  );
+}
+
+async function publishSitemap(
+  specs: Spec[],
+  hlBuilders: string[],
+  publishedBenches: Benchmark[],
+): Promise<void> {
+  if (!process.env.AGGREGATE_OUTPUT_PATH || publishedBenches.length === 0) return;
+  // Augment hlBuilders (Prom cohort, active builders only) with every
+  // slug from the hyperliquid-frontends spec. Since 2026-09-17 the
+  // sitemap lists all of them as /products/<slug> (the one page per
+  // product); the list is still passed so the builder can union it.
+  const hlFrontendSpec = specs.find((s) => s.slug === "hyperliquid-frontends");
+  const hlFrontendSpecSlugs = (hlFrontendSpec?.providers ?? []).map(
+    (p: { slug: string }) => p.slug,
+  );
+  const allHlSlugs = [...new Set([...hlBuilders, ...hlFrontendSpecSlugs])];
+  const slimResult = await publishSitemapSlim(publishedBenches, allHlSlugs);
+  if (slimResult.ok) {
+    console.log(`[worker] sitemap slim published (${slimResult.bytes} bytes)`);
+  } else {
+    console.warn(`[worker] sitemap slim failed: ${slimResult.error}`);
+  }
+}
+
+// Cohort snapshots used by the hub pages and the search dialog. Each
+// builder hits Prom directly (via the in-network http://ocb-prom:9090
+// URL), so they don't add load on the public reverse proxy. Failures
+// are isolated per blob — a bad perp fetch doesn't block the HL or
+// featured-leaders writes.
+async function sweepCohorts(specs: Spec[], publishedBenches: Benchmark[]): Promise<void> {
+  if (!cohortSnapshotConfigured()) return;
+  const cohortStart = Date.now();
+  // Enumerate active HL builders once so per-builder dashboard jobs
+  // (biggest day, milestones, coin shares, ...) can be scheduled next
+  // to the cohort blob. Falls back to an empty list on brownout so a
+  // dead Prom doesn't tear down the whole cohort sweep.
+  const perpMarketsRead = fetchPerpMarketsExplorerFresh();
+  const perpMarketsOrNull = perpMarketsRead.catch(() => null);
+  const hlCohort = await fetchHlCohortFresh().catch(() => null);
+  const hlBuilders = hlCohort?.rows.map((r) => r.slug) ?? [];
+  const perpMarkets = await perpMarketsOrNull;
+  await runCohortJobs(cohortJobs(hlCohort, hlBuilders, perpMarketsRead), cohortStart);
+  if (perpMarkets) await writePerpMarketDetails(perpMarkets.details);
+  await publishSitemap(specs, hlBuilders, publishedBenches);
+}
+
+async function sweepTierB(publicSlices: ViewJob[], stagingSlices: ViewJob[]): Promise<void> {
+  const tB0 = Date.now();
+  const slices = [...publicSlices, ...stagingSlices];
+  await materializeJobs(slices, "tierB");
+  console.log(`[worker] tierB done in ${((Date.now() - tB0) / 1000).toFixed(1)}s (${slices.length} variants)`);
+
+  // Broadcast per-variant blobs so the site's filter-tab reads
+  // (/benchmarks/[slug]/[chain] etc.) go to the CDN edge instead of
+  // fanning out through SRH. Mirrors the tier-A per-bench publish
+  // in publishAggregate.
+  if (process.env.AGGREGATE_OUTPUT_PATH) {
+    await publishVariantBlobs(publicSlices, "variants");
+    await publishVariantBlobs(stagingSlices, "staging slices");
+  }
+
+  await warmUrls(
+    publicSlices.map(({ spec, filters }) => variantPath(spec.slug, filters)),
+    "variants",
+  );
+}
+
 async function sweep(iteration: number): Promise<void> {
   const {
     publicSpecs: specs,
@@ -267,144 +435,20 @@ async function sweep(iteration: number): Promise<void> {
   // frontends 104 builders, 2-4 min) doesn't make the watchdog scream
   // "stale" while the worker is healthy. The freshness watchdog now
   // means "worker hasn't started a sweep in N min".
-  await heartbeat().then(
-    () => noteHeartbeat(true),
-    (e) => noteHeartbeat(false, e),
-  );
+  await recordHeartbeat();
 
   const boards = [...publicBoards, ...stagingBoards];
   await materializeJobs(boards, "tierA");
   console.log(`[worker] tierA done in ${((Date.now() - t0) / 1000).toFixed(1)}s (${boards.length} boards)`);
-  await heartbeat().then(
-    () => noteHeartbeat(true),
-    (e) => noteHeartbeat(false, e),
-  );
+  await recordHeartbeat();
 
-  // Broadcast the fresh aggregate to a static file that Caddy serves
-  // publicly. The site then reads that URL from the CDN edge instead of
-  // fanning out ~150 concurrent Redis GETs per homepage render. See
-  // worker/publish-aggregate.ts for the full rationale. No-op when
-  // AGGREGATE_OUTPUT_PATH is unset (staged rollout).
-  let publishedBenches: Benchmark[] = [];
-  if (process.env.AGGREGATE_OUTPUT_PATH) {
-    await publishVariantBlobs(stagingBoards, "staging boards");
-    const pubStart = Date.now();
-    const result = await publishAggregate(specs);
-    const elapsedSec = ((Date.now() - pubStart) / 1000).toFixed(1);
-    if (result.ok) {
-      console.log(
-        `[worker] aggregate published in ${elapsedSec}s (${result.bytes} bytes, ${result.liveCount}/${result.total} live, revalidated=${result.revalidated})`,
-      );
-      publishedBenches = result.benches ?? [];
-    } else {
-      console.warn(
-        `[worker] aggregate publish failed in ${elapsedSec}s: ${result.error}`,
-      );
-    }
-  }
+  const publishedBenches = await publishTierA(specs, stagingBoards);
 
   // Daily capital and valuation history blobs (valuation/history.json,
   // chains/history.json). Throttled inside; see worker/publish-history.ts.
   await publishCapitalHistory();
 
-  // Cohort snapshots used by the hub pages and the search dialog. Each
-  // builder hits Prom directly (via the in-network http://ocb-prom:9090
-  // URL), so they don't add load on the public reverse proxy. Failures
-  // are isolated per blob — a bad perp fetch doesn't block the HL or
-  // featured-leaders writes.
-  if (cohortSnapshotConfigured()) {
-    const cohortStart = Date.now();
-    // Enumerate active HL builders once so per-builder dashboard jobs
-    // (biggest day, milestones, coin shares, ...) can be scheduled next
-    // to the cohort blob. Falls back to an empty list on brownout so a
-    // dead Prom doesn't tear down the whole cohort sweep.
-    const perpMarketsRead = fetchPerpMarketsExplorerFresh();
-    const perpMarketsOrNull = perpMarketsRead.catch(() => null);
-    const hlCohort = await fetchHlCohortFresh().catch(() => null);
-    const hlBuilders = hlCohort?.rows.map((r) => r.slug) ?? [];
-    const perpMarkets = await perpMarketsOrNull;
-    const cohortJobs: Array<{
-      key: string;
-      build: () => Promise<unknown>;
-    }> = [
-      { key: "perp-cohort", build: () => fetchPerpCohortFresh() },
-      { key: "perp-by-asset", build: () => fetchPerpByAssetMatrixFresh() },
-      // /perps/eth, /perps/btc, /perps/sol: per-asset cost, slippage and
-      // funding per venue, one blob for the three assets.
-      { key: PERP_ASSET_PAGES_KEY, build: () => fetchPerpAssetPagesFresh() },
-      { key: PERP_FUNDING_ARB_KEY, build: () => fetchPerpFundingArbFresh() },
-      { key: PERP_OI_SKEW_KEY, build: () => fetchPerpOiSkewFresh() },
-      {
-        key: PERP_MARKETS_INDEX_KEY,
-        build: async () => (await perpMarketsRead).index,
-      },
-      // Keys are shared with the readers in hl-builder-stats so a shape
-      // bump on one side (hl-hip3 -> hl-hip3-v2, 2026-09-24) cannot leave
-      // the site reading a key the worker no longer writes.
-      { key: HL_FRONTENDS_KEY, build: () => Promise.resolve(hlCohort) },
-      { key: HL_HIP3_KEY, build: () => fetchHlHip3CohortFresh() },
-      { key: HL_HISTORY_KEY, build: () => fetchHlHistoryFresh() },
-      { key: "pm-hub", build: () => fetchPmCohortFresh() },
-      // Cross-chain RPC hub (/rpc). Store-only builder: folds the
-      // `-rpc` bench blobs this sweep just published into one snapshot,
-      // so it must run AFTER the tier-A materialization above.
-      { key: RPC_HUB_KEY, build: () => buildRpcHubSnapshotFresh() },
-      { key: "search-featured", build: () => buildFeaturedLeadersFromStore() },
-      // One blob per chain slug so a stale reading on one chain doesn't
-      // pollute the others. Small enough that the Promise.allSettled loop
-      // absorbs 20+ jobs without meaningful sweep-time overhead.
-      ...CHAINS.map((c) => ({
-        key: `chain-kpis:${c.slug}`,
-        build: () => fetchChainKpisFresh(c.slug),
-      })),
-      // Per-builder dashboard payloads. Each fans out ~13 Prom queries,
-      // so ~91 builders × 13 = ~1200 queries; the Prom client's 64-slot
-      // global semaphore keeps the concurrency bounded and the whole
-      // batch typically completes in a few seconds.
-      ...hlBuilders.map((slug) => ({
-        key: hlBuilderKey(slug),
-        build: () => fetchHlBuilderStatsFresh(slug),
-      })),
-    ];
-    const results = await Promise.allSettled(
-      cohortJobs.map(async ({ key, build }) => {
-        const blob = await build();
-        if (!blob) throw new Error("builder returned null");
-        await writeCohortSnapshot(key, blob);
-        return key;
-      }),
-    );
-    const okCount = results.filter((r) => r.status === "fulfilled").length;
-    const failures = results
-      .map((r, i) =>
-        r.status === "rejected"
-          ? `${cohortJobs[i].key}: ${r.reason instanceof Error ? r.reason.message : r.reason}`
-          : null,
-      )
-      .filter(Boolean) as string[];
-    console.log(
-      `[worker] cohort done in ${((Date.now() - cohortStart) / 1000).toFixed(1)}s (${okCount}/${cohortJobs.length} ok)${failures.length ? `: ${failures.join("; ")}` : ""}`,
-    );
-    if (perpMarkets) await writePerpMarketDetails(perpMarkets.details);
-
-    if (process.env.AGGREGATE_OUTPUT_PATH && publishedBenches.length > 0) {
-      // Augment hlBuilders (Prom cohort, active builders only) with every
-      // slug from the hyperliquid-frontends spec. Since 2026-09-17 the
-      // sitemap lists all of them as /products/<slug> (the one page per
-      // product); the list is still passed so the builder can union it.
-      const hlFrontendSpec = specs.find((s) => s.slug === "hyperliquid-frontends");
-      const hlFrontendSpecSlugs = (hlFrontendSpec?.providers ?? []).map(
-        (p: { slug: string }) => p.slug,
-      );
-      const allHlSlugs = [...new Set([...hlBuilders, ...hlFrontendSpecSlugs])];
-      const slimResult = await publishSitemapSlim(publishedBenches, allHlSlugs);
-      if (slimResult.ok) {
-        console.log(`[worker] sitemap slim published (${slimResult.bytes} bytes)`);
-      } else {
-        console.warn(`[worker] sitemap slim failed: ${slimResult.error}`);
-      }
-    }
-  }
+  await sweepCohorts(specs, publishedBenches);
 
   // Keep the bench pages warm on every cycle: ISR revalidate is 60s, so
   // a ping per sweep means the CDN always serves a fresh-enough copy
@@ -414,26 +458,7 @@ async function sweep(iteration: number): Promise<void> {
     "pages",
   );
 
-  if (iteration % VARIANT_EVERY === 0) {
-    const tB0 = Date.now();
-    const slices = [...publicSlices, ...stagingSlices];
-    await materializeJobs(slices, "tierB");
-    console.log(`[worker] tierB done in ${((Date.now() - tB0) / 1000).toFixed(1)}s (${slices.length} variants)`);
-
-    // Broadcast per-variant blobs so the site's filter-tab reads
-    // (/benchmarks/[slug]/[chain] etc.) go to the CDN edge instead of
-    // fanning out through SRH. Mirrors the tier-A per-bench publish
-    // in publishAggregate.
-    if (process.env.AGGREGATE_OUTPUT_PATH) {
-      await publishVariantBlobs(publicSlices, "variants");
-      await publishVariantBlobs(stagingSlices, "staging slices");
-    }
-
-    await warmUrls(
-      publicSlices.map(({ spec, filters }) => variantPath(spec.slug, filters)),
-      "variants",
-    );
-  }
+  if (iteration % VARIANT_EVERY === 0) await sweepTierB(publicSlices, stagingSlices);
 }
 
 async function materializeJobs(jobs: ViewJob[], tier: "tierA" | "tierB"): Promise<void> {
