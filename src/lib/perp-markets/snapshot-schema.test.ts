@@ -42,4 +42,19 @@ describe("perp-markets snapshot contract", () => {
 
     expect(parsed).toEqual(snapshotSchema.parse(harnessSnapshot()));
   });
+
+  test("a field added inside carry is dropped, not refused", () => {
+    const raw = harnessSnapshot() as { markets: Record<string, unknown>[] };
+    const [market, ...markets] = raw.markets;
+    const carry = { intervalHours: 1, longRate: 0.0001, shortRate: -0.00005 };
+    const withCarry = (c: object) =>
+      snapshotSchema.parse({
+        ...raw,
+        markets: [{ ...market, carry: c }, ...markets],
+      });
+
+    const parsed = withCarry({ ...carry, borrowRate: 0.00002 });
+
+    expect(parsed).toEqual(withCarry(carry));
+  });
 });

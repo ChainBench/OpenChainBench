@@ -12,6 +12,17 @@ type BookTop struct {
 	BidUsd float64 `json:"bidUsd"`
 }
 
+type Carry struct {
+	// IntervalHours corresponds to the JSON schema field "intervalHours".
+	IntervalHours float64 `json:"intervalHours"`
+
+	// LongRate corresponds to the JSON schema field "longRate".
+	LongRate float64 `json:"longRate"`
+
+	// ShortRate corresponds to the JSON schema field "shortRate".
+	ShortRate float64 `json:"shortRate"`
+}
+
 type FetchErrorCode string
 
 const FetchErrorCodeDecode FetchErrorCode = "decode"
@@ -34,6 +45,9 @@ type Funding struct {
 type Market struct {
 	// Book corresponds to the JSON schema field "book".
 	Book *BookTop `json:"book,omitempty,omitzero"`
+
+	// Carry corresponds to the JSON schema field "carry".
+	Carry *Carry `json:"carry,omitempty,omitzero"`
 
 	// Funding corresponds to the JSON schema field "funding".
 	Funding *Funding `json:"funding,omitempty,omitzero"`

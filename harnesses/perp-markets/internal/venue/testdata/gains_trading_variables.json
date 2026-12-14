@@ -1,0 +1,1229 @@
+{
+ "lastRefreshed": "2026-12-08T11:55:20.688Z",
+ "pairs": [
+  {
+   "from": "BTC",
+   "to": "USD",
+   "groupIndex": "0"
+  },
+  {
+   "from": "ETH",
+   "to": "USD",
+   "groupIndex": "0"
+  },
+  {
+   "from": "MATIC",
+   "to": "USD",
+   "groupIndex": "10"
+  },
+  {
+   "from": "BAT",
+   "to": "USD",
+   "groupIndex": "10"
+  },
+  {
+   "from": "USD",
+   "to": "JPY",
+   "groupIndex": "1"
+  },
+  {
+   "from": "BTCDEGEN",
+   "to": "USD",
+   "groupIndex": "11"
+  }
+ ],
+ "groups": [
+  {
+   "name": "crypto"
+  },
+  {
+   "name": "forex"
+  },
+  {
+   "name": "stocks-1"
+  },
+  {
+   "name": "stocks-2"
+  },
+  {
+   "name": "stocks-3"
+  },
+  {
+   "name": "indices"
+  },
+  {
+   "name": "commodities-1"
+  },
+  {
+   "name": "commodities-2"
+  },
+  {
+   "name": "forex-minor"
+  },
+  {
+   "name": "forex-exotic"
+  },
+  {
+   "name": "altcoins"
+  },
+  {
+   "name": "crypto-degen"
+  }
+ ],
+ "pairInfos": {
+  "maxLeverages": [
+   0,
+   0,
+   1,
+   0,
+   0,
+   500000
+  ]
+ },
+ "collaterals": [
+  {
+   "symbol": "DAI",
+   "collateralConfig": {
+    "decimals": 18
+   },
+   "prices": {
+    "collateralPriceUsd": 1.00012179
+   },
+   "pairOis": [
+    {
+     "collateral": {
+      "oiLongCollateral": "242",
+      "oiShortCollateral": "464"
+     },
+     "token": {
+      "oiLongToken": "0",
+      "oiShortToken": "0"
+     }
+    },
+    {
+     "collateral": {
+      "oiLongCollateral": "121",
+      "oiShortCollateral": "246"
+     },
+     "token": {
+      "oiLongToken": "0",
+      "oiShortToken": "0"
+     }
+    },
+    {
+     "collateral": {
+      "oiLongCollateral": "0",
+      "oiShortCollateral": "0"
+     },
+     "token": {
+      "oiLongToken": "0",
+      "oiShortToken": "0"
+     }
+    },
+    {
+     "collateral": {
+      "oiLongCollateral": "0",
+      "oiShortCollateral": "0"
+     },
+     "token": {
+      "oiLongToken": "0",
+      "oiShortToken": "0"
+     }
+    },
+    {
+     "collateral": {
+      "oiLongCollateral": "0",
+      "oiShortCollateral": "0"
+     },
+     "token": {
+      "oiLongToken": "0",
+      "oiShortToken": "0"
+     }
+    },
+    {
+     "collateral": {
+      "oiLongCollateral": "0",
+      "oiShortCollateral": "0"
+     },
+     "token": {
+      "oiLongToken": "0",
+      "oiShortToken": "0"
+     }
+    }
+   ],
+   "fundingFees": {
+    "pairParams": [
+     {
+      "skewCoefficientPerYear": "79590204897552000000000",
+      "absoluteVelocityPerYearCap": "16777215",
+      "absoluteRatePerSecondCap": "260417",
+      "thetaThresholdUsd": "38063",
+      "fundingFeesEnabled": true,
+      "aprMultiplierEnabled": true
+     },
+     {
+      "skewCoefficientPerYear": "4704408014568000000000",
+      "absoluteVelocityPerYearCap": "16777215",
+      "absoluteRatePerSecondCap": "260417",
+      "thetaThresholdUsd": "28594",
+      "fundingFeesEnabled": true,
+      "aprMultiplierEnabled": true
+     },
+     {
+      "skewCoefficientPerYear": "0",
+      "absoluteVelocityPerYearCap": "0",
+      "absoluteRatePerSecondCap": "0",
+      "thetaThresholdUsd": "0",
+      "fundingFeesEnabled": false,
+      "aprMultiplierEnabled": false
+     },
+     {
+      "skewCoefficientPerYear": "0",
+      "absoluteVelocityPerYearCap": "0",
+      "absoluteRatePerSecondCap": "0",
+      "thetaThresholdUsd": "0",
+      "fundingFeesEnabled": false,
+      "aprMultiplierEnabled": false
+     },
+     {
+      "skewCoefficientPerYear": "0",
+      "absoluteVelocityPerYearCap": "0",
+      "absoluteRatePerSecondCap": "0",
+      "thetaThresholdUsd": "0",
+      "fundingFeesEnabled": false,
+      "aprMultiplierEnabled": false
+     },
+     {
+      "skewCoefficientPerYear": "0",
+      "absoluteVelocityPerYearCap": "0",
+      "absoluteRatePerSecondCap": "0",
+      "thetaThresholdUsd": "0",
+      "fundingFeesEnabled": false,
+      "aprMultiplierEnabled": false
+     }
+    ],
+    "pairData": [
+     {
+      "accFundingFeeLongP": "124096139819018831874681225",
+      "accFundingFeeShortP": "-176908320987898913977226107",
+      "lastFundingRatePerSecondP": "2136330600217",
+      "lastFundingUpdateTs": "1790564374"
+     },
+     {
+      "accFundingFeeLongP": "10464873246590081233161387",
+      "accFundingFeeShortP": "-10086570001105828830271976",
+      "lastFundingRatePerSecondP": "1957981109137",
+      "lastFundingUpdateTs": "1790643395"
+     },
+     {
+      "accFundingFeeLongP": "0",
+      "accFundingFeeShortP": "0",
+      "lastFundingRatePerSecondP": "0",
+      "lastFundingUpdateTs": "0"
+     },
+     {
+      "accFundingFeeLongP": "0",
+      "accFundingFeeShortP": "0",
+      "lastFundingRatePerSecondP": "0",
+      "lastFundingUpdateTs": "0"
+     },
+     {
+      "accFundingFeeLongP": "0",
+      "accFundingFeeShortP": "0",
+      "lastFundingRatePerSecondP": "0",
+      "lastFundingUpdateTs": "1763643993"
+     },
+     {
+      "accFundingFeeLongP": "0",
+      "accFundingFeeShortP": "0",
+      "lastFundingRatePerSecondP": "0",
+      "lastFundingUpdateTs": "0"
+     }
+    ]
+   },
+   "borrowingFees": {
+    "v1": {
+     "pairs": [
+      {
+       "feePerBlock": "0",
+       "groups": [
+        {
+         "groupIndex": "1"
+        },
+        {
+         "groupIndex": "0"
+        }
+       ]
+      },
+      {
+       "feePerBlock": "0",
+       "groups": [
+        {
+         "groupIndex": "1"
+        },
+        {
+         "groupIndex": "0"
+        }
+       ]
+      },
+      {
+       "feePerBlock": "193",
+       "groups": [
+        {
+         "groupIndex": "2"
+        }
+       ]
+      },
+      {
+       "feePerBlock": "21822",
+       "groups": [
+        {
+         "groupIndex": "2"
+        }
+       ]
+      },
+      {
+       "feePerBlock": "1982",
+       "groups": [
+        {
+         "groupIndex": "3"
+        }
+       ]
+      },
+      {
+       "feePerBlock": "0",
+       "groups": [
+        {
+         "groupIndex": "14"
+        }
+       ]
+      }
+     ],
+     "groups": [
+      {
+       "feePerBlock": "0"
+      },
+      {
+       "feePerBlock": "15855"
+      },
+      {
+       "feePerBlock": "23782"
+      },
+      {
+       "feePerBlock": "1744"
+      },
+      {
+       "feePerBlock": "1110"
+      },
+      {
+       "feePerBlock": "238"
+      },
+      {
+       "feePerBlock": "5946"
+      },
+      {
+       "feePerBlock": "7927"
+      },
+      {
+       "feePerBlock": "107"
+      },
+      {
+       "feePerBlock": "476"
+      },
+      {
+       "feePerBlock": "2378"
+      },
+      {
+       "feePerBlock": "317"
+      },
+      {
+       "feePerBlock": "2378"
+      },
+      {
+       "feePerBlock": "2854"
+      },
+      {
+       "feePerBlock": "8720"
+      }
+     ]
+    },
+    "v2": {
+     "pairParams": [
+      {
+       "borrowingRatePerSecondP": "1268"
+      },
+      {
+       "borrowingRatePerSecondP": "1585"
+      },
+      {
+       "borrowingRatePerSecondP": "0"
+      },
+      {
+       "borrowingRatePerSecondP": "0"
+      },
+      {
+       "borrowingRatePerSecondP": "0"
+      },
+      {
+       "borrowingRatePerSecondP": "0"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "symbol": "WETH",
+   "collateralConfig": {
+    "decimals": 18
+   },
+   "prices": {
+    "collateralPriceUsd": 1456.63738921
+   },
+   "pairOis": [
+    {
+     "collateral": {
+      "oiLongCollateral": "1860",
+      "oiShortCollateral": "5610000000000003"
+     },
+     "token": {
+      "oiLongToken": "0",
+      "oiShortToken": "48686075553"
+     }
+    },
+    {
+     "collateral": {
+      "oiLongCollateral": "16229944187428713435",
+      "oiShortCollateral": "5524"
+     },
+     "token": {
+      "oiLongToken": "8314984392907100",
+      "oiShortToken": "0"
+     }
+    },
+    {
+     "collateral": {
+      "oiLongCollateral": "0",
+      "oiShortCollateral": "0"
+     },
+     "token": {
+      "oiLongToken": "0",
+      "oiShortToken": "0"
+     }
+    },
+    {
+     "collateral": {
+      "oiLongCollateral": "0",
+      "oiShortCollateral": "0"
+     },
+     "token": {
+      "oiLongToken": "0",
+      "oiShortToken": "0"
+     }
+    },
+    {
+     "collateral": {
+      "oiLongCollateral": "0",
+      "oiShortCollateral": "0"
+     },
+     "token": {
+      "oiLongToken": "0",
+      "oiShortToken": "0"
+     }
+    },
+    {
+     "collateral": {
+      "oiLongCollateral": "0",
+      "oiShortCollateral": "0"
+     },
+     "token": {
+      "oiLongToken": "0",
+      "oiShortToken": "0"
+     }
+    }
+   ],
+   "fundingFees": {
+    "pairParams": [
+     {
+      "skewCoefficientPerYear": "0",
+      "absoluteVelocityPerYearCap": "0",
+      "absoluteRatePerSecondCap": "0",
+      "thetaThresholdUsd": "0",
+      "fundingFeesEnabled": false,
+      "aprMultiplierEnabled": false
+     },
+     {
+      "skewCoefficientPerYear": "0",
+      "absoluteVelocityPerYearCap": "0",
+      "absoluteRatePerSecondCap": "0",
+      "thetaThresholdUsd": "0",
+      "fundingFeesEnabled": false,
+      "aprMultiplierEnabled": false
+     },
+     {
+      "skewCoefficientPerYear": "0",
+      "absoluteVelocityPerYearCap": "0",
+      "absoluteRatePerSecondCap": "0",
+      "thetaThresholdUsd": "0",
+      "fundingFeesEnabled": false,
+      "aprMultiplierEnabled": false
+     },
+     {
+      "skewCoefficientPerYear": "0",
+      "absoluteVelocityPerYearCap": "0",
+      "absoluteRatePerSecondCap": "0",
+      "thetaThresholdUsd": "0",
+      "fundingFeesEnabled": false,
+      "aprMultiplierEnabled": false
+     },
+     {
+      "skewCoefficientPerYear": "0",
+      "absoluteVelocityPerYearCap": "0",
+      "absoluteRatePerSecondCap": "0",
+      "thetaThresholdUsd": "0",
+      "fundingFeesEnabled": false,
+      "aprMultiplierEnabled": false
+     },
+     {
+      "skewCoefficientPerYear": "0",
+      "absoluteVelocityPerYearCap": "0",
+      "absoluteRatePerSecondCap": "0",
+      "thetaThresholdUsd": "0",
+      "fundingFeesEnabled": false,
+      "aprMultiplierEnabled": false
+     }
+    ],
+    "pairData": [
+     {
+      "accFundingFeeLongP": "0",
+      "accFundingFeeShortP": "0",
+      "lastFundingRatePerSecondP": "0",
+      "lastFundingUpdateTs": "1796644012"
+     },
+     {
+      "accFundingFeeLongP": "0",
+      "accFundingFeeShortP": "0",
+      "lastFundingRatePerSecondP": "0",
+      "lastFundingUpdateTs": "1796689889"
+     },
+     {
+      "accFundingFeeLongP": "0",
+      "accFundingFeeShortP": "0",
+      "lastFundingRatePerSecondP": "0",
+      "lastFundingUpdateTs": "0"
+     },
+     {
+      "accFundingFeeLongP": "0",
+      "accFundingFeeShortP": "0",
+      "lastFundingRatePerSecondP": "0",
+      "lastFundingUpdateTs": "1793819283"
+     },
+     {
+      "accFundingFeeLongP": "0",
+      "accFundingFeeShortP": "0",
+      "lastFundingRatePerSecondP": "0",
+      "lastFundingUpdateTs": "1785422242"
+     },
+     {
+      "accFundingFeeLongP": "0",
+      "accFundingFeeShortP": "0",
+      "lastFundingRatePerSecondP": "0",
+      "lastFundingUpdateTs": "0"
+     }
+    ]
+   },
+   "borrowingFees": {
+    "v1": {
+     "pairs": [
+      {
+       "feePerBlock": "27746",
+       "groups": [
+        {
+         "groupIndex": "1"
+        }
+       ]
+      },
+      {
+       "feePerBlock": "33295",
+       "groups": [
+        {
+         "groupIndex": "1"
+        }
+       ]
+      },
+      {
+       "feePerBlock": "34662",
+       "groups": [
+        {
+         "groupIndex": "2"
+        }
+       ]
+      },
+      {
+       "feePerBlock": "21822",
+       "groups": [
+        {
+         "groupIndex": "2"
+        }
+       ]
+      },
+      {
+       "feePerBlock": "1982",
+       "groups": [
+        {
+         "groupIndex": "3"
+        }
+       ]
+      },
+      {
+       "feePerBlock": "0",
+       "groups": [
+        {
+         "groupIndex": "14"
+        }
+       ]
+      }
+     ],
+     "groups": [
+      {
+       "feePerBlock": "0"
+      },
+      {
+       "feePerBlock": "15855"
+      },
+      {
+       "feePerBlock": "23782"
+      },
+      {
+       "feePerBlock": "1744"
+      },
+      {
+       "feePerBlock": "1110"
+      },
+      {
+       "feePerBlock": "238"
+      },
+      {
+       "feePerBlock": "5946"
+      },
+      {
+       "feePerBlock": "7927"
+      },
+      {
+       "feePerBlock": "107"
+      },
+      {
+       "feePerBlock": "476"
+      },
+      {
+       "feePerBlock": "2378"
+      },
+      {
+       "feePerBlock": "317"
+      },
+      {
+       "feePerBlock": "2378"
+      },
+      {
+       "feePerBlock": "2854"
+      },
+      {
+       "feePerBlock": "8720"
+      }
+     ]
+    },
+    "v2": {
+     "pairParams": [
+      {
+       "borrowingRatePerSecondP": "0"
+      },
+      {
+       "borrowingRatePerSecondP": "0"
+      },
+      {
+       "borrowingRatePerSecondP": "0"
+      },
+      {
+       "borrowingRatePerSecondP": "0"
+      },
+      {
+       "borrowingRatePerSecondP": "0"
+      },
+      {
+       "borrowingRatePerSecondP": "0"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "symbol": "USDC",
+   "collateralConfig": {
+    "decimals": 6
+   },
+   "prices": {
+    "collateralPriceUsd": 0.99992752
+   },
+   "pairOis": [
+    {
+     "collateral": {
+      "oiLongCollateral": "128745138748",
+      "oiShortCollateral": "145343472078"
+     },
+     "token": {
+      "oiLongToken": "2168310484013326796",
+      "oiShortToken": "2842421510915429138"
+     }
+    },
+    {
+     "collateral": {
+      "oiLongCollateral": "41721169935",
+      "oiShortCollateral": "29649164563"
+     },
+     "token": {
+      "oiLongToken": "29961313077818994956",
+      "oiShortToken": "20430684180531444684"
+     }
+    },
+    {
+     "collateral": {
+      "oiLongCollateral": "0",
+      "oiShortCollateral": "0"
+     },
+     "token": {
+      "oiLongToken": "0",
+      "oiShortToken": "0"
+     }
+    },
+    {
+     "collateral": {
+      "oiLongCollateral": "55354050",
+      "oiShortCollateral": "0"
+     },
+     "token": {
+      "oiLongToken": "857410305381591443385",
+      "oiShortToken": "0"
+     }
+    },
+    {
+     "collateral": {
+      "oiLongCollateral": "1050007858",
+      "oiShortCollateral": "40977207887"
+     },
+     "token": {
+      "oiLongToken": "6740091609376321164",
+      "oiShortToken": "253947844006048769130"
+     }
+    },
+    {
+     "collateral": {
+      "oiLongCollateral": "0",
+      "oiShortCollateral": "0"
+     },
+     "token": {
+      "oiLongToken": "0",
+      "oiShortToken": "0"
+     }
+    }
+   ],
+   "fundingFees": {
+    "pairParams": [
+     {
+      "skewCoefficientPerYear": "3387866439192000000000",
+      "absoluteVelocityPerYearCap": "16777215",
+      "absoluteRatePerSecondCap": "260417",
+      "thetaThresholdUsd": "110000",
+      "fundingFeesEnabled": true,
+      "aprMultiplierEnabled": true
+     },
+     {
+      "skewCoefficientPerYear": "162983895015000000000",
+      "absoluteVelocityPerYearCap": "16777215",
+      "absoluteRatePerSecondCap": "260417",
+      "thetaThresholdUsd": "95000",
+      "fundingFeesEnabled": true,
+      "aprMultiplierEnabled": true
+     },
+     {
+      "skewCoefficientPerYear": "0",
+      "absoluteVelocityPerYearCap": "0",
+      "absoluteRatePerSecondCap": "0",
+      "thetaThresholdUsd": "0",
+      "fundingFeesEnabled": false,
+      "aprMultiplierEnabled": false
+     },
+     {
+      "skewCoefficientPerYear": "0",
+      "absoluteVelocityPerYearCap": "0",
+      "absoluteRatePerSecondCap": "0",
+      "thetaThresholdUsd": "0",
+      "fundingFeesEnabled": false,
+      "aprMultiplierEnabled": false
+     },
+     {
+      "skewCoefficientPerYear": "0",
+      "absoluteVelocityPerYearCap": "0",
+      "absoluteRatePerSecondCap": "0",
+      "thetaThresholdUsd": "0",
+      "fundingFeesEnabled": false,
+      "aprMultiplierEnabled": false
+     },
+     {
+      "skewCoefficientPerYear": "0",
+      "absoluteVelocityPerYearCap": "0",
+      "absoluteRatePerSecondCap": "0",
+      "thetaThresholdUsd": "0",
+      "fundingFeesEnabled": false,
+      "aprMultiplierEnabled": false
+     }
+    ],
+    "pairData": [
+     {
+      "accFundingFeeLongP": "18235368487982970761692406",
+      "accFundingFeeShortP": "-29260667058951189909139489",
+      "lastFundingRatePerSecondP": "266747054456",
+      "lastFundingUpdateTs": "1796730852"
+     },
+     {
+      "accFundingFeeLongP": "5639065317814240952092510",
+      "accFundingFeeShortP": "-5965554639030251645611557",
+      "lastFundingRatePerSecondP": "-79346674023",
+      "lastFundingUpdateTs": "1796730932"
+     },
+     {
+      "accFundingFeeLongP": "0",
+      "accFundingFeeShortP": "0",
+      "lastFundingRatePerSecondP": "0",
+      "lastFundingUpdateTs": "0"
+     },
+     {
+      "accFundingFeeLongP": "0",
+      "accFundingFeeShortP": "0",
+      "lastFundingRatePerSecondP": "0",
+      "lastFundingUpdateTs": "1796668070"
+     },
+     {
+      "accFundingFeeLongP": "0",
+      "accFundingFeeShortP": "0",
+      "lastFundingRatePerSecondP": "0",
+      "lastFundingUpdateTs": "1796670422"
+     },
+     {
+      "accFundingFeeLongP": "0",
+      "accFundingFeeShortP": "0",
+      "lastFundingRatePerSecondP": "0",
+      "lastFundingUpdateTs": "1796719984"
+     }
+    ]
+   },
+   "borrowingFees": {
+    "v1": {
+     "pairs": [
+      {
+       "feePerBlock": "0",
+       "groups": [
+        {
+         "groupIndex": "1"
+        },
+        {
+         "groupIndex": "0"
+        }
+       ]
+      },
+      {
+       "feePerBlock": "0",
+       "groups": [
+        {
+         "groupIndex": "1"
+        },
+        {
+         "groupIndex": "0"
+        }
+       ]
+      },
+      {
+       "feePerBlock": "111",
+       "groups": [
+        {
+         "groupIndex": "2"
+        }
+       ]
+      },
+      {
+       "feePerBlock": "21822",
+       "groups": [
+        {
+         "groupIndex": "2"
+        }
+       ]
+      },
+      {
+       "feePerBlock": "1982",
+       "groups": [
+        {
+         "groupIndex": "3"
+        }
+       ]
+      },
+      {
+       "feePerBlock": "21800",
+       "groups": [
+        {
+         "groupIndex": "14"
+        }
+       ]
+      }
+     ],
+     "groups": [
+      {
+       "feePerBlock": "0"
+      },
+      {
+       "feePerBlock": "15855"
+      },
+      {
+       "feePerBlock": "23782"
+      },
+      {
+       "feePerBlock": "1744"
+      },
+      {
+       "feePerBlock": "1110"
+      },
+      {
+       "feePerBlock": "238"
+      },
+      {
+       "feePerBlock": "5946"
+      },
+      {
+       "feePerBlock": "7927"
+      },
+      {
+       "feePerBlock": "107"
+      },
+      {
+       "feePerBlock": "476"
+      },
+      {
+       "feePerBlock": "2304"
+      },
+      {
+       "feePerBlock": "317"
+      },
+      {
+       "feePerBlock": "2378"
+      },
+      {
+       "feePerBlock": "2854"
+      },
+      {
+       "feePerBlock": "8720"
+      }
+     ]
+    },
+    "v2": {
+     "pairParams": [
+      {
+       "borrowingRatePerSecondP": "634"
+      },
+      {
+       "borrowingRatePerSecondP": "951"
+      },
+      {
+       "borrowingRatePerSecondP": "0"
+      },
+      {
+       "borrowingRatePerSecondP": "0"
+      },
+      {
+       "borrowingRatePerSecondP": "0"
+      },
+      {
+       "borrowingRatePerSecondP": "0"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "symbol": "GNS",
+   "collateralConfig": {
+    "decimals": 18
+   },
+   "prices": {
+    "collateralPriceUsd": 0.16131938
+   },
+   "pairOis": [
+    {
+     "collateral": {
+      "oiLongCollateral": "186740400000000000000969",
+      "oiShortCollateral": "123"
+     },
+     "token": {
+      "oiLongToken": "4538807568154511302",
+      "oiShortToken": "0"
+     }
+    },
+    {
+     "collateral": {
+      "oiLongCollateral": "82669350000000000000708",
+      "oiShortCollateral": "13"
+     },
+     "token": {
+      "oiLongToken": "64922323551200029840",
+      "oiShortToken": "0"
+     }
+    },
+    {
+     "collateral": {
+      "oiLongCollateral": "0",
+      "oiShortCollateral": "0"
+     },
+     "token": {
+      "oiLongToken": "0",
+      "oiShortToken": "0"
+     }
+    },
+    {
+     "collateral": {
+      "oiLongCollateral": "0",
+      "oiShortCollateral": "0"
+     },
+     "token": {
+      "oiLongToken": "0",
+      "oiShortToken": "0"
+     }
+    },
+    {
+     "collateral": {
+      "oiLongCollateral": "0",
+      "oiShortCollateral": "0"
+     },
+     "token": {
+      "oiLongToken": "0",
+      "oiShortToken": "0"
+     }
+    },
+    {
+     "collateral": {
+      "oiLongCollateral": "0",
+      "oiShortCollateral": "0"
+     },
+     "token": {
+      "oiLongToken": "0",
+      "oiShortToken": "0"
+     }
+    }
+   ],
+   "fundingFees": {
+    "pairParams": [
+     {
+      "skewCoefficientPerYear": "0",
+      "absoluteVelocityPerYearCap": "0",
+      "absoluteRatePerSecondCap": "0",
+      "thetaThresholdUsd": "0",
+      "fundingFeesEnabled": false,
+      "aprMultiplierEnabled": false
+     },
+     {
+      "skewCoefficientPerYear": "0",
+      "absoluteVelocityPerYearCap": "0",
+      "absoluteRatePerSecondCap": "0",
+      "thetaThresholdUsd": "0",
+      "fundingFeesEnabled": false,
+      "aprMultiplierEnabled": false
+     },
+     {
+      "skewCoefficientPerYear": "0",
+      "absoluteVelocityPerYearCap": "0",
+      "absoluteRatePerSecondCap": "0",
+      "thetaThresholdUsd": "0",
+      "fundingFeesEnabled": false,
+      "aprMultiplierEnabled": false
+     },
+     {
+      "skewCoefficientPerYear": "0",
+      "absoluteVelocityPerYearCap": "0",
+      "absoluteRatePerSecondCap": "0",
+      "thetaThresholdUsd": "0",
+      "fundingFeesEnabled": false,
+      "aprMultiplierEnabled": false
+     },
+     {
+      "skewCoefficientPerYear": "0",
+      "absoluteVelocityPerYearCap": "0",
+      "absoluteRatePerSecondCap": "0",
+      "thetaThresholdUsd": "0",
+      "fundingFeesEnabled": false,
+      "aprMultiplierEnabled": false
+     },
+     {
+      "skewCoefficientPerYear": "0",
+      "absoluteVelocityPerYearCap": "0",
+      "absoluteRatePerSecondCap": "0",
+      "thetaThresholdUsd": "0",
+      "fundingFeesEnabled": false,
+      "aprMultiplierEnabled": false
+     }
+    ],
+    "pairData": [
+     {
+      "accFundingFeeLongP": "0",
+      "accFundingFeeShortP": "0",
+      "lastFundingRatePerSecondP": "0",
+      "lastFundingUpdateTs": "1796690441"
+     },
+     {
+      "accFundingFeeLongP": "0",
+      "accFundingFeeShortP": "0",
+      "lastFundingRatePerSecondP": "0",
+      "lastFundingUpdateTs": "1796476154"
+     },
+     {
+      "accFundingFeeLongP": "0",
+      "accFundingFeeShortP": "0",
+      "lastFundingRatePerSecondP": "0",
+      "lastFundingUpdateTs": "0"
+     },
+     {
+      "accFundingFeeLongP": "0",
+      "accFundingFeeShortP": "0",
+      "lastFundingRatePerSecondP": "0",
+      "lastFundingUpdateTs": "1777919640"
+     },
+     {
+      "accFundingFeeLongP": "0",
+      "accFundingFeeShortP": "0",
+      "lastFundingRatePerSecondP": "0",
+      "lastFundingUpdateTs": "1783960162"
+     },
+     {
+      "accFundingFeeLongP": "0",
+      "accFundingFeeShortP": "0",
+      "lastFundingRatePerSecondP": "0",
+      "lastFundingUpdateTs": "0"
+     }
+    ]
+   },
+   "borrowingFees": {
+    "v1": {
+     "pairs": [
+      {
+       "feePerBlock": "27746",
+       "groups": [
+        {
+         "groupIndex": "1"
+        }
+       ]
+      },
+      {
+       "feePerBlock": "33295",
+       "groups": [
+        {
+         "groupIndex": "1"
+        }
+       ]
+      },
+      {
+       "feePerBlock": "0",
+       "groups": []
+      },
+      {
+       "feePerBlock": "21822",
+       "groups": [
+        {
+         "groupIndex": "2"
+        }
+       ]
+      },
+      {
+       "feePerBlock": "1982",
+       "groups": [
+        {
+         "groupIndex": "3"
+        }
+       ]
+      },
+      {
+       "feePerBlock": "0",
+       "groups": [
+        {
+         "groupIndex": "14"
+        }
+       ]
+      }
+     ],
+     "groups": [
+      {
+       "feePerBlock": "0"
+      },
+      {
+       "feePerBlock": "15855"
+      },
+      {
+       "feePerBlock": "23782"
+      },
+      {
+       "feePerBlock": "1744"
+      },
+      {
+       "feePerBlock": "1110"
+      },
+      {
+       "feePerBlock": "238"
+      },
+      {
+       "feePerBlock": "5946"
+      },
+      {
+       "feePerBlock": "7927"
+      },
+      {
+       "feePerBlock": "0"
+      },
+      {
+       "feePerBlock": "476"
+      },
+      {
+       "feePerBlock": "2378"
+      },
+      {
+       "feePerBlock": "317"
+      },
+      {
+       "feePerBlock": "2378"
+      },
+      {
+       "feePerBlock": "2854"
+      },
+      {
+       "feePerBlock": "8720"
+      }
+     ]
+    },
+    "v2": {
+     "pairParams": [
+      {
+       "borrowingRatePerSecondP": "0"
+      },
+      {
+       "borrowingRatePerSecondP": "0"
+      },
+      {
+       "borrowingRatePerSecondP": "0"
+      },
+      {
+       "borrowingRatePerSecondP": "0"
+      },
+      {
+       "borrowingRatePerSecondP": "0"
+      },
+      {
+       "borrowingRatePerSecondP": "0"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}
