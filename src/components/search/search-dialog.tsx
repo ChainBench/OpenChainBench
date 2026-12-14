@@ -20,6 +20,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearch } from "@/components/search/search-provider";
 import { useRecentSearches, type RecentEntry } from "@/components/search/use-recent-searches";
 import { ProviderLogo } from "@/components/provider-logo";
+import { fmtUnit as fmtBenchUnit } from "@/lib/format";
 import type { SearchItem, SearchKind } from "@/lib/search/types";
 
 const KIND_ORDER: SearchKind[] = [
@@ -101,7 +102,7 @@ function fmtUnit(value: number | null | undefined, unit: string): string {
     if (value < 1000) return `${Math.round(value)} ms`;
     return `${(value / 1000).toFixed(2)} s`;
   }
-  if (unit === "s" || unit === "sec") return `${value.toFixed(2)} s`;
+  if (unit === "s" || unit === "sec") return fmtBenchUnit(value, unit);
   if (unit === "pct") return `${value.toFixed(1)}%`;
   if (unit === "bps" || unit === "bp") return `${value.toFixed(1)} bp`;
   if (unit === "usd") {

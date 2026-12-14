@@ -17,6 +17,7 @@
 
 import { unstable_cache } from "next/cache";
 import { loadBenchFromBlob } from "@/lib/bench-blob";
+import { fmtUnit } from "@/lib/format";
 import { isDevOnlyBench, REMOVED_BENCH_SLUGS } from "@/lib/removed-benches";
 import type { Benchmark, ProviderResult } from "@/types/benchmark";
 
@@ -411,11 +412,8 @@ export function fmtDataValue(v: number, unit: Benchmark["unit"]): string {
       if (s < 1) return `${Math.round(v)} ms`;
       return `${s.toFixed(2)} s`;
     }
-    case "sec": {
-      // True seconds (indexing-freshness, etc.)
-      if (v >= 60) return `${(v / 60).toFixed(1)} min`;
-      return `${v.toFixed(1)} s`;
-    }
+    case "sec":
+      return fmtUnit(v, "sec");
     case "ms":
       if (v >= 1000) return `${(v / 1000).toFixed(2)} s`;
       return `${Math.round(v)} ms`;
