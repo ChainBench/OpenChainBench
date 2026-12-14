@@ -1,0 +1,31 @@
+{
+ "retCode": 0,
+ "retMsg": "OK",
+ "result": {
+  "category": "linear",
+  "list": [
+   {
+    "symbol": "1000BONKPERP",
+    "baseCoin": "1000BONK",
+    "quoteCoin": "USDC",
+    "contractType": "LinearPerpetual",
+    "status": "Trading"
+   },
+   {
+    "symbol": "1000PEPEUSDT",
+    "baseCoin": "1000PEPE",
+    "quoteCoin": "USDT",
+    "contractType": "LinearPerpetual",
+    "status": "Trading"
+   },
+   {
+    "symbol": "BTCUSDT",
+    "baseCoin": "BTC",
+    "quoteCoin": "USDT",
+    "contractType": "LinearPerpetual",
+    "status": "Trading"
+   }
+  ],
+  "nextPageCursor": "page2"
+ }
+}
