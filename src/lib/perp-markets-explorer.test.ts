@@ -17,7 +17,7 @@ mock.module("next/cache", () => ({
   unstable_cache: <T>(fn: T) => fn,
 }));
 const {
-  fetchPerpMarketPage,
+  fetchPerpMarketLookup,
   fetchPerpMarketsExplorerFresh,
   fetchPerpMarketsIndex,
   perpMarketKey,
@@ -125,7 +125,7 @@ describe("perp-markets symbol page read", () => {
     snapshotBody = golden.replace('"XTZ"', '"哈基米"');
     await publish();
 
-    const page = await fetchPerpMarketPage(
+    const page = await fetchPerpMarketLookup(
       lastSegment(perpMarketHref("哈基米")),
       NOW,
     );
@@ -140,7 +140,7 @@ describe("perp-markets symbol page read", () => {
     await publish();
 
     const pages = await Promise.all(
-      ["kPEPE", "1000pepeusdt", "BTC"].map((s) => fetchPerpMarketPage(s, NOW)),
+      ["kPEPE", "1000pepeusdt", "BTC"].map((s) => fetchPerpMarketLookup(s, NOW)),
     );
 
     expect(pages.map((p) => (p.state === "alias" ? p.slug : p.state))).toEqual(
@@ -155,7 +155,7 @@ describe("perp-markets symbol page read", () => {
   ])("%s is unlisted", async (_, published, segment) => {
     await publish(published);
 
-    expect(await fetchPerpMarketPage(segment, NOW)).toEqual({
+    expect(await fetchPerpMarketLookup(segment, NOW)).toEqual({
       state: "unlisted",
     });
   });
@@ -165,7 +165,7 @@ describe("perp-markets symbol page read", () => {
     const logged = spyOn(console, "error").mockImplementation(() => {});
 
     const read = await fetchPerpMarketsIndex(NOW);
-    const page = await fetchPerpMarketPage("btc", NOW);
+    const page = await fetchPerpMarketLookup("btc", NOW);
 
     expect(logged).toHaveBeenCalledTimes(2);
     logged.mockRestore();

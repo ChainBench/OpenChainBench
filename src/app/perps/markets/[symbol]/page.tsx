@@ -7,7 +7,7 @@ import { SITE } from "@/data/site";
 import { buildCitationMeta, CREATOR_PUBLISHER, DATASET_LICENSE } from "@/lib/dataset-jsonld";
 import { fmtAsOfUtc, fmtSignedPct, fmtUnit } from "@/lib/format";
 import { perpAssetBySlug } from "@/lib/perp-asset-pages";
-import { fetchPerpMarketPage, type PerpMarketPage } from "@/lib/perp-markets-explorer";
+import { fetchPerpMarketLookup, type PerpMarketLookup } from "@/lib/perp-markets-explorer";
 import type { ScreenRead } from "@/lib/perp-screen-read";
 import { isIndexedMarket, type MarketDetail, type MarketSummary } from "@/lib/perp-screens/markets";
 import { perpMarketHref } from "@/lib/perp-screens/market-href";
@@ -25,10 +25,10 @@ export function generateStaticParams(): { symbol: string }[] {
 
 type Params = { params: Promise<{ symbol: string }> };
 
-type ListedMarket = Extract<PerpMarketPage, { state: "listed" }>;
+type ListedMarket = Extract<PerpMarketLookup, { state: "listed" }>;
 
 async function resolveMarket(segment: string): Promise<ListedMarket> {
-  const page = await fetchPerpMarketPage(segment);
+  const page = await fetchPerpMarketLookup(segment);
   if (page.state === "alias") permanentRedirect(perpMarketHref(page.slug));
   if (page.state === "unlisted") notFound();
   return page;

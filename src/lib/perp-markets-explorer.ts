@@ -54,7 +54,7 @@ export function fetchPerpMarketsIndex(
   return readScreen(READ_LABEL, readIndexBlob, now);
 }
 
-export type PerpMarketPage =
+export type PerpMarketLookup =
   | { state: "unlisted" }
   | { state: "alias"; slug: string }
   | {
@@ -72,10 +72,10 @@ function segmentSlug(segment: string): string | null {
   }
 }
 
-export async function fetchPerpMarketPage(
+export async function fetchPerpMarketLookup(
   segment: string,
   now: Date = new Date(),
-): Promise<PerpMarketPage> {
+): Promise<PerpMarketLookup> {
   const slug = segmentSlug(segment);
   if (slug === null) return { state: "unlisted" };
   const index = await fetchPerpMarketsIndex(now);

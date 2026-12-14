@@ -212,7 +212,6 @@ function JsonLdScript({ data }: { data: unknown }) {
   return (
     <script
       type="application/ld+json"
-      // biome-ignore lint/security/noDangerouslySetInnerHtml: serialized via safeJsonLd
       dangerouslySetInnerHTML={{ __html: safeJsonLd(data) }}
     />
   );

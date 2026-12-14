@@ -176,7 +176,7 @@ describe("venue freshness", () => {
 });
 
 describe("venue names", () => {
-  test("a venue name that does not start with the symbol is an alias", () => {
+  test("a venue name not starting with the symbol is an alias", () => {
     const s = summaryOf(
       [venue("hl", "dex"), venue("bn", "cex"), venue("by", "cex")],
       [
