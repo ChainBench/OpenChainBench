@@ -11,7 +11,12 @@ import yaml from "js-yaml";
 import { cache } from "react";
 import { leader } from "@/lib/citation";
 import { valueQualifier } from "@/lib/value-window";
-import { downsample, MINI_CHART_MAX_LINES, MINI_CHART_POINTS } from "@/lib/downsample";
+import {
+  downsample,
+  MINI_CHART_MAX_LINES,
+  MINI_CHART_POINTS,
+  roundForSparkline,
+} from "@/lib/downsample";
 import type { Benchmark, BenchIndexEntry } from "@/types/benchmark";
 import type { BenchmarkFilters } from "@/lib/materialize/load";
 import { loadBenchIndexFromBlob } from "@/lib/bench-blob";
@@ -93,12 +98,18 @@ export type BenchmarkCardData = {
  *  `results` in its original sort order so the card's own sort
  *  (best-leader heuristic) stays correct. */
 export function toBenchmarkCardData(b: Benchmark): BenchmarkCardData {
-  // Same order as MiniChart, best first; a slug without a usable series
-  // is skipped there, so over-keep by ranking every result that has one.
-  const withSeries = b.results
-    .filter((r) => (b.extras?.series24h?.[r.slug]?.length ?? 0) > 1)
-    .sort(b.higherIsBetter ? (x, y) => y.ms.p50 - x.ms.p50 : (x, y) => x.ms.p50 - y.ms.p50);
-  const drawnSlugs = new Set(withSeries.slice(0, MINI_CHART_MAX_LINES).map((r) => r.slug));
+  const drawn = b.results
+    .map((r) => ({
+      r,
+      values: downsample(b.extras?.series24h?.[r.slug] ?? [], MINI_CHART_POINTS),
+    }))
+    .filter(({ values }) => values.length > 1)
+    .sort(
+      b.higherIsBetter
+        ? (x, y) => y.r.ms.p50 - x.r.ms.p50
+        : (x, y) => x.r.ms.p50 - y.r.ms.p50,
+    )
+    .slice(0, MINI_CHART_MAX_LINES);
   return {
     slug: b.slug,
     title: b.title,
@@ -128,10 +139,8 @@ export function toBenchmarkCardData(b: Benchmark): BenchmarkCardData {
     // Only the series the card draws: its MiniChart keeps the
     // MINI_CHART_MAX_LINES best by p50, so the rest never reach a pixel.
     extras: {
-      series24h: Object.fromEntries(
-        Object.entries(b.extras?.series24h ?? {})
-          .filter(([slug]) => drawnSlugs.has(slug))
-          .map(([slug, values]) => [slug, downsample(values, MINI_CHART_POINTS)])
+      series24h: roundForSparkline(
+        Object.fromEntries(drawn.map(({ r, values }) => [r.slug, values])),
       ),
     },
   };

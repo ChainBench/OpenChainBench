@@ -4,10 +4,12 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { IntentPrefetchLink } from "@/components/intent-prefetch-link";
 import { SearchTrigger } from "@/components/search/search-trigger";
 import { SiteLogoSwitcher } from "@/components/site-logo-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { navGroups } from "@/components/site-nav-items";
+import { useWordmarkOverlap } from "@/components/use-wordmark-overlap";
 import { OutboundLink } from "@/components/outbound-link";
 import { SITE } from "@/data/site";
 
@@ -142,6 +144,8 @@ export function SiteSidebar({ hiddenRoutes = [] }: { hiddenRoutes?: readonly str
   // not fire after the rail is gone.
   useEffect(() => clear, []);
 
+  const { topbar, wordmark } = useWordmarkOverlap(pathname);
+
 
   const togglePin = () => {
     const next = !pinned;
@@ -155,12 +159,18 @@ export function SiteSidebar({ hiddenRoutes = [] }: { hiddenRoutes?: readonly str
           opens as the cursor arrives rather than only once it lands. */}
       <div
         aria-hidden
-        className="hidden lg:block fixed inset-y-0 left-0 z-30 pointer-events-none"
+        className="site-rail-edge hidden lg:block fixed inset-y-0 left-0 z-30 pointer-events-none"
         style={{ width: open ? 0 : "calc(var(--sidebar-rail-w) + 14px)" }}
         onMouseEnter={hold}
       >
         <div className="h-full w-full pointer-events-auto" onMouseEnter={hold} />
       </div>
+
+      <div
+        ref={topbar}
+        aria-hidden
+        className="site-topbar hidden lg:block fixed top-0 inset-x-0 z-30"
+      />
 
       <aside
         aria-label="Site sections"
@@ -183,12 +193,13 @@ export function SiteSidebar({ hiddenRoutes = [] }: { hiddenRoutes?: readonly str
             does not swallow clicks meant for the page). */}
         <div className="site-rail-brand flex items-center gap-2 h-16 shrink-0 px-[18px]">
           <Link
+            ref={wordmark}
             href="/"
             className="flex items-center gap-2 pointer-events-auto"
             aria-label="OpenChainBench home"
           >
             <span className="shrink-0">
-              <SiteLogoSwitcher size={22} />
+              <SiteLogoSwitcher slot="rail" size={22} />
             </span>
             <span className="font-bold tracking-tight text-[16px] text-ink whitespace-nowrap">
               OpenChainBench
@@ -229,7 +240,7 @@ export function SiteSidebar({ hiddenRoutes = [] }: { hiddenRoutes?: readonly str
                   const Icon = item.icon;
                   return (
                     <li key={item.href}>
-                      <Link
+                      <IntentPrefetchLink
                         href={item.href}
                         aria-current={active ? "page" : undefined}
                         // The label is clipped when narrow, so the title
@@ -252,7 +263,7 @@ export function SiteSidebar({ hiddenRoutes = [] }: { hiddenRoutes?: readonly str
                           aria-hidden
                         />
                         <span className="site-rail-label truncate whitespace-nowrap">{item.label}</span>
-                      </Link>
+                      </IntentPrefetchLink>
                     </li>
                   );
                 })}

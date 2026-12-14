@@ -254,6 +254,7 @@ function staticHubRoutes(catalogTs: Date): MetadataRoute.Sitemap {
     { url: `${SITE.url}/fee-compare`, lastModified: pageMtime("fee-compare/page.tsx"), changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE.url}/tools`, lastModified: pageMtime("tools/page.tsx"), changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE.url}/tools/perp-cost`, lastModified: pageMtime("tools/perp-cost/page.tsx"), changeFrequency: "monthly", priority: 0.7 },
+    { url: `${SITE.url}/benchmarks/high-leverage`, lastModified: pageMtime("benchmarks/high-leverage/page.tsx"), changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE.url}/methodology`, lastModified: pageMtime("methodology/page.tsx"), changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE.url}/contribute`, lastModified: pageMtime("contribute/page.tsx"), changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE.url}/partners`, lastModified: pageMtime("partners/page.tsx"), changeFrequency: "monthly", priority: 0.7 },

@@ -260,6 +260,12 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
     description:
       "Synthetic perpetuals on Hyperliquid with two markets, BTC and ETH, at up to 1000x. Positions face a single house LP rather than an order book, and there are no open, close or funding fees.",
   },
+  moon: {
+    url: "https://moon.com",
+    description:
+      "Off-chain house venue for up or down bets on crypto, equities, commodities and forex at 1x to 1000x. A bet pays 1% of the wager to open and at least 10% of the profit on a win, and closes once it has lost the whole wager.",
+    docs: "https://help.moon.com",
+  },
   jupiter: {
     url: "https://jup.ag",
     description:
@@ -859,6 +865,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   },
   lighter: {
     url: "https://lighter.xyz",
+    referralUrl: "https://app.lighter.xyz/?referral=777340CR&source=openchainbench",
     description:
       "Onchain perp DEX with a fully onchain orderbook on a zkSync rollup. ZK proofs verify matching, no off-chain sequencer for trade execution.",
     twitter: "@Lighter_xyz",
@@ -1643,6 +1650,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   },
   axiom: {
     url: "https://axiom.trade",
+    referralUrl: "https://axiom.trade/@opchbench",
     description:
       "Axiom is a Solana-native trading terminal expanding to Hyperliquid perps with a registered builder code, focused on advanced order types and pro-trader UX.",
     twitter: "@AxiomExchange",
@@ -1825,6 +1833,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   },
   gmgn: {
     url: "https://gmgn.ai",
+    referralUrl: "https://gmgn.ai/?ref=hPVZNMvJ",
     description:
       "GMGN is a Solana and EVM memecoin trading terminal combining wallet tracking, smart money copy trading and a Telegram bot. It routes swaps through pump.fun and DEX pools with a configurable slippage and fee.",
     twitter: "@gmgnai",

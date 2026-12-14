@@ -2,7 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"math"
 	"math/big"
 	"net/http"
 	"strconv"
@@ -61,7 +64,8 @@ const (
 	gainsDiamondArb = "0xFF162c694eAA571f685030649814282eA457f169"
 	// Nova runs the same gTrade software on Arbitrum: its proxy bytecode is
 	// byte-identical to the Gains diamond and all five selectors below answer
-	// on it, verified 2026-10-22 for pairs 0, 1, 300 and 313.
+	// on it, verified 2026-10-22 for pairs 0, 1, 300 and 313 and 2026-12-10 for
+	// pair 458.
 	novaDiamondArb = "0x1410FA3F87F6A6ea221E5D2aB608C23005eC34f3"
 	// First four bytes of the keccak-256 of the signature, hardcoded so the
 	// harness needs no hashing dependency.
@@ -74,32 +78,38 @@ const (
 	leverageTermsUA = "OpenChainBench-PerpCohort/1.0 contact@openchainbench.com"
 )
 
-// gtradePairs maps each market to the pair indices every gTrade deployment
-// offers it at. The two per market are different products, not a ceiling and a
+// gainsPairs maps each market to the pair indices Gains offers it at. The two
+// per market are different products, not a ceiling and a
 // floor of one: the standard pair
 // runs 1.1x to 200x, and the degen pair has pairMinLeverage equal to
 // pairMaxLeverage at 500x, so 500x is its only legal value. A trader who wants
 // 50x uses the standard pair; one who wants 500x has only the degen one.
-var gtradePairs = map[string][]int64{
+var gainsPairs = map[string][]int64{
 	"BTC": {0, 300},
 	"ETH": {1, 313},
 }
 
-// gtradeVenues are the deployments read through the Gains path. Nova serves
-// the identical 493-pair registry, so the SAME indices are BTC, ETH and their
-// degen pairs on both, confirmed 2026-10-22: pair 0 BTC/USD, 1 ETH/USD, 300
-// BTCDEGEN/USD, 313 ETHDEGEN/USD on Nova's own trading variables.
+var novaPairs = map[string][]int64{
+	"BTC": {0, 300, 458},
+	"ETH": {1, 313},
+}
+
+// gtradeVenues are the deployments read through the Gains path, each with its
+// own pair list. Nova numbers BTC, ETH and their degen pairs as Gains does,
+// confirmed 2026-10-22: pair 0 BTC/USD, 1 ETH/USD, 300 BTCDEGEN/USD, 313
+// ETHDEGEN/USD on Nova's own trading variables. Its BTC x1000 pair, 458, is a
+// stock on Gains, so the registries are not identical.
 //
-// That shared numbering is the one thing a fork could change without changing
-// anything else, and reading the wrong index would publish a different asset's
-// terms under this venue's name. TestGtradeLeveragePairIndices (OCB_LIVE)
+// Reading the wrong index would publish a different asset's terms under this
+// venue's name. TestGtradeLeveragePairIndices (OCB_LIVE)
 // checks the symbols still sit where this map says.
 var gtradeVenues = []struct {
 	venue   string
 	diamond string
+	pairs   map[string][]int64
 }{
-	{"gains", gainsDiamondArb},
-	{"nova", novaDiamondArb},
+	{"gains", gainsDiamondArb, gainsPairs},
+	{"nova", novaDiamondArb, novaPairs},
 }
 
 // leverageTermsMarkets are the only two assets all four venues list, which is
@@ -149,6 +159,45 @@ type venueTerms struct {
 	costPerLeg float64
 	// forfeitsAll: nothing comes back whatever the arithmetic leaves.
 	forfeitsAll bool
+	pair        int64
+	haircut     papertradeCurve
+}
+
+type papertradeCurve struct {
+	rateMultiplier     float64
+	positionMultiplier float64
+}
+
+const leverageTermsMaxBodyBytes = 8 << 20
+
+type httpStatusError struct{ code int }
+
+func (e httpStatusError) Error() string { return fmt.Sprintf("http status %d", e.code) }
+
+func decodeLeverageTermsBody(resp *http.Response, v any) error {
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return httpStatusError{resp.StatusCode}
+	}
+	return json.NewDecoder(io.LimitReader(resp.Body, leverageTermsMaxBodyBytes)).Decode(v)
+}
+
+func leverageTermsErrorLabel(err error) string {
+	var status httpStatusError
+	if !errors.As(err, &status) {
+		return "parse"
+	}
+	switch {
+	case status.code == http.StatusTooManyRequests:
+		return "rate_limit"
+	case status.code == http.StatusNotFound:
+		return "not_found"
+	case status.code == http.StatusUnauthorized, status.code == http.StatusForbidden:
+		return "auth"
+	case status.code >= 500:
+		return "server_error"
+	default:
+		return "other"
+	}
 }
 
 func (s *LeverageTermsSource) Fetch() (*SourceResult, error) {
@@ -158,6 +207,15 @@ func (s *LeverageTermsSource) Fetch() (*SourceResult, error) {
 	// express a per-market, per-leverage figure, so these gauges are written
 	// directly. Nothing here feeds a bench the router serves.
 	res := newSourceResult()
+	var all []venueTerms
+	for _, g := range gtradeVenues {
+		all = append(all, s.fetchGtrade(g.venue, g.diamond, g.pairs)...)
+	}
+	all = append(all, s.fetchPapertrade()...)
+	all = append(all, s.fetchHyperliquid()...)
+	all = append(all, s.fetchDydx()...)
+	publishHighLeverageEV(all)
+
 	// Clear every series before republishing. A gauge keeps its last value
 	// forever, so a venue that lowered its maximum leverage would keep a row
 	// on the tabs it no longer offers, at 100% success, contradicting the
@@ -166,14 +224,6 @@ func (s *LeverageTermsSource) Fetch() (*SourceResult, error) {
 	perpLiqPriceMovePct.Reset()
 	perpLiqCollateralLostPct.Reset()
 	perpLiqCollateralKeptPct.Reset()
-
-	var all []venueTerms
-	for _, g := range gtradeVenues {
-		all = append(all, s.fetchGtrade(g.venue, g.diamond)...)
-	}
-	all = append(all, s.fetchPapertrade()...)
-	all = append(all, s.fetchHyperliquid()...)
-	all = append(all, s.fetchDydx()...)
 
 	// A venue can offer several products on the same market, and Gains does:
 	// its standard pair runs 1.1x to 200x while its degen pair is fixed at
@@ -297,11 +347,12 @@ func termsAt(t venueTerms, lev float64) (roomPct, lostPct, keptPct float64, ok b
 
 // ---------------------------------------------------------------- Gains
 
-// fetchGtrade reads one gTrade deployment. The venue label and the diamond
-// are arguments because Nova is the same contract at a different address.
-func (s *LeverageTermsSource) fetchGtrade(venue, diamond string) []venueTerms {
+// fetchGtrade reads one gTrade deployment. The venue label, the diamond and the
+// pair list are arguments because Nova is the same contract at a different
+// address with its own registry.
+func (s *LeverageTermsSource) fetchGtrade(venue, diamond string, pairs map[string][]int64) []venueTerms {
 	var out []venueTerms
-	for market, idxs := range gtradePairs {
+	for market, idxs := range pairs {
 		for _, idx := range idxs {
 			t, ok := s.gtradePair(venue, diamond, market, idx)
 			if ok {
@@ -327,14 +378,16 @@ func (s *LeverageTermsSource) gtradePair(venue, diamond, market string, idx int6
 		return venueTerms{}, false
 	}
 
-	// A minimum above 1 is the thing that makes the degen pairs a fixed
-	// leverage product. A read failure leaves it at zero, which termsAt treats
-	// as "no minimum", so a missing selector degrades to the old behaviour
-	// rather than hiding the row.
-	var minLev float64
-	if mw, err := s.gtradeCall(diamond, selPairMinLev, idx); err == nil && len(mw) > 0 {
-		minLev = bigToFloat(mw[0], 1e3)
+	// A minimum above 1 is the thing that makes the degen and x1000 pairs a
+	// fixed leverage product, so a pair whose minimum cannot be read is skipped:
+	// read as zero it would publish a 1000x pair on the 50x tab.
+	mw, err := s.gtradeCall(diamond, selPairMinLev, idx)
+	if err != nil || len(mw) < 1 {
+		perpCohortFetchErrors.WithLabelValues(venue, srcLeverageTerms, classifyError(fmt.Sprint(err))).Inc()
+		fmt.Printf("[perp-cohort][%s][%s] minLeverage %s pair %d: %v\n", venue, srcLeverageTerms, market, idx, err)
+		return venueTerms{}, false
 	}
+	minLev := bigToFloat(mw[0], 1e3)
 	if minLev > maxLev {
 		perpCohortFetchErrors.WithLabelValues(venue, srcLeverageTerms, "parse").Inc()
 		return venueTerms{}, false
@@ -369,6 +422,7 @@ func (s *LeverageTermsSource) gtradePair(venue, diamond, market string, idx int6
 		market: market,
 		maxLev: maxLev,
 		minLev: minLev,
+		pair:   idx,
 		// The threshold is a share of collateral, so as a share of notional it
 		// is the complement divided by the leverage.
 		maintenance: func(lev float64) float64 {
@@ -415,7 +469,7 @@ func (s *LeverageTermsSource) gtradePairFee(diamond string, pairIdx int64) (floa
 	// A fee at or above one percent of notional would be an order of magnitude
 	// out and would swallow the trigger at high leverage; refuse rather than
 	// publish a room computed from a misread scale.
-	if fee < 0 || fee > 1 {
+	if fee <= 0 || fee > 1 {
 		return 0, fmt.Errorf("fee index %d reads %.6f%%, outside a plausible range", feeIdx, fee)
 	}
 	return fee, nil
@@ -466,7 +520,7 @@ func (s *LeverageTermsSource) gtradeCall(diamond, selector string, arg int64) ([
 			Message string `json:"message"`
 		} `json:"error"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+	if err := decodeLeverageTermsBody(resp, &out); err != nil {
 		return nil, err
 	}
 	if out.Error != nil {
@@ -508,8 +562,9 @@ func (s *LeverageTermsSource) fetchPapertrade() []venueTerms {
 	var st struct {
 		Instruments [][]json.RawMessage `json:"instruments"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&st); err != nil {
-		perpCohortFetchErrors.WithLabelValues("papertrade", srcLeverageTerms, "parse").Inc()
+	if err := decodeLeverageTermsBody(resp, &st); err != nil {
+		perpCohortFetchErrors.WithLabelValues("papertrade", srcLeverageTerms, leverageTermsErrorLabel(err)).Inc()
+		fmt.Printf("[perp-cohort][papertrade][%s] state/trading: %v\n", srcLeverageTerms, err)
 		return nil
 	}
 	var out []venueTerms
@@ -518,6 +573,14 @@ func (s *LeverageTermsSource) fetchPapertrade() []venueTerms {
 		if !ok {
 			perpCohortFetchErrors.WithLabelValues("papertrade", srcLeverageTerms, "parse").Inc()
 			continue
+		}
+		if !leverageTermsMarkets[symbol] {
+			continue
+		}
+		haircut, curveRead := papertradeCurveOf(inst)
+		if !curveRead {
+			perpCohortFetchErrors.WithLabelValues("papertrade", srcLeverageTerms, "parse").Inc()
+			fmt.Printf("[perp-cohort][papertrade][%s] %s haircut multipliers not read\n", srcLeverageTerms, symbol)
 		}
 		b := buffer
 		out = append(out, venueTerms{
@@ -531,6 +594,7 @@ func (s *LeverageTermsSource) fetchPapertrade() []venueTerms {
 			// margin even though a voluntary close a tick earlier would have
 			// returned buffer times leverage of it.
 			forfeitsAll: true,
+			haircut:     haircut,
 		})
 	}
 	return out
@@ -566,6 +630,31 @@ func papertradeTerms(inst []json.RawMessage) (symbol string, lev, buffer float64
 	return symbol, lev, buffer, true
 }
 
+func papertradeCurveOf(inst []json.RawMessage) (papertradeCurve, bool) {
+	rate, okRate := papertradeScaled(inst, 12)
+	position, okPosition := papertradeScaled(inst, 13)
+	if !okRate || !okPosition {
+		return papertradeCurve{}, false
+	}
+	return papertradeCurve{rateMultiplier: rate, positionMultiplier: position}, true
+}
+
+func papertradeScaled(inst []json.RawMessage, at int) (float64, bool) {
+	if len(inst) <= at {
+		return 0, false
+	}
+	var raw string
+	if err := json.Unmarshal(inst[at], &raw); err != nil {
+		return 0, false
+	}
+	i, ok := new(big.Int).SetString(raw, 10)
+	if !ok {
+		return 0, false
+	}
+	v := bigToFloat(i, 1e18)
+	return v, v > 0 && !math.IsInf(v, 0)
+}
+
 // ----------------------------------------------------------- Hyperliquid
 
 // fetchHyperliquid reads maxLeverage per asset from the info `meta` endpoint.
@@ -597,8 +686,8 @@ func (s *LeverageTermsSource) fetchHyperliquid() []venueTerms {
 			IsDelisted  bool    `json:"isDelisted"`
 		} `json:"universe"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&meta); err != nil {
-		perpCohortFetchErrors.WithLabelValues("hyperliquid", srcLeverageTerms, "parse").Inc()
+	if err := decodeLeverageTermsBody(resp, &meta); err != nil {
+		perpCohortFetchErrors.WithLabelValues("hyperliquid", srcLeverageTerms, leverageTermsErrorLabel(err)).Inc()
 		return nil
 	}
 	var out []venueTerms
@@ -641,8 +730,8 @@ func (s *LeverageTermsSource) fetchDydx() []venueTerms {
 			MaintenanceMarginFraction string `json:"maintenanceMarginFraction"`
 		} `json:"markets"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
-		perpCohortFetchErrors.WithLabelValues("dydx", srcLeverageTerms, "parse").Inc()
+	if err := decodeLeverageTermsBody(resp, &payload); err != nil {
+		perpCohortFetchErrors.WithLabelValues("dydx", srcLeverageTerms, leverageTermsErrorLabel(err)).Inc()
 		return nil
 	}
 	var out []venueTerms

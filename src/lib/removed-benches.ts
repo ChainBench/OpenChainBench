@@ -147,6 +147,7 @@ export const REMOVED_ANSWER_SLUGS = new Set([
  * Moving a bench to production = remove its slug here.
  */
 export const DEV_ONLY_BENCH_SLUGS = new Set([
+  "perp-high-leverage-ev",
   "raw-trade-stream",
   "aggregator-head-lag-complete",
   // 308 privacy coin books: same gate, and one extra reason. Four of its
@@ -187,21 +188,6 @@ export const DEV_ONLY_BENCH_SLUGS = new Set([
   // all three rungs. Verified on 2026-10-26 by hand at 325.0 bps and 759 s
   // for ZEC at 0.1 BTC, so the numbers are known, just not collected.
   "privacy-round-trip",
-  // 208 perp liquidation rate: gated 2026-09-28 while the metric is rebuilt.
-  // The sources are right (the Gains decode reproduces to 0.02% against an
-  // independent scan, Lighter, GMX, Aster, Ostium, Nado and Orderly read
-  // their feeds) and the headline is not: a 24h window is meaningless on a
-  // venue whose nine-day total sits in three days, a book liquidated away
-  // inside the window makes the rate exceed 100% on any open-interest
-  // denominator, and notional over notional open interest mostly reports a
-  // venue's leverage policy (Gains: $39.5M of notional on $423k of
-  // collateral on 2026-09-28, median 73x). Un-gate condition: the headline
-  // is a 30-day flow over flow (liquidated notional over traded notional,
-  // 7-day companion) with collateral lost and median leverage published per
-  // venue where the source exposes them, open interest as context only,
-  // the page saying plainly that a high rate on a high-leverage venue
-  // reflects the leverage it offers, and an audit round on that board.
-  "perp-liq-rate",
   // Bench 284 trading-agent-alpha was gated here on 2026-10-06 and released on
   // 2026-10-07 with /trading-agents. The condition was a clean bench audit, a
   // clean SEO audit and a second weekly round observed; all three were met,
@@ -226,10 +212,6 @@ export const DEV_ONLY_BENCH_SLUGS = new Set([
   // (CCTP burns over public RPCs), the 7d window fills over its first
   // week and no audit round yet. Un-gate after both.
   "usdc-corridor-flows",
-  // 276 perp fee disclosure: the maker gauge is one deploy old and three
-  // of the eight rows have no maker rate at all. Un-gate after a 24h
-  // window and an audit round.
-  "perp-fee-disclosure",
   // 310 server-wallet-cost: new 2026-10-29, server and agent wallet
   // pricing. Un-gate after a harness cycle and its audit rounds.
   "server-wallet-cost",
