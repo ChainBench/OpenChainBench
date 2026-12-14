@@ -21,6 +21,10 @@ export function screenOf<T>(read: ScreenRead<T>): T | null {
   return read.state === "live" || read.state === "delayed" ? read.screen : null;
 }
 
+class ScreenUnreachableError extends Error {
+  readonly code = "screen_unreachable";
+}
+
 type ScreenVenue = { asOf?: string | undefined; stale: boolean };
 type TimedScreen = { snapshotAt: string; venues: readonly ScreenVenue[] };
 
@@ -44,7 +48,7 @@ export async function readScreenBlob<T>(
     case "malformed":
       return { state: "unreadable", detail: "decode: not a snapshot envelope" };
     case "unreachable":
-      return { state: "unreadable", detail: `read: ${read.detail}` };
+      throw new ScreenUnreachableError(`read ${key}: ${read.detail}`);
   }
 }
 

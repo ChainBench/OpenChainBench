@@ -14,7 +14,18 @@ import { writeCohortSnapshot } from "@/lib/cohort-snapshot";
 import { SnapshotSourceError } from "@/lib/perp-markets/snapshot-source";
 
 mock.module("next/cache", () => ({
-  unstable_cache: <T>(fn: T) => fn,
+  unstable_cache: <A extends unknown[], R>(fn: (...args: A) => Promise<R>) => {
+    let last: { value: R } | undefined;
+    return async (...args: A): Promise<R> => {
+      try {
+        last = { value: await fn(...args) };
+        return last.value;
+      } catch (err) {
+        if (last) return last.value;
+        throw err;
+      }
+    };
+  },
 }));
 const { fetchPerpFundingArb, fetchPerpFundingArbFresh, PERP_FUNDING_ARB_KEY } =
   await import("@/lib/perp-funding-arb");
@@ -216,6 +227,20 @@ describe("perp-funding-arb page read", () => {
     await writeCohortSnapshot(PERP_FUNDING_ARB_KEY, { rows: "none" });
 
     expect(await loggedRead()).toEqual({ read: { state: "error" }, calls: 1 });
+  });
+
+  test("a KV outage keeps serving the last screen read", async () => {
+    const screen = await fetchPerpFundingArbFresh(NOW);
+    await writeCohortSnapshot(PERP_FUNDING_ARB_KEY, screen);
+    const later = minutesAfter(screen.snapshotAt, 9);
+    await fetchPerpFundingArb(later);
+    const kv = process.env.COHORT_KV_REST_API_URL;
+    process.env.COHORT_KV_REST_API_URL = "http://127.0.0.1:1";
+
+    const read = await fetchPerpFundingArb(later);
+
+    process.env.COHORT_KV_REST_API_URL = kv;
+    expect(read).toEqual({ state: "live", screen });
   });
 
   test("KV not configured reads as an error, logged", async () => {
