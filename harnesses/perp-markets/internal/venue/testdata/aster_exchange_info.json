@@ -1,0 +1,103 @@
+{
+ "symbols": [
+  {
+   "symbol": "BTCUSDT",
+   "pair": "BTCUSDT",
+   "contractType": "PERPETUAL",
+   "status": "TRADING",
+   "baseAsset": "BTC",
+   "quoteAsset": "USDT",
+   "marginAsset": "USDT",
+   "underlyingType": "COIN",
+   "underlyingSubType": [
+    "Top"
+   ]
+  },
+  {
+   "symbol": "ETHUSDT",
+   "pair": "ETHUSDT",
+   "contractType": "PERPETUAL",
+   "status": "TRADING",
+   "baseAsset": "ETH",
+   "quoteAsset": "USDT",
+   "marginAsset": "USDT",
+   "underlyingType": "COIN",
+   "underlyingSubType": [
+    "Top"
+   ]
+  },
+  {
+   "symbol": "HYPEUSDT",
+   "pair": "HYPEUSDT",
+   "contractType": "PERPETUAL",
+   "status": "TRADING",
+   "baseAsset": "HYPE",
+   "quoteAsset": "USDT",
+   "marginAsset": "USDT",
+   "underlyingType": "COIN",
+   "underlyingSubType": []
+  },
+  {
+   "symbol": "1000PEPEUSDT",
+   "pair": "1000PEPEUSDT",
+   "contractType": "PERPETUAL",
+   "status": "TRADING",
+   "baseAsset": "1000PEPE",
+   "quoteAsset": "USDT",
+   "marginAsset": "USDT",
+   "underlyingType": "COIN",
+   "underlyingSubType": [
+    "Meme"
+   ]
+  },
+  {
+   "symbol": "BTCUSD1",
+   "pair": "BTCUSD1",
+   "contractType": "PERPETUAL",
+   "status": "TRADING",
+   "baseAsset": "BTC",
+   "quoteAsset": "USD1",
+   "marginAsset": "USD1",
+   "underlyingType": "COIN",
+   "underlyingSubType": []
+  },
+  {
+   "symbol": "ANTHROPICUSDT",
+   "pair": "ANTHROPICUSDT",
+   "contractType": "PERPETUAL",
+   "status": "SETTLING",
+   "baseAsset": "ANTHROPIC",
+   "quoteAsset": "USDT",
+   "marginAsset": "USDT",
+   "underlyingType": "COIN",
+   "underlyingSubType": [
+    "pre-launch",
+    "STOCK"
+   ]
+  },
+  {
+   "symbol": "BTCUSDC",
+   "pair": "BTCUSDC",
+   "contractType": "PERPETUAL",
+   "status": "TRADING",
+   "baseAsset": "BTC",
+   "quoteAsset": "USDC",
+   "marginAsset": "USDC",
+   "underlyingType": "COIN",
+   "underlyingSubType": []
+  },
+  {
+   "symbol": "XTENUSDT",
+   "pair": "XTENUSDT",
+   "contractType": "PERPETUAL",
+   "status": "TRADING",
+   "baseAsset": "XTEN",
+   "quoteAsset": "USDT",
+   "marginAsset": "USDT",
+   "underlyingType": "COIN",
+   "underlyingSubType": [
+    "pre-launch"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,101 @@
+{
+ "code": 200,
+ "funding_rates": [
+  {
+   "market_id": 192,
+   "exchange": "lighter",
+   "symbol": "OPENAI",
+   "rate": 0
+  },
+  {
+   "market_id": 0,
+   "exchange": "lighter",
+   "symbol": "ETH",
+   "rate": 8e-05
+  },
+  {
+   "market_id": 184,
+   "exchange": "lighter",
+   "symbol": "RAIL",
+   "rate": -0.0021360000000000003
+  },
+  {
+   "market_id": 4,
+   "exchange": "lighter",
+   "symbol": "1000PEPE",
+   "rate": 9.599999999999999e-05
+  },
+  {
+   "market_id": 1,
+   "exchange": "lighter",
+   "symbol": "BTC",
+   "rate": 9.599999999999999e-05
+  },
+  {
+   "market_id": 1,
+   "exchange": "binance",
+   "symbol": "BTC",
+   "rate": 1.859e-05
+  },
+  {
+   "market_id": 192,
+   "exchange": "binance",
+   "symbol": "OPENAI",
+   "rate": 5e-05
+  },
+  {
+   "market_id": 4,
+   "exchange": "binance",
+   "symbol": "1000PEPE",
+   "rate": -0.00036642
+  },
+  {
+   "market_id": 0,
+   "exchange": "binance",
+   "symbol": "ETH",
+   "rate": 5.98e-06
+  },
+  {
+   "market_id": 4,
+   "exchange": "bybit",
+   "symbol": "1000PEPE",
+   "rate": -0.00022306
+  },
+  {
+   "market_id": 1,
+   "exchange": "bybit",
+   "symbol": "BTC",
+   "rate": 4.413e-05
+  },
+  {
+   "market_id": 0,
+   "exchange": "bybit",
+   "symbol": "ETH",
+   "rate": 3.291e-05
+  },
+  {
+   "market_id": 192,
+   "exchange": "bybit",
+   "symbol": "OPENAI",
+   "rate": 0
+  },
+  {
+   "market_id": 1,
+   "exchange": "hyperliquid",
+   "symbol": "BTC",
+   "rate": 0.0001
+  },
+  {
+   "market_id": 0,
+   "exchange": "hyperliquid",
+   "symbol": "ETH",
+   "rate": 0.0001
+  },
+  {
+   "market_id": 4,
+   "exchange": "hyperliquid",
+   "symbol": "1000PEPE",
+   "rate": -0.0002442432
+  }
+ ]
+}

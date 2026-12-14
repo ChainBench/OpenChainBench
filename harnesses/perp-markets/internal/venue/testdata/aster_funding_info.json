@@ -1,0 +1,66 @@
+[
+ {
+  "symbol": "ETHUSDT",
+  "interestRate": "0.00010000",
+  "time": 1796730239000,
+  "fundingIntervalHours": 8,
+  "fundingFeeCap": 0.003,
+  "fundingFeeFloor": -0.003
+ },
+ {
+  "symbol": "1000PEPEUSDT",
+  "interestRate": "0.00010000",
+  "time": 1796730239000,
+  "fundingIntervalHours": 8,
+  "fundingFeeCap": 0.02,
+  "fundingFeeFloor": -0.02
+ },
+ {
+  "symbol": "BTCUSD1",
+  "interestRate": "0.00010000",
+  "time": 1796730239000,
+  "fundingIntervalHours": 8,
+  "fundingFeeCap": 0.00375,
+  "fundingFeeFloor": -0.00375
+ },
+ {
+  "symbol": "BTCUSDC",
+  "interestRate": "0.00010000",
+  "time": 1796730239000,
+  "fundingIntervalHours": 8,
+  "fundingFeeCap": 0.003,
+  "fundingFeeFloor": -0.003
+ },
+ {
+  "symbol": "BTCUSDT",
+  "interestRate": "0.00010000",
+  "time": 1796730239000,
+  "fundingIntervalHours": 8,
+  "fundingFeeCap": 0.003,
+  "fundingFeeFloor": -0.003
+ },
+ {
+  "symbol": "HYPEUSDT",
+  "interestRate": "0.00010000",
+  "time": 1796730239000,
+  "fundingIntervalHours": 4,
+  "fundingFeeCap": 0.02,
+  "fundingFeeFloor": -0.02
+ },
+ {
+  "symbol": "XTENUSDT",
+  "interestRate": "0.00005000",
+  "time": 1796730239000,
+  "fundingIntervalHours": 1,
+  "fundingFeeCap": 0.02,
+  "fundingFeeFloor": -0.02
+ },
+ {
+  "symbol": "ANTHROPICUSDT",
+  "interestRate": "0.00005000",
+  "time": 1796730239000,
+  "fundingIntervalHours": 8,
+  "fundingFeeCap": 0.02,
+  "fundingFeeFloor": -0.02
+ }
+]
