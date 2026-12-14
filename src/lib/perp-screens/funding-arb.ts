@@ -75,6 +75,7 @@ export type TradingCost = {
 };
 
 type Market = PerpMarketsSnapshot["markets"][number];
+type Carry = NonNullable<Market["carry"]>;
 type VenueStatus = PerpMarketsSnapshot["venues"][number];
 type Pair = { long: FundingQuote; short: FundingQuote; grossAprPct: number };
 
@@ -109,6 +110,12 @@ function isThinBook({ openInterestUsd }: Market): boolean {
   );
 }
 
+export function carryAprPct({ intervalHours, longRate, shortRate }: Carry) {
+  const aprOf = (rate: number) =>
+    roundSignificant(annualisedPct({ rate, intervalHours }));
+  return { longAprPct: aprOf(longRate), shortAprPct: aprOf(shortRate) };
+}
+
 function holdingCost(market: Market) {
   if (market.funding) {
     if (isThinBook(market)) return null;
@@ -122,14 +129,10 @@ function holdingCost(market: Market) {
     };
   }
   if (!market.carry || !isDeepPool(market)) return null;
-  const { intervalHours, longRate, shortRate } = market.carry;
-  const aprOf = (rate: number) =>
-    roundSignificant(annualisedPct({ rate, intervalHours }));
   return {
     basis: "carry" as const,
-    intervalHours,
-    longAprPct: aprOf(longRate),
-    shortAprPct: aprOf(shortRate),
+    intervalHours: market.carry.intervalHours,
+    ...carryAprPct(market.carry),
   };
 }
 
