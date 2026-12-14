@@ -19,21 +19,12 @@ import (
 
 	"github.com/mobula/perp-markets/internal/collect"
 	"github.com/mobula/perp-markets/internal/snapshot"
+	"github.com/mobula/perp-markets/internal/venue/venuetest"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden snapshot")
 
 const goldenPath = "../../testdata/snapshot.golden.json"
-
-var venueFixtures = map[string]string{
-	"/info":                      "hyperliquid_meta_and_asset_ctxs.json",
-	"/fapi/v1/exchangeInfo":      "binance_exchange_info.json",
-	"/fapi/v1/premiumIndex":      "binance_premium_index.json",
-	"/fapi/v1/fundingInfo":       "binance_funding_info.json",
-	"/fapi/v1/ticker/24hr":       "binance_ticker_24hr.json",
-	"/fapi/v1/ticker/bookTicker": "binance_book_ticker.json",
-	"/v5/market/tickers":         "bybit_tickers.json",
-}
 
 func fakeVenues(t *testing.T, down string) *httptest.Server {
 	t.Helper()
@@ -42,12 +33,10 @@ func fakeVenues(t *testing.T, down string) *httptest.Server {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
-		name := venueFixtures[r.URL.Path]
-		if r.URL.Path == "/v5/market/instruments-info" {
-			name = "bybit_instruments_page1.json"
-			if r.URL.Query().Get("cursor") == "page2" {
-				name = "bybit_instruments_page2.json"
-			}
+		name := venuetest.Fixture(r)
+		if name == "" {
+			http.NotFound(w, r)
+			return
 		}
 		body, err := os.ReadFile(filepath.Join("..", "venue", "testdata", name))
 		if err != nil {

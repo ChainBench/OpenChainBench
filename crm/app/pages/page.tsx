@@ -1,170 +1,265 @@
+import Link from "next/link";
 import { Shell } from "@/components/shell";
-import { Delta, Empty, fmtInt } from "@/components/ui";
-import { SECTION_LABEL, type Section } from "@/lib/channels";
-import { parseWindow, withWindow } from "@/lib/window";
+import { TopList } from "@/components/top-list";
+import { Delta, fmtInt } from "@/components/ui";
+import { SECTION_LABEL } from "@/lib/channels";
+import { pageTable, parsePageQuery, type PageQuery, type PageSort } from "@/lib/page-table";
 import { readSnapshot, trafficFor } from "@/lib/snapshot";
 import { SITE_ORIGIN } from "@/lib/site";
-import { sectionTotals } from "@/lib/traffic";
+import { sectionTotals, type PageRow } from "@/lib/traffic";
+import { parseWindow, withWindow, type ReportWindow } from "@/lib/window";
 
 export const dynamic = "force-dynamic";
 
-export default async function PagesPage({ searchParams }: { searchParams: Promise<{ refresh?: string; section?: string; w?: string }> }) {
+const MOVERS = 5;
+const MOVER_MIN_VISITORS = 3;
+const ENTRY_ROWS = 15;
+
+type Params = {
+  refresh?: string;
+  w?: string;
+  q?: string;
+  section?: string;
+  sort?: string;
+  all?: string;
+  p?: string;
+};
+
+function queryString(query: PageQuery, change: Partial<PageQuery>): string {
+  const next = { ...query, page: 1, ...change };
+  const q = new URLSearchParams();
+  if (next.q) q.set("q", next.q);
+  if (next.section) q.set("section", next.section);
+  if (next.sort !== "visitors") q.set("sort", next.sort);
+  if (next.all) q.set("all", "1");
+  if (next.page > 1) q.set("p", String(next.page));
+  return q.toString();
+}
+
+function queryHref(query: PageQuery, w: ReportWindow, change: Partial<PageQuery>): string {
+  const s = queryString(query, change);
+  return withWindow(s ? `/pages?${s}` : "/pages", w);
+}
+
+export default async function PagesPage({ searchParams }: { searchParams: Promise<Params> }) {
   const [snap, sp] = await Promise.all([readSnapshot(), searchParams]);
   const w = parseWindow(sp.w);
   const t = trafficFor(snap, w.key);
   const pages = t.pages ?? [];
-  const sections = sectionTotals(pages);
-  const filter = (sp.section ?? "") as Section | "";
-  const shown = (filter ? pages.filter((p) => p.section === filter) : pages).slice(0, 100);
-  const risers = pages.filter((p) => p.prevVisitors >= 3 || p.visitors >= 3).map((p) => ({ ...p, diff: p.visitors - p.prevVisitors }));
-  const up = [...risers].sort((a, b) => b.diff - a.diff).slice(0, 10);
-  const down = [...risers].sort((a, b) => a.diff - b.diff).filter((p) => p.diff < 0).slice(0, 10);
-  const entries = t.entries ?? [];
+  const query = parsePageQuery(sp);
+  const table = pageTable(pages, query);
+  const sections = sectionTotals(pages).filter((s) => s.visitors > 0);
+  const moved = pages.filter((p) => p.visitors >= MOVER_MIN_VISITORS || p.prevVisitors >= MOVER_MIN_VISITORS);
+  const gains = [...moved]
+    .sort((a, b) => b.visitors - b.prevVisitors - (a.visitors - a.prevVisitors))
+    .filter((p) => p.visitors > p.prevVisitors)
+    .slice(0, MOVERS);
+  const losses = [...moved]
+    .sort((a, b) => a.visitors - a.prevVisitors - (b.visitors - b.prevVisitors))
+    .filter((p) => p.visitors < p.prevVisitors)
+    .slice(0, MOVERS);
+  const href = (change: Partial<PageQuery>) => queryHref(query, w, change);
+  const maxVisitors = Math.max(1, ...table.rows.map((p) => p.visitors));
 
   return (
-    <Shell current="/pages" snapshot={snap} refreshFlag={sp.refresh} window={w}>
-      <section className="panel p-4">
-        <p className="label">{`Sections, ${w.label} vs ${w.prevLabel}`}</p>
-        {sections.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="data mt-2">
-              <thead>
-                <tr>
-                  <th>Section</th>
-                  <th className="num">Page visits</th>
-                  <th className="num">{w.deltaLabel}</th>
-                  <th className="num">Pageviews</th>
-                  <th className="num">Pages with a visit</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sections.map((s) => (
-                  <tr key={s.section}>
-                    <td>
-                      <a href={withWindow(`/pages?section=${s.section}`, w)} className="underline-offset-2 hover:underline">
-                        {SECTION_LABEL[s.section]}
-                      </a>
-                    </td>
-                    <td className="num mono">{fmtInt(s.visitors)}</td>
-                    <td className="num mono">
-                      <Delta now={s.visitors} prev={s.prevVisitors} />
-                    </td>
-                    <td className="num mono">{fmtInt(s.pageviews)}</td>
-                    <td className="num mono">{fmtInt(s.pages)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+    <Shell current="/pages" view={queryString(query, {})} snapshot={snap} refreshFlag={sp.refresh} window={w}>
+      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+        <Movers title="Biggest gains" rows={gains} w={w} />
+        <Movers title="Biggest losses" rows={losses} w={w} />
+      </div>
+
+      <section className="panel">
+        <Toolbar query={query} w={w} sections={sections} href={href} />
+
+        {table.rows.length === 0 ? (
+          <p className="px-4 py-10 text-center text-sm" style={{ color: "var(--faint)" }}>
+            {pages.length === 0 ? "No page data yet." : "No page matches this filter."}{" "}
+            {pages.length > 0 && (
+              <Link href={withWindow("/pages", w)} className="underline">
+                Clear the filter
+              </Link>
+            )}
+          </p>
         ) : (
-          <Empty text="No PostHog data yet." />
-        )}
-      </section>
-
-      <section className="mt-6 grid gap-3 md:grid-cols-2">
-        <div className="panel p-4">
-          <p className="label">{`Biggest gains, ${w.label} vs ${w.prevLabel}`}</p>
-          <MoverTable rows={up} />
-        </div>
-        <div className="panel p-4">
-          <p className="label">Biggest losses</p>
-          <MoverTable rows={down} />
-        </div>
-      </section>
-
-      <section className="panel mt-6 p-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="label">{`Top pages, ${w.label}`}{filter ? ` · ${SECTION_LABEL[filter]}` : ""}</p>
-          {filter && (
-            <a href={withWindow("/pages", w)} className="text-xs underline" style={{ color: "var(--muted)" }}>
-              all sections
-            </a>
-          )}
-        </div>
-        {shown.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="data mt-2">
+            <table className="w-full text-sm tabular-nums">
               <thead>
-                <tr>
-                  <th>Path</th>
-                  <th>Section</th>
-                  <th className="num">Visitors</th>
-                  <th className="num">{w.deltaLabel}</th>
-                  <th className="num">Pageviews</th>
+                <tr className="border-b text-xs" style={{ borderColor: "var(--line)", color: "var(--muted)" }}>
+                  <th className="px-4 py-2 text-left font-medium">Page</th>
+                  <th className="px-3 py-2 text-left font-medium">Section</th>
+                  <SortHeader label="Visitors" sort="visitors" query={query} href={href} />
+                  <SortHeader label={`Change, ${w.deltaLabel}`} sort="change" query={query} href={href} />
+                  <SortHeader label="Pageviews" sort="pageviews" query={query} href={href} />
+                  <th className="px-4 py-2 text-right font-medium">Views per visitor</th>
                 </tr>
               </thead>
               <tbody>
-                {shown.map((p) => (
-                  <tr key={p.path}>
-                    <td className="mono">
-                      <a href={`${SITE_ORIGIN}${p.path}`} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">
-                        {p.path}
-                      </a>
+                {table.rows.map((p) => (
+                  <tr
+                    key={p.path}
+                    className="border-b hover:bg-[var(--panel-2)]"
+                    style={{
+                      borderColor: "color-mix(in srgb, var(--line) 55%, transparent)",
+                    }}
+                  >
+                    <td className="max-w-0 py-1.5 pl-3 pr-3" style={{ width: "50%" }}>
+                      <div className="bar-row mono truncate px-1.5 leading-6" title={p.path}>
+                        <span
+                          className="bar"
+                          style={{
+                            width: `${(p.visitors / maxVisitors) * 100}%`,
+                          }}
+                        />
+                        <a href={`${SITE_ORIGIN}${p.path}`} target="_blank" rel="noreferrer" className="hover:underline">
+                          {p.path}
+                        </a>
+                      </div>
                     </td>
-                    <td style={{ color: "var(--muted)" }}>{SECTION_LABEL[p.section]}</td>
-                    <td className="num mono">{fmtInt(p.visitors)}</td>
-                    <td className="num mono">
+                    <td className="whitespace-nowrap px-3 py-1.5" style={{ color: "var(--muted)" }}>
+                      {SECTION_LABEL[p.section]}
+                    </td>
+                    <td className="px-3 py-1.5 text-right">{fmtInt(p.visitors)}</td>
+                    <td className="px-3 py-1.5 text-right">
                       <Delta now={p.visitors} prev={p.prevVisitors} />
                     </td>
-                    <td className="num mono">{fmtInt(p.pageviews)}</td>
+                    <td className="px-3 py-1.5 text-right">{fmtInt(p.pageviews)}</td>
+                    <td className="px-4 py-1.5 text-right" style={{ color: "var(--muted)" }}>
+                      {p.visitors > 0 ? (p.pageviews / p.visitors).toFixed(1) : "–"}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        ) : (
-          <Empty text="No page data yet." />
         )}
+
+        <Pager table={table} query={query} href={href} />
       </section>
 
-      <section className="panel mt-6 p-4">
-        <p className="label">{`Entry pages, ${w.label} (first page of a session)`}</p>
-        {entries.length > 0 ? (
-          <table className="data mt-2">
-            <thead>
-              <tr>
-                <th>Path</th>
-                <th>Section</th>
-                <th className="num">Sessions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((e) => (
-                <tr key={e.path}>
-                  <td className="mono">{e.path}</td>
-                  <td style={{ color: "var(--muted)" }}>{SECTION_LABEL[e.section]}</td>
-                  <td className="num mono">{fmtInt(e.sessions)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <Empty text="No session data yet." />
-        )}
-      </section>
+      <div className="mt-4">
+        <TopList
+          title="Entry pages"
+          note="first page of a session"
+          columns={["Page", "Sessions", "Section"]}
+          rows={(t.entries ?? []).slice(0, ENTRY_ROWS).map((e) => ({
+            key: e.path,
+            label: e.path,
+            value: e.sessions,
+            aside: <span className="flat">{SECTION_LABEL[e.section]}</span>,
+          }))}
+          empty="No session data yet."
+        />
+      </div>
     </Shell>
   );
 }
 
-function MoverTable({ rows }: { rows: { path: string; visitors: number; prevVisitors: number; diff: number }[] }) {
-  if (rows.length === 0) return <Empty text="Nothing to show yet." />;
+function SortHeader({ label, sort, query, href }: { label: string; sort: PageSort; query: PageQuery; href: (c: Partial<PageQuery>) => string }) {
+  const active = query.sort === sort;
   return (
-    <table className="data mt-2">
-      <tbody>
-        {rows.map((p) => (
-          <tr key={p.path}>
-            <td className="mono truncate" style={{ maxWidth: 320 }} title={p.path}>
+    <th className="px-3 py-2 text-right font-medium" aria-sort={active ? "descending" : undefined}>
+      <Link href={href({ sort })} style={active ? { color: "var(--ink)" } : undefined} className="hover:underline">
+        {label}
+        {active ? " ↓" : ""}
+      </Link>
+    </th>
+  );
+}
+
+function Movers({ title, rows, w }: { title: string; rows: PageRow[]; w: ReportWindow }) {
+  return (
+    <section className="panel pb-2">
+      <div className="flex items-baseline justify-between px-4 pb-1 pt-3">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <span className="text-xs" style={{ color: "var(--muted)" }}>
+          visitors, {w.prevLabel} → {w.label}
+        </span>
+      </div>
+      {rows.length === 0 ? (
+        <p className="px-4 py-6 text-center text-xs" style={{ color: "var(--faint)" }}>
+          No page moved by {MOVER_MIN_VISITORS} visitors or more.
+        </p>
+      ) : (
+        rows.map((p) => (
+          <div key={p.path} className="grid grid-cols-[minmax(0,1fr)_auto_4rem] items-center gap-3 px-4 py-1 text-sm tabular-nums">
+            <span className="mono truncate" title={p.path}>
               {p.path}
-            </td>
-            <td className="num mono" style={{ color: "var(--muted)" }}>
+            </span>
+            <span className="text-xs" style={{ color: "var(--muted)" }}>
               {fmtInt(p.prevVisitors)} → {fmtInt(p.visitors)}
-            </td>
-            <td className="num mono">
+            </span>
+            <span className="text-right">
               <Delta now={p.visitors} prev={p.prevVisitors} />
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+            </span>
+          </div>
+        ))
+      )}
+    </section>
+  );
+}
+
+type Href = (change: Partial<PageQuery>) => string;
+
+function Toolbar({ query, w, sections, href }: { query: PageQuery; w: ReportWindow; sections: ReturnType<typeof sectionTotals>; href: Href }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3" style={{ borderColor: "var(--line)" }}>
+      <form action="/pages" method="get" className="mr-2">
+        {query.section && <input type="hidden" name="section" value={query.section} />}
+        {query.sort !== "visitors" && <input type="hidden" name="sort" value={query.sort} />}
+        {query.all && <input type="hidden" name="all" value="1" />}
+        {w.key !== "7d" && <input type="hidden" name="w" value={w.key} />}
+        <input
+          type="search"
+          name="q"
+          defaultValue={query.q}
+          placeholder="Filter by path, e.g. solana"
+          aria-label="Filter pages by path"
+          className="w-64 rounded-md border px-2.5 py-1.5 text-sm"
+          style={{ background: "var(--bg)", borderColor: "var(--line)" }}
+        />
+      </form>
+      <Link href={href({ section: null })} className="chip" aria-current={query.section ? undefined : "true"}>
+        All sections
+      </Link>
+      {sections.map((s) => (
+        <Link key={s.section} href={href({ section: s.section })} className="chip" aria-current={query.section === s.section ? "true" : undefined}>
+          {SECTION_LABEL[s.section]} <span className="flat">{fmtInt(s.pages)}</span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function Pager({ table, query, href }: { table: ReturnType<typeof pageTable>; query: PageQuery; href: Href }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm" style={{ color: "var(--muted)" }}>
+      <span>
+        {table.total > 0 && `${fmtInt(table.from)}–${fmtInt(table.from + table.rows.length - 1)} of ${fmtInt(table.total)} pages`}
+        {table.hidden > 0 && (
+          <>
+            {" · "}
+            <Link href={href({ all: true })} className="underline underline-offset-2">
+              show {fmtInt(table.hidden)} with no visit in the window
+            </Link>
+          </>
+        )}
+        {query.all && (
+          <>
+            {" · "}
+            <Link href={href({ all: false })} className="underline underline-offset-2">
+              hide pages with no visit
+            </Link>
+          </>
+        )}
+      </span>
+      <span className="flex gap-2">
+        <Link className="btn" href={href({ page: table.page - 1 })} aria-disabled={table.page <= 1 ? "true" : undefined}>
+          Previous
+        </Link>
+        <Link className="btn" href={href({ page: table.page + 1 })} aria-disabled={table.page >= table.pageCount ? "true" : undefined}>
+          Next
+        </Link>
+      </span>
+    </div>
   );
 }
