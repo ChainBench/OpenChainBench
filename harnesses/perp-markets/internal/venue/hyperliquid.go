@@ -9,7 +9,10 @@ import (
 	"github.com/mobula/perp-markets/internal/snapshot"
 )
 
-const hyperliquidFundingInterval = time.Hour
+const (
+	hyperliquidFundingInterval   = time.Hour
+	hyperliquidOpenInterestSides = 2
+)
 
 type Hyperliquid struct {
 	client  *http.Client
@@ -82,7 +85,7 @@ func (h *Hyperliquid) market(name string, c hyperliquidAssetCtx) (snapshot.Marke
 	n := numbers{venueSymbol: name}
 	mark := n.required("markPx", c.MarkPx)
 	rate := n.required("funding", c.Funding)
-	openInterest := n.required("openInterest", c.OpenInterest)
+	bothSides := n.required("openInterest", c.OpenInterest)
 	volume := nonNegative(n.optional("dayNtlVlm", c.DayNtlVlm))
 	if n.err != nil {
 		return snapshot.Market{}, false, n.err
@@ -94,7 +97,7 @@ func (h *Hyperliquid) market(name string, c hyperliquidAssetCtx) (snapshot.Marke
 	if !ok {
 		return snapshot.Market{}, false, nil
 	}
-	oiUsd := openInterest * mark
+	oiUsd := bothSides / hyperliquidOpenInterestSides * mark
 	m.OpenInterestUsd = nonNegative(&oiUsd)
 	m.Volume24HUsd = volume
 	m.Funding = fundingEvery(rate, hyperliquidFundingInterval, time.Time{})
