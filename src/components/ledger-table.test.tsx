@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { draftPlaceholderForSpec, loadSpecsUncached } from "@/lib/materialize/load";
 import { LedgerTable } from "./ledger-table";
-import type { Benchmark } from "@/types/benchmark";
+import type { Benchmark, MetricPanel } from "@/types/benchmark";
 
 const RESULT_PCT: Record<string, number> = {
   nova: -32.5,
@@ -16,6 +16,7 @@ const RESULT_PCT: Record<string, number> = {
 
 async function highLeverageEv(
   values: Record<string, number> = RESULT_PCT,
+  successRate: Record<string, number> = {},
 ): Promise<Benchmark> {
   const spec = (await loadSpecsUncached()).find((s) => s.slug === "perp-high-leverage-ev");
   if (!spec) throw new Error("perp-high-leverage-ev spec missing");
@@ -28,7 +29,8 @@ async function highLeverageEv(
       return {
         ...r,
         ms: { p50: v, p90: v, p99: v, mean: v },
-        successRate: 100,
+        availability: "live" as const,
+        successRate: successRate[r.slug] ?? 100,
         unrankedLabel: r.slug === "moon" ? "Provisional" : undefined,
       };
     }),
@@ -70,6 +72,23 @@ describe("Δ field on a board whose values cross zero", () => {
     expect(deltaCell(html, name)).toBe("-");
   });
 
+  test("the Δ field header does not offer a sort when no ranked row has a value", async () => {
+    const base = await highLeverageEv(RESULT_PCT, { "aster-shield-profit": 30 });
+    const cost: MetricPanel = {
+      id: "cost",
+      label: "Cost",
+      metric: "cost",
+      unit: "pct",
+      higherIsBetter: false,
+      values: { "aster-shield-profit": 5 },
+      seriesByProvider: {},
+    };
+    const html = renderToStaticMarkup(
+      <LedgerTable benchmark={{ ...base, metricPanels: [cost] }} activePanel={cost} />,
+    );
+    expect(html).toMatch(/<th[^>]*>\s*Δ field\s*<\/th>/);
+  });
+
   test("the Δ field header does not offer a sort", async () => {
     const board = await highLeverageEv({ ...RESULT_PCT, nova: 400 });
     const html = renderToStaticMarkup(<LedgerTable benchmark={board} />);
@@ -83,5 +102,28 @@ describe("Δ field next to a row left out of the ranking", () => {
     const board = await highLeverageEv({ ...RESULT_PCT, moon: 5 });
     const html = renderToStaticMarkup(<LedgerTable benchmark={board} />);
     expect(deltaCell(html, "Nova x500")).toBe("+22%");
+  });
+
+  test("a row under the success floor stays out of the field mean", async () => {
+    const board = await highLeverageEv({ ...RESULT_PCT, "aster-shield-profit": 12.5 }, { "aster-shield-profit": 30 });
+    const html = renderToStaticMarkup(<LedgerTable benchmark={board} />);
+    expect(deltaCell(html, "Nova x500")).toBe("+25%");
+  });
+});
+
+describe("Δ field on a lower-is-better column with a gap", () => {
+  test("a provider without a value leaves the others' deltas", async () => {
+    const base = await highLeverageEv();
+    const cost: Record<string, number> = { nova: 1, gains: 2, papertrade: 3 };
+    const board: Benchmark = {
+      ...base,
+      higherIsBetter: false,
+      ledgerColumns: [{ label: "Cost", panel: "cost" }],
+      metricPanels: [
+        { id: "cost", label: "Cost", metric: "cost", unit: "pct", higherIsBetter: false, values: cost, seriesByProvider: {} },
+      ],
+    };
+    const html = renderToStaticMarkup(<LedgerTable benchmark={board} />);
+    expect(deltaCell(html, "Nova x500")).toBe("−50%");
   });
 });
