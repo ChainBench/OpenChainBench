@@ -54,7 +54,7 @@ func ostiumPairJSON(
 	negativeAllowed bool,
 	longOI, maxFundingFeePerBlock string,
 ) string {
-	return fmt.Sprintf(`{"from":%q,"to":"USD","brokerPremium":"1000000000",`+
+	return fmt.Sprintf(`{"from":%q,"to":"USD","group":{"name":"crypto"},"brokerPremium":"1000000000",`+
 		`"isNegativeRolloverAllowed":%t,"lastRolloverLongPure":"3000000000",`+
 		`"longOI":%q,"shortOI":"1","maxFundingFeePerBlock":%q}`,
 		from, negativeAllowed, longOI, maxFundingFeePerBlock)
