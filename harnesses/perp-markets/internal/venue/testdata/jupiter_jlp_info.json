@@ -1,0 +1,58 @@
+{
+ "custodies": [
+  {
+   "symbol": "SOL",
+   "mint": "So11111111111111111111111111111111111111112",
+   "aumUsd": "283668793581695",
+   "aumTokenAmount": "4811181825780714",
+   "locked": "358568015942286",
+   "guaranteedUsd": "15926226696557",
+   "globalShortSizes": "4831764779008"
+  },
+  {
+   "symbol": "ETH",
+   "mint": "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
+   "aumUsd": "46982571296638",
+   "aumTokenAmount": "3255251288891",
+   "locked": "210935345816",
+   "guaranteedUsd": "2617038097685",
+   "globalShortSizes": "1386361586541"
+  },
+  {
+   "symbol": "WBTC",
+   "mint": "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh",
+   "aumUsd": "65633228891597",
+   "aumTokenAmount": "144085186398",
+   "locked": "23131741869",
+   "guaranteedUsd": "7970354873174",
+   "globalShortSizes": "6600044154477"
+  },
+  {
+   "symbol": "USDC",
+   "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+   "aumUsd": "176078707757395",
+   "aumTokenAmount": "176078707757395",
+   "locked": "88805567013704",
+   "guaranteedUsd": "0",
+   "globalShortSizes": "0"
+  },
+  {
+   "symbol": "USDT",
+   "mint": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+   "aumUsd": "1",
+   "aumTokenAmount": "1",
+   "locked": "0",
+   "guaranteedUsd": "0",
+   "globalShortSizes": "0"
+  },
+  {
+   "symbol": "JUPUSD",
+   "mint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+   "aumUsd": "11759190285123",
+   "aumTokenAmount": "11759190285123",
+   "locked": "0",
+   "guaranteedUsd": "0",
+   "globalShortSizes": "0"
+  }
+ ]
+}
