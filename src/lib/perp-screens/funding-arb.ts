@@ -45,7 +45,7 @@ const fundingArbRowSchema = z.object({
   quotes: z.array(fundingQuoteSchema).min(2),
 });
 
-const venueCoverageSchema = z.object({
+export const venueCoverageSchema = z.object({
   venue: z.string(),
   kind: venueKindSchema,
   stale: z.boolean(),
@@ -75,6 +75,7 @@ export type TradingCost = {
 };
 
 type Market = PerpMarketsSnapshot["markets"][number];
+type Carry = NonNullable<Market["carry"]>;
 type VenueStatus = PerpMarketsSnapshot["venues"][number];
 type Pair = { long: FundingQuote; short: FundingQuote; grossAprPct: number };
 
@@ -83,15 +84,22 @@ function isStale(venue: VenueStatus, now: Date): boolean {
   return now.getTime() - Date.parse(venue.asOf) > VENUE_STALE_AFTER_MS;
 }
 
+export function venueCoverage(
+  snapshot: PerpMarketsSnapshot,
+  now: Date,
+): VenueCoverage[] {
+  return snapshot.venues.map((v) => ({ ...v, stale: isStale(v, now) }));
+}
+
 function costKey(venue: string, symbol: string): string {
   return `${venue}\u0000${symbol}`;
 }
 
-function roundSignificant(value: number): number {
+export function roundSignificant(value: number): number {
   return Number(value.toPrecision(SIGNIFICANT_DIGITS));
 }
 
-function isDeepPool({ openInterestSplit: split }: Market): boolean {
+export function isDeepPool({ openInterestSplit: split }: Market): boolean {
   if (!split) return false;
   return Math.min(split.longUsd, split.shortUsd) >= POOL_MIN_SIDE_OI_USD;
 }
@@ -100,6 +108,12 @@ function isThinBook({ openInterestUsd }: Market): boolean {
   return (
     openInterestUsd !== undefined && openInterestUsd < POOL_MIN_SIDE_OI_USD
   );
+}
+
+export function carryAprPct({ intervalHours, longRate, shortRate }: Carry) {
+  const aprOf = (rate: number) =>
+    roundSignificant(annualisedPct({ rate, intervalHours }));
+  return { longAprPct: aprOf(longRate), shortAprPct: aprOf(shortRate) };
 }
 
 function holdingCost(market: Market) {
@@ -115,14 +129,10 @@ function holdingCost(market: Market) {
     };
   }
   if (!market.carry || !isDeepPool(market)) return null;
-  const { intervalHours, longRate, shortRate } = market.carry;
-  const aprOf = (rate: number) =>
-    roundSignificant(annualisedPct({ rate, intervalHours }));
   return {
     basis: "carry" as const,
-    intervalHours,
-    longAprPct: aprOf(longRate),
-    shortAprPct: aprOf(shortRate),
+    intervalHours: market.carry.intervalHours,
+    ...carryAprPct(market.carry),
   };
 }
 
@@ -161,7 +171,7 @@ function pairTypeOf(long: FundingQuote, short: FundingQuote): PairType {
   return long.kind === "cex" ? "cex-cex" : "dex-dex";
 }
 
-function byText(a: string, b: string): number {
+export function byText(a: string, b: string): number {
   if (a === b) return 0;
   return a < b ? -1 : 1;
 }
@@ -251,10 +261,7 @@ export function buildFundingArbScreen({
   costs: readonly TradingCost[] | null;
   now: Date;
 }): FundingArbScreen {
-  const venues = snapshot.venues.map((v) => ({
-    ...v,
-    stale: isStale(v, now),
-  }));
+  const venues = venueCoverage(snapshot, now);
   const freshKinds = new Map(
     venues.filter((v) => !v.stale).map((v) => [v.venue, v.kind]),
   );
