@@ -5,7 +5,7 @@ import { safeJsonLd, buildBreadcrumbJsonLd } from "@/lib/jsonld";
 import { SITE } from "@/data/site";
 import { buildCitationMeta, CREATOR_PUBLISHER, DATASET_LICENSE } from "@/lib/dataset-jsonld";
 import { fmtAsOfUtc, fmtSignedPct } from "@/lib/format";
-import { perpVenueDisplayName } from "@/lib/perp-venue-name";
+import { perpVenueNames } from "@/lib/perp-venue-name";
 import { fetchPerpFundingArb } from "@/lib/perp-funding-arb";
 import { screenOf, type ScreenRead } from "@/lib/perp-screen-read";
 import { legsPublishOi } from "@/lib/perp-screens/funding-arb-legs";
@@ -18,6 +18,11 @@ import { PerpSummaryCard } from "@/components/perp-summary-card";
 import { PerpFundingArbTable } from "@/components/perp-funding-arb-table";
 import { PerpFundingArbMethodology } from "@/components/perp-funding-arb-methodology";
 import { PerpStaleVenues } from "@/components/perp-stale-venues";
+import {
+  PERP_SCREEN_FOOTER,
+  PERP_SCREEN_LEDE,
+  PERP_SCREEN_NOTICE,
+} from "@/components/perp-screen-styles";
 
 export const revalidate = 300;
 
@@ -29,12 +34,6 @@ const BENCH_PILL = [
   "border-teal-500/30 bg-teal-500/10 px-3 py-1 hover:bg-teal-500/15",
 ].join(" ");
 const MONO = { fontFamily: "var(--font-mono, monospace)" };
-const LEDE =
-  "mt-4 max-w-2xl text-base sm:text-lg text-ink-soft leading-snug";
-const NOTICE = [
-  "mb-4 rounded-lg border border-ink/15 bg-paper-soft/40 p-3",
-  "text-sm text-ink-soft space-y-2",
-].join(" ");
 const OPPORTUNITIES_TIP = [
   "Symbols quoted on two or more fresh venues",
   "with a gross APR above zero.",
@@ -42,10 +41,6 @@ const OPPORTUNITIES_TIP = [
 const TOP_APR_TIP = [
   "What the two legs collect together per year, before cost.",
   "A pair with a leg that publishes no open interest is not ranked here.",
-].join(" ");
-const FOOTER = [
-  "mt-16 pt-6 border-t border-ink/10",
-  "text-[12px] text-ink-soft leading-relaxed",
 ].join(" ");
 
 function dollars(amount: number): string {
@@ -179,7 +174,7 @@ function ScreenNotices({
     return null;
   }
   return (
-    <div className={NOTICE}>
+    <div className={PERP_SCREEN_NOTICE}>
       {delayed && (
         <p className="font-medium text-ink">
           Delayed: this is the last snapshot that could be read, more than
@@ -238,9 +233,7 @@ function ScreenTable({
   screen: FundingArbScreen;
   delayed: boolean;
 }) {
-  const venueNames = Object.fromEntries(
-    screen.venues.map((v) => [v.venue, perpVenueDisplayName(v.venue)]),
-  );
+  const venueNames = perpVenueNames(screen.venues);
   return (
     <>
       <KpiStrip screen={screen} delayed={delayed} />
@@ -288,7 +281,7 @@ export default async function PerpFundingArbPage() {
         <h1 className="display text-4xl sm:text-5xl text-ink">
           Perp funding arbitrage across venues
         </h1>
-        <p className={LEDE}>
+        <p className={PERP_SCREEN_LEDE}>
           Every perp symbol quoted on two or more venues: go long where holding
           a long costs least, short where holding a short pays most, and
           collect the difference. Funding is normalised to 8 hours and every
@@ -324,7 +317,7 @@ export default async function PerpFundingArbPage() {
         notional={dollars(screen?.notionalUsd ?? COST_NOTIONAL_USD)}
       />
 
-      <footer className={FOOTER}>
+      <footer className={PERP_SCREEN_FOOTER}>
         <h2 className="label-mono text-ink-faint mb-2">
           How OpenChainBench measures
         </h2>

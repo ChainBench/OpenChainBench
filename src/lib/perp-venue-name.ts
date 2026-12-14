@@ -7,3 +7,11 @@ export function perpVenueDisplayName(slug: string): string {
   );
   return venue?.name ?? slug;
 }
+
+export function perpVenueNames(
+  venues: readonly { venue: string }[],
+): Record<string, string> {
+  return Object.fromEntries(
+    venues.map(({ venue }) => [venue, perpVenueDisplayName(venue)]),
+  );
+}

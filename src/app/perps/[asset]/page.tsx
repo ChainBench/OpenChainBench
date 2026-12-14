@@ -9,6 +9,8 @@ import { perpHeadToHead } from "@/lib/perp-head-to-head";
 import { PERP_VENUE_META } from "@/lib/perp-venue-context";
 import { AnswersForBench } from "@/components/answers-for-bench";
 import { ProviderLogo } from "@/components/provider-logo";
+import { PerpScreenLink } from "@/components/perp-screen-link";
+import { perpMarketHref } from "@/lib/perp-screens/market-href";
 import {
   PERP_ASSETS,
   fetchPerpAssetPage,
@@ -372,6 +374,9 @@ export default async function PerpAssetPage({ params }: { params: Promise<{ asse
               {o.asset} perps
             </Link>
           ))}
+          <PerpScreenLink href={perpMarketHref(a.slug)}>
+            {a.asset} on every venue
+          </PerpScreenLink>
           {[
             { href: benchHref("perp-fees"), label: "perp-fees" },
             { href: benchHref("perp-execution-quality"), label: "perp-execution-quality" },
