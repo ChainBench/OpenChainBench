@@ -188,6 +188,7 @@ prometheus:
 # the volume can bill $0. Without this those rows are pruned as missing.
 zero_is_a_value: true
 ledger_reliability: false
+priced_from_list: true
 ledger_columns:
   - { label: Monthly bill, slot: p50, unit: usd }
   - { label: Per 1M requests, panel: per_million, unit: usd }

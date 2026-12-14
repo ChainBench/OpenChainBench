@@ -206,6 +206,7 @@ export function buildEditorial(
     aggregateFilters: spec.aggregate_filters,
     ledgerColumns: spec.ledger_columns,
     ledgerReliability: spec.ledger_reliability,
+    pricedFromList: spec.priced_from_list,
     providerNotes: spec.provider_notes,
     providerFootnotes: spec.provider_footnotes,
     dataCredit: spec.data_credit,

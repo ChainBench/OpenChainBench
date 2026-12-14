@@ -394,6 +394,7 @@ describe("a kind or bucket view names itself", () => {
     metric: "Monthly cost for 10,000 AI agents",
     unit: "usd",
     ledgerReliability: false,
+    pricedFromList: true,
     dimensions: {
       kind: [
         { value: "all", label: "AI agents, 50 transactions each" },
@@ -416,6 +417,13 @@ describe("a kind or bucket view names itself", () => {
     expect(s).toContain("Trading bot, 20 wallets, Large size view");
     expect(s).not.toContain("10,000 AI agents");
     expect(s).toContain("from published list prices");
+  });
+
+  test("a bench not priced from a list is not called a list price", () => {
+    const measured: Benchmark = { ...b, pricedFromList: undefined };
+    const view = viewLabels(measured, { kind: "bot", bucket: "large" });
+    const s = viewHeadlineSentence(measured, view);
+    expect(s).not.toContain("list prices");
   });
 });
 
