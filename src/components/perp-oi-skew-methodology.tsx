@@ -27,8 +27,10 @@ export function PerpOiSkewMethodology({
         <PerpMethodItem term="Where the split comes from">
           Gains, GMX, Ostium and Jupiter Perps trade against a pool, which takes
           the other side of the net, so their longs and shorts differ and each
-          venue publishes both in dollars. GMX, Jupiter Perps and Ostium value
-          each side at the mark price; Gains values it at its size when opened.
+          venue publishes both in dollars. GMX and Ostium value each side at
+          the mark price. Jupiter Perps values longs at the mark price and
+          shorts at their size when opened; Gains values both sides at their
+          size when opened.
           Each GMX pool and each Gains degen pair is its own market, so one
           symbol can have several rows on one venue.
         </PerpMethodItem>
