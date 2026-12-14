@@ -5,6 +5,7 @@ import { fmtSignedPct, fmtUnit } from "@/lib/format";
 import type { OiSkewRow } from "@/lib/perp-screens/oi-skew";
 import {
   fmtSideShare,
+  fmtSkew,
   oiSkewReading,
 } from "@/lib/perp-screens/oi-skew-reading";
 import {
@@ -14,7 +15,6 @@ import {
   type SkewFilterState,
 } from "@/components/perp-oi-skew-filters";
 
-const PERCENT = 100;
 const COLUMNS = 7;
 const MONO = { fontFamily: "var(--font-mono, monospace)" };
 const HEADER = [
@@ -28,11 +28,6 @@ const READING = [
   "sticky left-3 max-w-[calc(100vw-4rem)] sm:max-w-none",
   "text-[12px] text-ink-soft leading-snug",
 ].join(" ");
-
-function signedWholePct(fraction: number): string {
-  const pct = Math.round(fraction * PERCENT);
-  return `${pct > 0 ? "+" : ""}${pct}%`;
-}
 
 function holdingRate(aprPct: number | undefined): string {
   return aprPct === undefined ? "not available" : fmtSignedPct(aprPct);
@@ -83,7 +78,7 @@ function SkewRow({ row, venue }: { row: OiSkewRow; venue: string }) {
           <LongShareBar longShare={row.longShare} />
         </td>
         <td className={`${NUM_CELL} font-semibold text-ink`}>
-          {signedWholePct(row.skew)}
+          {fmtSkew(row.longShare)}
         </td>
         <td className={NUM_CELL}>{fmtUnit(row.longUsd, "usd")}</td>
         <td className={NUM_CELL}>{fmtUnit(row.shortUsd, "usd")}</td>

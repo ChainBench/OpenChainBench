@@ -86,6 +86,19 @@
    "funding": {
     "intervalHours": 8,
     "nextFundingAt": "2026-12-08T16:00:00Z",
+    "rate": 0
+   },
+   "markUsd": 0.1401,
+   "openInterestUsd": 98500000,
+   "symbol": "DOGE",
+   "unitsPerContract": 1,
+   "venue": "bybit",
+   "venueSymbol": "DOGEUSDT"
+  },
+  {
+   "funding": {
+    "intervalHours": 8,
+    "nextFundingAt": "2026-12-08T16:00:00Z",
     "rate": 2.283e-05
    },
    "markUsd": 1453.52,
@@ -141,6 +154,22 @@
   {
    "carry": {
     "intervalHours": 1,
+    "longRate": -1e-06,
+    "shortRate": -3e-06
+   },
+   "markUsd": 0.1402,
+   "openInterestSplit": {
+    "longUsd": 300000,
+    "shortUsd": 290000
+   },
+   "symbol": "DOGE",
+   "unitsPerContract": 1,
+   "venue": "gmx",
+   "venueSymbol": "DOGE/USD [DOGE-USDC]"
+  },
+  {
+   "carry": {
+    "intervalHours": 1,
     "longRate": 2.6589470698450868e-05,
     "shortRate": -3.9913025411616315e-05
    },
@@ -153,6 +182,22 @@
    "unitsPerContract": 1,
    "venue": "gmx",
    "venueSymbol": "ETH/USD [WETH-WETH]"
+  },
+  {
+   "carry": {
+    "intervalHours": 1,
+    "longRate": -2e-05,
+    "shortRate": 0
+   },
+   "markUsd": 138.21,
+   "openInterestSplit": {
+    "longUsd": 210000,
+    "shortUsd": 630000
+   },
+   "symbol": "SOL",
+   "unitsPerContract": 1,
+   "venue": "gmx",
+   "venueSymbol": "SOL/USD [SOL-USDC]"
   },
   {
    "funding": {
