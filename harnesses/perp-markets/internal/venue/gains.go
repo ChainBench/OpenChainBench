@@ -241,7 +241,7 @@ func (tv gainsTradingVariables) carry(
 ) (*snapshot.Carry, error) {
 	c, ok := tv.carryCollateral()
 	if !ok {
-		return nil, nil
+		return nil, decodeError("gains: no %s vault to read the carry from", gainsCarryCollateral)
 	}
 	pairs := len(tv.Pairs)
 	if len(c.FundingFees.PairParams) != pairs || len(c.FundingFees.PairData) != pairs ||

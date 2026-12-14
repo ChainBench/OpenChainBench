@@ -2,9 +2,16 @@ package venue
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
 	"testing"
 	"time"
+
+	"github.com/mobula/perp-markets/internal/snapshot"
 )
 
 func TestGainsMarkets(t *testing.T) {
@@ -61,6 +68,7 @@ func TestGainsFundingProjection(t *testing.T) {
 		wantShort float64
 	}{
 		{"below theta keeps the stored rate", 24 * time.Hour, "1000", 6, 4, false, 0, 0},
+		{"theta compared to the USD gap", year / 4, "150", 6, 4, false, 0.005, -0.005},
 		{"drifts with the skew", year / 4, "0", 6, 4, false, 0.005, -0.005},
 		{"stops at the cap", year, "0", 6, 4, false, 0.01, -0.01},
 		{"shorts heavier pay longs", year / 4, "0", 4, 6, false, -0.005, 0.005},
@@ -93,5 +101,112 @@ func TestGainsFundingProjection(t *testing.T) {
 					long, short, n.err, c.wantLong, c.wantShort)
 			}
 		})
+	}
+}
+
+func gainsMarketsWith(
+	t *testing.T,
+	edit func(*gainsTradingVariables),
+) ([]snapshot.Market, error) {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("testdata", "gains_trading_variables.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tv gainsTradingVariables
+	if err := json.Unmarshal(raw, &tv); err != nil {
+		t.Fatal(err)
+	}
+	edit(&tv)
+	body, err := json.Marshal(tv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	charts, err := os.ReadFile(filepath.Join("testdata", "gains_charts.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := serveBodies(t, map[string]string{
+		"/trading-variables": string(body),
+		"/charts":            string(charts),
+	})
+	return NewGains(srv.Client(), srv.URL, srv.URL).Markets(context.Background())
+}
+
+func usdcVault(tv *gainsTradingVariables) *gainsCollateral {
+	i := slices.IndexFunc(tv.Collaterals, func(c gainsCollateral) bool {
+		return c.Symbol == gainsCarryCollateral
+	})
+	return &tv.Collaterals[i]
+}
+
+func TestGains_Carry(t *testing.T) {
+	t.Parallel()
+	const btc, btcDegen, degenGroup = 0, 5, 14
+	borrowPerHour := 634 / 1e10 / 100 * 3600
+	cases := []struct {
+		name   string
+		edit   func(*gainsCollateral)
+		symbol string
+		want   *snapshot.Carry
+	}{
+		{
+			name: "funding disabled leaves the borrow rate",
+			edit: func(c *gainsCollateral) {
+				c.FundingFees.PairParams[btc].FundingFeesEnabled = false
+			},
+			symbol: "BTC/USD",
+			want: &snapshot.Carry{
+				IntervalHours: 1,
+				LongRate:      borrowPerHour,
+				ShortRate:     borrowPerHour,
+			},
+		},
+		{
+			name: "v1 by its group fee alone",
+			edit: func(c *gainsCollateral) {
+				c.BorrowingFees.V1.Pairs[btcDegen].FeePerBlock = "0"
+			},
+			symbol: "BTCDEGEN/USD",
+		},
+		{
+			name: "v1 by its pair fee alone",
+			edit: func(c *gainsCollateral) {
+				c.BorrowingFees.V1.Groups[degenGroup].FeePerBlock = "0"
+			},
+			symbol: "BTCDEGEN/USD",
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			markets, err := gainsMarketsWith(t, func(tv *gainsTradingVariables) {
+				c.edit(usdcVault(tv))
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := bySymbol(t, markets)[c.symbol].Carry
+			if c.want == nil && got == nil {
+				return
+			}
+			if c.want == nil || got == nil || got.IntervalHours != c.want.IntervalHours ||
+				!near(got.LongRate, c.want.LongRate) || !near(got.ShortRate, c.want.ShortRate) {
+				t.Fatalf("%s carry = %+v, want %+v", c.symbol, got, c.want)
+			}
+		})
+	}
+}
+
+func TestGains_NoUSDCVault(t *testing.T) {
+	t.Parallel()
+	_, err := gainsMarketsWith(t, func(tv *gainsTradingVariables) {
+		tv.Collaterals = slices.DeleteFunc(tv.Collaterals, func(c gainsCollateral) bool {
+			return c.Symbol == gainsCarryCollateral
+		})
+	})
+	var fe *FetchError
+	if !errors.As(err, &fe) || fe.Code != snapshot.FetchErrorCodeDecode {
+		t.Fatalf("err = %v, want decode when the USDC vault is missing", err)
 	}
 }
