@@ -8,9 +8,9 @@ const SLOT_QUERY = {
   rail: "(pointer: fine) and (width >= 64rem)",
 } as const;
 
-export type LogoSlot = keyof typeof SLOT_QUERY;
+type LogoSlot = keyof typeof SLOT_QUERY;
 
-type Logo3D = ComponentType<{ size?: number }>;
+type SphereComponent = ComponentType<{ size?: number }>;
 
 export function SiteLogoSwitcher({
   slot,
@@ -20,7 +20,7 @@ export function SiteLogoSwitcher({
   size?: number;
 }) {
   const [enable3D, setEnable3D] = useState(false);
-  const [Logo3D, setLogo3D] = useState<Logo3D | null>(null);
+  const [Logo3D, setLogo3D] = useState<SphereComponent | null>(null);
 
   useEffect(() => {
     const mq = window.matchMedia(SLOT_QUERY[slot]);
@@ -38,7 +38,7 @@ export function SiteLogoSwitcher({
         if (!cancelled) setLogo3D(() => m.SiteLogo3D);
       })
       .catch((err: unknown) => {
-        console.warn("3D logo failed to load, keeping the SVG", err);
+        console.warn("SiteLogo3D import failed", err);
       });
     return () => {
       cancelled = true;
