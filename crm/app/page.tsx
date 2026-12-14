@@ -37,11 +37,14 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const src = pick(sp.src, ["domains", "channels"] as const);
   const pg = pick(sp.pg, ["pages", "entries"] as const);
   const geo = pick(sp.geo, ["countries", "devices"] as const);
-  const href = (change: Partial<Params>) => {
+  const view = (change: Partial<Params>) => {
     const q = new URLSearchParams();
     const next = { m: metric, src, pg, geo, ...change };
     for (const [k, v] of Object.entries(next)) if (v && v !== DEFAULT_VIEW[k]) q.set(k, v);
-    const s = q.toString();
+    return q.toString();
+  };
+  const href = (change: Partial<Params>) => {
+    const s = view(change);
     return withWindow(s ? `/?${s}` : "/", w);
   };
   const tab = (label: string, change: Partial<Params>, current: boolean): ListTab => ({ label, href: href(change), current });
@@ -53,14 +56,14 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   }));
 
   return (
-    <Shell current="/" snapshot={snap} refreshFlag={sp.refresh} window={w}>
-      <StatusStrip snap={snap} w={w} />
+    <Shell current="/" view={view({})} snapshot={snap} refreshFlag={sp.refresh} window={w}>
+      <StatusStrip snap={snap} kioskDevices={t.kiosks?.devices ?? 0} w={w} />
 
       <section className="panel">
         <HeadlineTabs t={t} w={w} metric={metric} href={(m) => href({ m })} />
         <div className="px-4 pb-3 pt-4">
           <p className="mb-2 text-xs" style={{ color: "var(--muted)" }}>
-            {chart.label} per day, last {points.length} days · shaded: {w.key === "24h" ? "last day" : "last 7 days"}
+            {chart.label} per UTC day, last {points.length} days{w.days > 1 ? ` · shaded: last ${w.days} days` : ""} · the last day is today so far
           </p>
           <TrendChart points={points} unit={chart.unit} recentDays={w.days} />
         </div>
@@ -107,7 +110,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   );
 }
 
-function StatusStrip({ snap, w }: { snap: Snapshot; w: ReportWindow }) {
+function StatusStrip({ snap, kioskDevices, w }: { snap: Snapshot; kioskDevices: number; w: ReportWindow }) {
   const b = snap.benches;
   const h = snap.harness;
   const agents = snap.status.agents;
@@ -128,6 +131,7 @@ function StatusStrip({ snap, w }: { snap: Snapshot; w: ReportWindow }) {
         benches
         {b && late > 0 && <span style={{ color: "var(--warn)" }}>{` · ${b.stale} stale · ${b.expired} expired`}</span>}
       </span>
+      {kioskDevices > 0 && <span>{`${fmtInt(kioskDevices)} kiosk ${kioskDevices === 1 ? "device" : "devices"} held out`}</span>}
       {agents?.error && (
         <span style={{ color: "var(--warn)" }}>
           <span className="dot mr-1.5" style={{ background: "var(--warn)" }} />

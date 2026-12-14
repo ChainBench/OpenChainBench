@@ -42,4 +42,8 @@ describe("pageTable", () => {
   test("unknown section or sort falls back to defaults", () => {
     expect(query({ section: "constructor", sort: "path" })).toEqual({ q: "", section: null, sort: "visitors", all: false, page: 1 });
   });
+
+  test("a repeated parameter is ignored instead of crashing", () => {
+    expect(parsePageQuery({ q: ["sol", "eth"], section: ["rpc", "x"], p: ["2", "3"] })).toEqual({ q: "", section: null, sort: "visitors", all: false, page: 1 });
+  });
 });

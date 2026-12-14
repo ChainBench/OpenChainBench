@@ -13,13 +13,12 @@ const TOP = 10;
 const BOTTOM = 24;
 const GRID_LINES = 4;
 
-function niceMax(v: number): number {
-  if (v <= 0) return 1;
-  const p = 10 ** Math.floor(Math.log10(v));
-  const step = [1, 2, 2.5, 5, 10].find((m) => m * p * GRID_LINES >= v) ?? 10;
+export function niceMax(v: number): number {
+  const raw = Math.max(1, v / GRID_LINES);
+  const p = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 3, 5, 10].find((m) => m * p >= raw && Number.isInteger(m * p)) ?? 10;
   return step * p * GRID_LINES;
 }
-
 
 export function TrendChart({ points, unit, recentDays }: { points: TrendPoint[]; unit: string; recentDays: number }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -63,7 +62,7 @@ export function TrendChart({ points, unit, recentDays }: { points: TrendPoint[];
         {Array.from({ length: GRID_LINES + 1 }, (_, k) => (max / GRID_LINES) * k).map((v) => (
           <line key={v} x1={LEFT} x2={W - RIGHT} y1={y(v)} y2={y(v)} stroke="var(--line)" vectorEffect="non-scaling-stroke" />
         ))}
-        <rect x={x(recentFrom)} y={TOP} width={x(n - 1) - x(recentFrom)} height={H - TOP - BOTTOM} fill="var(--accent)" opacity="0.06" />
+        {recentDays > 1 && <rect x={x(recentFrom)} y={TOP} width={x(n - 1) - x(recentFrom)} height={H - TOP - BOTTOM} fill="var(--accent)" opacity="0.06" />}
         <polygon points={area} fill="var(--accent)" opacity="0.12" />
         <polyline points={line} fill="none" stroke="var(--accent)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
         {hover != null && <line x1={x(hover)} x2={x(hover)} y1={TOP} y2={H - BOTTOM} stroke="var(--muted)" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />}

@@ -25,7 +25,7 @@ type Params = {
   p?: string;
 };
 
-function queryHref(query: PageQuery, w: ReportWindow, change: Partial<PageQuery>): string {
+function queryString(query: PageQuery, change: Partial<PageQuery>): string {
   const next = { ...query, page: 1, ...change };
   const q = new URLSearchParams();
   if (next.q) q.set("q", next.q);
@@ -33,7 +33,11 @@ function queryHref(query: PageQuery, w: ReportWindow, change: Partial<PageQuery>
   if (next.sort !== "visitors") q.set("sort", next.sort);
   if (next.all) q.set("all", "1");
   if (next.page > 1) q.set("p", String(next.page));
-  const s = q.toString();
+  return q.toString();
+}
+
+function queryHref(query: PageQuery, w: ReportWindow, change: Partial<PageQuery>): string {
+  const s = queryString(query, change);
   return withWindow(s ? `/pages?${s}` : "/pages", w);
 }
 
@@ -58,7 +62,7 @@ export default async function PagesPage({ searchParams }: { searchParams: Promis
   const maxVisitors = Math.max(1, ...table.rows.map((p) => p.visitors));
 
   return (
-    <Shell current="/pages" snapshot={snap} refreshFlag={sp.refresh} window={w}>
+    <Shell current="/pages" view={queryString(query, {})} snapshot={snap} refreshFlag={sp.refresh} window={w}>
       <div className="mb-4 grid gap-4 lg:grid-cols-2">
         <Movers title="Biggest gains" rows={gains} w={w} />
         <Movers title="Biggest losses" rows={losses} w={w} />
