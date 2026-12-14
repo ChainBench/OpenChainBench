@@ -35,7 +35,7 @@ Or `docker build -t perp-markets . && docker run -p 2112:2112 -v $PWD/out:/data/
 | ostium | dex | subgraph `pairs` (POST, Ostium's builder endpoint), `PricePublish/latest-prices` | 24h volume |
 | jupiter | dex | `jlp-info`, then `market-stats` and `pool-info` for each of its 3 markets | top of book |
 
-Only USDT-margined perpetuals in trading status are listed. Dated futures, USDC perpetuals, Binance's stock perpetuals (`TRADIFI_PERPETUAL`) and Bybit's stock, ETF, forex and commodity perpetuals (a `symbolType` other than empty or `innovation`) are left out. Hyperliquid's delisted assets are left out.
+Only USDT-margined perpetuals in trading status are listed. Dated futures, USDC perpetuals, Binance's stock perpetuals (`TRADIFI_PERPETUAL`) and Bybit's stock, ETF, forex and commodity perpetuals (a `symbolType` other than empty or `innovation`) are left out; an instrument without `symbolType` fails the Bybit read as `decode` rather than pass as crypto. Hyperliquid's delisted assets are left out.
 
 On the order-book DEXes:
 

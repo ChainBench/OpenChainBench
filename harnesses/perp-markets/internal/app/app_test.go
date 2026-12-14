@@ -144,7 +144,7 @@ func TestRefresh_AllVenues(t *testing.T) {
 	for _, want := range []string{
 		`perp_markets_venue_markets{venue="hyperliquid"} 3`,
 		`perp_markets_venue_markets{venue="binance"} 4`,
-		`perp_markets_venue_markets{venue="bybit"} 4`,
+		`perp_markets_venue_markets{venue="bybit"} 5`,
 		`perp_markets_venue_markets{venue="lighter"} 3`,
 		`perp_markets_venue_filtered_markets{venue="lighter"} 1`,
 		fmt.Sprintf("perp_markets_last_publish_unix %g", float64(testNow.Unix())),
@@ -183,7 +183,7 @@ func TestRefresh_VenueDown(t *testing.T) {
 	for _, m := range snap.Markets {
 		perVenue[m.Venue]++
 	}
-	if perVenue["binance"] != 0 || perVenue["bybit"] != 4 || perVenue["hyperliquid"] != 3 {
+	if perVenue["binance"] != 0 || perVenue["bybit"] != 5 || perVenue["hyperliquid"] != 3 {
 		t.Fatalf("markets per venue = %v, want binance absent and the others whole", perVenue)
 	}
 	for _, v := range snap.Venues {

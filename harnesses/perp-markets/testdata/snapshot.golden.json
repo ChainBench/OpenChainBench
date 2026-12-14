@@ -71,6 +71,24 @@
     },
     {
       "book": {
+        "askUsd": 0.01059,
+        "bidUsd": 0.01057
+      },
+      "funding": {
+        "intervalHours": 4,
+        "nextFundingAt": "2026-12-14T04:00:00Z",
+        "rate": 0.00005
+      },
+      "markUsd": 0.01058,
+      "openInterestUsd": 250910.1,
+      "symbol": "AIGENSYN",
+      "unitsPerContract": 1,
+      "venue": "bybit",
+      "venueSymbol": "AIGENSYNUSDT",
+      "volume24hUsd": 274138.8568
+    },
+    {
+      "book": {
         "askUsd": 47646.9,
         "bidUsd": 47646.8
       },

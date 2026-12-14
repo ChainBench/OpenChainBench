@@ -118,9 +118,12 @@ func TestBybitMarkets(t *testing.T) {
 	if _, ok := got["AAPLUSDT"]; ok {
 		t.Error("AAPLUSDT published, want stock perpetuals (symbolType stock) left out")
 	}
-	if len(got) != 4 {
+	if got["AIGENSYNUSDT"].Symbol != "AIGENSYN" {
+		t.Error("AIGENSYNUSDT missing, want innovation-zone perpetuals published as crypto")
+	}
+	if len(got) != 5 {
 		t.Fatalf(
-			"got %d markets %v, want the four USDT perpetuals across both instrument pages",
+			"got %d markets %v, want the five USDT perpetuals across both instrument pages",
 			len(got),
 			got,
 		)
@@ -134,6 +137,22 @@ func TestBybitMarkets(t *testing.T) {
 	shib := got["SHIB1000USDT"]
 	if shib.Symbol != "SHIB" || shib.UnitsPerContract != 1000 {
 		t.Fatalf("SHIB1000 = %+v, want SHIB x1000", shib)
+	}
+}
+
+func TestBybit_MissingSymbolType(t *testing.T) {
+	t.Parallel()
+	bodies := bybitOneRow("100", "0.0001")
+	bodies["/v5/market/instruments-info"] = `{"retCode":0,"result":{"list":[` +
+		`{"symbol":"AAPLUSDT","baseCoin":"AAPL","quoteCoin":"USDT",` +
+		`"contractType":"LinearPerpetual","status":"Trading"}]}}`
+	srv := serveBodies(t, bodies)
+
+	_, err := NewBybit(srv.Client(), srv.URL).Markets(context.Background())
+
+	var fe *FetchError
+	if !errors.As(err, &fe) || fe.Code != snapshot.FetchErrorCodeDecode {
+		t.Fatalf("err = %v, want decode when instruments carry no symbolType", err)
 	}
 }
 
@@ -275,7 +294,7 @@ func bybitOneRow(markPrice, fundingRate string) map[string]string {
 	return map[string]string{
 		"/v5/market/instruments-info": `{"retCode":0,"result":{"list":[` +
 			`{"symbol":"BTCUSDT","baseCoin":"BTC","quoteCoin":"USDT",` +
-			`"contractType":"LinearPerpetual","status":"Trading"}]}}`,
+			`"contractType":"LinearPerpetual","status":"Trading","symbolType":""}]}}`,
 		"/v5/market/tickers": `{"retCode":0,"result":{"list":[{"symbol":"BTCUSDT",` +
 			`"markPrice":"` + markPrice + `","fundingRate":"` + fundingRate +
 			`","fundingIntervalHour":"8"}]}}`,
@@ -377,11 +396,11 @@ func TestUnpublishableFields_LeftOut(t *testing.T) {
 			bodies: map[string]string{
 				"/v5/market/instruments-info": `{"retCode":0,"result":{"list":[` +
 					`{"symbol":"BTCUSDT","baseCoin":"BTC","quoteCoin":"USDT",` +
-					`"contractType":"LinearPerpetual","status":"Trading"},` +
+					`"contractType":"LinearPerpetual","status":"Trading","symbolType":""},` +
 					`{"symbol":"ZEROUSDT","baseCoin":"ZERO","quoteCoin":"USDT",` +
-					`"contractType":"LinearPerpetual","status":"Trading"},` +
+					`"contractType":"LinearPerpetual","status":"Trading","symbolType":""},` +
 					`{"symbol":"NEWUSDT","baseCoin":"NEW","quoteCoin":"USDT",` +
-					`"contractType":"LinearPerpetual","status":"PreLaunch"}]}}`,
+					`"contractType":"LinearPerpetual","status":"PreLaunch","symbolType":""}]}}`,
 				"/v5/market/tickers": `{"retCode":0,"result":{"list":[` +
 					`{"symbol":"BTCUSDT","markPrice":"100","bid1Price":"101","ask1Price":"100",` +
 					`"singleOpenInterestValue":"-1","turnover24h":"-1",` +
