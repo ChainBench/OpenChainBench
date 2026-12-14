@@ -54,7 +54,7 @@ func (e *Extended) Markets(ctx context.Context) ([]snapshot.Market, error) {
 		return nil, err
 	}
 	if resp.Status != "OK" {
-		return nil, rejected(e.Name(), extendedMarketsPath, resp.Status)
+		return nil, apiError(e.Name(), extendedMarketsPath, resp.Status, "")
 	}
 	markets := make([]snapshot.Market, 0, len(resp.Data))
 	for _, em := range resp.Data {

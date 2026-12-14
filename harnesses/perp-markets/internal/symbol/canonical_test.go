@@ -13,6 +13,7 @@ func TestResolve(t *testing.T) {
 		units float64
 	}{
 		{"BTC", "BTC", 1},
+		{"XBT", "BTC", 1},
 		{"kPEPE", "PEPE", 1_000},
 		{"1000PEPE", "PEPE", 1_000},
 		{"10000NEX", "NEX", 10_000},

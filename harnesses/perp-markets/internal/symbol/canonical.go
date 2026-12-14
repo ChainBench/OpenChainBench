@@ -32,7 +32,16 @@ func Resolve(base string) Canonical {
 	if m := powerOfTenSuffix.FindStringSubmatch(upper); m != nil {
 		return Canonical{Symbol: m[1], UnitsPerContract: parseUnits(m[2])}
 	}
-	return Canonical{Symbol: upper, UnitsPerContract: 1}
+	return Canonical{Symbol: alias(upper), UnitsPerContract: 1}
+}
+
+func alias(symbol string) string {
+	switch symbol {
+	case "XBT":
+		return "BTC"
+	default:
+		return symbol
+	}
 }
 
 func parseUnits(digits string) float64 {

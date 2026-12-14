@@ -19,5 +19,10 @@ func sources(client *http.Client, upstream Upstream) []collect.Source {
 		venue.NewExtended(client, upstream("extended", "https://api.starknet.extended.exchange")),
 		venue.NewOrderly(client, upstream("orderly", "https://api-evm.orderly.org")),
 		venue.NewBackpack(client, upstream("backpack", "https://api.backpack.exchange")),
+		venue.NewOKX(client, upstream("okx", "https://www.okx.com")),
+		venue.NewBitget(client, upstream("bitget", "https://api.bitget.com")),
+		venue.NewGate(client, upstream("gate", "https://api.gateio.ws")),
+		venue.NewKuCoin(client, upstream("kucoin", "https://api-futures.kucoin.com")),
+		venue.NewMEXC(client, upstream("mexc", "https://contract.mexc.com")),
 	}
 }

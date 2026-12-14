@@ -89,7 +89,7 @@ func orderlyRead[T any](ctx context.Context, o *Orderly, path string) ([]T, erro
 		return nil, err
 	}
 	if !resp.Success {
-		return nil, rejected(o.Name(), path, "success=false")
+		return nil, apiError(o.Name(), path, "success=false", "")
 	}
 	return resp.Data.Rows, nil
 }
