@@ -53,6 +53,10 @@ describe("the provider set behind the cache keys", () => {
     const hash = createHash("sha256").update(sets.join("\n")).digest("hex").slice(0, 16);
     const count = sets.reduce((n, s) => n + s.split(":")[1].split(",").length, 0);
 
+    // An ARRIVAL on 2026-12-15: bench 318 reserve-report-freshness adds six
+    // issuer rows (usdc, usdt, pyusd, usdg, usdp, kraken-por). No
+    // dimensions: v225/v218 and providers-v93.
+    //
     // An ADDITION on 2026-12-14: Holosol joins the keyed RPC cohort on
     // eight chains (holosol, holosol-cold, holosol-heavy). New to the site,
     // so a product page too: v224/v217/v134 and providers-v92.
@@ -274,6 +278,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("6781dc874bcbfd96");
+    ).toBe("2a876291e2067e9d");
   });
 });

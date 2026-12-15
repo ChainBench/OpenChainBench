@@ -266,7 +266,7 @@ scrape_configs:
           host: openchainbench
 
   # ─ Stablecoin reserve report freshness ───────────────────────────────
-  # Hosted by Aevum Protocol (issue #3843). Reads aevumprotocol.io/watch.json,
+  # Hosted by Aevum Protocol. Reads aevumprotocol.io/watch.json,
   # which lists every reserve report Aevum Watch has seen on each issuer's
   # public page and sealed on Ethereum. Harness: harnesses/reserve-report-freshness
   # (bench 318). Source data refreshes daily, so a 5m scrape is plenty.
@@ -274,6 +274,22 @@ scrape_configs:
     metrics_path: /ocb/reserve-report-freshness/metrics
     scheme: https
     scrape_interval: 5m
+    # First target outside OpenChainBench's own infrastructure: hard limits,
+    # and only ocb_reserve_* series are kept, so a broken or compromised host
+    # can't write other benches' metric names or exhaust the shared Prometheus.
+    # The legitimate payload is about 50 samples; any limit breach fails the
+    # whole scrape.
+    sample_limit: 200
+    label_limit: 12
+    label_name_length_limit: 64
+    label_value_length_limit: 128
+    body_size_limit: 256KB
+    honor_timestamps: false
+    follow_redirects: false
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'ocb_reserve_.*'
+        action: keep
     static_configs:
       - targets:
           - app.aevumprotocol.io

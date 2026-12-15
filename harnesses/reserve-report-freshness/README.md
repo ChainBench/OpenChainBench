@@ -18,28 +18,30 @@ Durations are raw seconds (spec unit `sec`; the site formats them as days). All 
 | `ocb_reserve_reports_sealed` | Report files from this issuer sealed on Ethereum. |
 | `ocb_reserve_report_change_events` | Confirmed events where a sealed file changed or disappeared after sealing (new reports are not counted here). Expected 0. |
 | `ocb_reserve_report_latest_found` / `ocb_reserve_report_latest_sealed` | 1 if the newest listed report is in the record set / sealed. |
+| `ocb_reserve_report_valid` | 1 if the newest report's inputs are usable: strict UTC timestamps, period end in the past, first seen after the period end, and a `backfilled` flag. On 0 the age, seen-age and lag are not exported, so a bad input can't rank; the spec's success rate reads this gauge, so the row stays on the board flagged. |
 | `ocb_reserve_watch_updated_timestamp_seconds` | When the Watch JSON was last rebuilt. |
 | `ocb_reserve_harness_last_success_timestamp_seconds`, `ocb_reserve_harness_poll_errors_total` | Harness health. |
 
 ## Run
 
 ```bash
-cp .env.example .env   # optional, defaults work
-node index.mjs         # Node 22+, no dependencies
+go run .                # Go 1.24+, standard library only; :2112/metrics and /healthz
 curl localhost:2112/metrics
-node test.mjs          # offline tests
+go test ./...           # fixtures in testdata/ (live-data shape + edge cases)
 ```
+
+Env vars (all optional): `SOURCE_URL` (default `https://aevumprotocol.io/watch.json`), `PORT` (2112), `POLL_SECONDS` (3600, minimum 60), `TIMEOUT_MS` (10000, minimum 1000). Until the first poll succeeds the harness retries every minute.
 
 Docker: `docker build -t reserve-report-freshness . && docker run -p 2112:2112 reserve-report-freshness`
 
 ## Hosting
 
-Aevum Protocol hosts the scrape target at `https://app.aevumprotocol.io/ocb/reserve-report-freshness/metrics`, running the same compute and render code as `index.mjs` (the hourly poll is replaced by a short in-memory cache of watch.json). The Docker image and `railway.toml` are here so anyone can run their own copy and compare.
+Aevum Protocol hosts the scrape target at `https://app.aevumprotocol.io/ocb/reserve-report-freshness/metrics`, running a JavaScript port of the same compute and render logic (the hourly poll is replaced by a short in-memory cache of watch.json); the port is checked against the fixtures in `testdata/`. The Docker image and `railway.toml` are here so anyone can run their own copy and compare.
 
 ## Limits
 
 - A seal proves what file was published and when it was first seen. It does not prove the reserves exist or are enough.
-- The period end and the backfilled flag come from watch.json (`periodEnd`, `backfilled`); the harness never parses labels. Reports that were already online when monitoring began (`backfilled: true`) get no publication lag, because their first-seen time is the start of monitoring, not the issuer's publication.
+- The period end and the backfilled flag come from watch.json (`periodEnd`, `backfilled`); the harness never parses labels. Ages are computed at scrape time from the last good copy, so they keep growing between polls; `ocb_reserve_watch_updated_timestamp_seconds` shows how old that copy is. Reports that were already online when monitoring began (`backfilled: true`) get no publication lag, because their first-seen time is the start of monitoring, not the issuer's publication.
 - One public GET per poll; no keys, wallets or writes.
 
 Maintained by Aevum Protocol. MIT license.

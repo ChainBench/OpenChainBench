@@ -1,10 +1,10 @@
 # OpenChainBench. Bench № 318
-# Data producer: Aevum Protocol (harness in harnesses/reserve-report-freshness, issue #3843).
+# Data producer: Aevum Protocol (harness in harnesses/reserve-report-freshness).
 
 slug: reserve-report-freshness
 number: "318"
 title: "Stablecoin reserve reports: how old is the latest one, per issuer"
-seo_title: "Stablecoin reserve report freshness: {{best_name}} newest at {{best_p50}}"
+seo_title: "Stablecoin reserve report freshness: {{best_names}} newest at {{best_p50}}"
 seo_description: "How old each issuer's newest reserve report is, from the end of the period it covers: Circle USDC, Tether USDT, Paxos PYUSD, USDG and USDP, and Kraken proof of reserves, with every file sealed on Ethereum the day it was seen."
 subtitle: Age of each issuer's newest published reserve report, counted from the end of the period it covers, for Circle USDC, Tether USDT, Paxos PYUSD, USDG and USDP, and Kraken's proof of reserves. Lower means a more recent report.
 category: Trading
@@ -24,8 +24,8 @@ seo_intro: |
   how old the newest report on its public page is, counted from the end of the period
   the report covers. Aevum Watch checks every issuer page once a day, fingerprints each
   report file (keccak-256 of the exact bytes) and seals the fingerprint on Ethereum the
-  day it first sees it, so a report changed or removed later shows up. {{best_name}}
-  has the most recent report today, {{best_p50}} after its period end.
+  day it first sees it, so a report changed or removed later shows up. The most
+  recent report today: {{best_names}}, {{best_p50}} after the period it covers ended.
 
 abstract: |
   The harness reads Aevum Watch's public JSON (aevumprotocol.io/watch.json), which lists
@@ -41,11 +41,12 @@ methodology:
   - "Publication lag: the time Aevum first saw the newest report minus its period end. Exported only for reports Aevum saw go live; reports that were already online when monitoring of that issuer began (backfilled) have no lag, because their first-seen time is the start of monitoring, not the issuer's publication. Aevum checks once a day, so the lag is an upper bound by up to a day."
   - "Reports sealed: report files from the issuer whose keccak-256 fingerprint is sealed on Ethereum. Each file is sealed in one daily batch transaction; the proof page for each fingerprint is linked from aevumprotocol.io/watch."
   - "Changed after sealing: confirmed events where a sealed file changed (new fingerprint at the same address) or disappeared from the issuer's page. Aevum confirms a change on two checks at least an hour apart. New reports are not counted here."
-  - "Success: share of the window in which the issuer's newest listed report was sealed on Ethereum."
+  - "Success: share of the window in which the issuer's row passed validation: its newest listed report was found, and its period end and first-seen time are valid UTC timestamps with the period end in the past and the report seen after it. A row that fails stays on the board with a lower success rate instead of disappearing."
+  - "The age shown is the latest value in the last hour, not a 24-hour average: the age grows continuously, and an average would lag by about half a day and mix two reports for a day after a new one lands."
   - "Issuers publish on different schedules (monthly for Circle and Paxos, quarterly for Tether, periodic for Kraken), so a quarterly issuer's report is expected to be older. The age compares recency, not compliance with any schedule."
 
 findings:
-  - "{{best_name}} has the most recent reserve report, {{best_p50}} after the end of the period it covers."
+  - "Most recent reserve report: {{best_names}}, {{best_p50}} after the end of the period it covers."
   - "{{name:usdt}} publishes quarterly: its newest report is {{p50:usdt}} past its period end."
   - "{{name:kraken-por}} publishes periodic proof-of-reserves snapshots: the newest is {{p50:kraken-por}} past its snapshot date."
 
@@ -53,7 +54,10 @@ source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/reserve
 
 prometheus:
   window: 24h
-  expected_freshness_seconds: 1800
+  # Age of the source itself: watch.json is rebuilt daily, so 36 h tolerates
+  # one late run and flags a Watch that stopped rebuilding.
+  freshness_timestamp_metric: ocb_reserve_watch_updated_timestamp_seconds
+  expected_freshness_seconds: 129600
 
 faq:
   - q: "What does report age measure?"
@@ -103,11 +107,11 @@ providers:
     tag: Monthly reserve reports
     formula: "Time since the end of the period covered by Circle's newest USDC reserve report on its public transparency page."
     queries:
-      p50: avg_over_time(ocb_reserve_report_age_seconds{provider="usdc"}[24h])
+      p50: last_over_time(ocb_reserve_report_age_seconds{provider="usdc"}[1h])
       p90: quantile_over_time(0.90, ocb_reserve_report_age_seconds{provider="usdc"}[24h])
       p99: quantile_over_time(0.99, ocb_reserve_report_age_seconds{provider="usdc"}[24h])
-      mean: avg_over_time(ocb_reserve_report_age_seconds{provider="usdc"}[24h])
-      success: avg_over_time(ocb_reserve_report_latest_sealed{provider="usdc"}[24h])
+      mean: last_over_time(ocb_reserve_report_age_seconds{provider="usdc"}[1h])
+      success: avg_over_time(ocb_reserve_report_valid{provider="usdc"}[24h])
       sample_size: count_over_time(ocb_reserve_report_age_seconds{provider="usdc"}[24h])
       series: ocb_reserve_report_age_seconds{provider="usdc"}
 
@@ -116,11 +120,11 @@ providers:
     tag: Quarterly assurance reports
     formula: "Time since the end of the period covered by Tether's newest USDT assurance report on its public transparency page."
     queries:
-      p50: avg_over_time(ocb_reserve_report_age_seconds{provider="usdt"}[24h])
+      p50: last_over_time(ocb_reserve_report_age_seconds{provider="usdt"}[1h])
       p90: quantile_over_time(0.90, ocb_reserve_report_age_seconds{provider="usdt"}[24h])
       p99: quantile_over_time(0.99, ocb_reserve_report_age_seconds{provider="usdt"}[24h])
-      mean: avg_over_time(ocb_reserve_report_age_seconds{provider="usdt"}[24h])
-      success: avg_over_time(ocb_reserve_report_latest_sealed{provider="usdt"}[24h])
+      mean: last_over_time(ocb_reserve_report_age_seconds{provider="usdt"}[1h])
+      success: avg_over_time(ocb_reserve_report_valid{provider="usdt"}[24h])
       sample_size: count_over_time(ocb_reserve_report_age_seconds{provider="usdt"}[24h])
       series: ocb_reserve_report_age_seconds{provider="usdt"}
 
@@ -129,11 +133,11 @@ providers:
     tag: Monthly reserve reports
     formula: "Time since the end of the period covered by Paxos's newest PayPal USD (PYUSD) reserve report on its public transparency page."
     queries:
-      p50: avg_over_time(ocb_reserve_report_age_seconds{provider="pyusd"}[24h])
+      p50: last_over_time(ocb_reserve_report_age_seconds{provider="pyusd"}[1h])
       p90: quantile_over_time(0.90, ocb_reserve_report_age_seconds{provider="pyusd"}[24h])
       p99: quantile_over_time(0.99, ocb_reserve_report_age_seconds{provider="pyusd"}[24h])
-      mean: avg_over_time(ocb_reserve_report_age_seconds{provider="pyusd"}[24h])
-      success: avg_over_time(ocb_reserve_report_latest_sealed{provider="pyusd"}[24h])
+      mean: last_over_time(ocb_reserve_report_age_seconds{provider="pyusd"}[1h])
+      success: avg_over_time(ocb_reserve_report_valid{provider="pyusd"}[24h])
       sample_size: count_over_time(ocb_reserve_report_age_seconds{provider="pyusd"}[24h])
       series: ocb_reserve_report_age_seconds{provider="pyusd"}
 
@@ -142,11 +146,11 @@ providers:
     tag: Monthly reserve reports
     formula: "Time since the end of the period covered by Paxos's newest Global Dollar (USDG) reserve report on its public transparency page."
     queries:
-      p50: avg_over_time(ocb_reserve_report_age_seconds{provider="usdg"}[24h])
+      p50: last_over_time(ocb_reserve_report_age_seconds{provider="usdg"}[1h])
       p90: quantile_over_time(0.90, ocb_reserve_report_age_seconds{provider="usdg"}[24h])
       p99: quantile_over_time(0.99, ocb_reserve_report_age_seconds{provider="usdg"}[24h])
-      mean: avg_over_time(ocb_reserve_report_age_seconds{provider="usdg"}[24h])
-      success: avg_over_time(ocb_reserve_report_latest_sealed{provider="usdg"}[24h])
+      mean: last_over_time(ocb_reserve_report_age_seconds{provider="usdg"}[1h])
+      success: avg_over_time(ocb_reserve_report_valid{provider="usdg"}[24h])
       sample_size: count_over_time(ocb_reserve_report_age_seconds{provider="usdg"}[24h])
       series: ocb_reserve_report_age_seconds{provider="usdg"}
 
@@ -155,11 +159,11 @@ providers:
     tag: Monthly reserve reports
     formula: "Time since the end of the period covered by Paxos's newest Pax Dollar (USDP) reserve report on its public transparency page."
     queries:
-      p50: avg_over_time(ocb_reserve_report_age_seconds{provider="usdp"}[24h])
+      p50: last_over_time(ocb_reserve_report_age_seconds{provider="usdp"}[1h])
       p90: quantile_over_time(0.90, ocb_reserve_report_age_seconds{provider="usdp"}[24h])
       p99: quantile_over_time(0.99, ocb_reserve_report_age_seconds{provider="usdp"}[24h])
-      mean: avg_over_time(ocb_reserve_report_age_seconds{provider="usdp"}[24h])
-      success: avg_over_time(ocb_reserve_report_latest_sealed{provider="usdp"}[24h])
+      mean: last_over_time(ocb_reserve_report_age_seconds{provider="usdp"}[1h])
+      success: avg_over_time(ocb_reserve_report_valid{provider="usdp"}[24h])
       sample_size: count_over_time(ocb_reserve_report_age_seconds{provider="usdp"}[24h])
       series: ocb_reserve_report_age_seconds{provider="usdp"}
 
@@ -168,10 +172,10 @@ providers:
     tag: Periodic proof-of-reserves snapshots
     formula: "Time since the snapshot date of Kraken's newest proof-of-reserves report on its public page."
     queries:
-      p50: avg_over_time(ocb_reserve_report_age_seconds{provider="kraken-por"}[24h])
+      p50: last_over_time(ocb_reserve_report_age_seconds{provider="kraken-por"}[1h])
       p90: quantile_over_time(0.90, ocb_reserve_report_age_seconds{provider="kraken-por"}[24h])
       p99: quantile_over_time(0.99, ocb_reserve_report_age_seconds{provider="kraken-por"}[24h])
-      mean: avg_over_time(ocb_reserve_report_age_seconds{provider="kraken-por"}[24h])
-      success: avg_over_time(ocb_reserve_report_latest_sealed{provider="kraken-por"}[24h])
+      mean: last_over_time(ocb_reserve_report_age_seconds{provider="kraken-por"}[1h])
+      success: avg_over_time(ocb_reserve_report_valid{provider="kraken-por"}[24h])
       sample_size: count_over_time(ocb_reserve_report_age_seconds{provider="kraken-por"}[24h])
       series: ocb_reserve_report_age_seconds{provider="kraken-por"}
