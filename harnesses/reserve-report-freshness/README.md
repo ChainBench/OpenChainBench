@@ -1,0 +1,45 @@
+# reserve-report-freshness
+
+How fresh are the reserve reports behind the biggest stablecoins and exchanges, and has any sealed report been changed or pulled?
+
+This harness reads [Aevum Watch](https://aevumprotocol.io/watch), which checks each issuer's public attestation page daily. Every report file it finds is fingerprinted (keccak-256) and sealed on Ethereum the day it was first seen, so "first seen" dates can be checked on-chain rather than taken on trust.
+
+Issuers covered: Circle (USDC), Tether (USDT), Paxos (PYUSD, USDG, USDP), Kraken (proof of reserves).
+
+## Metrics
+
+Durations are raw seconds (spec unit `sec`; the site formats them as days). All per-issuer gauges carry `provider` (Watch source id), `issuer`, `asset` and `region="global"`.
+
+| Metric | Meaning |
+|---|---|
+| `ocb_reserve_publication_lag_seconds` | Seconds from the end of the period the newest report covers to when the Watch first saw it published. Lower is better. Only emitted for reports the Watch saw appear (not the ones already online when it started), and it is an upper bound because the Watch checks once a day. |
+| `ocb_reserve_report_age_seconds` | Seconds since the end of the period covered by the newest report. |
+| `ocb_reserve_report_seen_age_seconds` | Seconds since the Watch first saw the newest report. |
+| `ocb_reserve_reports_sealed` | Report files from this issuer sealed on Ethereum. |
+| `ocb_reserve_report_change_events` | Confirmed events where a sealed file changed or disappeared after sealing (new reports are not counted here). Expected 0. |
+| `ocb_reserve_report_latest_found` / `ocb_reserve_report_latest_sealed` | 1 if the newest listed report is in the record set / sealed. |
+| `ocb_reserve_watch_updated_timestamp_seconds` | When the Watch JSON was last rebuilt. |
+| `ocb_reserve_harness_last_success_timestamp_seconds`, `ocb_reserve_harness_poll_errors_total` | Harness health. |
+
+## Run
+
+```bash
+cp .env.example .env   # optional, defaults work
+node index.mjs         # Node 22+, no dependencies
+curl localhost:2112/metrics
+node test.mjs          # offline tests
+```
+
+Docker: `docker build -t reserve-report-freshness . && docker run -p 2112:2112 reserve-report-freshness`
+
+## Hosting
+
+Aevum Protocol hosts the scrape target at `https://app.aevumprotocol.io/ocb/reserve-report-freshness/metrics`, running the same compute and render code as `index.mjs` (the hourly poll is replaced by a short in-memory cache of watch.json). The Docker image and `railway.toml` are here so anyone can run their own copy and compare.
+
+## Limits
+
+- A seal proves what file was published and when it was first seen. It does not prove the reserves exist or are enough.
+- The period end and the backfilled flag come from watch.json (`periodEnd`, `backfilled`); the harness never parses labels. Reports that were already online when monitoring began (`backfilled: true`) get no publication lag, because their first-seen time is the start of monitoring, not the issuer's publication.
+- One public GET per poll; no keys, wallets or writes.
+
+Maintained by Aevum Protocol. MIT license.

@@ -265,6 +265,22 @@ scrape_configs:
           benchmark: price-api-accuracy
           host: openchainbench
 
+  # ─ Stablecoin reserve report freshness ───────────────────────────────
+  # Hosted by Aevum Protocol (issue #3843). Reads aevumprotocol.io/watch.json,
+  # which lists every reserve report Aevum Watch has seen on each issuer's
+  # public page and sealed on Ethereum. Harness: harnesses/reserve-report-freshness
+  # (bench 318). Source data refreshes daily, so a 5m scrape is plenty.
+  - job_name: reserve-report-freshness
+    metrics_path: /ocb/reserve-report-freshness/metrics
+    scheme: https
+    scrape_interval: 5m
+    static_configs:
+      - targets:
+          - app.aevumprotocol.io
+        labels:
+          benchmark: reserve-report-freshness
+          host: aevum
+
   # ─ Self-scrape ────────────────────────────────────────────────────────
   # Surfaces Prometheus's own health (scrape error rates, target up/down)
   # in the same UI used to debug harnesses.

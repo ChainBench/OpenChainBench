@@ -1,0 +1,9 @@
+{
+  "name": "reserve-report-freshness",
+  "version": "1.0.0",
+  "description": "OpenChainBench harness: how fresh are stablecoin and exchange reserve reports? Source: Aevum Watch (reports sealed on Ethereum the day they were first seen).",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node index.mjs", "test": "node test.mjs" }
+}

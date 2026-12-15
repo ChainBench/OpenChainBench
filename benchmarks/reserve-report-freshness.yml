@@ -1,0 +1,177 @@
+# OpenChainBench. Bench № 318
+# Data producer: Aevum Protocol (harness in harnesses/reserve-report-freshness, issue #3843).
+
+slug: reserve-report-freshness
+number: "318"
+title: "Stablecoin reserve reports: how old is the latest one, per issuer"
+seo_title: "Stablecoin reserve report freshness: {{best_name}} newest at {{best_p50}}"
+seo_description: "How old each issuer's newest reserve report is, from the end of the period it covers: Circle USDC, Tether USDT, Paxos PYUSD, USDG and USDP, and Kraken proof of reserves, with every file sealed on Ethereum the day it was seen."
+subtitle: Age of each issuer's newest published reserve report, counted from the end of the period it covers, for Circle USDC, Tether USDT, Paxos PYUSD, USDG and USDP, and Kraken's proof of reserves. Lower means a more recent report.
+category: Trading
+status: live
+metric: Report age
+unit: sec
+higher_is_better: false
+row_noun: { one: issuer, many: issuers }
+
+disclaimer: |
+  A sealed report shows which file an issuer published and when it was first seen. It does not show that the figures in it are correct, or that the reserves exist or are enough.
+
+seo_intro: |
+  Stablecoin issuers and exchanges publish reserve reports on their own schedules:
+  monthly attestations for Circle and Paxos, quarterly assurance reports for Tether,
+  periodic proof-of-reserves snapshots for Kraken. This page shows, for each issuer,
+  how old the newest report on its public page is, counted from the end of the period
+  the report covers. Aevum Watch checks every issuer page once a day, fingerprints each
+  report file (keccak-256 of the exact bytes) and seals the fingerprint on Ethereum the
+  day it first sees it, so a report changed or removed later shows up. {{best_name}}
+  has the most recent report today, {{best_p50}} after its period end.
+
+abstract: |
+  The harness reads Aevum Watch's public JSON (aevumprotocol.io/watch.json), which lists
+  every reserve report Aevum has seen on each issuer's public attestation page, with the
+  end of the period it covers, the time Aevum first saw it, and the Ethereum transaction
+  that sealed its fingerprint. Per issuer it publishes the age of the newest report, the
+  publication lag of reports Aevum saw go live, the number of sealed reports, and the
+  number of sealed files that later changed or disappeared.
+
+methodology:
+  - "Source: aevumprotocol.io/watch.json, rebuilt daily after Aevum Watch checks every issuer page. The harness polls it hourly with a 10 second timeout and keeps the last good values on a failed poll."
+  - "Report age: now minus the end of the period covered by the issuer's newest listed report (periodEnd, ISO 8601, end of day UTC). A monthly report for October counts from October 31, 23:59:59 UTC."
+  - "Publication lag: the time Aevum first saw the newest report minus its period end. Exported only for reports Aevum saw go live; reports that were already online when monitoring of that issuer began (backfilled) have no lag, because their first-seen time is the start of monitoring, not the issuer's publication. Aevum checks once a day, so the lag is an upper bound by up to a day."
+  - "Reports sealed: report files from the issuer whose keccak-256 fingerprint is sealed on Ethereum. Each file is sealed in one daily batch transaction; the proof page for each fingerprint is linked from aevumprotocol.io/watch."
+  - "Changed after sealing: confirmed events where a sealed file changed (new fingerprint at the same address) or disappeared from the issuer's page. Aevum confirms a change on two checks at least an hour apart. New reports are not counted here."
+  - "Success: share of the window in which the issuer's newest listed report was sealed on Ethereum."
+  - "Issuers publish on different schedules (monthly for Circle and Paxos, quarterly for Tether, periodic for Kraken), so a quarterly issuer's report is expected to be older. The age compares recency, not compliance with any schedule."
+
+findings:
+  - "{{best_name}} has the most recent reserve report, {{best_p50}} after the end of the period it covers."
+  - "{{name:usdt}} publishes quarterly: its newest report is {{p50:usdt}} past its period end."
+  - "{{name:kraken-por}} publishes periodic proof-of-reserves snapshots: the newest is {{p50:kraken-por}} past its snapshot date."
+
+source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/reserve-report-freshness
+
+prometheus:
+  window: 24h
+  expected_freshness_seconds: 1800
+
+faq:
+  - q: "What does report age measure?"
+    a: "The time since the end of the period covered by an issuer's newest published reserve report. If Circle's newest report covers October, its age counts from October 31. A lower number means a more recent report."
+  - q: "Does a sealed report mean the reserves are real?"
+    a: "No. A seal shows that this exact file was published at this address and that Aevum saw it no later than the block time. It does not show that the figures are correct or that the reserves exist or are enough."
+  - q: "Why is publication lag empty for some issuers?"
+    a: "Lag is only shown for reports Aevum saw go live. Reports that were already online when Aevum started monitoring an issuer have a first-seen time equal to the start of monitoring, which says nothing about when the issuer published, so no lag is shown rather than a wrong one."
+  - q: "Where can I check a single report?"
+    a: "Every report on aevumprotocol.io/watch links to a proof page with its keccak-256 fingerprint and the Ethereum transaction that sealed it. Anyone can download the file, recompute the fingerprint and compare."
+
+metric_panels:
+  - id: publication_lag
+    label: Publication lag
+    description: Time from the end of the covered period to when Aevum first saw the newest report. Empty for reports that were already online when monitoring began.
+    metric: ocb_reserve_publication_lag_seconds
+    label_key: provider
+    unit: sec
+    higher_is_better: false
+    tab: false
+  - id: sealed
+    label: Reports sealed
+    description: Report files from this issuer fingerprinted and sealed on Ethereum.
+    metric: ocb_reserve_reports_sealed
+    label_key: provider
+    unit: count
+    higher_is_better: true
+    tab: false
+  - id: changes
+    label: Changed after sealing
+    description: Confirmed events where a sealed report file changed or disappeared from the issuer's page. Expected 0.
+    metric: ocb_reserve_report_change_events
+    label_key: provider
+    unit: count
+    higher_is_better: false
+    tab: false
+
+ledger_columns:
+  - { label: "Report age", slot: p50 }
+  - { label: "Publication lag", panel: publication_lag }
+  - { label: "Reports sealed", panel: sealed }
+  - { label: "Changed after sealing", panel: changes }
+
+providers:
+  - slug: usdc
+    name: Circle USDC
+    tag: Monthly reserve reports
+    formula: "Time since the end of the period covered by Circle's newest USDC reserve report on its public transparency page."
+    queries:
+      p50: avg_over_time(ocb_reserve_report_age_seconds{provider="usdc"}[24h])
+      p90: quantile_over_time(0.90, ocb_reserve_report_age_seconds{provider="usdc"}[24h])
+      p99: quantile_over_time(0.99, ocb_reserve_report_age_seconds{provider="usdc"}[24h])
+      mean: avg_over_time(ocb_reserve_report_age_seconds{provider="usdc"}[24h])
+      success: avg_over_time(ocb_reserve_report_latest_sealed{provider="usdc"}[24h])
+      sample_size: count_over_time(ocb_reserve_report_age_seconds{provider="usdc"}[24h])
+      series: ocb_reserve_report_age_seconds{provider="usdc"}
+
+  - slug: usdt
+    name: Tether USDT
+    tag: Quarterly assurance reports
+    formula: "Time since the end of the period covered by Tether's newest USDT assurance report on its public transparency page."
+    queries:
+      p50: avg_over_time(ocb_reserve_report_age_seconds{provider="usdt"}[24h])
+      p90: quantile_over_time(0.90, ocb_reserve_report_age_seconds{provider="usdt"}[24h])
+      p99: quantile_over_time(0.99, ocb_reserve_report_age_seconds{provider="usdt"}[24h])
+      mean: avg_over_time(ocb_reserve_report_age_seconds{provider="usdt"}[24h])
+      success: avg_over_time(ocb_reserve_report_latest_sealed{provider="usdt"}[24h])
+      sample_size: count_over_time(ocb_reserve_report_age_seconds{provider="usdt"}[24h])
+      series: ocb_reserve_report_age_seconds{provider="usdt"}
+
+  - slug: pyusd
+    name: Paxos PYUSD
+    tag: Monthly reserve reports
+    formula: "Time since the end of the period covered by Paxos's newest PayPal USD (PYUSD) reserve report on its public transparency page."
+    queries:
+      p50: avg_over_time(ocb_reserve_report_age_seconds{provider="pyusd"}[24h])
+      p90: quantile_over_time(0.90, ocb_reserve_report_age_seconds{provider="pyusd"}[24h])
+      p99: quantile_over_time(0.99, ocb_reserve_report_age_seconds{provider="pyusd"}[24h])
+      mean: avg_over_time(ocb_reserve_report_age_seconds{provider="pyusd"}[24h])
+      success: avg_over_time(ocb_reserve_report_latest_sealed{provider="pyusd"}[24h])
+      sample_size: count_over_time(ocb_reserve_report_age_seconds{provider="pyusd"}[24h])
+      series: ocb_reserve_report_age_seconds{provider="pyusd"}
+
+  - slug: usdg
+    name: Paxos USDG
+    tag: Monthly reserve reports
+    formula: "Time since the end of the period covered by Paxos's newest Global Dollar (USDG) reserve report on its public transparency page."
+    queries:
+      p50: avg_over_time(ocb_reserve_report_age_seconds{provider="usdg"}[24h])
+      p90: quantile_over_time(0.90, ocb_reserve_report_age_seconds{provider="usdg"}[24h])
+      p99: quantile_over_time(0.99, ocb_reserve_report_age_seconds{provider="usdg"}[24h])
+      mean: avg_over_time(ocb_reserve_report_age_seconds{provider="usdg"}[24h])
+      success: avg_over_time(ocb_reserve_report_latest_sealed{provider="usdg"}[24h])
+      sample_size: count_over_time(ocb_reserve_report_age_seconds{provider="usdg"}[24h])
+      series: ocb_reserve_report_age_seconds{provider="usdg"}
+
+  - slug: usdp
+    name: Paxos USDP
+    tag: Monthly reserve reports
+    formula: "Time since the end of the period covered by Paxos's newest Pax Dollar (USDP) reserve report on its public transparency page."
+    queries:
+      p50: avg_over_time(ocb_reserve_report_age_seconds{provider="usdp"}[24h])
+      p90: quantile_over_time(0.90, ocb_reserve_report_age_seconds{provider="usdp"}[24h])
+      p99: quantile_over_time(0.99, ocb_reserve_report_age_seconds{provider="usdp"}[24h])
+      mean: avg_over_time(ocb_reserve_report_age_seconds{provider="usdp"}[24h])
+      success: avg_over_time(ocb_reserve_report_latest_sealed{provider="usdp"}[24h])
+      sample_size: count_over_time(ocb_reserve_report_age_seconds{provider="usdp"}[24h])
+      series: ocb_reserve_report_age_seconds{provider="usdp"}
+
+  - slug: kraken-por
+    name: Kraken proof of reserves
+    tag: Periodic proof-of-reserves snapshots
+    formula: "Time since the snapshot date of Kraken's newest proof-of-reserves report on its public page."
+    queries:
+      p50: avg_over_time(ocb_reserve_report_age_seconds{provider="kraken-por"}[24h])
+      p90: quantile_over_time(0.90, ocb_reserve_report_age_seconds{provider="kraken-por"}[24h])
+      p99: quantile_over_time(0.99, ocb_reserve_report_age_seconds{provider="kraken-por"}[24h])
+      mean: avg_over_time(ocb_reserve_report_age_seconds{provider="kraken-por"}[24h])
+      success: avg_over_time(ocb_reserve_report_latest_sealed{provider="kraken-por"}[24h])
+      sample_size: count_over_time(ocb_reserve_report_age_seconds{provider="kraken-por"}[24h])
+      series: ocb_reserve_report_age_seconds{provider="kraken-por"}
