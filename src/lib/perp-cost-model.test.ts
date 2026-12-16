@@ -176,6 +176,15 @@ describe("isOpenAt", () => {
     expect(ids).not.toContain("nova-1000");
   });
 
+  test("Gains x1000 opens from 700x to 1000x on BTC and ETH", () => {
+    const gains = VENUES.find((v) => v.id === "gains-1000")!;
+    for (const market of ["BTC", "ETH"] as const) {
+      expect(isOpenAt(gains, market, 699)).toBe(false);
+      expect(isOpenAt(gains, market, 700)).toBe(true);
+      expect(isOpenAt(gains, market, 1000)).toBe(true);
+    }
+  });
+
   test("a fixed leverage product is open at exactly one leverage", () => {
     const degen = VENUES.find((v) => v.id === "gains-degen")!;
     expect(isOpenAt(degen, "BTC", 499)).toBe(false);

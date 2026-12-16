@@ -86,8 +86,8 @@ const (
 // pairMaxLeverage at 500x, so 500x is its only legal value. A trader who wants
 // 50x uses the standard pair; one who wants 500x has only the degen one.
 var gainsPairs = map[string][]int64{
-	"BTC": {0, 300},
-	"ETH": {1, 313},
+	"BTC": {0, 300, 496},
+	"ETH": {1, 313, 497},
 }
 
 var novaPairs = map[string][]int64{

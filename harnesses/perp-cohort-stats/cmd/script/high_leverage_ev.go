@@ -40,13 +40,13 @@ type perpCostParams struct {
 		} `json:"holdback"`
 		WinFee float64 `json:"winFee"`
 	} `json:"papertrade"`
-	GainsDegenBorrowing struct {
+	GainsBorrowing struct {
 		BlocksPerHour float64            `json:"blocksPerHour"`
-		MaxOiUsd      float64            `json:"maxOiUsd"`
+		MaxOiUsd      map[string]float64 `json:"maxOiUsd"`
 		CapShare      float64            `json:"capShare"`
 		FeePerBlock   map[string]float64 `json:"feePerBlock"`
 		FloorShare    map[string]float64 `json:"floorShare"`
-	} `json:"gainsDegenBorrowing"`
+	} `json:"gainsBorrowing"`
 	AsterShield struct {
 		MinLeverage   float64                      `json:"minLeverage"`
 		MaxLeverage   float64                      `json:"maxLeverage"`
@@ -82,7 +82,7 @@ func mustDecodePerpCostParams(raw []byte) perpCostParams {
 }
 
 var gtradeHighLeverageProducts = map[string]map[int64]string{
-	"gains": {300: "gains-x500", 313: "gains-x500"},
+	"gains": {300: "gains-x500", 313: "gains-x500", 496: "gains-x1000", 497: "gains-x1000"},
 	"nova":  {300: "nova-x500", 313: "nova-x500", 458: "nova-x1000"},
 }
 
@@ -167,12 +167,13 @@ func moonKeep(market string, notional, move float64) float64 {
 	return math.Max(p.MinPayoutFactor, (1-p.BaseRate)/(1+toxicity))
 }
 
-func gainsDegenBorrowing(market string) func(float64) float64 {
-	b := costParams.GainsDegenBorrowing
+func gainsBorrowing(product, market string) func(float64) float64 {
+	b := costParams.GainsBorrowing
 	perHourAtMaxOi := b.FeePerBlock[market] * b.BlocksPerHour
 	floor := b.FloorShare[market]
+	maxOi := b.MaxOiUsd[product]
 	return func(notional float64) float64 {
-		share := math.Min(math.Max(notional/b.MaxOiUsd, floor), b.CapShare)
+		share := math.Min(math.Max(notional/maxOi, floor), b.CapShare)
 		return perHourAtMaxOi * share
 	}
 }
@@ -208,7 +209,7 @@ func liveHighLeverageProduct(t venueTerms) (highLeverageProduct, bool) {
 		p.takerLeg = t.costPerLeg / 100
 		p.feeInTrigger = true
 		if t.venue == "gains" {
-			p.borrowPerHour = gainsDegenBorrowing(t.market)
+			p.borrowPerHour = gainsBorrowing(id, t.market)
 		}
 	case "papertrade":
 		p.id = "papertrade"

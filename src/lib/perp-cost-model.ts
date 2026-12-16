@@ -139,11 +139,11 @@ type NetOiBorrowing = {
   capShare: number;
 };
 
-function gainsDegenBorrowing(market: Market): NetOiBorrowing {
-  const curve = params.gainsDegenBorrowing;
+function gainsBorrowing(product: keyof typeof params.gainsBorrowing.maxOiUsd, market: Market): NetOiBorrowing {
+  const curve = params.gainsBorrowing;
   return {
     perHourAtMaxOi: curve.feePerBlock[market] * curve.blocksPerHour,
-    maxOiUsd: curve.maxOiUsd,
+    maxOiUsd: curve.maxOiUsd[product],
     floorShare: curve.floorShare[market],
     capShare: curve.capShare,
   };
@@ -265,8 +265,28 @@ export const VENUES: readonly Venue[] = [
     maintenance: (lev) => 20 / 100 / lev,
     feeInTrigger: true,
     onLiquidation: { kind: "forfeit" },
-    borrowPerHour: { BTC: gainsDegenBorrowing("BTC"), ETH: gainsDegenBorrowing("ETH") },
+    borrowPerHour: { BTC: gainsBorrowing("gains-x500", "BTC"), ETH: gainsBorrowing("gains-x500", "ETH") },
     measuredAt: "2026-12-10",
+  },
+  {
+    id: "gains-1000",
+    logoKey: "gains",
+    chain: "Arbitrum",
+    execution: "Oracle pool",
+    name: "Gains",
+    sub: "x1000, 700x to 1000x",
+    onGain: { kind: "none" },
+    src: "chain",
+    takerBps: 1.5,
+    minFeeNotionalUsd: 666.667,
+    halfSpreadBps: { BTC: 0, ETH: 0 },
+    minLeverage: 700,
+    maxLeverage: { BTC: 1000, ETH: 1000 },
+    maintenance: (lev) => 10 / 100 / lev,
+    feeInTrigger: true,
+    onLiquidation: { kind: "forfeit" },
+    borrowPerHour: { BTC: gainsBorrowing("gains-x1000", "BTC"), ETH: gainsBorrowing("gains-x1000", "ETH") },
+    measuredAt: "2026-12-16",
   },
   {
     // Nova runs the same gTrade contract as Gains at a different address, so

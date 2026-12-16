@@ -21,6 +21,13 @@ func gtradeDegen(t *testing.T, venue, market string, pair int64, lev, feePerLeg 
 	return v
 }
 
+func gainsX1000(t *testing.T, market string, pair int64) venueTerms {
+	t.Helper()
+	v := gainsVenue(t, x1000LiqParams, 1000, 0.015)
+	v.market, v.pair, v.minLev = market, pair, 700
+	return v
+}
+
 func fixtureHighLeverageTerms(t *testing.T) []venueTerms {
 	t.Helper()
 	standard := gainsVenue(t, stdLiqParams, 200, 0.035)
@@ -29,6 +36,8 @@ func fixtureHighLeverageTerms(t *testing.T) []venueTerms {
 		standard,
 		gtradeDegen(t, "gains", "BTC", 300, 500, 0.02),
 		gtradeDegen(t, "gains", "ETH", 313, 500, 0.02),
+		gainsX1000(t, "BTC", 496),
+		gainsX1000(t, "ETH", 497),
 		gtradeDegen(t, "nova", "BTC", 300, 500, 0.02),
 		gtradeDegen(t, "nova", "ETH", 313, 500, 0.02),
 		gtradeDegen(t, "nova", "BTC", 458, 1000, 0.01),
@@ -120,6 +129,8 @@ func TestPublishHighLeverageEV_Buckets(t *testing.T) {
 		{"papertrade", "BTC", "500x-tp050", 500, 0.005},
 		{"nova-x1000", "BTC", "1000x-tp010", 1000, 0.001},
 		{"gains-x500", "ETH", "all", 500, 0.002},
+		{"gains-x1000", "ETH", "1000x-tp020", 1000, 0.002},
+		{"gains-x1000", "BTC", "max-tp020", 1000, 0.002},
 	}
 	for _, c := range cases {
 		want, _ := products[c.id+"|"+c.market].expectedResultPct(c.lev, c.move)
@@ -144,6 +155,7 @@ func TestPublishHighLeverageEV_OnlyOpenProducts(t *testing.T) {
 	}
 	for _, key := range [][3]string{
 		{"gains-x500", "BTC", "1000x-tp020"}, {"nova-x1000", "BTC", "all"}, {"gains-x200", "BTC", "max-tp020"},
+		{"gains-x1000", "ETH", "all"},
 	} {
 		if _, ok := published(key[0], key[1], key[2]); ok {
 			t.Errorf("%v: published for a product that cannot open there", key)
@@ -181,7 +193,11 @@ func TestDefaultViewChanges(t *testing.T) {
 	gainsETH := highLeverageKey{"gains-x500", "ETH"}
 
 	boot, view := defaultViewChanges(nil, publishHighLeverageEV(terms))
-	wantBoot := []defaultViewChange{{highLeverageKey{"nova-x1000", "BTC"}, viewOutside, "cannot open at 500x, its minimum is 1000x"}}
+	wantBoot := []defaultViewChange{
+		{highLeverageKey{"gains-x1000", "BTC"}, viewOutside, "cannot open at 500x, its minimum is 700x"},
+		{highLeverageKey{"gains-x1000", "ETH"}, viewOutside, "cannot open at 500x, its minimum is 700x"},
+		{highLeverageKey{"nova-x1000", "BTC"}, viewOutside, "cannot open at 500x, its minimum is 1000x"},
+	}
 	if !reflect.DeepEqual(boot, wantBoot) {
 		t.Errorf("boot = %v, want %v", boot, wantBoot)
 	}
