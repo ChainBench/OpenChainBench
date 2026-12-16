@@ -95,8 +95,10 @@ type raceEntry struct {
 	obs           []raceObs
 	reports       []reportObs
 	closed        bool
-	void          bool // closed with a single participant: nothing recorded
-	offPool       bool // void because the bench pool never saw the trade
+	scored        bool      // closed as a race between at least two feeds
+	firstFeedAt   time.Time // earliest feed arrival, our node excluded
+	void          bool      // closed with a single participant: nothing recorded
+	offPool       bool      // void because the bench pool never saw the trade
 	closedAt      time.Time
 }
 
@@ -230,7 +232,12 @@ func (b *raceBook) observe(aggregator, chain, region, hash string, at time.Time,
 			}
 		}
 		// Late arrival: it lost, and its lag is against the recorded first.
+		// Kept in obs so a second late delivery is not measured twice.
+		e.obs = append(e.obs, raceObs{aggregator: aggregator, at: at, lagBlocks: lagBlocks})
 		b.note(chain, region, aggregator)
+		if e.scored {
+			RecordBehindFirst(aggregator, chain, region, at.Sub(e.firstFeedAt))
+		}
 		if raceChains[chain] {
 			RecordHeadLag(aggregator, chain, lagBlocks, raceLagSeconds(at.Sub(e.t0)), region, hash)
 		}
@@ -418,6 +425,13 @@ func (b *raceBook) closeLocked(e *raceEntry, k string) {
 		return
 	}
 	headLagRaces.WithLabelValues(e.chain, e.region).Inc()
+	e.scored = true
+	e.firstFeedAt = providerT0
+	for _, o := range e.obs {
+		if o.aggregator != "reference" {
+			RecordBehindFirst(o.aggregator, e.chain, e.region, o.at.Sub(providerT0))
+		}
+	}
 	// Awarded only now, past the single-participant return. These used to be
 	// incremented inside the loop above, so a trade one feed alone reported
 	// handed it a first that never entered the race count or the share

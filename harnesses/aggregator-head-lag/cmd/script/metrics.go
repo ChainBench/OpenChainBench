@@ -41,6 +41,7 @@ var (
 	headLagRefSeconds         *prometheus.GaugeVec
 	headLagFirst              *prometheus.CounterVec
 	headLagWinMargin          *prometheus.CounterVec
+	headLagBehindFirst        *prometheus.HistogramVec
 	headLagRaces              *prometheus.CounterVec
 	headLagFirstShare         *prometheus.GaugeVec
 	headLagCompleteRaces      *prometheus.CounterVec
@@ -329,6 +330,22 @@ func init() {
 		[]string{"aggregator", "runner_up", "band", "chain", "region"},
 	)
 	prometheus.MustRegister(headLagWinMargin)
+	// How far behind the first feed to report a trade each feed's own
+	// arrival was, for every scored race (the winner observes 0). The share
+	// of wins says who was first; this says by how much the others trailed,
+	// which a share cannot: a feed first on 3% of trades can sit 4 ms or
+	// 400 ms behind the leader on the rest. Late arrivals after the race
+	// closed are measured against the same first arrival. Buckets are fine
+	// under 20 ms, where feeds on the same chain usually sit apart.
+	headLagBehindFirst = prometheus.NewHistogramVec(
+		prometheus.HistogramOpts{
+			Name:    "head_lag_behind_first_seconds",
+			Help:    "Per scored race and feed: seconds behind the first feed to report the trade (0 for the winner).",
+			Buckets: []float64{0.0005, 0.001, 0.002, 0.003, 0.005, 0.0075, 0.01, 0.015, 0.02, 0.03, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.5, 0.75, 1, 2, 3, 5, 10, 30},
+		},
+		[]string{"aggregator", "chain", "region"},
+	)
+	prometheus.MustRegister(headLagBehindFirst)
 	headLagRaces = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "head_lag_races_total",
@@ -710,6 +727,13 @@ func RecordPoolObserved(chain string) {
 
 func RecordPoolSetSize(n int) {
 	headLagPoolEntries.WithLabelValues().Set(float64(n))
+}
+
+func RecordBehindFirst(aggregator, chain, region string, d time.Duration) {
+	if d < 0 {
+		d = 0
+	}
+	headLagBehindFirst.WithLabelValues(aggregator, chain, region).Observe(d.Seconds())
 }
 
 func RecordRaceVoided(chain, reason string) {
