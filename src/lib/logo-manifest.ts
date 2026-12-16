@@ -566,6 +566,9 @@ const RAW: Record<string, string> = {
   astralane: "/logos/astralane.svg",
   solanavibestation: "/logos/solanavibestation.png",
   leorpc: "/logos/leorpc.png",
+  // Carbium: the 512 px icon carbium.sh declares as its own (rel="icon"),
+  // the mark on its dark tile, unaltered.
+  carbium: "/logos/carbium.png",
   aapl: "/logos/aapl.svg",
   nvda: "/logos/nvda.svg",
   googl: "/logos/googl.svg",
