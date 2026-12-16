@@ -25,6 +25,9 @@ func buildProviders(cfg *Config) []Provider {
 	if cfg.RouteAPIKey != "" {
 		providers = append(providers, NewRouteProvider(cfg.RouteAPIKey))
 	}
+	if cfg.CarbiumAPIKey != "" {
+		providers = append(providers, NewCarbiumProvider(cfg.CarbiumAPIKey))
+	}
 	return providers
 }
 
