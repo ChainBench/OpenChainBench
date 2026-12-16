@@ -53,6 +53,10 @@ describe("the provider set behind the cache keys", () => {
     const hash = createHash("sha256").update(sets.join("\n")).digest("hex").slice(0, 16);
     const count = sets.reduce((n, s) => n + s.split(":")[1].split(",").length, 0);
 
+    // A REMOVAL on 2026-12-16: bench 317 folds Gains x1000 into Gains
+    // degen, 500x to 1000x as Gains' app shows it: v226/v219/v136 and
+    // providers-v94.
+    //
     // An ADDITION on 2026-12-16: Gains x1000 joins bench 317 (kind and
     // bucket dimensions): v225/v218/v135 and providers-v93.
     //
@@ -277,6 +281,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("f0a6f413c02f467f");
+    ).toBe("6781dc874bcbfd96");
   });
 });

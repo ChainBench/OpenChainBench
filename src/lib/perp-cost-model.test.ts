@@ -176,25 +176,25 @@ describe("isOpenAt", () => {
     expect(ids).not.toContain("nova-1000");
   });
 
-  test("Gains x1000 opens from 700x to 1000x on BTC and ETH", () => {
-    const gains = VENUES.find((v) => v.id === "gains-1000")!;
-    for (const market of ["BTC", "ETH"] as const) {
-      expect(isOpenAt(gains, market, 699)).toBe(false);
-      expect(isOpenAt(gains, market, 700)).toBe(true);
-      expect(isOpenAt(gains, market, 1000)).toBe(true);
-    }
-  });
-
-  test("Gains degen opens from 200x to 700x on BTC and ETH", () => {
+  test("Gains degen opens from 500x to 1000x on BTC and ETH", () => {
     const degen = VENUES.find((v) => v.id === "gains-degen")!;
     for (const market of ["BTC", "ETH"] as const) {
-      expect(isOpenAt(degen, market, 199)).toBe(false);
-      expect(isOpenAt(degen, market, 200)).toBe(true);
-      expect(isOpenAt(degen, market, 700)).toBe(true);
-      expect(isOpenAt(degen, market, 701)).toBe(false);
+      expect(isOpenAt(degen, market, 499)).toBe(false);
+      expect(isOpenAt(degen, market, 500)).toBe(true);
+      expect(isOpenAt(degen, market, 1000)).toBe(true);
     }
   });
 
+  test("Gains degen trades on the x1000 pair above 700x", () => {
+    const row = (leverage: number) =>
+      computeCostModel({ side: "long", margin: 1000, leverage, market: "BTC", move: 0.002 }).live.find(
+        (r) => r.venue.id === "gains-degen",
+      )!;
+    expect(feeLegFraction(row(700).venue, "BTC", 700_000) * 1e4).toBeCloseTo(2.0, 12);
+    expect(row(700).roomPct).toBeCloseTo(((0.8 - 2 * 0.0002 * 700) / 700) * 100, 12);
+    expect(feeLegFraction(row(701).venue, "BTC", 701_000) * 1e4).toBeCloseTo(1.5, 12);
+    expect(row(1000).roomPct).toBeCloseTo(((0.9 - 2 * 0.00015 * 1000) / 1000) * 100, 12);
+  });
   test("a fixed leverage product is open at exactly one leverage", () => {
     const degen = VENUES.find((v) => v.id === "nova-degen")!;
     expect(isOpenAt(degen, "BTC", 499)).toBe(false);
@@ -216,14 +216,13 @@ describe("unavailableReason", () => {
 
     const at10 = computeCostModel({ side: "long", margin: 1000, leverage: 10, market: "BTC", move: 0.002 });
     const low = new Map(at10.unavailable.map((r) => [r.venue.id, unavailableReason(r, 10)]));
-    expect(low.get("gains-degen")).toBe("starts at 200x");
+    expect(low.get("gains-degen")).toBe("starts at 500x");
     expect(low.get("nova-degen")).toBe("fixed at 500x");
 
     const at1000 = computeCostModel({ side: "long", margin: 1000, leverage: 1000, market: "BTC", move: 0.002 });
     const high = new Map(
       at1000.unavailable.map((r) => [r.venue.id, unavailableReason(r, 1000)]),
     );
-    expect(high.get("gains-degen")).toBe("caps at 700x");
     expect(high.get("nova-degen")).toBe("fixed at 500x");
     expect(high.get("edgex")).toBe("caps at 100x");
   });
@@ -284,23 +283,23 @@ describe("the crossover", () => {
     }
   });
 
-  test("at 300x Papertrade's rival is Gains' degen pair", () => {
+  test("at 300x Papertrade's rival is Aster Shield's flat fee", () => {
     const model = computeCostModel({ side: "long", margin: 1000, leverage: 300, market: "BTC", move: 0.002 });
     expect(model.live.map((r) => r.venue.id).sort()).toEqual(
-      ["aster-shield-flat", "aster-shield-profit", "gains-degen", "moon", "papertrade"],
+      ["aster-shield-flat", "aster-shield-profit", "moon", "papertrade"],
     );
-    expect(model.rival?.venue.id).toBe("gains-degen");
+    expect(model.rival?.venue.id).toBe("aster-shield-flat");
     expect(model.crossoverMove).not.toBeNull();
   });
 
-  test("long and short cross at the same move", () => {
+  test("a short crosses where the rival's shrinking close meets the haircut", () => {
     const input = { side: "short", margin: 1000, leverage: 300, market: "BTC", move: 0.002 } as const;
     const short = computeCostModel(input);
     const long = computeCostModel({ ...input, side: "long" });
     const crossing = short.crossoverMove!;
     const rivalShare = tradeCost(short.rival!.venue, { ...input, move: crossing }).roundTrip / short.notional;
     expect(crossing * (1 - papertradeKeep("BTC", crossing))).toBeCloseTo(rivalShare, 12);
-    expect(crossing).toBeCloseTo(long.crossoverMove!, 12);
+    expect(crossing).toBeLessThan(long.crossoverMove!);
   });
 });
 
