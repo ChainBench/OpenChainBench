@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getBenchmarksSafe, toBenchmarkCardData } from "@/data/benchmarks";
 import { BenchmarkGrid } from "@/components/benchmark-grid";
 import { Breadcrumb } from "@/components/breadcrumb";
+import { HUB_PAGES } from "@/lib/hub-pages";
 import { safeJsonLd, buildItemListJsonLd } from "@/lib/jsonld";
 import { SITE } from "@/data/site";
 import { pageMetadata } from "@/lib/page-metadata";
@@ -104,6 +105,7 @@ export default async function BenchmarkCategoryPage({
       </header>
       <BenchmarkGrid
         benchmarks={benchmarks.map(toBenchmarkCardData)}
+        pages={HUB_PAGES}
         lockedCategory={entry.label}
         allCategories={Array.from(new Set(all.map((b) => b.category)))}
       />

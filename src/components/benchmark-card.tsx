@@ -156,7 +156,7 @@ export function BenchmarkCard({ benchmark }: { benchmark: BenchmarkCardData }) {
 // (e.g. "522,882" + "11" rendered next to each other had been scraped as a
 // nonsense "522,88211" in google's SERP snippet because nothing in the DOM
 // signalled where one stat ended and the next began).
-function Footer({
+export function Footer({
   label,
   value,
   srSuffix,
