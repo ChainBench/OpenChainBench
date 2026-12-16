@@ -53,6 +53,9 @@ describe("the provider set behind the cache keys", () => {
     const hash = createHash("sha256").update(sets.join("\n")).digest("hex").slice(0, 16);
     const count = sets.reduce((n, s) => n + s.split(":")[1].split(",").length, 0);
 
+    // An ADDITION on 2026-12-16: Carbium joins bench 102 (venue and chain
+    // dimensions): v228/v221/v138, providers-v96.
+    //
     // An ARRIVAL on 2026-12-16: Carbium joins the public cohort of the
     // Solana RPC bench (region and tier dimensions), new to the site:
     // v227/v220/v137, providers-v95.
@@ -285,6 +288,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("7e2781101286f2f1");
+    ).toBe("55627312b69d0fa0");
   });
 });
