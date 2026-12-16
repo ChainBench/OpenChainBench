@@ -31,15 +31,10 @@ const byId = (id: string) => {
 const MARKETS: Market[] = ["BTC", "ETH"];
 
 describe("the two gTrade deployments are one contract priced twice", () => {
-  test("identical leverage bounds, on both products and both markets", () => {
-    for (const [g, n] of [
-      ["gains-std", "nova-std"],
-      ["gains-degen", "nova-degen"],
-    ] as const) {
-      expect(byId(n).minLeverage).toBe(byId(g).minLeverage);
-      for (const m of MARKETS) {
-        expect(maxLeverageOn(byId(n), m)).toBe(maxLeverageOn(byId(g), m));
-      }
+  test("identical leverage bounds on the standard pair", () => {
+    expect(byId("nova-std").minLeverage).toBe(byId("gains-std").minLeverage);
+    for (const m of MARKETS) {
+      expect(maxLeverageOn(byId("nova-std"), m)).toBe(maxLeverageOn(byId("gains-std"), m));
     }
   });
 

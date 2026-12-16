@@ -1108,7 +1108,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   //       maker, taker and spread panels publish one value per venue.
   // v224: Holosol joins the keyed RPC cohort on eight chains (warm, cold and
   //      heavy where the chain has a heavy arm). New rows and a new product.
-  ["bench-unfiltered-v224", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v225: bench 317 adds Gains x1000 and renames Gains x500 to Gains degen.
+  ["bench-unfiltered-v225", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1511,7 +1512,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v215: lockstep with bench-unfiltered-v222 (bench 317, dev-only).
   // v216: lockstep with bench-unfiltered-v223 (bench 276 on production).
   // v217: lockstep with bench-unfiltered-v224 (Holosol joins the keyed RPC cohort).
-  ["all-benchmarks-v217", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v218: lockstep with bench-unfiltered-v225 (bench 317 adds Gains x1000).
+  ["all-benchmarks-v218", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1824,7 +1826,8 @@ const loadBenchmarkFiltered = unstable_cache(
   //       bucket dimensions.
   // v133: lockstep with bench-unfiltered-v223 (bench 276 on production).
   // v134: lockstep with bench-unfiltered-v224 (Holosol joins the keyed RPC cohort).
-  ["bench-filters-v134", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v135: lockstep with bench-unfiltered-v225 (bench 317 adds Gains x1000).
+  ["bench-filters-v135", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 

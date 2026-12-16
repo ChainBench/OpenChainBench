@@ -139,11 +139,11 @@ type NetOiBorrowing = {
   capShare: number;
 };
 
-function gainsDegenBorrowing(market: Market): NetOiBorrowing {
-  const curve = params.gainsDegenBorrowing;
+function gainsBorrowing(product: keyof typeof params.gainsBorrowing.maxOiUsd, market: Market): NetOiBorrowing {
+  const curve = params.gainsBorrowing;
   return {
     perHourAtMaxOi: curve.feePerBlock[market] * curve.blocksPerHour,
-    maxOiUsd: curve.maxOiUsd,
+    maxOiUsd: curve.maxOiUsd[product],
     floorShare: curve.floorShare[market],
     capShare: curve.capShare,
   };
@@ -247,26 +247,44 @@ export const VENUES: readonly Venue[] = [
     borrowPerHour: { BTC: 2.28e-6, ETH: 3.42e-6 },
   },
   {
-    // pairMinLeverage and pairMaxLeverage both read 500x, so this is a fixed
-    // leverage product and not a 500x ceiling.
     id: "gains-degen",
     logoKey: "gains",
     chain: "Arbitrum",
     execution: "Oracle pool",
     name: "Gains",
-    sub: "x500 degen, fixed",
+    sub: "degen, 200x to 700x",
     onGain: { kind: "none" },
     src: "chain",
     takerBps: 2.0,
     minFeeNotionalUsd: 500,
     halfSpreadBps: { BTC: 0, ETH: 0 },
-    minLeverage: 500,
-    maxLeverage: { BTC: 500, ETH: 500 },
+    minLeverage: 200,
+    maxLeverage: { BTC: 700, ETH: 700 },
     maintenance: (lev) => 20 / 100 / lev,
     feeInTrigger: true,
     onLiquidation: { kind: "forfeit" },
-    borrowPerHour: { BTC: gainsDegenBorrowing("BTC"), ETH: gainsDegenBorrowing("ETH") },
+    borrowPerHour: { BTC: gainsBorrowing("gains-x500", "BTC"), ETH: gainsBorrowing("gains-x500", "ETH") },
     measuredAt: "2026-12-10",
+  },
+  {
+    id: "gains-1000",
+    logoKey: "gains",
+    chain: "Arbitrum",
+    execution: "Oracle pool",
+    name: "Gains",
+    sub: "x1000, 700x to 1000x",
+    onGain: { kind: "none" },
+    src: "chain",
+    takerBps: 1.5,
+    minFeeNotionalUsd: 666.667,
+    halfSpreadBps: { BTC: 0, ETH: 0 },
+    minLeverage: 700,
+    maxLeverage: { BTC: 1000, ETH: 1000 },
+    maintenance: (lev) => 10 / 100 / lev,
+    feeInTrigger: true,
+    onLiquidation: { kind: "forfeit" },
+    borrowPerHour: { BTC: gainsBorrowing("gains-x1000", "BTC"), ETH: gainsBorrowing("gains-x1000", "ETH") },
+    measuredAt: "2026-12-16",
   },
   {
     // Nova runs the same gTrade contract as Gains at a different address, so
@@ -588,7 +606,6 @@ export const NOT_SHOWN = [
   },
 ] as const;
 
-/** "Gains x500 degen, fixed" or just "Lighter", for prose and for labels. */
 export function venueLabel(venue: Venue): string {
   return venue.sub ? `${venue.name} ${venue.sub}` : venue.name;
 }
