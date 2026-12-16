@@ -5,13 +5,13 @@ import { PerpCostClient } from "@/components/perp-cost-client";
 import { VenueSiteLink } from "@/components/venue-site-link";
 import { SITE } from "@/data/site";
 import { buildBreadcrumbJsonLd, safeJsonLd } from "@/lib/jsonld";
+import {
+  HIGH_LEVERAGE_DESCRIPTION as DESCRIPTION,
+  HIGH_LEVERAGE_PATH as PATH,
+  HIGH_LEVERAGE_TITLE as TITLE,
+} from "@/lib/high-leverage-page";
 import { pageMetadata } from "@/lib/page-metadata";
 import { HIGH_LEVERAGE_FLOOR, NOT_SHOWN } from "@/lib/perp-cost-model";
-
-const PATH = "/benchmarks/high-leverage";
-const TITLE = "500x and 1000x perps: cost and expected value";
-const DESCRIPTION =
-  "Gains, Nova, Papertrade, Aster Shield and moon.com on the same 500x or 1000x BTC or ETH trade: what each takes from a win and what the trade is worth on average.";
 
 const LEVERAGES = [HIGH_LEVERAGE_FLOOR, 1000] as const;
 
