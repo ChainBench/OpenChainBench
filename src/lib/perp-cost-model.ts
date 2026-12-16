@@ -205,7 +205,15 @@ export type Venue = {
    * of small untruth this file's provenance fields exist to avoid.
    */
   measuredAt?: string;
+  abovePair?: { leverage: number; terms: PairTerms };
 };
+
+type PairTerms = Pick<Venue, "takerBps" | "minFeeNotionalUsd" | "maintenance" | "borrowPerHour" | "measuredAt">;
+
+export function venueAt(venue: Venue, leverage: number): Venue {
+  const above = venue.abovePair;
+  return above !== undefined && leverage > above.leverage ? { ...venue, ...above.terms } : venue;
+}
 
 const ASTER_SHIELD: Omit<Venue, "id" | "sub" | "onGain" | "takerBps"> = {
   logoKey: "aster",
@@ -252,39 +260,29 @@ export const VENUES: readonly Venue[] = [
     chain: "Arbitrum",
     execution: "Oracle pool",
     name: "Gains",
-    sub: "degen, 200x to 700x",
+    sub: "degen, 500x to 1000x",
     onGain: { kind: "none" },
     src: "chain",
     takerBps: 2.0,
     minFeeNotionalUsd: 500,
     halfSpreadBps: { BTC: 0, ETH: 0 },
-    minLeverage: 200,
-    maxLeverage: { BTC: 700, ETH: 700 },
+    minLeverage: 500,
+    maxLeverage: { BTC: 1000, ETH: 1000 },
     maintenance: (lev) => 20 / 100 / lev,
     feeInTrigger: true,
     onLiquidation: { kind: "forfeit" },
-    borrowPerHour: { BTC: gainsBorrowing("gains-x500", "BTC"), ETH: gainsBorrowing("gains-x500", "ETH") },
+    borrowPerHour: { BTC: gainsBorrowing("degen", "BTC"), ETH: gainsBorrowing("degen", "ETH") },
     measuredAt: "2026-12-10",
-  },
-  {
-    id: "gains-1000",
-    logoKey: "gains",
-    chain: "Arbitrum",
-    execution: "Oracle pool",
-    name: "Gains",
-    sub: "x1000, 700x to 1000x",
-    onGain: { kind: "none" },
-    src: "chain",
-    takerBps: 1.5,
-    minFeeNotionalUsd: 666.667,
-    halfSpreadBps: { BTC: 0, ETH: 0 },
-    minLeverage: 700,
-    maxLeverage: { BTC: 1000, ETH: 1000 },
-    maintenance: (lev) => 10 / 100 / lev,
-    feeInTrigger: true,
-    onLiquidation: { kind: "forfeit" },
-    borrowPerHour: { BTC: gainsBorrowing("gains-x1000", "BTC"), ETH: gainsBorrowing("gains-x1000", "ETH") },
-    measuredAt: "2026-12-16",
+    abovePair: {
+      leverage: 700,
+      terms: {
+        takerBps: 1.5,
+        minFeeNotionalUsd: 666.667,
+        maintenance: (lev) => 10 / 100 / lev,
+        borrowPerHour: { BTC: gainsBorrowing("x1000", "BTC"), ETH: gainsBorrowing("x1000", "ETH") },
+        measuredAt: "2026-12-16",
+      },
+    },
   },
   {
     // Nova runs the same gTrade contract as Gains at a different address, so
@@ -886,7 +884,7 @@ export function computeCostModel(input: CostInput, venues: readonly Venue[] = VE
   const notional = margin * leverage;
   const rawGain = move * notional;
 
-  const rows = venues.map((venue) => costRow(venue, input)).filter(
+  const rows = venues.map((venue) => costRow(venueAt(venue, leverage), input)).filter(
     (r): r is CostRow => r !== null,
   );
 
