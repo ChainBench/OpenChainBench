@@ -204,7 +204,9 @@ func chains() []Chain {
 		// URL), Blast API + ExtrNode + AllThatNode (DNS dead), Triton
 		// free.rpcpool.com (403), OMNIA (521), Helius/Shyft/BlockEden
 		// (key-gated). LeoRPC uses a publicly documented FREE query key,
-		// disclosed in the bench methodology.
+		// disclosed in the bench methodology. Carbium added 2026-12-16 (discussion
+		// #3683): services.carbium.sh answers getSlot at processed with no key,
+		// 30 calls a minute per IP, from a single region (Switzerland).
 		{
 			Slug: "solana",
 			Name: "Solana",
@@ -215,6 +217,7 @@ func chains() []Chain {
 				{Slug: "rpcnode", Name: "RpcNode", URL: envDefault("RPC_URL_SOLANA_RPCNODE", "https://public-solana-mainnet.rpcnode.dev")},
 				{Slug: "leorpc", Name: "LeoRPC", URL: envDefault("RPC_URL_SOLANA_LEORPC", "https://solana.leorpc.com/?api_key=FREE")},
 				{Slug: "solanavibestation", Name: "Solana Vibe Station", URL: envDefault("RPC_URL_SOLANA_SVS", "https://public.rpc.solanavibestation.com")},
+				{Slug: "carbium", Name: "Carbium", URL: envDefault("RPC_URL_SOLANA_CARBIUM", "https://services.carbium.sh")},
 			},
 		},
 		// ─── Monad mainnet (chain 143) — added 2026-07-08, all endpoints

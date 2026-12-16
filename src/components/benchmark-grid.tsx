@@ -5,7 +5,11 @@ import Link from "next/link";
 import { LayoutGrid, List, Search } from "lucide-react";
 import type { BenchmarkCardData } from "@/data/benchmarks";
 import { BenchmarkCard } from "@/components/benchmark-card";
+import { HubPageCard, type HubPageCardData } from "@/components/hub-page-card";
 import { categorySlugFromLabel } from "@/lib/categories";
+import { usePillRowScroll } from "@/components/use-pill-row-scroll";
+
+type GridItem = { page: HubPageCardData } | { bench: BenchmarkCardData };
 
 /**
  * Client-side filter/search shell for the All Benchmarks card grid.
@@ -27,10 +31,12 @@ import { categorySlugFromLabel } from "@/lib/categories";
  */
 export function BenchmarkGrid({
   benchmarks,
+  pages = [],
   lockedCategory = null,
   allCategories,
 }: {
   benchmarks: BenchmarkCardData[];
+  pages?: HubPageCardData[];
   /** When set, force the grid to this category. The pill row still
    *  renders so users can jump to other category hubs via the same UI
    *  they had on the /benchmarks root. */
@@ -45,6 +51,7 @@ export function BenchmarkGrid({
     lockedCategory,
   );
   const [view, setView] = useState<"grid" | "list">("grid");
+  const pillRow = usePillRowScroll(lockedCategory);
   const q = query.trim().toLowerCase();
 
   const categories = useMemo(() => {
@@ -77,6 +84,19 @@ export function BenchmarkGrid({
     });
   }, [benchmarks, q, activeCategory]);
 
+  const filteredPages = useMemo(
+    () =>
+      pages.filter((p) => {
+        if (activeCategory && p.category !== activeCategory) return false;
+        if (!q) return true;
+        return [p.title, p.summary, p.category, p.kind, ...p.venues]
+          .join(" ")
+          .toLowerCase()
+          .includes(q);
+      }),
+    [pages, q, activeCategory],
+  );
+
   // Grouped by category, but only on the unfiltered view. With a search or a
   // category active the result is already one topic, so a heading per group
   // would be noise; that path keeps the flat grid. Unfiltered, the page served
@@ -84,18 +104,20 @@ export function BenchmarkGrid({
   // no section to quote and a screen reader a heading-level skip.
   const grouped = useMemo(() => {
     if (q || activeCategory || lockedCategory) return null;
-    const by = new Map<string, BenchmarkCardData[]>();
-    for (const b of filtered) {
-      const list = by.get(b.category);
-      if (list) list.push(b);
-      else by.set(b.category, [b]);
-    }
+    const by = new Map<string, GridItem[]>();
+    const add = (category: string, item: GridItem) => {
+      const list = by.get(category);
+      if (list) list.push(item);
+      else by.set(category, [item]);
+    };
+    for (const p of filteredPages) add(p.category, { page: p });
+    for (const b of filtered) add(b.category, { bench: b });
     // Biggest category first, so the page opens on the deepest coverage
     // rather than on whatever the registry happened to list first.
     return [...by.entries()].sort(
       (a, x) => x[1].length - a[1].length || a[0].localeCompare(x[0]),
     );
-  }, [filtered, q, activeCategory, lockedCategory]);
+  }, [filtered, filteredPages, q, activeCategory, lockedCategory]);
 
   // Pills always render. When the grid is locked to a category route,
   // pill clicks navigate (no preventDefault) so the user moves between
@@ -105,8 +127,11 @@ export function BenchmarkGrid({
   return (
     <div>
       {/* Filter row */}
-      <div className="mb-8 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3">
-        <ul className="-mx-4 px-4 sm:mx-0 sm:px-0 flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible items-center gap-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="mb-8 flex flex-col sm:flex-row sm:items-center gap-3">
+        <ul
+          ref={pillRow}
+          className="-mx-4 px-4 -my-1 py-1 sm:-mx-1 sm:px-1 sm:flex-1 sm:min-w-0 flex flex-nowrap overflow-x-auto scroll-px-1 sm:scroll-pr-8 items-center gap-2 *:shrink-0 [-ms-overflow-style:none] [scrollbar-width:none] sm:[scrollbar-width:thin] max-sm:[&::-webkit-scrollbar]:hidden sm:data-[overflow-right=true]:[mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)]"
+        >
           <li>
             <Link
               href="/benchmarks"
@@ -144,7 +169,7 @@ export function BenchmarkGrid({
           })}
         </ul>
 
-        <div className="sm:ml-auto flex items-center gap-3">
+        <div className="sm:ml-auto sm:shrink-0 flex items-center gap-3">
           {/* View toggle */}
           <div className="hidden sm:inline-flex items-center rounded-md border border-rule p-0.5 bg-surface">
             <button
@@ -174,7 +199,7 @@ export function BenchmarkGrid({
           </div>
 
           {/* Search */}
-          <label className="group relative flex items-center flex-1 sm:flex-none sm:w-56 focus-within:sm:w-72 transition-[width] duration-200">
+          <label className="group relative flex items-center flex-1 sm:flex-none sm:w-56">
             <Search
               size={13}
               strokeWidth={2}
@@ -196,7 +221,7 @@ export function BenchmarkGrid({
       </div>
 
       {/* Results */}
-      {filtered.length === 0 ? (
+      {filtered.length + filteredPages.length === 0 ? (
         <div className="card p-10 text-center">
           <p className="text-base text-ink-muted">
             No benchmark matches{" "}
@@ -217,6 +242,9 @@ export function BenchmarkGrid({
           if (!grouped) {
             return (
               <div className={gridClass}>
+                {filteredPages.map((p) => (
+                  <HubPageCard key={p.href} page={p} />
+                ))}
                 {filtered.map((b) => (
                   <BenchmarkCard key={b.slug} benchmark={b} />
                 ))}
@@ -239,9 +267,13 @@ export function BenchmarkGrid({
                     </span>
                   </h2>
                   <div className={gridClass}>
-                    {items.map((b) => (
-                      <BenchmarkCard key={b.slug} benchmark={b} />
-                    ))}
+                    {items.map((item) =>
+                      "page" in item ? (
+                        <HubPageCard key={item.page.href} page={item.page} />
+                      ) : (
+                        <BenchmarkCard key={item.bench.slug} benchmark={item.bench} />
+                      ),
+                    )}
                   </div>
                 </section>
               ))}

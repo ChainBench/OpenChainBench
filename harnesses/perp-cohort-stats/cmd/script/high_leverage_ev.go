@@ -12,6 +12,7 @@ import (
 
 const (
 	highLeverageFloor     = 500.0
+	gainsDegenFloor       = 500.0
 	highLeverageMarginUsd = 1000.0
 	hoursPerYear          = 24 * 365
 	bps                   = 1e-4
@@ -40,13 +41,13 @@ type perpCostParams struct {
 		} `json:"holdback"`
 		WinFee float64 `json:"winFee"`
 	} `json:"papertrade"`
-	GainsDegenBorrowing struct {
+	GainsBorrowing struct {
 		BlocksPerHour float64            `json:"blocksPerHour"`
-		MaxOiUsd      float64            `json:"maxOiUsd"`
+		MaxOiUsd      map[string]float64 `json:"maxOiUsd"`
 		CapShare      float64            `json:"capShare"`
 		FeePerBlock   map[string]float64 `json:"feePerBlock"`
 		FloorShare    map[string]float64 `json:"floorShare"`
-	} `json:"gainsDegenBorrowing"`
+	} `json:"gainsBorrowing"`
 	AsterShield struct {
 		MinLeverage   float64                      `json:"minLeverage"`
 		MaxLeverage   float64                      `json:"maxLeverage"`
@@ -81,9 +82,14 @@ func mustDecodePerpCostParams(raw []byte) perpCostParams {
 	return p
 }
 
-var gtradeHighLeverageProducts = map[string]map[int64]string{
-	"gains": {300: "gains-x500", 313: "gains-x500"},
-	"nova":  {300: "nova-x500", 313: "nova-x500", 458: "nova-x1000"},
+type gtradeProduct struct{ id, borrowing string }
+
+var gtradeHighLeverageProducts = map[string]map[int64]gtradeProduct{
+	"gains": {
+		300: {"gains-x500", "degen"}, 313: {"gains-x500", "degen"},
+		496: {"gains-x500", "x1000"}, 497: {"gains-x500", "x1000"},
+	},
+	"nova": {300: {"nova-x500", ""}, 313: {"nova-x500", ""}, 458: {"nova-x1000", ""}},
 }
 
 type evBucket struct {
@@ -131,6 +137,7 @@ type highLeverageProduct struct {
 	openFeeOfMargin   float64
 	maxProfitUsdAt    func(lev float64) float64
 	borrowPerHour     func(notional float64) float64
+	rungs             []highLeverageProduct
 }
 
 func noBorrowing(float64) float64 { return 0 }
@@ -167,12 +174,13 @@ func moonKeep(market string, notional, move float64) float64 {
 	return math.Max(p.MinPayoutFactor, (1-p.BaseRate)/(1+toxicity))
 }
 
-func gainsDegenBorrowing(market string) func(float64) float64 {
-	b := costParams.GainsDegenBorrowing
+func gainsBorrowing(pairGroup, market string) func(float64) float64 {
+	b := costParams.GainsBorrowing
 	perHourAtMaxOi := b.FeePerBlock[market] * b.BlocksPerHour
 	floor := b.FloorShare[market]
+	maxOi := b.MaxOiUsd[pairGroup]
 	return func(notional float64) float64 {
-		share := math.Min(math.Max(notional/b.MaxOiUsd, floor), b.CapShare)
+		share := math.Min(math.Max(notional/maxOi, floor), b.CapShare)
 		return perHourAtMaxOi * share
 	}
 }
@@ -200,15 +208,16 @@ func liveHighLeverageProduct(t venueTerms) (highLeverageProduct, bool) {
 	}
 	switch t.venue {
 	case "gains", "nova":
-		id, known := gtradeHighLeverageProducts[t.venue][t.pair]
+		product, known := gtradeHighLeverageProducts[t.venue][t.pair]
 		if !known {
 			return highLeverageProduct{}, false
 		}
-		p.id = id
+		p.id = product.id
 		p.takerLeg = t.costPerLeg / 100
 		p.feeInTrigger = true
 		if t.venue == "gains" {
-			p.borrowPerHour = gainsDegenBorrowing(t.market)
+			p.minLev = math.Max(t.minLev, gainsDegenFloor)
+			p.borrowPerHour = gainsBorrowing(product.borrowing, t.market)
 		}
 	case "papertrade":
 		p.id = "papertrade"
@@ -275,17 +284,65 @@ func moonProduct(market string) highLeverageProduct {
 }
 
 func highLeverageProducts(terms []venueTerms) []highLeverageProduct {
-	var out []highLeverageProduct
+	var live []highLeverageProduct
 	for _, t := range terms {
 		if p, ok := liveHighLeverageProduct(t); ok {
-			out = append(out, p)
+			live = append(live, p)
 		}
 	}
+	out := ladders(live)
 	for _, market := range []string{"BTC", "ETH"} {
 		out = append(out, asterShieldProducts(market)...)
 		out = append(out, moonProduct(market))
 	}
 	return out
+}
+
+func ladders(products []highLeverageProduct) []highLeverageProduct {
+	byKey := map[highLeverageKey][]highLeverageProduct{}
+	var order []highLeverageKey
+	for _, p := range products {
+		k := highLeverageKey{p.id, p.market}
+		if _, seen := byKey[k]; !seen {
+			order = append(order, k)
+		}
+		byKey[k] = append(byKey[k], p)
+	}
+	out := make([]highLeverageProduct, 0, len(order))
+	for _, k := range order {
+		out = append(out, ladder(byKey[k]))
+	}
+	return out
+}
+
+func ladder(rungs []highLeverageProduct) highLeverageProduct {
+	if len(rungs) == 1 {
+		return rungs[0]
+	}
+	rungs = slices.SortedFunc(slices.Values(rungs), func(a, b highLeverageProduct) int { return cmp.Compare(a.maxLev, b.maxLev) })
+	p := rungs[0]
+	p.rungs = rungs
+	for _, r := range rungs {
+		p.minLev = math.Min(p.minLev, r.minLev)
+		p.maxLev = math.Max(p.maxLev, r.maxLev)
+	}
+	p.roomAt = func(lev float64) (float64, bool) {
+		r, ok := p.rungAt(lev)
+		if !ok {
+			return 0, false
+		}
+		return r.roomAt(lev)
+	}
+	return p
+}
+
+func (p highLeverageProduct) rungAt(lev float64) (highLeverageProduct, bool) {
+	for _, r := range p.rungs {
+		if lev >= r.minLev && lev <= r.maxLev {
+			return r, true
+		}
+	}
+	return highLeverageProduct{}, false
 }
 
 func (p highLeverageProduct) legUsd(notional float64) float64 {
@@ -329,6 +386,13 @@ func (p highLeverageProduct) liquidationFees(margin, notional float64) float64 {
 }
 
 func (p highLeverageProduct) expectedResultPct(lev, move float64) (float64, bool) {
+	if len(p.rungs) > 0 {
+		r, ok := p.rungAt(lev)
+		if !ok {
+			return 0, false
+		}
+		return r.expectedResultPct(lev, move)
+	}
 	if lev < p.minLev || lev > p.maxLev {
 		return 0, false
 	}

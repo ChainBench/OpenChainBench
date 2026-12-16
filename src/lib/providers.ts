@@ -1107,9 +1107,13 @@ const buildProvidersCached = unstable_cache(
   //      Lockstep with bench-unfiltered-v223.
   // v92: Holosol joins the keyed RPC cohort on eight chains (warm, cold and
   //      heavy where the chain has a heavy arm). New rows and a new product.
-  // v93: bench 318 adds six issuer appearances (usdc, usdt, pyusd, usdg,
-  //      usdp, kraken-por). Lockstep with bench-unfiltered-v225.
-  ["providers-v93"],
+  // v93: bench 317 adds Gains x1000 and renames Gains x500 to Gains degen.
+  // v94: bench 317 folds Gains x1000 into Gains degen.
+  // v95: Carbium is new to the SITE: a product page plus a Solana RPC appearance.
+  //      Lockstep with bench-unfiltered-v227.
+  // v96: bench 318 adds six issuer appearances (usdc, usdt, pyusd, usdg,
+  //      usdp, kraken-por). Lockstep with bench-unfiltered-v228.
+  ["providers-v96"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).

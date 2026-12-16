@@ -139,11 +139,11 @@ type NetOiBorrowing = {
   capShare: number;
 };
 
-function gainsDegenBorrowing(market: Market): NetOiBorrowing {
-  const curve = params.gainsDegenBorrowing;
+function gainsBorrowing(product: keyof typeof params.gainsBorrowing.maxOiUsd, market: Market): NetOiBorrowing {
+  const curve = params.gainsBorrowing;
   return {
     perHourAtMaxOi: curve.feePerBlock[market] * curve.blocksPerHour,
-    maxOiUsd: curve.maxOiUsd,
+    maxOiUsd: curve.maxOiUsd[product],
     floorShare: curve.floorShare[market],
     capShare: curve.capShare,
   };
@@ -205,7 +205,15 @@ export type Venue = {
    * of small untruth this file's provenance fields exist to avoid.
    */
   measuredAt?: string;
+  abovePair?: { leverage: number; terms: PairTerms };
 };
+
+type PairTerms = Pick<Venue, "takerBps" | "minFeeNotionalUsd" | "maintenance" | "borrowPerHour" | "measuredAt">;
+
+export function venueAt(venue: Venue, leverage: number): Venue {
+  const above = venue.abovePair;
+  return above !== undefined && leverage > above.leverage ? { ...venue, ...above.terms } : venue;
+}
 
 const ASTER_SHIELD: Omit<Venue, "id" | "sub" | "onGain" | "takerBps"> = {
   logoKey: "aster",
@@ -247,26 +255,34 @@ export const VENUES: readonly Venue[] = [
     borrowPerHour: { BTC: 2.28e-6, ETH: 3.42e-6 },
   },
   {
-    // pairMinLeverage and pairMaxLeverage both read 500x, so this is a fixed
-    // leverage product and not a 500x ceiling.
     id: "gains-degen",
     logoKey: "gains",
     chain: "Arbitrum",
     execution: "Oracle pool",
     name: "Gains",
-    sub: "x500 degen, fixed",
+    sub: "degen, 500x to 1000x",
     onGain: { kind: "none" },
     src: "chain",
     takerBps: 2.0,
     minFeeNotionalUsd: 500,
     halfSpreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 500,
-    maxLeverage: { BTC: 500, ETH: 500 },
+    maxLeverage: { BTC: 1000, ETH: 1000 },
     maintenance: (lev) => 20 / 100 / lev,
     feeInTrigger: true,
     onLiquidation: { kind: "forfeit" },
-    borrowPerHour: { BTC: gainsDegenBorrowing("BTC"), ETH: gainsDegenBorrowing("ETH") },
+    borrowPerHour: { BTC: gainsBorrowing("degen", "BTC"), ETH: gainsBorrowing("degen", "ETH") },
     measuredAt: "2026-12-10",
+    abovePair: {
+      leverage: 700,
+      terms: {
+        takerBps: 1.5,
+        minFeeNotionalUsd: 666.667,
+        maintenance: (lev) => 10 / 100 / lev,
+        borrowPerHour: { BTC: gainsBorrowing("x1000", "BTC"), ETH: gainsBorrowing("x1000", "ETH") },
+        measuredAt: "2026-12-16",
+      },
+    },
   },
   {
     // Nova runs the same gTrade contract as Gains at a different address, so
@@ -588,7 +604,6 @@ export const NOT_SHOWN = [
   },
 ] as const;
 
-/** "Gains x500 degen, fixed" or just "Lighter", for prose and for labels. */
 export function venueLabel(venue: Venue): string {
   return venue.sub ? `${venue.name} ${venue.sub}` : venue.name;
 }
@@ -869,7 +884,7 @@ export function computeCostModel(input: CostInput, venues: readonly Venue[] = VE
   const notional = margin * leverage;
   const rawGain = move * notional;
 
-  const rows = venues.map((venue) => costRow(venue, input)).filter(
+  const rows = venues.map((venue) => costRow(venueAt(venue, leverage), input)).filter(
     (r): r is CostRow => r !== null,
   );
 

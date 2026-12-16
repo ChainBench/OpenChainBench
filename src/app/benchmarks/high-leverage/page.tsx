@@ -5,13 +5,13 @@ import { PerpCostClient } from "@/components/perp-cost-client";
 import { VenueSiteLink } from "@/components/venue-site-link";
 import { SITE } from "@/data/site";
 import { buildBreadcrumbJsonLd, safeJsonLd } from "@/lib/jsonld";
+import {
+  HIGH_LEVERAGE_DESCRIPTION as DESCRIPTION,
+  HIGH_LEVERAGE_PATH as PATH,
+  HIGH_LEVERAGE_TITLE as TITLE,
+} from "@/lib/high-leverage-page";
 import { pageMetadata } from "@/lib/page-metadata";
 import { HIGH_LEVERAGE_FLOOR, NOT_SHOWN } from "@/lib/perp-cost-model";
-
-const PATH = "/benchmarks/high-leverage";
-const TITLE = "500x and 1000x perps: cost and expected value";
-const DESCRIPTION =
-  "Gains, Nova, Papertrade, Aster Shield and moon.com on the same 500x or 1000x BTC or ETH trade: what each takes from a win and what the trade is worth on average.";
 
 const LEVERAGES = [HIGH_LEVERAGE_FLOOR, 1000] as const;
 
@@ -63,7 +63,8 @@ export default function HighLeverageBenchPage() {
       </h1>
       <p className="mt-4 max-w-2xl text-base leading-snug text-ink-soft">
         Only the products that open a BTC or ETH position at {HIGH_LEVERAGE_FLOOR}x or more are
-        here: Gains and Nova on their fixed x500 pairs, Nova&apos;s BTC x1000 pair, Papertrade,
+        here: Gains degen from 500x to 1000x, Nova on its fixed x500 pair and its BTC x1000 pair,
+        Papertrade,
         Aster Shield in both fee modes, and{" "}
         <VenueSiteLink slug="moon" className="underline">
           moon.com

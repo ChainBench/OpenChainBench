@@ -176,8 +176,27 @@ describe("isOpenAt", () => {
     expect(ids).not.toContain("nova-1000");
   });
 
-  test("a fixed leverage product is open at exactly one leverage", () => {
+  test("Gains degen opens from 500x to 1000x on BTC and ETH", () => {
     const degen = VENUES.find((v) => v.id === "gains-degen")!;
+    for (const market of ["BTC", "ETH"] as const) {
+      expect(isOpenAt(degen, market, 499)).toBe(false);
+      expect(isOpenAt(degen, market, 500)).toBe(true);
+      expect(isOpenAt(degen, market, 1000)).toBe(true);
+    }
+  });
+
+  test("Gains degen trades on the x1000 pair above 700x", () => {
+    const row = (leverage: number) =>
+      computeCostModel({ side: "long", margin: 1000, leverage, market: "BTC", move: 0.002 }).live.find(
+        (r) => r.venue.id === "gains-degen",
+      )!;
+    expect(feeLegFraction(row(700).venue, "BTC", 700_000) * 1e4).toBeCloseTo(2.0, 12);
+    expect(row(700).roomPct).toBeCloseTo(((0.8 - 2 * 0.0002 * 700) / 700) * 100, 12);
+    expect(feeLegFraction(row(701).venue, "BTC", 701_000) * 1e4).toBeCloseTo(1.5, 12);
+    expect(row(1000).roomPct).toBeCloseTo(((0.9 - 2 * 0.00015 * 1000) / 1000) * 100, 12);
+  });
+  test("a fixed leverage product is open at exactly one leverage", () => {
+    const degen = VENUES.find((v) => v.id === "nova-degen")!;
     expect(isOpenAt(degen, "BTC", 499)).toBe(false);
     expect(isOpenAt(degen, "BTC", 500)).toBe(true);
     expect(isOpenAt(degen, "BTC", 501)).toBe(false);
@@ -197,13 +216,13 @@ describe("unavailableReason", () => {
 
     const at10 = computeCostModel({ side: "long", margin: 1000, leverage: 10, market: "BTC", move: 0.002 });
     const low = new Map(at10.unavailable.map((r) => [r.venue.id, unavailableReason(r, 10)]));
-    expect(low.get("gains-degen")).toBe("fixed at 500x");
+    expect(low.get("gains-degen")).toBe("starts at 500x");
+    expect(low.get("nova-degen")).toBe("fixed at 500x");
 
     const at1000 = computeCostModel({ side: "long", margin: 1000, leverage: 1000, market: "BTC", move: 0.002 });
     const high = new Map(
       at1000.unavailable.map((r) => [r.venue.id, unavailableReason(r, 1000)]),
     );
-    expect(high.get("gains-degen")).toBe("fixed at 500x");
     expect(high.get("nova-degen")).toBe("fixed at 500x");
     expect(high.get("edgex")).toBe("caps at 100x");
   });

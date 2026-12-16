@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -21,14 +22,30 @@ func gtradeDegen(t *testing.T, venue, market string, pair int64, lev, feePerLeg 
 	return v
 }
 
+func gainsDegen(t *testing.T, market string, pair int64) venueTerms {
+	t.Helper()
+	v := gainsVenue(t, degenLiqParams, 700, 0.02)
+	v.market, v.pair, v.minLev = market, pair, 200
+	return v
+}
+
+func gainsX1000(t *testing.T, market string, pair int64) venueTerms {
+	t.Helper()
+	v := gainsVenue(t, x1000LiqParams, 1000, 0.015)
+	v.market, v.pair, v.minLev = market, pair, 700
+	return v
+}
+
 func fixtureHighLeverageTerms(t *testing.T) []venueTerms {
 	t.Helper()
 	standard := gainsVenue(t, stdLiqParams, 200, 0.035)
 	standard.minLev = 1.1
 	return []venueTerms{
 		standard,
-		gtradeDegen(t, "gains", "BTC", 300, 500, 0.02),
-		gtradeDegen(t, "gains", "ETH", 313, 500, 0.02),
+		gainsDegen(t, "BTC", 300),
+		gainsDegen(t, "ETH", 313),
+		gainsX1000(t, "BTC", 496),
+		gainsX1000(t, "ETH", 497),
 		gtradeDegen(t, "nova", "BTC", 300, 500, 0.02),
 		gtradeDegen(t, "nova", "ETH", 313, 500, 0.02),
 		gtradeDegen(t, "nova", "BTC", 458, 1000, 0.01),
@@ -120,6 +137,8 @@ func TestPublishHighLeverageEV_Buckets(t *testing.T) {
 		{"papertrade", "BTC", "500x-tp050", 500, 0.005},
 		{"nova-x1000", "BTC", "1000x-tp010", 1000, 0.001},
 		{"gains-x500", "ETH", "all", 500, 0.002},
+		{"gains-x500", "ETH", "1000x-tp020", 1000, 0.002},
+		{"gains-x500", "BTC", "max-tp020", 1000, 0.002},
 	}
 	for _, c := range cases {
 		want, _ := products[c.id+"|"+c.market].expectedResultPct(c.lev, c.move)
@@ -129,6 +148,28 @@ func TestPublishHighLeverageEV_Buckets(t *testing.T) {
 			continue
 		}
 		approx(t, c.id+" "+c.market+" "+c.bucket, got, want, 1e-12)
+	}
+}
+
+func TestGainsDegenLadder(t *testing.T) {
+	degen := productsByKey(fixtureHighLeverageTerms(t))["gains-x500|BTC"]
+	cases := []struct {
+		lev, room float64
+	}{
+		{500, (0.80 - 2*0.0002*500) / 500},
+		{700, (0.80 - 2*0.0002*700) / 700},
+		{701, (0.90 - 2*0.00015*701) / 701},
+		{1000, (0.90 - 2*0.00015*1000) / 1000},
+	}
+	for _, c := range cases {
+		room, ok := degen.roomAt(c.lev)
+		if !ok {
+			t.Fatalf("%.0fx: not open", c.lev)
+		}
+		approx(t, fmt.Sprintf("room at %.0fx", c.lev), room, c.room, 1e-12)
+	}
+	if _, ok := degen.expectedResultPct(499, 0.002); ok {
+		t.Error("open under 500x, where Gains' app shows no degen leverage")
 	}
 }
 
@@ -143,7 +184,7 @@ func TestPublishHighLeverageEV_OnlyOpenProducts(t *testing.T) {
 		}
 	}
 	for _, key := range [][3]string{
-		{"gains-x500", "BTC", "1000x-tp020"}, {"nova-x1000", "BTC", "all"}, {"gains-x200", "BTC", "max-tp020"},
+		{"nova-x1000", "BTC", "all"}, {"gains-x200", "BTC", "max-tp020"}, {"gains-x1000", "BTC", "1000x-tp020"},
 	} {
 		if _, ok := published(key[0], key[1], key[2]); ok {
 			t.Errorf("%v: published for a product that cannot open there", key)
@@ -192,7 +233,7 @@ func TestDefaultViewChanges(t *testing.T) {
 		want  []defaultViewChange
 	}{
 		{"unchanged", terms, nil},
-		{"degen minimum raised to 750x", raised, []defaultViewChange{{gainsBTC, viewLeft, "cannot open at 500x, its minimum is 750x"}}},
+		{"degen minimum raised to 750x", raised, []defaultViewChange{{gainsBTC, viewLeft, "cannot open at 500x, its minimum is 700x"}}},
 		{"raised again", raised, nil},
 		{"gains read failed", termsWithout(terms, "gains"), []defaultViewChange{{gainsETH, viewLeft, absentThisPass}}},
 		{"gains read again", terms, []defaultViewChange{{gainsBTC, viewBack, ""}, {gainsETH, viewBack, ""}}},

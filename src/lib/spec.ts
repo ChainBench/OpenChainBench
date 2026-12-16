@@ -1108,8 +1108,11 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   //       maker, taker and spread panels publish one value per venue.
   // v224: Holosol joins the keyed RPC cohort on eight chains (warm, cold and
   //      heavy where the chain has a heavy arm). New rows and a new product.
-  // v225: bench 318 reserve-report-freshness arrives (six issuer rows).
-  ["bench-unfiltered-v225", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v225: bench 317 adds Gains x1000 and renames Gains x500 to Gains degen.
+  // v226: bench 317 folds Gains x1000 into Gains degen, 500x to 1000x.
+  // v227: Carbium joins the public Solana RPC cohort (bench 075), new to the site.
+  // v228: bench 318 reserve-report-freshness arrives (six issuer rows).
+  ["bench-unfiltered-v228", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1512,8 +1515,11 @@ const loadAllBenchmarksCached = unstable_cache(
   // v215: lockstep with bench-unfiltered-v222 (bench 317, dev-only).
   // v216: lockstep with bench-unfiltered-v223 (bench 276 on production).
   // v217: lockstep with bench-unfiltered-v224 (Holosol joins the keyed RPC cohort).
-  // v218: lockstep with bench-unfiltered-v225 (bench 318 reserve-report-freshness arrives).
-  ["all-benchmarks-v218", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v218: lockstep with bench-unfiltered-v225 (bench 317 adds Gains x1000).
+  // v219: lockstep with bench-unfiltered-v226 (bench 317 folds Gains x1000 into Gains degen).
+  // v220: lockstep with bench-unfiltered-v227 (Carbium joins the public Solana RPC cohort).
+  // v221: lockstep with bench-unfiltered-v228 (bench 318 reserve-report-freshness arrives).
+  ["all-benchmarks-v221", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1826,7 +1832,10 @@ const loadBenchmarkFiltered = unstable_cache(
   //       bucket dimensions.
   // v133: lockstep with bench-unfiltered-v223 (bench 276 on production).
   // v134: lockstep with bench-unfiltered-v224 (Holosol joins the keyed RPC cohort).
-  ["bench-filters-v134", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v135: lockstep with bench-unfiltered-v225 (bench 317 adds Gains x1000).
+  // v136: lockstep with bench-unfiltered-v226 (bench 317 folds Gains x1000 into Gains degen).
+  // v137: lockstep with bench-unfiltered-v227 (Carbium joins the public Solana RPC cohort).
+  ["bench-filters-v137", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 

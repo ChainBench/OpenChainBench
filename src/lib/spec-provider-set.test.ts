@@ -53,9 +53,20 @@ describe("the provider set behind the cache keys", () => {
     const hash = createHash("sha256").update(sets.join("\n")).digest("hex").slice(0, 16);
     const count = sets.reduce((n, s) => n + s.split(":")[1].split(",").length, 0);
 
-    // An ARRIVAL on 2026-12-15: bench 318 reserve-report-freshness adds six
-    // issuer rows (usdc, usdt, pyusd, usdg, usdp, kraken-por). No
-    // dimensions: v225/v218 and providers-v93.
+    // An ARRIVAL on 2026-12-16: bench 318 reserve-report-freshness adds
+    // six issuer rows (usdc, usdt, pyusd, usdg, usdp, kraken-por). No
+    // dimensions: v228/v221 and providers-v96.
+    //
+    // An ARRIVAL on 2026-12-16: Carbium joins the public cohort of the
+    // Solana RPC bench (region and tier dimensions), new to the site:
+    // v227/v220/v137, providers-v95.
+    //
+    // A REMOVAL on 2026-12-16: bench 317 folds Gains x1000 into Gains
+    // degen, 500x to 1000x as Gains' app shows it: v226/v219/v136 and
+    // providers-v94.
+    //
+    // An ADDITION on 2026-12-16: Gains x1000 joins bench 317 (kind and
+    // bucket dimensions): v225/v218/v135 and providers-v93.
     //
     // An ADDITION on 2026-12-14: Holosol joins the keyed RPC cohort on
     // eight chains (holosol, holosol-cold, holosol-heavy). New to the site,
@@ -278,6 +289,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("2a876291e2067e9d");
+    ).toBe("457e661d3d902b9f");
   });
 });
