@@ -3,9 +3,15 @@ import Link from "next/link";
 import { getBenchmarksSafe, toBenchmarkCardData } from "@/data/benchmarks";
 import { isThinRpcBench, isExpiredRpcPage } from "@/lib/provider-filters";
 import { BenchmarkGrid } from "@/components/benchmark-grid";
+import type { HubPageCardData } from "@/components/hub-page-card";
 import { VenueSiteLink } from "@/components/venue-site-link";
 import { safeJsonLd } from "@/lib/jsonld";
 import { hubDateModified, datedCollectionLd } from "@/lib/hub-dates";
+import {
+  HIGH_LEVERAGE_DESCRIPTION,
+  HIGH_LEVERAGE_PATH,
+  HIGH_LEVERAGE_TITLE,
+} from "@/lib/high-leverage-page";
 import { pageMetadata } from "@/lib/page-metadata";
 
 export const revalidate = 3600;
@@ -23,6 +29,17 @@ export const metadata: Metadata = pageMetadata({
   title: "Crypto infrastructure benchmarks 2026: RPC, perps, bridges",
   description: DESCRIPTION,
 });
+
+const HUB_PAGES: HubPageCardData[] = [
+  {
+    href: HIGH_LEVERAGE_PATH,
+    title: HIGH_LEVERAGE_TITLE,
+    summary: HIGH_LEVERAGE_DESCRIPTION,
+    category: "Trading",
+    venues: ["Gains", "Nova", "Papertrade", "Aster Shield", "moon.com"],
+    kind: "High-leverage calculator",
+  },
+];
 
 export default async function BenchmarksPage() {
   // Thin chain RPC benches (< 3 providers) are noindex on their own page;
@@ -109,7 +126,7 @@ export default async function BenchmarksPage() {
           on the same trade.
         </p>
       </header>
-      <BenchmarkGrid benchmarks={benchmarks.map(toBenchmarkCardData)} />
+      <BenchmarkGrid benchmarks={benchmarks.map(toBenchmarkCardData)} pages={HUB_PAGES} />
     </article>
   );
 }
