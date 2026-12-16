@@ -12,7 +12,7 @@
   },
   "gainsBorrowing": {
     "blocksPerHour": 13500,
-    "maxOiUsd": { "gains-x500": 3000000, "gains-x1000": 250000 },
+    "maxOiUsd": { "degen": 3000000, "x1000": 250000 },
     "capShare": 0.7,
     "feePerBlock": { "BTC": 2.18e-8, "ETH": 2.3782e-8 },
     "floorShare": { "BTC": 0.171, "ETH": 0.185 }
