@@ -69,7 +69,7 @@ findings:
 
 provider_footnotes:
   mobula: "The fast-trade stream sends no DEX name, so none of its reports is complete. Its maker is also the zero address on part of the trades."
-  codex: "The trade event carries no DEX name, so none of its reports is complete."
+  codex: "The harness reads the DEX name from exchangeName on each trade. A missing name fails the venue check."
   serialized: "The trades stream carries no DEX name, so none of its reports is complete."
   okx: "Its maker field names a router contract rather than the signer on part of the trades, which fails the maker check on chains where that share passes 10%."
   metastreams: "Its maker field names the router contract rather than the signer, which fails the maker check."

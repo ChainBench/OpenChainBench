@@ -2,6 +2,8 @@ package main
 
 import (
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/gorilla/websocket"
@@ -61,5 +63,35 @@ func TestCodexReports_DecodeError(t *testing.T) {
 
 	if got := testutil.ToFloat64(decodeErrors) - before; got != 1 {
 		t.Errorf("codex report_decode errors on bnb = %v, want 1", got)
+	}
+}
+
+func TestCodexTradeVenue(t *testing.T) {
+	if !slices.Contains(strings.Fields(codexReportEventFields), "exchangeName") {
+		t.Fatal("the trade report must request exchangeName")
+	}
+	if slices.Contains(strings.Fields(codexRaceEventFields), "exchangeName") {
+		t.Fatal("the race subscription must stay unchanged")
+	}
+	for _, tc := range []struct{ chain, venue string }{
+		{"solana", "Orca"}, {"base", "Uniswap"}, {"bnb", "PancakeSwap"}, {"robinhood", "Uniswap"},
+	} {
+		t.Run(tc.chain, func(t *testing.T) {
+			var e codexReportEvent
+			mustDecode(t, []byte(`{"maker":"0x1","eventDisplayType":"Buy","token0SwapValueUsd":"5","data":{"priceUsdTotal":"14"},"exchangeName":"`+tc.venue+`"}`), &e)
+			r := e.report()
+			v := tradeVerdict{venues: poolVenues(tc.chain)}
+			if r.missing() != "" || !v.venueMatches(r.venue) {
+				t.Fatalf("venue %q, missing %q", r.venue, r.missing())
+			}
+		})
+	}
+}
+
+func TestCodexMissingVenue(t *testing.T) {
+	var e codexReportEvent
+	mustDecode(t, []byte(`{"maker":"0x1","eventDisplayType":"Buy","token0SwapValueUsd":"5","data":{"priceUsdTotal":"14"},"exchangeName":null,"protocol":"UniswapV3"}`), &e)
+	if got := e.report().missing(); got != rejectMissingVenue {
+		t.Fatalf("null exchangeName with a protocol: got %q, want %q", got, rejectMissingVenue)
 	}
 }
