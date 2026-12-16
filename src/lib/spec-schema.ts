@@ -934,6 +934,7 @@ export const SpecSchema = z
      *  the Success and Reliability columns and describes an unpublished
      *  row as under its threshold, not as a dead endpoint. */
     ledger_reliability: z.boolean().default(true),
+    priced_from_list: z.boolean().optional(),
     /**
      * Optional relabeling of the ledger's aggregate columns. For benches
      * whose unit has no percentile semantics (USD revenue leaderboards),

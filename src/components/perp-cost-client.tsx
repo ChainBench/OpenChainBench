@@ -3,15 +3,17 @@
 import { useMemo, useState } from "react";
 import {
   bps,
+  centsApart,
+  costBreakdown,
   Figure,
   movePct,
   pct,
   RankCell,
-  ranksOf,
   TD,
   TH,
   TH_LEFT,
   usd,
+  usdCents,
   VenueCell,
 } from "@/components/perp-cost-cells";
 import { PerpCostChart, seriesColor } from "@/components/perp-cost-chart";
@@ -37,6 +39,7 @@ import {
   type Market,
   MARGIN_RANGE,
   minTakerLegUsd,
+  MOON_GAIN_SHARE,
   MOVE_RANGE,
   type Side,
   unavailableReason,
@@ -137,10 +140,10 @@ export function PerpCostClient({
 
   const inputsValid = margin.valid && leverage.valid;
   const widestShare = Math.max(...model.live.map((r) => r.shareOfGain), 1e-4);
-  const runnerUp = model.live.filter((r) => !r.venue.lowerBound)[1] ?? null;
-  const runnerUpGap =
-    runnerUp && model.cheapest ? usd(runnerUp.cost - model.cheapest.cost) : null;
-  const ranks = ranksOf(model.live);
+  const runnerUp = model.live[1] ?? null;
+  const runnerUpGapUsd =
+    runnerUp && model.cheapest ? centsApart(runnerUp.cost, model.cheapest.cost) : null;
+  const runnerUpGap = runnerUpGapUsd === null ? null : usdCents(runnerUpGapUsd);
 
   return (
     <div className="space-y-5">
@@ -264,12 +267,12 @@ export function PerpCostClient({
               <dl className="flex flex-wrap gap-x-6 gap-y-3">
                 <Figure
                   k="It takes"
-                  v={usd(model.cheapest.cost)}
+                  v={usdCents(model.cheapest.cost)}
                   s={`${shareOfGainLabel(model.cheapest.shareOfGain)} of the gain`}
                 />
                 <Figure
                   k="You keep"
-                  v={usd(model.cheapest.net)}
+                  v={usdCents(model.cheapest.net)}
                   s={`${gainPct((model.cheapest.net / model.margin) * 100)} on your margin`}
                   tone={model.cheapest.net > 0 ? "good" : "bad"}
                 />
@@ -277,7 +280,7 @@ export function PerpCostClient({
                   <Figure
                     k="Versus next"
                     v={runnerUpGap}
-                    s={`${runnerUpGap === "$0" ? "same cost as" : "cheaper than"} ${venueLabel(
+                    s={`${runnerUpGapUsd === 0 ? "same cost as" : "cheaper than"} ${venueLabel(
                       runnerUp.venue,
                     )}`}
                   />
@@ -297,18 +300,7 @@ export function PerpCostClient({
           )}
         </div>
 
-        {model.unrankedAhead && model.cheapest && (
-          <p className="border-t border-rule px-5 py-3 text-sm text-ink-soft sm:px-6">
-            <VenueSiteLink slug={model.unrankedAhead.venue.logoKey} className="underline">
-              {venueLabel(model.unrankedAhead.venue)}
-            </VenueSiteLink>{" "}
-            shows{" "}
-            {usd(model.unrankedAhead.net)} net, above {model.cheapest.venue.name}, but only at its
-            fee floor: its full fee is not published, so it is not ranked.
-          </p>
-        )}
-
-        {model.everyOpenLoses && (
+        {model.cheapest && !model.anyProfitable && (
           <p className="border-t border-rule bg-bad/5 px-5 py-3 text-sm text-ink-soft sm:px-6">
             <strong className="font-semibold text-ink">At this move nothing is profitable.</strong>{" "}
             The fees exceed the gain on every open venue, so the ranking below is the order of the
@@ -352,7 +344,7 @@ export function PerpCostClient({
                     {row.venue.sub}
                   </span>
                 )}
-                <span className="ml-1.5 font-mono tabular-nums text-ink">{usd(row.cost)}</span>
+                <span className="ml-1.5 font-mono tabular-nums text-ink">{usdCents(row.cost)}</span>
               </span>
             </li>
           ))}
@@ -406,13 +398,14 @@ export function PerpCostClient({
             <tbody>
               {model.live.map((row, i) => {
                 const crowned = row === model.cheapest && row.net > 0;
+                const breakdown = costBreakdown(row);
                 const leg = feeLegFraction(row.venue, market, model.notional) * 1e4;
                 return (
                   <tr
                     key={row.venue.id}
                     className={`border-b border-rule/60 ${crowned ? "bg-good/8" : ""}`}
                   >
-                    <RankCell rank={ranks[i] ?? null} />
+                    <RankCell rank={i + 1} />
                     <td className="px-3 py-3 text-left">
                       <VenueCell row={row} />
                     </td>
@@ -424,8 +417,8 @@ export function PerpCostClient({
                           {pct(row.venue.openFeeOfMargin * 100, 0)} of margin
                           <span className="block text-[10px] text-ink-faint">
                             to open
-                            {row.venue.onGain.kind === "profitShare"
-                              ? `, then ${row.venue.onGain.share * 100}% of the gain`
+                            {row.venue.onGain.kind === "moonPayout"
+                              ? `, then ${pct(MOON_GAIN_SHARE.least * 100, 0)} to ${pct(MOON_GAIN_SHARE.most * 100, 0)} of the gain`
                               : ""}
                           </span>
                         </>
@@ -445,13 +438,18 @@ export function PerpCostClient({
                         </>
                       )}
                     </td>
-                    <td className={`${TD} text-ink`}>{usd(row.cost)}</td>
+                    <td className={`${TD} text-ink`}>
+                      {usdCents(row.cost)}
+                      {breakdown && (
+                        <span className="block text-[10px] text-ink-muted">{breakdown}</span>
+                      )}
+                    </td>
                     <td
                       className={`${TD} font-semibold ${
                         row.net > 0 ? (crowned ? "text-good" : "text-ink") : "text-bad"
                       }`}
                     >
-                      {usd(row.net)}
+                      {usdCents(row.net)}
                     </td>
                     <td className={TD}>
                       <span className="inline-flex items-center justify-end gap-2">
@@ -562,7 +560,7 @@ export function PerpCostClient({
                     {row.flatCost === 0 ? (
                       <span className="text-good">costs nothing</span>
                     ) : (
-                      `${usd(row.flatCost)} of fees on a $0 gain`
+                      `${usdCents(row.flatCost)} of fees on a $0 gain`
                     )}
                   </td>
                   <td className="px-3 py-3 text-left font-mono text-xs text-ink-soft">

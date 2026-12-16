@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -20,14 +21,30 @@ func gtradeDegen(t *testing.T, venue, market string, pair int64, lev, feePerLeg 
 	return v
 }
 
+func gainsDegen(t *testing.T, market string, pair int64) venueTerms {
+	t.Helper()
+	v := gainsVenue(t, degenLiqParams, 700, 0.02)
+	v.market, v.pair, v.minLev = market, pair, 200
+	return v
+}
+
+func gainsX1000(t *testing.T, market string, pair int64) venueTerms {
+	t.Helper()
+	v := gainsVenue(t, x1000LiqParams, 1000, 0.015)
+	v.market, v.pair, v.minLev = market, pair, 700
+	return v
+}
+
 func fixtureHighLeverageTerms(t *testing.T) []venueTerms {
 	t.Helper()
 	standard := gainsVenue(t, stdLiqParams, 200, 0.035)
 	standard.minLev = 1.1
 	return []venueTerms{
 		standard,
-		gtradeDegen(t, "gains", "BTC", 300, 500, 0.02),
-		gtradeDegen(t, "gains", "ETH", 313, 500, 0.02),
+		gainsDegen(t, "BTC", 300),
+		gainsDegen(t, "ETH", 313),
+		gainsX1000(t, "BTC", 496),
+		gainsX1000(t, "ETH", 497),
 		gtradeDegen(t, "nova", "BTC", 300, 500, 0.02),
 		gtradeDegen(t, "nova", "ETH", 313, 500, 0.02),
 		gtradeDegen(t, "nova", "BTC", 458, 1000, 0.01),
@@ -113,11 +130,15 @@ func TestPublishHighLeverageEV_Buckets(t *testing.T) {
 		id, market, bucket string
 		lev, move          float64
 	}{
-		{"aster-shield-flat", "ETH", "all", 1001, 0.002},
-		{"papertrade", "BTC", "all", 1000, 0.002},
+		{"aster-shield-flat", "ETH", "max-tp020", 1001, 0.002},
+		{"papertrade", "BTC", "max-tp020", 1000, 0.002},
+		{"papertrade", "BTC", "all", 500, 0.002},
 		{"papertrade", "BTC", "500x-tp050", 500, 0.005},
 		{"nova-x1000", "BTC", "1000x-tp010", 1000, 0.001},
-		{"gains-x500", "ETH", "500x-tp020", 500, 0.002},
+		{"gains-x500", "ETH", "all", 500, 0.002},
+		{"gains-x1000", "ETH", "1000x-tp020", 1000, 0.002},
+		{"gains-x1000", "BTC", "max-tp020", 1000, 0.002},
+		{"gains-x500", "BTC", "max-tp020", 700, 0.002},
 	}
 	for _, c := range cases {
 		want, _ := products[c.id+"|"+c.market].expectedResultPct(c.lev, c.move)
@@ -133,15 +154,16 @@ func TestPublishHighLeverageEV_Buckets(t *testing.T) {
 func TestPublishHighLeverageEV_OnlyOpenProducts(t *testing.T) {
 	publishHighLeverageEV(fixtureHighLeverageTerms(t))
 	for _, key := range [][3]string{
-		{"gains-x500", "BTC", "500x-tp020"}, {"nova-x1000", "BTC", "1000x-tp010"},
-		{"aster-shield-flat", "ETH", "all"}, {"moon", "ETH", "1000x-tp050"}, {"papertrade", "ETH", "500x-tp010"},
+		{"gains-x500", "BTC", "all"}, {"nova-x1000", "BTC", "1000x-tp010"},
+		{"aster-shield-flat", "ETH", "max-tp020"}, {"moon", "ETH", "1000x-tp050"}, {"papertrade", "ETH", "500x-tp010"},
 	} {
 		if _, ok := published(key[0], key[1], key[2]); !ok {
 			t.Errorf("%v: not published", key)
 		}
 	}
 	for _, key := range [][3]string{
-		{"gains-x500", "BTC", "1000x-tp020"}, {"nova-x1000", "BTC", "500x-tp020"}, {"gains-x200", "BTC", "all"},
+		{"gains-x500", "BTC", "1000x-tp020"}, {"nova-x1000", "BTC", "all"}, {"gains-x200", "BTC", "max-tp020"},
+		{"gains-x1000", "ETH", "all"},
 	} {
 		if _, ok := published(key[0], key[1], key[2]); ok {
 			t.Errorf("%v: published for a product that cannot open there", key)
@@ -149,16 +171,20 @@ func TestPublishHighLeverageEV_OnlyOpenProducts(t *testing.T) {
 	}
 }
 
+func termsWithout(terms []venueTerms, venue string) []venueTerms {
+	var out []venueTerms
+	for _, v := range terms {
+		if v.venue != venue {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
 func TestPublishHighLeverageEV_ClearsDroppedProducts(t *testing.T) {
 	terms := fixtureHighLeverageTerms(t)
 	publishHighLeverageEV(terms)
-	var withoutGains []venueTerms
-	for _, v := range terms {
-		if v.venue != "gains" {
-			withoutGains = append(withoutGains, v)
-		}
-	}
-	publishHighLeverageEV(withoutGains)
+	publishHighLeverageEV(termsWithout(terms, "gains"))
 	if _, ok := published("gains-x500", "BTC", "all"); ok {
 		t.Error("gains-x500 BTC still published after its read failed")
 	}
@@ -167,15 +193,52 @@ func TestPublishHighLeverageEV_ClearsDroppedProducts(t *testing.T) {
 	}
 }
 
+func TestDefaultViewChanges(t *testing.T) {
+	terms := fixtureHighLeverageTerms(t)
+	raised := append([]venueTerms{}, terms...)
+	raised[1] = gtradeDegen(t, "gains", "BTC", 300, 750, 0.02)
+	gainsBTC := highLeverageKey{"gains-x500", "BTC"}
+	gainsETH := highLeverageKey{"gains-x500", "ETH"}
+
+	boot, view := defaultViewChanges(nil, publishHighLeverageEV(terms))
+	wantBoot := []defaultViewChange{
+		{highLeverageKey{"gains-x1000", "BTC"}, viewOutside, "cannot open at 500x, its minimum is 700x"},
+		{highLeverageKey{"gains-x1000", "ETH"}, viewOutside, "cannot open at 500x, its minimum is 700x"},
+		{highLeverageKey{"nova-x1000", "BTC"}, viewOutside, "cannot open at 500x, its minimum is 1000x"},
+	}
+	if !reflect.DeepEqual(boot, wantBoot) {
+		t.Errorf("boot = %v, want %v", boot, wantBoot)
+	}
+
+	passes := []struct {
+		name  string
+		terms []venueTerms
+		want  []defaultViewChange
+	}{
+		{"unchanged", terms, nil},
+		{"degen minimum raised to 750x", raised, []defaultViewChange{{gainsBTC, viewLeft, "cannot open at 500x, its minimum is 750x"}}},
+		{"raised again", raised, nil},
+		{"gains read failed", termsWithout(terms, "gains"), []defaultViewChange{{gainsETH, viewLeft, absentThisPass}}},
+		{"gains read again", terms, []defaultViewChange{{gainsBTC, viewBack, ""}, {gainsETH, viewBack, ""}}},
+	}
+	for _, p := range passes {
+		var got []defaultViewChange
+		got, view = defaultViewChanges(view, publishHighLeverageEV(p.terms))
+		if !reflect.DeepEqual(got, p.want) {
+			t.Errorf("%s: changes = %v, want %v", p.name, got, p.want)
+		}
+	}
+}
+
 func TestHighLeverageEV_ProductNameFollowsPair(t *testing.T) {
 	raised := gtradeDegen(t, "gains", "BTC", 300, 750, 0.02)
 	standard := gainsVenue(t, stdLiqParams, 500, 0.035)
 	standard.minLev = 1.1
 	publishHighLeverageEV([]venueTerms{raised, standard})
-	if _, ok := published("gains-x500", "BTC", "all"); !ok {
+	if _, ok := published("gains-x500", "BTC", "max-tp020"); !ok {
 		t.Error("degen pair at 750x left the gains-x500 series")
 	}
-	if _, ok := published("gains-x500", "BTC", "500x-tp020"); ok {
+	if _, ok := published("gains-x500", "BTC", "all"); ok {
 		t.Error("standard pair published under the degen product")
 	}
 }

@@ -2,7 +2,6 @@ import { Fragment, type ReactNode } from "react";
 import {
   pct,
   RankCell,
-  ranksOf,
   TD,
   TH,
   TH_LEFT,
@@ -13,11 +12,11 @@ import { VenueSiteLink } from "@/components/venue-site-link";
 import { type EvModel, type EvRow, REALIZED_VOLATILITY } from "@/lib/perp-cost-ev";
 const MINUTE = 1 / 60;
 
-const READ_ON = new Date(REALIZED_VOLATILITY.measuredAt).toLocaleDateString("en-GB", {
-  day: "numeric",
-  month: "long",
-  timeZone: "UTC",
-});
+function dayOf(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+}
+
+const READ_ON = dayOf(REALIZED_VOLATILITY.measuredAt);
 
 function holdLabel(hours: number): string {
   if (hours < MINUTE) return `${Math.max(1, Math.round(hours * 3600))} s`;
@@ -26,7 +25,7 @@ function holdLabel(hours: number): string {
   return `${Math.round(hours / 24)} days`;
 }
 
-function EvLine({ ev, rank }: { ev: EvRow; rank: number | null }) {
+function EvLine({ ev, rank }: { ev: EvRow; rank: number }) {
   const { parts } = ev;
   return (
     <tr className="border-b border-rule/60">
@@ -82,14 +81,24 @@ function linkedNames(venues: VenueName[], suffix = ""): ReactNode {
   ));
 }
 
+function laterReadDay(row: EvRow): string | null {
+  const { measuredAt } = row.row.venue;
+  return measuredAt !== undefined && measuredAt > REALIZED_VOLATILITY.measuredAt ? measuredAt : null;
+}
+
 function borrowingSources(rows: EvModel["rows"]): ReactNode {
-  const read = venueNames(
-    rows,
-    (r) => r.parts.borrowing !== null && r.row.venue.execution === "Oracle pool",
-  );
+  const isRead = (r: EvRow) => r.parts.borrowing !== null && r.row.venue.execution === "Oracle pool";
+  const read = venueNames(rows, (r) => isRead(r) && laterReadDay(r) === null);
+  const laterDays = [...new Set(rows.filter(isRead).map(laterReadDay))]
+    .filter((d): d is string => d !== null)
+    .sort();
   const unread = venueNames(rows, (r) => r.parts.borrowing === null);
   const clauses: ReactNode[] = [];
   if (read.length > 0) clauses.push(<>{linkedNames(read)} rates were read on the same day</>);
+  for (const day of laterDays) {
+    const later = venueNames(rows, (r) => isRead(r) && laterReadDay(r) === day);
+    clauses.push(<>{linkedNames(later)} rates on {dayOf(day)}</>);
+  }
   if (unread.length > 0) {
     const rest =
       unread.length === 1
@@ -115,8 +124,7 @@ function borrowingSources(rows: EvModel["rows"]): ReactNode {
 export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" | "h3" }) {
   const H = heading;
   const { cost, rows } = model;
-  const best = rows.find((r) => !r.row.venue.lowerBound) ?? null;
-  const ranks = ranksOf(rows.map((r) => r.row));
+  const best = rows[0] ?? null;
   const vol = REALIZED_VOLATILITY.annual[cost.market];
 
   return (
@@ -142,15 +150,6 @@ export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" 
             {best.row.venue.sub ? ` (${best.row.venue.sub})` : ""},{" "}
             <span className={best.ev < 0 ? "text-bad" : "text-good"}>{usd(best.ev)}</span> per
             trade on {usd(cost.margin)} of margin.
-            {rows[0] && rows[0] !== best && (
-              <>
-                {" "}
-                <VenueSiteLink slug={rows[0].row.venue.logoKey} className="underline">
-                  {rows[0].row.venue.name}
-                </VenueSiteLink>{" "}
-                ranks above it only at its fee floor, a lower bound.
-              </>
-            )}
           </p>
         ) : null}
       </header>
@@ -193,7 +192,7 @@ export function PerpEvTable({ model, heading }: { model: EvModel; heading: "h2" 
             </thead>
             <tbody>
               {rows.map((ev, i) => (
-                <EvLine key={ev.row.venue.id} ev={ev} rank={ranks[i] ?? null} />
+                <EvLine key={ev.row.venue.id} ev={ev} rank={i + 1} />
               ))}
             </tbody>
           </table>

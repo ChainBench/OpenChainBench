@@ -63,7 +63,8 @@ export default function HighLeverageBenchPage() {
       </h1>
       <p className="mt-4 max-w-2xl text-base leading-snug text-ink-soft">
         Only the products that open a BTC or ETH position at {HIGH_LEVERAGE_FLOOR}x or more are
-        here: Gains and Nova on their fixed x500 pairs, Nova&apos;s BTC x1000 pair, Papertrade,
+        here: Gains on its degen and x1000 pairs, Nova on its fixed x500 pair and its BTC x1000 pair,
+        Papertrade,
         Aster Shield in both fee modes, and{" "}
         <VenueSiteLink slug="moon" className="underline">
           moon.com
@@ -100,12 +101,7 @@ export default function HighLeverageBenchPage() {
             perp leverage cost tool
           </Link>{" "}
           uses, read on chain or from each venue&apos;s public API on the date shown beside each
-          row. Its page gives the source of every figure.{" "}
-          <VenueSiteLink slug="moon" className="underline">
-            moon.com
-          </VenueSiteLink>{" "}
-          publishes only its fee floor,
-          so its row is a lower bound and is not ranked.
+          row. Its page gives the source of every figure.
         </p>
         <p className="mb-3">
           <strong className="font-semibold text-ink">Not shown.</strong>{" "}

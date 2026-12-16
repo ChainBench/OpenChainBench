@@ -10,9 +10,9 @@
     "winFee": 0.02,
     "positionMultiplier": { "BTC": 814.598, "ETH": 483.979 }
   },
-  "gainsDegenBorrowing": {
+  "gainsBorrowing": {
     "blocksPerHour": 13500,
-    "maxOiUsd": 3000000,
+    "maxOiUsd": { "gains-x500": 3000000, "gains-x1000": 250000 },
     "capShare": 0.7,
     "feePerBlock": { "BTC": 2.18e-8, "ETH": 2.3782e-8 },
     "floorShare": { "BTC": 0.171, "ETH": 0.185 }
@@ -38,5 +38,18 @@
       ]
     }
   },
-  "moon": { "openFeeOfMargin": 0.01, "profitShare": 0.1, "maxLeverage": 1000 }
+  "moon": {
+    "openFeeOfMargin": 0.01,
+    "maxLeverage": 1000,
+    "maxProfitUsd": 500000,
+    "payout": {
+      "baseRate": 0.15,
+      "minMove": 0.0001,
+      "minPayoutFactor": 0.25,
+      "moveExponent": 1,
+      "referenceMove": 0.000789,
+      "sizeExponent": 0,
+      "liquidityUnitUsd": { "BTC": 1000000, "ETH": 500000 }
+    }
+  }
 }

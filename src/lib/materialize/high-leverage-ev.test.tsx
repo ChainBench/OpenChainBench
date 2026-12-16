@@ -40,7 +40,7 @@ describe("bench 317, every value negative", () => {
     const bench = await loadBench();
     const html = text(renderToStaticMarkup(<RankedBarChart benchmark={bench} />));
     expect(html).not.toContain("Nothing to show");
-    const order = ["Papertrade", "Aster Shield, profit mode", "Nova x500", "Gains x500"];
+    const order = ["Papertrade", "Aster Shield, profit mode", "Nova x500", "Gains degen"];
     const at = order.map((name) => html.indexOf(` ${name} `));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);

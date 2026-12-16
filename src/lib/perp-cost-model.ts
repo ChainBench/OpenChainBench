@@ -76,6 +76,18 @@ export function papertradeKeep(market: Market, move: number): number {
   return (m / move) * scale * (1 - PAPERTRADE.winFee);
 }
 
+export function moonKeep(market: Market, notional: number, move: number): number {
+  const p = params.moon.payout;
+  const scale = (notional / p.liquidityUnitUsd[market]) ** p.sizeExponent * p.referenceMove ** p.moveExponent;
+  const toxicity = scale / Math.max(move, p.minMove) ** p.moveExponent;
+  return Math.max(p.minPayoutFactor, (1 - p.baseRate) / (1 + toxicity));
+}
+
+export const MOON_GAIN_SHARE = {
+  least: params.moon.payout.baseRate,
+  most: 1 - params.moon.payout.minPayoutFactor,
+};
+
 // ── Gains ─────────────────────────────────────────────────────────────────
 // getPairLiquidationParams on the Arbitrum diamond gives the threshold as a
 // share of collateral: 90% at or below 25x, 75% at or above 60x, interpolated
@@ -102,6 +114,7 @@ export function gainsStandardThresholdPct(leverage: number): number {
 type GainFee =
   | { kind: "none" }
   | { kind: "papertradeHaircut" }
+  | { kind: "moonPayout" }
   | { kind: "profitShare"; share: number };
 
 type LiquidationPayout =
@@ -126,11 +139,11 @@ type NetOiBorrowing = {
   capShare: number;
 };
 
-function gainsDegenBorrowing(market: Market): NetOiBorrowing {
-  const curve = params.gainsDegenBorrowing;
+function gainsBorrowing(product: keyof typeof params.gainsBorrowing.maxOiUsd, market: Market): NetOiBorrowing {
+  const curve = params.gainsBorrowing;
   return {
     perHourAtMaxOi: curve.feePerBlock[market] * curve.blocksPerHour,
-    maxOiUsd: curve.maxOiUsd,
+    maxOiUsd: curve.maxOiUsd[product],
     floorShare: curve.floorShare[market],
     capShare: curve.capShare,
   };
@@ -163,7 +176,6 @@ export type Venue = {
   minFeeNotionalUsd?: number;
   minMarginUsd?: number;
   minNotionalUsd?: number;
-  lowerBound?: true;
   maxNotionalUsd?: Record<Market, number>;
   maxProfitUsd?: (market: Market, leverage: number) => number;
   /**
@@ -235,26 +247,44 @@ export const VENUES: readonly Venue[] = [
     borrowPerHour: { BTC: 2.28e-6, ETH: 3.42e-6 },
   },
   {
-    // pairMinLeverage and pairMaxLeverage both read 500x, so this is a fixed
-    // leverage product and not a 500x ceiling.
     id: "gains-degen",
     logoKey: "gains",
     chain: "Arbitrum",
     execution: "Oracle pool",
     name: "Gains",
-    sub: "x500 degen, fixed",
+    sub: "degen, 200x to 700x",
     onGain: { kind: "none" },
     src: "chain",
     takerBps: 2.0,
     minFeeNotionalUsd: 500,
     halfSpreadBps: { BTC: 0, ETH: 0 },
-    minLeverage: 500,
-    maxLeverage: { BTC: 500, ETH: 500 },
+    minLeverage: 200,
+    maxLeverage: { BTC: 700, ETH: 700 },
     maintenance: (lev) => 20 / 100 / lev,
     feeInTrigger: true,
     onLiquidation: { kind: "forfeit" },
-    borrowPerHour: { BTC: gainsDegenBorrowing("BTC"), ETH: gainsDegenBorrowing("ETH") },
+    borrowPerHour: { BTC: gainsBorrowing("gains-x500", "BTC"), ETH: gainsBorrowing("gains-x500", "ETH") },
     measuredAt: "2026-12-10",
+  },
+  {
+    id: "gains-1000",
+    logoKey: "gains",
+    chain: "Arbitrum",
+    execution: "Oracle pool",
+    name: "Gains",
+    sub: "x1000, 700x to 1000x",
+    onGain: { kind: "none" },
+    src: "chain",
+    takerBps: 1.5,
+    minFeeNotionalUsd: 666.667,
+    halfSpreadBps: { BTC: 0, ETH: 0 },
+    minLeverage: 700,
+    maxLeverage: { BTC: 1000, ETH: 1000 },
+    maintenance: (lev) => 10 / 100 / lev,
+    feeInTrigger: true,
+    onLiquidation: { kind: "forfeit" },
+    borrowPerHour: { BTC: gainsBorrowing("gains-x1000", "BTC"), ETH: gainsBorrowing("gains-x1000", "ETH") },
+    measuredAt: "2026-12-16",
   },
   {
     // Nova runs the same gTrade contract as Gains at a different address, so
@@ -369,12 +399,12 @@ export const VENUES: readonly Venue[] = [
     chain: "Off-chain",
     execution: "House",
     name: "moon.com",
-    sub: "fee floor only, a lower bound",
-    onGain: { kind: "profitShare", share: params.moon.profitShare },
+    sub: "1% to open, a cut of the gain",
+    onGain: { kind: "moonPayout" },
     src: "docs",
     takerBps: 0,
     openFeeOfMargin: params.moon.openFeeOfMargin,
-    lowerBound: true,
+    maxProfitUsd: () => params.moon.maxProfitUsd,
     halfSpreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 1,
     maxLeverage: { BTC: params.moon.maxLeverage, ETH: params.moon.maxLeverage },
@@ -576,7 +606,6 @@ export const NOT_SHOWN = [
   },
 ] as const;
 
-/** "Gains x500 degen, fixed" or just "Lighter", for prose and for labels. */
 export function venueLabel(venue: Venue): string {
   return venue.sub ? `${venue.name} ${venue.sub}` : venue.name;
 }
@@ -647,13 +676,15 @@ function gainFee(
   venue: Venue,
   market: Market,
   move: number,
-  { rawGain, roundTrip }: { rawGain: number; roundTrip: number },
+  { rawGain, roundTrip, notional }: { rawGain: number; roundTrip: number; notional: number },
 ): number {
   switch (venue.onGain.kind) {
     case "none":
       return 0;
     case "papertradeHaircut":
       return rawGain * (1 - papertradeKeep(market, move));
+    case "moonPayout":
+      return rawGain * (1 - moonKeep(market, notional, move));
     case "profitShare":
       return venue.onGain.share * Math.max(0, rawGain - roundTrip);
     default: {
@@ -684,6 +715,11 @@ export type CostRow = {
   maxLeverage: number;
   /** What the venue takes, in dollars, on this trade. */
   cost: number;
+  openLeg: number;
+  openFeeUsd: number;
+  closeLeg: number;
+  onGainUsd: number;
+  overCapUsd: number;
   /** What is left of the gain after it. */
   net: number;
   /** Cost over raw gain. Above 1 the fees exceed the gain. */
@@ -716,10 +752,6 @@ export type CostModel = {
   dearest: CostRow | null;
   /** False when even the cheapest venue takes more than the whole gain. */
   anyProfitable: boolean;
-  /** True when every open row, the unranked ones included, loses money. */
-  everyOpenLoses: boolean;
-  /** An unranked lower-bound row that sits above the cheapest ranked one. */
-  unrankedAhead: CostRow | null;
   /** The cheapest open venue charging on notional, if any. */
   rival: CostRow | null;
   /**
@@ -762,16 +794,26 @@ type CostInput = { margin: number; leverage: number; market: Market; move: numbe
 export function tradeCost(
   venue: Venue,
   { market, margin, leverage, move, side }: CostInput,
-): { roundTrip: number; openFee: number; cost: number } {
+): {
+  roundTrip: number;
+  openLeg: number;
+  closeLeg: number;
+  openFee: number;
+  onGainUsd: number;
+  overCapUsd: number;
+  cost: number;
+} {
   const notional = margin * leverage;
-  const roundTrip =
-    legUsd(venue, market, notional) +
-    legUsd(venue, market, closingNotional(venue, notional, move, side));
+  const openLeg = legUsd(venue, market, notional);
+  const closeLeg = legUsd(venue, market, closingNotional(venue, notional, move, side));
+  const roundTrip = openLeg + closeLeg;
   const openFee = (venue.openFeeOfMargin ?? 0) * margin;
   const rawGain = move * notional;
-  const fees = roundTrip + openFee + gainFee(venue, market, move, { rawGain, roundTrip });
+  const onGainUsd = gainFee(venue, market, move, { rawGain, roundTrip, notional });
+  const fees = roundTrip + openFee + onGainUsd;
   const maxProfit = venue.maxProfitUsd?.(market, leverage) ?? Infinity;
-  return { roundTrip, openFee, cost: fees + Math.max(0, rawGain - fees - maxProfit) };
+  const overCapUsd = Math.max(0, rawGain - fees - maxProfit);
+  return { roundTrip, openLeg, closeLeg, openFee, onGainUsd, overCapUsd, cost: fees + overCapUsd };
 }
 
 function rivalShareAt(venue: Venue, { market, margin, leverage, side }: CostInput) {
@@ -795,7 +837,7 @@ function costRow(venue: Venue, input: CostInput): CostRow | null {
     offered && exceededCapUsd === null && notional > measuredUpTo ? measuredUpTo : null;
   const fits = offered && exceededCapUsd === null && unmeasuredAboveUsd === null;
   const takerLeg = takerLegUsd(venue, notional);
-  const { cost } = tradeCost(venue, input);
+  const { cost, openLeg, closeLeg, onGainUsd, overCapUsd } = tradeCost(venue, input);
   const flat = tradeCost(venue, { ...input, move: 0 });
   const legFee = flat.roundTrip / (2 * notional);
   const flatCost = flat.roundTrip + flat.openFee;
@@ -824,6 +866,11 @@ function costRow(venue: Venue, input: CostInput): CostRow | null {
     unmeasuredAboveUsd,
     maxLeverage: mx,
     cost,
+    openLeg,
+    openFeeUsd: openFee,
+    closeLeg,
+    onGainUsd,
+    overCapUsd,
     net: rawGain - cost,
     shareOfGain: rawGain > 0 ? cost / rawGain : 0,
     roomPct,
@@ -845,9 +892,8 @@ export function computeCostModel(input: CostInput, venues: readonly Venue[] = VE
 
   const live = rows.filter((r) => r.open).sort((a, b) => b.net - a.net);
   const unavailable = rows.filter((r) => !r.open);
-  const ranked = live.filter((r) => !r.venue.lowerBound);
-  const cheapest = ranked[0] ?? null;
-  const dearest = ranked.length > 1 ? ranked[ranked.length - 1] : null;
+  const cheapest = live[0] ?? null;
+  const dearest = live.length > 1 ? live[live.length - 1] : null;
   const papertrade = rows.find((r) => r.venue.id === "papertrade") ?? null;
   const rival = live.find((r) => !chargesOnGain(r.venue)) ?? null;
 
@@ -864,8 +910,6 @@ export function computeCostModel(input: CostInput, venues: readonly Venue[] = VE
     cheapest,
     dearest,
     anyProfitable: cheapest !== null && cheapest.net > 0,
-    everyOpenLoses: live.length > 0 && live.every((r) => r.net <= 0),
-    unrankedAhead: live[0]?.venue.lowerBound ? live[0] : null,
     rival,
     crossoverMove:
       papertrade?.open && rival ? crossoverMove(market, rivalShareAt(rival.venue, input)) : null,

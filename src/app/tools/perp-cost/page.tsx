@@ -136,13 +136,15 @@ export default function PerpCostToolPage() {
           <code className="font-mono text-xs">pairs()</code> word 9 gives the fee index and{" "}
           <code className="font-mono text-xs">fees()</code> word 0 the position-size fee at 1e10.
           Standard pairs read a 0.0350% taker a leg with a 0.0100% pair spread and run 1.1x to 200x;
-          the x500 degen pairs read 0.0200% with no spread, and both{" "}
+          the degen pairs 300 and 313 read 0.0200% with no spread, and their{" "}
           <code className="font-mono text-xs">pairMinLeverage</code> and{" "}
-          <code className="font-mono text-xs">pairMaxLeverage</code> read 500x, so that product is
-          fixed at 500x rather than capped there. The liquidation threshold also comes off chain,
+          <code className="font-mono text-xs">pairMaxLeverage</code> read 200x and 700x on
+          16 December. The x1000 pairs 496 and 497 read 0.0150% with no spread and run 700x to
+          1000x, read the same day. The liquidation threshold also comes off chain,
           from <code className="font-mono text-xs">getPairLiquidationParams()</code>: standard pairs
           give up 90% of collateral at or below 25x and 75% at or above 60x, interpolated linearly
-          in between, while the degen pairs read 80% flat. The fee sits inside that trigger, so the
+          in between, while the degen pairs read 80% flat and the x1000 pairs 90% flat. The fee
+          sits inside that trigger, so the
           room shown subtracts both fee legs from it. On the degen pairs the 80% threshold models a
           room of 0.1200% at 500x, which is the figure the table renders; eleven real liquidations
           fired at a median 59.4% of collateral instead, which works out at 0.1189%.
@@ -161,8 +163,9 @@ export default function PerpCostToolPage() {
           <code className="font-mono text-xs">pairs()</code> is the pair spread at 1e10 and reads
           zero on Nova, so the row carries zero rather than Gains&apos; value: copying the
           neighbouring figure would have put Nova at 5.5 bps and looked right beside the identical
-          thresholds. The x500 degen pairs share a 0.0200% fee a leg and a flat 80% threshold, but
-          not their minimum fee, minimum margin or borrowing rate, so the two rows can differ on a
+          thresholds. The degen pairs share a 0.0200% fee a leg and a flat 80% threshold, but not
+          their leverage bounds, minimum fee, minimum margin or borrowing rate: Nova&apos;s is fixed at
+          500x where Gains&apos; runs 200x to 700x, and the two rows can differ on a
           small position or over a long hold. Read on 2026-10-22, a day after the rest of this
           page, and the standard and x500 rows carry that date beside their provenance tag. Nova
           also lists a BTC-only x1000 pair, index 458 in its own registry, where Gains lists a
@@ -197,16 +200,18 @@ export default function PerpCostToolPage() {
               moon.com
             </VenueSiteLink>
           </strong>
-          , from its help centre and
-          its public BTC and ETH pages, read on 10 December. A bet pays 1% of the wager to open,
-          not of the position, and at least 10% of a winning bet&apos;s profit when it closes.
-          Leverage runs 1x to 1000x, and a bet closes the moment it has lost the whole wager, so
-          the room is one over the leverage; this row takes the opening fee as paid on top of the
-          wager, which leaves that room at its widest. The actual profit fee is set per market by
-          parameters the site serves only to its own app, and its terms of service bar automated
-          tools from reading them, so the row charges the 10% floor, no slippage on the close and
-          no holding fee after eight hours. Its cost is a lower bound, and it is never named the
-          cheapest or the best.
+          , from the trading settings
+          and the per-market risk settings its app reads, read once by hand on 10 December. A bet
+          pays 1% of the wager to open, not of the position. A winning close pays the gain times{" "}
+          <code className="font-mono text-xs [overflow-wrap:anywhere]">
+            max(25%, (1 - 15%) / (1 + 0.0789% / max(move, 0.01%)))
+          </code>
+          , the formula its own app uses to show a bet&apos;s profit, on BTC and ETH alike: you keep
+          about 48% of the gain on a 0.1% move, 61% on 0.2% and 73% on 0.5%. Profit is capped at $500,000 a
+          bet. Leverage runs 1x to 1000x, and a bet closes the moment it has lost the whole wager,
+          so the room is one over the leverage; this row takes the opening fee as paid on top of the
+          wager, which leaves that room at its widest. The holding fee after eight hours is not
+          read, and its row leaves it out.
         </p>
 
         <p className="mb-3">
@@ -271,10 +276,15 @@ export default function PerpCostToolPage() {
           borrowing, are excluded too, except in the expected result, which charges the round trip
           at liquidation where the venue returns equity, and Gains&apos; and Nova&apos;s hourly
           rates over the expected hold. All of them move the real trigger closer than shown,
-          and the longer a position is held the more they matter. Gains&apos; x500 rate is the
+          and the longer a position is held the more they matter. Gains&apos; degen rate is the
           pair&apos;s floor until the position alone passes 17.1% of the pair&apos;s $3M
           open-interest cap on BTC ($513,000) or 18.5% on ETH ($555,000); above that the trade is
-          the heavier side and its rate grows with its size, up to 70% of the cap ($2.1M). edgeX
+          the heavier side and its rate grows with its size, up to 70% of the cap ($2.1M). The x1000
+          pairs charge the same rate against a $250,000 cap, so it grows past $42,750 on BTC and
+          $46,250 on ETH and stops at $175,000. The table does not check that cap, nor the
+          $100,000 one on Nova&apos;s BTC x1000 pair: a row above it is a position the venue would
+          refuse. Each pair also belongs to a group with its own rate, and
+          Gains charges the larger of the two; the group&apos;s is the lower at every size. edgeX
           and GMX also tier their maintenance requirement by position size and open interest; the
           base tier is used here. The model covers{" "}
           {VENUES.length} products across {new Set(VENUES.map((v) => v.name)).size} venues, on BTC
