@@ -27,4 +27,21 @@ describe("BenchmarkGrid", () => {
     expect(pageAt).toBeGreaterThan(-1);
     expect(pageAt).toBeLessThan(section.indexOf(`href="/benchmarks/${bench.slug}"`));
   });
+
+  test("keeps only the locked category's hub pages, ahead of its benchmarks", () => {
+    const bench = toBenchmarkCardData(perpFeesBoard());
+    const rpcPage = { ...highLeverage, href: "/benchmarks/rpc-page", category: "RPC" };
+    const html = renderToStaticMarkup(
+      <BenchmarkGrid
+        benchmarks={[bench]}
+        pages={[rpcPage, highLeverage]}
+        lockedCategory="Trading"
+      />,
+    );
+
+    expect(html).not.toContain('href="/benchmarks/rpc-page"');
+    const pageAt = html.indexOf('href="/benchmarks/high-leverage"');
+    expect(pageAt).toBeGreaterThan(-1);
+    expect(pageAt).toBeLessThan(html.indexOf(`href="/benchmarks/${bench.slug}"`));
+  });
 });
