@@ -105,8 +105,8 @@ export function BenchmarkGrid({
   return (
     <div>
       {/* Filter row */}
-      <div className="mb-8 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3">
-        <ul className="-mx-4 px-4 sm:mx-0 sm:px-0 flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible items-center gap-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="mb-8 flex flex-col sm:flex-row sm:items-center gap-3">
+        <ul className="-mx-4 px-4 -my-1 py-1 sm:-mx-1 sm:px-1 sm:flex-1 sm:min-w-0 flex flex-nowrap overflow-x-auto items-center gap-2 *:shrink-0 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <li>
             <Link
               href="/benchmarks"
@@ -144,7 +144,7 @@ export function BenchmarkGrid({
           })}
         </ul>
 
-        <div className="sm:ml-auto flex items-center gap-3">
+        <div className="sm:ml-auto sm:shrink-0 flex items-center gap-3">
           {/* View toggle */}
           <div className="hidden sm:inline-flex items-center rounded-md border border-rule p-0.5 bg-surface">
             <button
@@ -174,7 +174,7 @@ export function BenchmarkGrid({
           </div>
 
           {/* Search */}
-          <label className="group relative flex items-center flex-1 sm:flex-none sm:w-56 focus-within:sm:w-72 transition-[width] duration-200">
+          <label className="group relative flex items-center flex-1 sm:flex-none sm:w-56">
             <Search
               size={13}
               strokeWidth={2}
