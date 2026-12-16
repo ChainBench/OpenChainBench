@@ -18,8 +18,9 @@ Durations are raw seconds (spec unit `sec`; the site formats them as days). All 
 | `ocb_reserve_reports_sealed` | Report files from this issuer sealed on Ethereum. |
 | `ocb_reserve_report_change_events` | Confirmed events where a sealed file changed or disappeared after sealing (new reports are not counted here). Expected 0. |
 | `ocb_reserve_report_latest_found` / `ocb_reserve_report_latest_sealed` | 1 if the newest listed report is in the record set / sealed. |
-| `ocb_reserve_report_valid` | 1 if the newest report's inputs are usable: strict UTC timestamps, period end in the past, first seen after the period end, and a `backfilled` flag. On 0 the age, seen-age and lag are not exported, so a bad input can't rank; the spec's success rate reads this gauge, so the row stays on the board flagged. |
-| `ocb_reserve_watch_updated_timestamp_seconds` | When the Watch JSON was last rebuilt. |
+| `ocb_reserve_report_valid` | 1 if the newest report's inputs are usable: strict UTC timestamps, period end in the past, first seen after the period end, and a `backfilled` flag. Also 0 for a declared issuer that watch.json doesn't list. On 0 the age, seen-age and lag are not exported, so a bad input can't rank; the spec's success rate reads this gauge, so the row shows as unresponsive instead of disappearing. |
+| `ocb_reserve_report_valid_timestamp_seconds` | When the Watch JSON was last rebuilt, exported per issuer only while its row is valid. The spec's freshness metric: an issuer whose row turns invalid, or a Watch that stops rebuilding, alerts once per issuer. |
+| `ocb_reserve_watch_updated_timestamp_seconds` | When the Watch JSON was last rebuilt. Not exported if `updatedAt` is in the future. |
 | `ocb_reserve_harness_last_success_timestamp_seconds`, `ocb_reserve_harness_poll_errors_total` | Harness health. |
 
 ## Run
@@ -30,7 +31,7 @@ curl localhost:2112/metrics
 go test ./...           # fixtures in testdata/ (live-data shape + edge cases)
 ```
 
-Env vars (all optional): `SOURCE_URL` (default `https://aevumprotocol.io/watch.json`), `PORT` (2112), `POLL_SECONDS` (3600, minimum 60), `TIMEOUT_MS` (10000, minimum 1000). Until the first poll succeeds the harness retries every minute.
+Env vars (all optional): `SOURCE_URL` (default `https://aevumprotocol.io/watch.json`), `PORT` (2112), `POLL_SECONDS` (3600, minimum 60), `TIMEOUT_MS` (10000, minimum 1000). Until the first poll succeeds the harness retries every minute. A poll fails, and the last good copy is kept, on a non-200 status, a body that isn't a JSON object, or a `sources`, `records` or `changes` that is missing, null or not an array. `/healthz` is green only while the last good poll is less than three poll intervals old.
 
 Docker: `docker build -t reserve-report-freshness . && docker run -p 2112:2112 reserve-report-freshness`
 

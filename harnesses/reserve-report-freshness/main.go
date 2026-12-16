@@ -33,6 +33,15 @@ type state struct {
 	watch          *Watch
 	lastSuccessSec float64
 	pollErrors     float64
+	maxAgeSec      float64 // /healthz turns red when the last good poll is older than this
+}
+
+// healthy is true once a poll has succeeded and the last success is recent enough, so a harness whose polls
+// keep failing after one good start doesn't stay green.
+func (s *state) healthy(now float64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.lastSuccessSec > 0 && now-s.lastSuccessSec <= s.maxAgeSec
 }
 
 // metrics computes ages at scrape time from the last good copy, so they keep growing between polls and
@@ -98,7 +107,8 @@ func main() {
 	pollSeconds := envInt("POLL_SECONDS", 3600, 60)
 	timeoutMs := envInt("TIMEOUT_MS", 10000, 1000)
 
-	s := &state{}
+	// Three missed polls in a row turn /healthz red.
+	s := &state{maxAgeSec: float64(3 * pollSeconds)}
 	client := &http.Client{Timeout: time.Duration(timeoutMs) * time.Millisecond}
 
 	mux := http.NewServeMux()
@@ -107,11 +117,8 @@ func main() {
 		io.WriteString(w, s.metrics(float64(time.Now().UnixMilli())/1000))
 	})
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		s.mu.Lock()
-		ok := s.lastSuccessSec > 0
-		s.mu.Unlock()
-		if !ok {
-			http.Error(w, "no data yet", http.StatusServiceUnavailable)
+		if !s.healthy(float64(time.Now().UnixMilli()) / 1000) {
+			http.Error(w, "no recent successful poll", http.StatusServiceUnavailable)
 			return
 		}
 		io.WriteString(w, "ok")
