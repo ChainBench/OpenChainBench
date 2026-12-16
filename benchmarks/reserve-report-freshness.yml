@@ -41,7 +41,7 @@ methodology:
   - "Publication lag: the time Aevum first saw the newest report minus its period end. Exported only for reports Aevum saw go live; reports that were already online when monitoring of that issuer began (backfilled) have no lag, because their first-seen time is the start of monitoring, not the issuer's publication. Aevum checks once a day, so the lag is an upper bound by up to a day."
   - "Reports sealed: report files from the issuer whose keccak-256 fingerprint is sealed on Ethereum. Each file is sealed in one daily batch transaction; the proof page for each fingerprint is linked from aevumprotocol.io/watch."
   - "Changed after sealing: confirmed events where a sealed file changed (new fingerprint at the same address) or disappeared from the issuer's page. Aevum confirms a change on two checks at least an hour apart. New reports are not counted here."
-  - "Success: share of the window in which the issuer's row passed validation: its newest listed report was found, and its period end and first-seen time are valid UTC timestamps with the period end in the past and the report seen after it. A row that fails stays on the board with a lower success rate instead of disappearing."
+  - "Success: 100% when the issuer's row passed its latest validation in the last hour, 0% when it failed. A row passes when its newest listed report was found, and its period end and first-seen time are valid UTC timestamps with the period end in the past and the report seen after it. A row that fails leaves the ranking at once and is listed below the ranked issuers within the hour with 0% success, instead of disappearing."
   - "The age shown is the latest value in the last hour, not a 24-hour average: the age grows continuously, and an average would lag by about half a day and mix two reports for a day after a new one lands."
   - "Issuers publish on different schedules (monthly for Circle and Paxos, quarterly for Tether, periodic for Kraken), so a quarterly issuer's report is expected to be older. The age compares recency, not compliance with any schedule."
 
@@ -111,7 +111,7 @@ providers:
       p90: quantile_over_time(0.90, ocb_reserve_report_age_seconds{provider="usdc"}[24h])
       p99: quantile_over_time(0.99, ocb_reserve_report_age_seconds{provider="usdc"}[24h])
       mean: last_over_time(ocb_reserve_report_age_seconds{provider="usdc"}[1h])
-      success: avg_over_time(ocb_reserve_report_valid{provider="usdc"}[24h])
+      success: last_over_time(ocb_reserve_report_valid{provider="usdc"}[1h])
       sample_size: count_over_time(ocb_reserve_report_age_seconds{provider="usdc"}[24h])
       series: ocb_reserve_report_age_seconds{provider="usdc"}
 
@@ -124,7 +124,7 @@ providers:
       p90: quantile_over_time(0.90, ocb_reserve_report_age_seconds{provider="usdt"}[24h])
       p99: quantile_over_time(0.99, ocb_reserve_report_age_seconds{provider="usdt"}[24h])
       mean: last_over_time(ocb_reserve_report_age_seconds{provider="usdt"}[1h])
-      success: avg_over_time(ocb_reserve_report_valid{provider="usdt"}[24h])
+      success: last_over_time(ocb_reserve_report_valid{provider="usdt"}[1h])
       sample_size: count_over_time(ocb_reserve_report_age_seconds{provider="usdt"}[24h])
       series: ocb_reserve_report_age_seconds{provider="usdt"}
 
@@ -137,7 +137,7 @@ providers:
       p90: quantile_over_time(0.90, ocb_reserve_report_age_seconds{provider="pyusd"}[24h])
       p99: quantile_over_time(0.99, ocb_reserve_report_age_seconds{provider="pyusd"}[24h])
       mean: last_over_time(ocb_reserve_report_age_seconds{provider="pyusd"}[1h])
-      success: avg_over_time(ocb_reserve_report_valid{provider="pyusd"}[24h])
+      success: last_over_time(ocb_reserve_report_valid{provider="pyusd"}[1h])
       sample_size: count_over_time(ocb_reserve_report_age_seconds{provider="pyusd"}[24h])
       series: ocb_reserve_report_age_seconds{provider="pyusd"}
 
@@ -150,7 +150,7 @@ providers:
       p90: quantile_over_time(0.90, ocb_reserve_report_age_seconds{provider="usdg"}[24h])
       p99: quantile_over_time(0.99, ocb_reserve_report_age_seconds{provider="usdg"}[24h])
       mean: last_over_time(ocb_reserve_report_age_seconds{provider="usdg"}[1h])
-      success: avg_over_time(ocb_reserve_report_valid{provider="usdg"}[24h])
+      success: last_over_time(ocb_reserve_report_valid{provider="usdg"}[1h])
       sample_size: count_over_time(ocb_reserve_report_age_seconds{provider="usdg"}[24h])
       series: ocb_reserve_report_age_seconds{provider="usdg"}
 
@@ -163,7 +163,7 @@ providers:
       p90: quantile_over_time(0.90, ocb_reserve_report_age_seconds{provider="usdp"}[24h])
       p99: quantile_over_time(0.99, ocb_reserve_report_age_seconds{provider="usdp"}[24h])
       mean: last_over_time(ocb_reserve_report_age_seconds{provider="usdp"}[1h])
-      success: avg_over_time(ocb_reserve_report_valid{provider="usdp"}[24h])
+      success: last_over_time(ocb_reserve_report_valid{provider="usdp"}[1h])
       sample_size: count_over_time(ocb_reserve_report_age_seconds{provider="usdp"}[24h])
       series: ocb_reserve_report_age_seconds{provider="usdp"}
 
@@ -176,6 +176,6 @@ providers:
       p90: quantile_over_time(0.90, ocb_reserve_report_age_seconds{provider="kraken-por"}[24h])
       p99: quantile_over_time(0.99, ocb_reserve_report_age_seconds{provider="kraken-por"}[24h])
       mean: last_over_time(ocb_reserve_report_age_seconds{provider="kraken-por"}[1h])
-      success: avg_over_time(ocb_reserve_report_valid{provider="kraken-por"}[24h])
+      success: last_over_time(ocb_reserve_report_valid{provider="kraken-por"}[1h])
       sample_size: count_over_time(ocb_reserve_report_age_seconds{provider="kraken-por"}[24h])
       series: ocb_reserve_report_age_seconds{provider="kraken-por"}

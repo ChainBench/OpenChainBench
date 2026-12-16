@@ -290,6 +290,8 @@ scrape_configs:
       - source_labels: [__name__]
         regex: 'ocb_reserve_.*'
         action: keep
+      - regex: '__name__|provider|issuer|asset|region|job|instance|benchmark|host'
+        action: labelkeep
     static_configs:
       - targets:
           - app.aevumprotocol.io
