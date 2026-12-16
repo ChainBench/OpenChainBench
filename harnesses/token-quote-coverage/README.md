@@ -42,6 +42,7 @@ Metrics will be at `http://localhost:2112/metrics`. No transactions, no wallets 
 | `MOBULA_API_KEY` | yes | `Authorization: <key>` header |
 | `ONEINCH_API_KEY` | yes | `Authorization: Bearer <key>` header |
 | `ROUTE_API_KEY` | no | Route (Robinhood only), `Authorization: Bearer <key>`; skipped when empty |
+| `CARBIUM_API_KEY` | no | Carbium (Solana only), `x-api-key: <key>` header; skipped when empty |
 | `OKX_DEX_API_KEY` | no | Optional; public rate limits apply without it |
 | `MONITOR_REGION` | no | Metric label, default `eu-west` |
 | `LOGS_TOKEN` | no | Enables `/logs?tail=N` debug endpoint |

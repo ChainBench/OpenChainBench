@@ -53,9 +53,11 @@ describe("the provider set behind the cache keys", () => {
     const hash = createHash("sha256").update(sets.join("\n")).digest("hex").slice(0, 16);
     const count = sets.reduce((n, s) => n + s.split(":")[1].split(",").length, 0);
 
+    // An ADDITION on 2026-12-16: Carbium joins bench 102 (venue and chain
+    // dimensions): v228/v221/v138, providers-v96.
     // An ARRIVAL on 2026-12-16: bench 318 reserve-report-freshness adds
     // six issuer rows (usdc, usdt, pyusd, usdg, usdp, kraken-por). No
-    // dimensions: v228/v221 and providers-v96.
+    // dimensions: v229/v222 and providers-v97.
     //
     // An ARRIVAL on 2026-12-16: Carbium joins the public cohort of the
     // Solana RPC bench (region and tier dimensions), new to the site:
@@ -289,6 +291,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("457e661d3d902b9f");
+    ).toBe("3909ba2447f5bcc6");
   });
 });

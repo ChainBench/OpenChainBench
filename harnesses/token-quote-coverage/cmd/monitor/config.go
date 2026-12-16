@@ -13,6 +13,7 @@ type Config struct {
 	LogsToken     string
 	MobulaAPIKey string
 	RouteAPIKey  string // optional, Route (Robinhood only) is skipped without it
+	CarbiumAPIKey string // optional, Carbium (Solana only) is skipped without it
 }
 
 func loadEnv() (*Config, error) {
@@ -23,6 +24,7 @@ func loadEnv() (*Config, error) {
 		LogsToken:     strings.TrimSpace(os.Getenv("LOGS_TOKEN")),
 		MobulaAPIKey: strings.TrimSpace(os.Getenv("MOBULA_API_KEY")),
 		RouteAPIKey:  strings.TrimSpace(os.Getenv("ROUTE_API_KEY")),
+		CarbiumAPIKey: strings.TrimSpace(os.Getenv("CARBIUM_API_KEY")),
 	}
 	if c.MonitorRegion == "" {
 		c.MonitorRegion = "eu-west"

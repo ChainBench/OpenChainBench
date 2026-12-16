@@ -2,8 +2,12 @@ package main
 
 import (
 	"context"
+	"math"
 	"testing"
 	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+	dto "github.com/prometheus/client_model/go"
 )
 
 // race.go had no test file, which is how the First to report panel published
@@ -275,5 +279,68 @@ func TestOffPoolVoidsLeaveTheBookQuickly(t *testing.T) {
 	}
 	if b.entries[raceKey("solana", "eu-west", "POOLHASH")] == nil {
 		t.Error("a scored race must stay for raceRetention so late feeds are measured against it")
+	}
+}
+
+func behindFirstCount(t *testing.T, aggregator, chain, region string) (uint64, float64) {
+	t.Helper()
+	var m dto.Metric
+	if err := headLagBehindFirst.WithLabelValues(aggregator, chain, region).(prometheus.Metric).Write(&m); err != nil {
+		t.Fatal(err)
+	}
+	return m.GetHistogram().GetSampleCount(), m.GetHistogram().GetSampleSum()
+}
+
+// Every feed in a scored race gets its gap to the first FEED, the winner 0,
+// our node excluded both as a feed and as the line. A late arrival after the
+// race closed is measured against the same first feed, once.
+func TestBehindFirstMeasuresEveryFeedAgainstTheFirstFeed(t *testing.T) {
+	const chain, region, hash = "robinhood", "test-behind", "BEHIND"
+	withPoolTrades(t, func(p *refClock) { p.observe(chain, hash, time.Now()) })
+	savedRef := reference
+	reference = &refClock{seen: map[string]refEntry{}}
+	now := time.Now()
+	reference.observe(chain, hash, now.Add(-30*time.Millisecond))
+	t.Cleanup(func() { reference = savedRef })
+
+	b := newTestBook()
+	b.observe("codex", chain, region, hash, now, 0)
+	b.observe("serialized", chain, region, hash, now.Add(7*time.Millisecond), 0)
+	b.resolve(now.Add(raceWindow + time.Second))
+	b.observe("mobula", chain, region, hash, now.Add(4*time.Second), 0)
+	b.observe("mobula", chain, region, hash, now.Add(5*time.Second), 0)
+
+	for _, c := range []struct {
+		agg string
+		sum float64
+	}{{"codex", 0}, {"serialized", 0.007}, {"mobula", 4}} {
+		n, sum := behindFirstCount(t, c.agg, chain, region)
+		if n != 1 || math.Abs(sum-c.sum) > 1e-6 {
+			t.Errorf("%s: %d samples summing %.4f s, want 1 summing %.4f", c.agg, n, sum, c.sum)
+		}
+	}
+	if n, _ := behindFirstCount(t, "reference", chain, region); n != 0 {
+		t.Errorf("our node is not a feed, got %d samples", n)
+	}
+}
+
+// A race with one feed is not scored, so no feed is behind anyone in it.
+func TestBehindFirstSkipsUnscoredRaces(t *testing.T) {
+	const chain, region, hash = "robinhood", "test-behind-lone", "BEHINDLONE"
+	withPoolTrades(t, func(p *refClock) { p.observe(chain, hash, time.Now()) })
+	savedRef := reference
+	reference = &refClock{seen: map[string]refEntry{}}
+	now := time.Now()
+	reference.observe(chain, hash, now)
+	t.Cleanup(func() { reference = savedRef })
+
+	b := newTestBook()
+	b.observe("okx", chain, region, hash, now, 0)
+	b.resolve(now.Add(raceWindow + time.Second))
+	b.observe("codex", chain, region, hash, now.Add(4*time.Second), 0)
+	for _, a := range []string{"okx", "codex"} {
+		if n, _ := behindFirstCount(t, a, chain, region); n != 0 {
+			t.Errorf("%s: %d samples from an unscored race", a, n)
+		}
 	}
 }
