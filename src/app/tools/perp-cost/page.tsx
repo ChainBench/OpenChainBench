@@ -140,7 +140,9 @@ export default function PerpCostToolPage() {
           <code className="font-mono text-xs">pairMinLeverage</code> and{" "}
           <code className="font-mono text-xs">pairMaxLeverage</code> read 200x and 700x on
           16 December. The x1000 pairs 496 and 497 read 0.0150% with no spread and run 700x to
-          1000x, read the same day. The liquidation threshold also comes off chain,
+          1000x, read the same day. Gains&apos; app shows the two as one degen range from 500x to
+          1000x, on pair 300 or 313 up to 700x and on 496 or 497 above, and this page does the
+          same. The liquidation threshold also comes off chain,
           from <code className="font-mono text-xs">getPairLiquidationParams()</code>: standard pairs
           give up 90% of collateral at or below 25x and 75% at or above 60x, interpolated linearly
           in between, while the degen pairs read 80% flat and the x1000 pairs 90% flat. The fee
@@ -165,7 +167,7 @@ export default function PerpCostToolPage() {
           neighbouring figure would have put Nova at 5.5 bps and looked right beside the identical
           thresholds. The degen pairs share a 0.0200% fee a leg and a flat 80% threshold, but not
           their leverage bounds, minimum fee, minimum margin or borrowing rate: Nova&apos;s is fixed at
-          500x where Gains&apos; runs 200x to 700x, and the two rows can differ on a
+          500x where Gains&apos; degen runs 500x to 1000x, and the two rows can differ on a
           small position or over a long hold. Read on 2026-10-22, a day after the rest of this
           page, and the standard and x500 rows carry that date beside their provenance tag. Nova
           also lists a BTC-only x1000 pair, index 458 in its own registry, where Gains lists a
@@ -279,8 +281,8 @@ export default function PerpCostToolPage() {
           and the longer a position is held the more they matter. Gains&apos; degen rate is the
           pair&apos;s floor until the position alone passes 17.1% of the pair&apos;s $3M
           open-interest cap on BTC ($513,000) or 18.5% on ETH ($555,000); above that the trade is
-          the heavier side and its rate grows with its size, up to 70% of the cap ($2.1M). The x1000
-          pairs charge the same rate against a $250,000 cap, so it grows past $42,750 on BTC and
+          the heavier side and its rate grows with its size, up to 70% of the cap ($2.1M). Above
+          700x the degen row trades on the x1000 pairs, which charge the same rate against a $250,000 cap, so it grows past $42,750 on BTC and
           $46,250 on ETH and stops at $175,000. The table does not check that cap, nor the
           $100,000 one on Nova&apos;s BTC x1000 pair: a row above it is a position the venue would
           refuse. Each pair also belongs to a group with its own rate, and

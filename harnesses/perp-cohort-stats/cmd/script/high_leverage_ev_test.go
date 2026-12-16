@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -136,9 +137,8 @@ func TestPublishHighLeverageEV_Buckets(t *testing.T) {
 		{"papertrade", "BTC", "500x-tp050", 500, 0.005},
 		{"nova-x1000", "BTC", "1000x-tp010", 1000, 0.001},
 		{"gains-x500", "ETH", "all", 500, 0.002},
-		{"gains-x1000", "ETH", "1000x-tp020", 1000, 0.002},
-		{"gains-x1000", "BTC", "max-tp020", 1000, 0.002},
-		{"gains-x500", "BTC", "max-tp020", 700, 0.002},
+		{"gains-x500", "ETH", "1000x-tp020", 1000, 0.002},
+		{"gains-x500", "BTC", "max-tp020", 1000, 0.002},
 	}
 	for _, c := range cases {
 		want, _ := products[c.id+"|"+c.market].expectedResultPct(c.lev, c.move)
@@ -148,6 +148,28 @@ func TestPublishHighLeverageEV_Buckets(t *testing.T) {
 			continue
 		}
 		approx(t, c.id+" "+c.market+" "+c.bucket, got, want, 1e-12)
+	}
+}
+
+func TestGainsDegenLadder(t *testing.T) {
+	degen := productsByKey(fixtureHighLeverageTerms(t))["gains-x500|BTC"]
+	cases := []struct {
+		lev, room float64
+	}{
+		{500, (0.80 - 2*0.0002*500) / 500},
+		{700, (0.80 - 2*0.0002*700) / 700},
+		{701, (0.90 - 2*0.00015*701) / 701},
+		{1000, (0.90 - 2*0.00015*1000) / 1000},
+	}
+	for _, c := range cases {
+		room, ok := degen.roomAt(c.lev)
+		if !ok {
+			t.Fatalf("%.0fx: not open", c.lev)
+		}
+		approx(t, fmt.Sprintf("room at %.0fx", c.lev), room, c.room, 1e-12)
+	}
+	if _, ok := degen.expectedResultPct(499, 0.002); ok {
+		t.Error("open under 500x, where Gains' app shows no degen leverage")
 	}
 }
 
@@ -162,8 +184,7 @@ func TestPublishHighLeverageEV_OnlyOpenProducts(t *testing.T) {
 		}
 	}
 	for _, key := range [][3]string{
-		{"gains-x500", "BTC", "1000x-tp020"}, {"nova-x1000", "BTC", "all"}, {"gains-x200", "BTC", "max-tp020"},
-		{"gains-x1000", "ETH", "all"},
+		{"nova-x1000", "BTC", "all"}, {"gains-x200", "BTC", "max-tp020"}, {"gains-x1000", "BTC", "1000x-tp020"},
 	} {
 		if _, ok := published(key[0], key[1], key[2]); ok {
 			t.Errorf("%v: published for a product that cannot open there", key)
@@ -201,11 +222,7 @@ func TestDefaultViewChanges(t *testing.T) {
 	gainsETH := highLeverageKey{"gains-x500", "ETH"}
 
 	boot, view := defaultViewChanges(nil, publishHighLeverageEV(terms))
-	wantBoot := []defaultViewChange{
-		{highLeverageKey{"gains-x1000", "BTC"}, viewOutside, "cannot open at 500x, its minimum is 700x"},
-		{highLeverageKey{"gains-x1000", "ETH"}, viewOutside, "cannot open at 500x, its minimum is 700x"},
-		{highLeverageKey{"nova-x1000", "BTC"}, viewOutside, "cannot open at 500x, its minimum is 1000x"},
-	}
+	wantBoot := []defaultViewChange{{highLeverageKey{"nova-x1000", "BTC"}, viewOutside, "cannot open at 500x, its minimum is 1000x"}}
 	if !reflect.DeepEqual(boot, wantBoot) {
 		t.Errorf("boot = %v, want %v", boot, wantBoot)
 	}
@@ -216,7 +233,7 @@ func TestDefaultViewChanges(t *testing.T) {
 		want  []defaultViewChange
 	}{
 		{"unchanged", terms, nil},
-		{"degen minimum raised to 750x", raised, []defaultViewChange{{gainsBTC, viewLeft, "cannot open at 500x, its minimum is 750x"}}},
+		{"degen minimum raised to 750x", raised, []defaultViewChange{{gainsBTC, viewLeft, "cannot open at 500x, its minimum is 700x"}}},
 		{"raised again", raised, nil},
 		{"gains read failed", termsWithout(terms, "gains"), []defaultViewChange{{gainsETH, viewLeft, absentThisPass}}},
 		{"gains read again", terms, []defaultViewChange{{gainsBTC, viewBack, ""}, {gainsETH, viewBack, ""}}},
