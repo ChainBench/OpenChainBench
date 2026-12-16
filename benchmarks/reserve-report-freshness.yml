@@ -54,9 +54,11 @@ source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/reserve
 
 prometheus:
   window: 24h
-  # Age of the source itself: watch.json is rebuilt daily, so 36 h tolerates
-  # one late run and flags a Watch that stopped rebuilding.
-  freshness_timestamp_metric: ocb_reserve_watch_updated_timestamp_seconds
+  # Per-issuer stamp: equal to watch.json's updatedAt, exported only while the
+  # issuer's row is valid. watch.json is rebuilt daily, so 36 h tolerates one
+  # late run; an issuer whose row turns invalid, or a Watch that stopped
+  # rebuilding, alerts once per issuer.
+  freshness_timestamp_metric: ocb_reserve_report_valid_timestamp_seconds
   expected_freshness_seconds: 129600
 
 faq:
