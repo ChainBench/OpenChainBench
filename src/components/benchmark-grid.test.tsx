@@ -28,7 +28,7 @@ describe("BenchmarkGrid", () => {
     expect(pageAt).toBeLessThan(section.indexOf(`href="/benchmarks/${bench.slug}"`));
   });
 
-  test("keeps only the locked category's hub pages, ahead of its benchmarks", () => {
+  test("filters hub pages by the locked category", () => {
     const bench = toBenchmarkCardData(perpFeesBoard());
     const rpcPage = { ...highLeverage, href: "/benchmarks/rpc-page", category: "RPC" };
     const html = renderToStaticMarkup(
