@@ -6,6 +6,7 @@ import { LayoutGrid, List, Search } from "lucide-react";
 import type { BenchmarkCardData } from "@/data/benchmarks";
 import { BenchmarkCard } from "@/components/benchmark-card";
 import { categorySlugFromLabel } from "@/lib/categories";
+import { usePillRowScroll } from "@/components/use-pill-row-scroll";
 
 /**
  * Client-side filter/search shell for the All Benchmarks card grid.
@@ -45,6 +46,7 @@ export function BenchmarkGrid({
     lockedCategory,
   );
   const [view, setView] = useState<"grid" | "list">("grid");
+  const pillRow = usePillRowScroll(lockedCategory);
   const q = query.trim().toLowerCase();
 
   const categories = useMemo(() => {
@@ -105,8 +107,11 @@ export function BenchmarkGrid({
   return (
     <div>
       {/* Filter row */}
-      <div className="mb-8 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3">
-        <ul className="-mx-4 px-4 sm:mx-0 sm:px-0 flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible items-center gap-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="mb-8 flex flex-col sm:flex-row sm:items-center gap-3">
+        <ul
+          ref={pillRow}
+          className="-mx-4 px-4 -my-1 py-1 sm:-mx-1 sm:px-1 sm:flex-1 sm:min-w-0 flex flex-nowrap overflow-x-auto scroll-px-1 sm:scroll-pr-8 items-center gap-2 *:shrink-0 [-ms-overflow-style:none] [scrollbar-width:none] sm:[scrollbar-width:thin] max-sm:[&::-webkit-scrollbar]:hidden sm:data-[overflow-right=true]:[mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)]"
+        >
           <li>
             <Link
               href="/benchmarks"
@@ -144,7 +149,7 @@ export function BenchmarkGrid({
           })}
         </ul>
 
-        <div className="sm:ml-auto flex items-center gap-3">
+        <div className="sm:ml-auto sm:shrink-0 flex items-center gap-3">
           {/* View toggle */}
           <div className="hidden sm:inline-flex items-center rounded-md border border-rule p-0.5 bg-surface">
             <button
@@ -174,7 +179,7 @@ export function BenchmarkGrid({
           </div>
 
           {/* Search */}
-          <label className="group relative flex items-center flex-1 sm:flex-none sm:w-56 focus-within:sm:w-72 transition-[width] duration-200">
+          <label className="group relative flex items-center flex-1 sm:flex-none sm:w-56">
             <Search
               size={13}
               strokeWidth={2}
