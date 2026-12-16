@@ -677,6 +677,15 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
     description:
       "LeoRPC is a community Solana RPC operation exposing a publicly documented FREE tier through a query key, one of the few remaining keyless ways to read Solana mainnet.",
   },
+  carbium: {
+    url: "https://carbium.sh",
+    description:
+      "Solana mainnet RPC, WebSocket subscriptions and a Yellowstone gRPC stream behind one key, with a quote API on the same endpoint. Its no-key endpoint serves getSlot and a short list of other read methods at 30 calls a minute per IP address. Served from a single region, Switzerland.",
+    docs: "https://carbium.sh/docs",
+    github: "https://github.com/carbium-sh",
+    twitter: "@carbiumio",
+    chains: ["solana"],
+  },
   aapl: {
     url: "https://www.apple.com",
     description:
