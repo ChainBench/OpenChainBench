@@ -12,11 +12,11 @@ import { VenueSiteLink } from "@/components/venue-site-link";
 import { type EvModel, type EvRow, REALIZED_VOLATILITY } from "@/lib/perp-cost-ev";
 const MINUTE = 1 / 60;
 
-const READ_ON = new Date(REALIZED_VOLATILITY.measuredAt).toLocaleDateString("en-GB", {
-  day: "numeric",
-  month: "long",
-  timeZone: "UTC",
-});
+function dayOf(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+}
+
+const READ_ON = dayOf(REALIZED_VOLATILITY.measuredAt);
 
 function holdLabel(hours: number): string {
   if (hours < MINUTE) return `${Math.max(1, Math.round(hours * 3600))} s`;
@@ -81,14 +81,24 @@ function linkedNames(venues: VenueName[], suffix = ""): ReactNode {
   ));
 }
 
+function laterReadDay(row: EvRow): string | null {
+  const { measuredAt } = row.row.venue;
+  return measuredAt !== undefined && measuredAt > REALIZED_VOLATILITY.measuredAt ? measuredAt : null;
+}
+
 function borrowingSources(rows: EvModel["rows"]): ReactNode {
-  const read = venueNames(
-    rows,
-    (r) => r.parts.borrowing !== null && r.row.venue.execution === "Oracle pool",
-  );
+  const isRead = (r: EvRow) => r.parts.borrowing !== null && r.row.venue.execution === "Oracle pool";
+  const read = venueNames(rows, (r) => isRead(r) && laterReadDay(r) === null);
+  const laterDays = [...new Set(rows.filter(isRead).map(laterReadDay))]
+    .filter((d): d is string => d !== null)
+    .sort();
   const unread = venueNames(rows, (r) => r.parts.borrowing === null);
   const clauses: ReactNode[] = [];
   if (read.length > 0) clauses.push(<>{linkedNames(read)} rates were read on the same day</>);
+  for (const day of laterDays) {
+    const later = venueNames(rows, (r) => isRead(r) && laterReadDay(r) === day);
+    clauses.push(<>{linkedNames(later)} rates on {dayOf(day)}</>);
+  }
   if (unread.length > 0) {
     const rest =
       unread.length === 1

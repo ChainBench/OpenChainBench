@@ -185,8 +185,18 @@ describe("isOpenAt", () => {
     }
   });
 
-  test("a fixed leverage product is open at exactly one leverage", () => {
+  test("Gains degen opens from 200x to 700x on BTC and ETH", () => {
     const degen = VENUES.find((v) => v.id === "gains-degen")!;
+    for (const market of ["BTC", "ETH"] as const) {
+      expect(isOpenAt(degen, market, 199)).toBe(false);
+      expect(isOpenAt(degen, market, 200)).toBe(true);
+      expect(isOpenAt(degen, market, 700)).toBe(true);
+      expect(isOpenAt(degen, market, 701)).toBe(false);
+    }
+  });
+
+  test("a fixed leverage product is open at exactly one leverage", () => {
+    const degen = VENUES.find((v) => v.id === "nova-degen")!;
     expect(isOpenAt(degen, "BTC", 499)).toBe(false);
     expect(isOpenAt(degen, "BTC", 500)).toBe(true);
     expect(isOpenAt(degen, "BTC", 501)).toBe(false);
@@ -206,13 +216,14 @@ describe("unavailableReason", () => {
 
     const at10 = computeCostModel({ side: "long", margin: 1000, leverage: 10, market: "BTC", move: 0.002 });
     const low = new Map(at10.unavailable.map((r) => [r.venue.id, unavailableReason(r, 10)]));
-    expect(low.get("gains-degen")).toBe("fixed at 500x");
+    expect(low.get("gains-degen")).toBe("starts at 200x");
+    expect(low.get("nova-degen")).toBe("fixed at 500x");
 
     const at1000 = computeCostModel({ side: "long", margin: 1000, leverage: 1000, market: "BTC", move: 0.002 });
     const high = new Map(
       at1000.unavailable.map((r) => [r.venue.id, unavailableReason(r, 1000)]),
     );
-    expect(high.get("gains-degen")).toBe("fixed at 500x");
+    expect(high.get("gains-degen")).toBe("caps at 700x");
     expect(high.get("nova-degen")).toBe("fixed at 500x");
     expect(high.get("edgex")).toBe("caps at 100x");
   });
@@ -273,23 +284,23 @@ describe("the crossover", () => {
     }
   });
 
-  test("at 300x Papertrade's rival is Aster Shield's flat fee", () => {
+  test("at 300x Papertrade's rival is Gains' degen pair", () => {
     const model = computeCostModel({ side: "long", margin: 1000, leverage: 300, market: "BTC", move: 0.002 });
     expect(model.live.map((r) => r.venue.id).sort()).toEqual(
-      ["aster-shield-flat", "aster-shield-profit", "moon", "papertrade"],
+      ["aster-shield-flat", "aster-shield-profit", "gains-degen", "moon", "papertrade"],
     );
-    expect(model.rival?.venue.id).toBe("aster-shield-flat");
+    expect(model.rival?.venue.id).toBe("gains-degen");
     expect(model.crossoverMove).not.toBeNull();
   });
 
-  test("a short crosses where the rival's shrinking close meets the haircut", () => {
+  test("long and short cross at the same move", () => {
     const input = { side: "short", margin: 1000, leverage: 300, market: "BTC", move: 0.002 } as const;
     const short = computeCostModel(input);
     const long = computeCostModel({ ...input, side: "long" });
     const crossing = short.crossoverMove!;
     const rivalShare = tradeCost(short.rival!.venue, { ...input, move: crossing }).roundTrip / short.notional;
     expect(crossing * (1 - papertradeKeep("BTC", crossing))).toBeCloseTo(rivalShare, 12);
-    expect(crossing).toBeLessThan(long.crossoverMove!);
+    expect(crossing).toBeCloseTo(long.crossoverMove!, 12);
   });
 });
 

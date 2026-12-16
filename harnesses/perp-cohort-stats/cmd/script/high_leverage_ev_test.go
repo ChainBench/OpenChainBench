@@ -21,6 +21,13 @@ func gtradeDegen(t *testing.T, venue, market string, pair int64, lev, feePerLeg 
 	return v
 }
 
+func gainsDegen(t *testing.T, market string, pair int64) venueTerms {
+	t.Helper()
+	v := gainsVenue(t, degenLiqParams, 700, 0.02)
+	v.market, v.pair, v.minLev = market, pair, 200
+	return v
+}
+
 func gainsX1000(t *testing.T, market string, pair int64) venueTerms {
 	t.Helper()
 	v := gainsVenue(t, x1000LiqParams, 1000, 0.015)
@@ -34,8 +41,8 @@ func fixtureHighLeverageTerms(t *testing.T) []venueTerms {
 	standard.minLev = 1.1
 	return []venueTerms{
 		standard,
-		gtradeDegen(t, "gains", "BTC", 300, 500, 0.02),
-		gtradeDegen(t, "gains", "ETH", 313, 500, 0.02),
+		gainsDegen(t, "BTC", 300),
+		gainsDegen(t, "ETH", 313),
 		gainsX1000(t, "BTC", 496),
 		gainsX1000(t, "ETH", 497),
 		gtradeDegen(t, "nova", "BTC", 300, 500, 0.02),
@@ -131,6 +138,7 @@ func TestPublishHighLeverageEV_Buckets(t *testing.T) {
 		{"gains-x500", "ETH", "all", 500, 0.002},
 		{"gains-x1000", "ETH", "1000x-tp020", 1000, 0.002},
 		{"gains-x1000", "BTC", "max-tp020", 1000, 0.002},
+		{"gains-x500", "BTC", "max-tp020", 700, 0.002},
 	}
 	for _, c := range cases {
 		want, _ := products[c.id+"|"+c.market].expectedResultPct(c.lev, c.move)
