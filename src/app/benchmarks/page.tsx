@@ -6,6 +6,7 @@ import { BenchmarkGrid } from "@/components/benchmark-grid";
 import { VenueSiteLink } from "@/components/venue-site-link";
 import { safeJsonLd } from "@/lib/jsonld";
 import { hubDateModified, datedCollectionLd } from "@/lib/hub-dates";
+import { HUB_PAGES } from "@/lib/hub-pages";
 import { pageMetadata } from "@/lib/page-metadata";
 
 export const revalidate = 3600;
@@ -109,7 +110,7 @@ export default async function BenchmarksPage() {
           on the same trade.
         </p>
       </header>
-      <BenchmarkGrid benchmarks={benchmarks.map(toBenchmarkCardData)} />
+      <BenchmarkGrid benchmarks={benchmarks.map(toBenchmarkCardData)} pages={HUB_PAGES} />
     </article>
   );
 }
