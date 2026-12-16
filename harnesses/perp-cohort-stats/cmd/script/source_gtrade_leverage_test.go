@@ -73,6 +73,8 @@ var expectedGtradeSymbols = map[int64]string{
 	300: "BTCDEGEN",
 	313: "ETHDEGEN",
 	458: "BTC1000",
+	496: "BTC1000",
+	497: "ETH1000",
 }
 
 type gtradeTVPairs struct {
@@ -193,6 +195,8 @@ var fakeGtradePairs = map[int64]fakeGtradePair{
 	300: {500000, 500000, 200000000, degenLiqParams},
 	313: {500000, 500000, 200000000, degenLiqParams},
 	458: {1000000, 999999, 100000000, degenLiqParams},
+	496: {1000000, 700000, 150000000, x1000LiqParams},
+	497: {1000000, 700000, 150000000, x1000LiqParams},
 }
 
 func fakeWords(vals ...int64) string {
@@ -270,7 +274,7 @@ func (f fakeGtradeRPC) RoundTrip(req *http.Request) (*http.Response, error) {
 	return answer(f.answer(tx.Data[:10], idx))
 }
 
-func TestNovaBTC1000PublishesTheThousandTab(t *testing.T) {
+func TestX1000PairsPublishTheThousandTab(t *testing.T) {
 	s := &LeverageTermsSource{client: &http.Client{Transport: fakeGtradeRPC{t: t}}}
 	if _, err := s.Fetch(); err != nil {
 		t.Fatalf("fetch: %v", err)
@@ -280,11 +284,15 @@ func TestNovaBTC1000PublishesTheThousandTab(t *testing.T) {
 	}
 	approx(t, "nova BTC room at 1000x", testutil.ToFloat64(perpLiqPriceMovePct.WithLabelValues("nova", "BTC", "1000x")), 0.06, 1e-9)
 	approx(t, "nova BTC room at its max", testutil.ToFloat64(perpLiqPriceMovePct.WithLabelValues("nova", "BTC", "all")), 0.06, 1e-9)
-	if got := testutil.ToFloat64(perpLeverageMax.WithLabelValues("gains", "BTC", "1000x")); got != 0 {
-		t.Fatalf("gains BTC on the 1000x tab = %v, want no row", got)
-	}
 	if got := testutil.ToFloat64(perpLeverageMax.WithLabelValues("nova", "ETH", "1000x")); got != 0 {
 		t.Fatalf("nova ETH on the 1000x tab = %v, want no row", got)
+	}
+	for _, market := range []string{"BTC", "ETH"} {
+		if got := testutil.ToFloat64(perpLeverageMax.WithLabelValues("gains", market, "1000x")); got != 1000 {
+			t.Fatalf("gains %s max leverage on the 1000x tab = %v, want 1000", market, got)
+		}
+		approx(t, "gains "+market+" room at 1000x", testutil.ToFloat64(perpLiqPriceMovePct.WithLabelValues("gains", market, "1000x")), 0.06, 1e-9)
+		approx(t, "gains "+market+" room at 500x", testutil.ToFloat64(perpLiqPriceMovePct.WithLabelValues("gains", market, "500x")), 0.12, 1e-9)
 	}
 }
 
