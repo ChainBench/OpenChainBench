@@ -13,10 +13,12 @@ import (
 )
 
 const (
-	bnbFixtureHash    = "0xe1967493267effb53cd9bb234d0ef1a9a7433e93f8d3147eb5831f617b3f70aa"
-	bnbFixtureSigner  = "0xe0dbc2d44d6e2ccc86f47e0b61d7d864aeff60bb"
-	bnbFixtureRouter  = "0x2fba633d7b9bfe947cfa7d2d86aef05014b41024"
-	bnbFixtureWBNBUSD = 450.0
+	bnbFixtureHash       = "0xe1967493267effb53cd9bb234d0ef1a9a7433e93f8d3147eb5831f617b3f70aa"
+	bnbFixtureSigner     = "0xe0dbc2d44d6e2ccc86f47e0b61d7d864aeff60bb"
+	bnbFixtureRouter     = "0x2fba633d7b9bfe947cfa7d2d86aef05014b41024"
+	bnbFixtureWBNBUSD    = 450.0
+	codexFixtureWBNBUSD  = 426.42095535
+	codexFixtureValueUSD = 0.1045122293
 )
 
 func readFrame(t *testing.T, name string) []byte {
@@ -85,14 +87,21 @@ func TestLiveFramesDecodeToTradeReports(t *testing.T) {
 		maker    string
 		venue    string
 		side     string
+		priceUSD float64
 		valueUSD float64
 	}{
-		{"birdeye", bnbFixtureSigner, "PancakeSwap", "sell", 36.27969920058555},
-		{"okx", bnbFixtureRouter, "PancakeSwap V3", "sell", 36.2630088699202},
-		{"metastreams", bnbFixtureRouter, "pancake_v3", "sell", 36.26210282087928},
-		{"serialized", bnbFixtureSigner, "", "buy", 36.2798835891954},
-		{"mobula", "", "", "sell", 36.281096815862185},
-		{"codex", "0xc3fff65a32cc106c82295be83ad7dfd310045f02", "", "sell", 51.068406535},
+		{"birdeye", bnbFixtureSigner, "PancakeSwap", "sell", bnbFixtureWBNBUSD, 36.27969920058555},
+		{"okx", bnbFixtureRouter, "PancakeSwap V3", "sell", bnbFixtureWBNBUSD, 36.2630088699202},
+		{
+			"metastreams", bnbFixtureRouter, "pancake_v3", "sell",
+			bnbFixtureWBNBUSD, 36.26210282087928,
+		},
+		{"serialized", bnbFixtureSigner, "", "buy", bnbFixtureWBNBUSD, 36.2798835891954},
+		{"mobula", "", "", "sell", bnbFixtureWBNBUSD, 36.281096815862185},
+		{
+			"codex", "0xbf2eca107b9818f117bed2f3a9af05b120af5118", "PancakeSwap", "buy",
+			codexFixtureWBNBUSD, codexFixtureValueUSD,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.feed, func(t *testing.T) {
@@ -103,8 +112,8 @@ func TestLiveFramesDecodeToTradeReports(t *testing.T) {
 			if !withinTolerance(r.valueUSD, tc.valueUSD) {
 				t.Errorf("valueUSD = %v, want %v", r.valueUSD, tc.valueUSD)
 			}
-			if !withinTolerance(r.priceUSD, bnbFixtureWBNBUSD) {
-				t.Errorf("priceUSD = %v, want the WBNB leg near %v", r.priceUSD, bnbFixtureWBNBUSD)
+			if !withinTolerance(r.priceUSD, tc.priceUSD) {
+				t.Errorf("priceUSD = %v, want the WBNB leg near %v", r.priceUSD, tc.priceUSD)
 			}
 		})
 	}
@@ -181,6 +190,7 @@ func TestLiveFrames_FieldTypeChange(t *testing.T) {
 		{"metastreams", "sender"},
 		{"metastreams", "usd"},
 		{"codex", "maker"},
+		{"codex", "exchangeName"},
 		{"codex", "eventDisplayType"},
 	}
 	for _, tc := range cases {
@@ -209,6 +219,7 @@ func TestLiveFrames_FieldValueChange(t *testing.T) {
 		{"birdeye", "tokenPrice", `null`, rejectMissingPrice},
 		{"birdeye", "tokenPrice", `""`, rejectMissingPrice},
 		{"okx", "isBuy", `null`, rejectMissingSide},
+		{"codex", "exchangeName", `null`, rejectMissingVenue},
 	}
 	for _, tc := range cases {
 		t.Run(tc.feed+"_"+tc.field+"_"+tc.value, func(t *testing.T) {

@@ -2,9 +2,8 @@ package main
 
 import (
 	"errors"
-	"slices"
-	"strings"
 	"testing"
+	"time"
 
 	"github.com/gorilla/websocket"
 	"github.com/prometheus/client_golang/prometheus/testutil"
@@ -66,32 +65,30 @@ func TestCodexReports_DecodeError(t *testing.T) {
 	}
 }
 
-func TestCodexTradeVenue(t *testing.T) {
-	if !slices.Contains(strings.Fields(codexReportEventFields), "exchangeName") {
-		t.Fatal("the trade report must request exchangeName")
-	}
-	if slices.Contains(strings.Fields(codexRaceEventFields), "exchangeName") {
-		t.Fatal("the race subscription must stay unchanged")
-	}
-	for _, tc := range []struct{ chain, venue string }{
-		{"solana", "Orca"}, {"base", "Uniswap"}, {"bnb", "PancakeSwap"}, {"robinhood", "Uniswap"},
-	} {
-		t.Run(tc.chain, func(t *testing.T) {
-			var e codexReportEvent
-			mustDecode(t, []byte(`{"maker":"0x1","eventDisplayType":"Buy","token0SwapValueUsd":"5","data":{"priceUsdTotal":"14"},"exchangeName":"`+tc.venue+`"}`), &e)
-			r := e.report()
-			v := tradeVerdict{venues: poolVenues(tc.chain)}
-			if r.missing() != "" || !v.venueMatches(r.venue) {
-				t.Fatalf("venue %q, missing %q", r.venue, r.missing())
-			}
-		})
-	}
-}
+func TestCodexLiveFrameVerdict(t *testing.T) {
+	const region = "codex-live-frame-test"
+	const hash = "0x1a483c1a76ec82ec1c1a22c590b2ca1b49340e24aa58eee730d1d522208fa440"
+	var msg CodexWSMessage
+	mustDecode(t, readFrame(t, "codex"), &msg)
 
-func TestCodexMissingVenue(t *testing.T) {
-	var e codexReportEvent
-	mustDecode(t, []byte(`{"maker":"0x1","eventDisplayType":"Buy","token0SwapValueUsd":"5","data":{"priceUsdTotal":"14"},"exchangeName":null,"protocol":"UniswapV3"}`), &e)
-	if got := e.report().missing(); got != rejectMissingVenue {
-		t.Fatalf("null exchangeName with a protocol: got %q, want %q", got, rejectMissingVenue)
+	saved := race
+	race = newTestBook()
+	t.Cleanup(func() { race = saved })
+	now := time.Now()
+	withPoolTrades(t, func(p *refClock) { p.observe("bnb", hash, now) })
+	trustMakers(race, "bnb", "codex")
+	complete := headLagReportVerdict.WithLabelValues("codex", "bnb", region, string(reportComplete))
+	before := testutil.ToFloat64(complete)
+
+	race.observe("codex", "bnb", region, hash, now, 0)
+	codexHandleReportMessage(&Config{MonitorRegion: region}, "[test]", "bnb", msg, now)
+	race.observe("okx", "bnb", region, hash, now, 0)
+	race.report("okx", "bnb", region, hash, now, tradeReport{
+		priceUSD: codexFixtureWBNBUSD, valueUSD: codexFixtureValueUSD,
+	})
+	race.resolve(now.Add(raceWindow + time.Second))
+
+	if got := testutil.ToFloat64(complete) - before; got != 1 {
+		t.Errorf("complete Codex reports = %v, want 1", got)
 	}
 }

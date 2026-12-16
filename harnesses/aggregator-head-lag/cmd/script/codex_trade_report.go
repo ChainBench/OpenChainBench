@@ -9,7 +9,8 @@ import (
 
 const (
 	codexRaceEventFields   = "blockNumber timestamp transactionHash eventType"
-	codexReportEventFields = "transactionHash eventType eventDisplayType maker exchangeName token0SwapValueUsd token1SwapValueUsd" +
+	codexReportEventFields = "transactionHash eventType eventDisplayType maker exchangeName" +
+		" token0SwapValueUsd token1SwapValueUsd" +
 		" data { ... on SwapEventData { priceUsd priceUsdTotal } }"
 	codexReportSubPrefix = "report_"
 )
