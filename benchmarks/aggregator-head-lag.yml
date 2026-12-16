@@ -72,6 +72,8 @@ methodology:
   - "Consequence for the Solana column: `head_lag_seconds` there is the lag behind the first feed in a race, so it moved with the same fix. Figures published before 2026-10-04 for OKX and Birdeye on that column were measured on a wider set of trades than the other four feeds."
   - "Solana headline: `head_lag_seconds` is the lag behind the first observation of the trade, our node included, floored at 1 ms. GeckoTerminal polls and lands 15 to 100 s later; it is measured against the same first arrival."
   - "Reading a raced column (Solana, BNB Chain, Robinhood Chain): the leading feed's figure is the floor, not a measured latency. Whichever feed wins a race is zero behind itself, published as 1 ms so the row renders. The gap to the next feed is not a speed ratio, it is how far behind the others arrived. Read the leader through First to report and the others through their own lag."
+  - "Behind first (since 2026-12-16): for every scored race, each feed's arrival minus the first feed's arrival on the same clock, 0 for the winner, our own node excluded. The columns are the median and 90th percentile over 24 h of the trades that feed delivered: how far it trails when it does not win. Trades it never delivered are not in them."
+  - "Behind first is read from the histogram `head_lag_behind_first_seconds`, with buckets at 0.5, 1, 2, 3, 5, 7.5, 10, 15 and 20 ms at the low end, so a figure between two edges is interpolated."
   - "Regions: us-east, eu-west, sgp. Cross-region median reported in the headline."
   - "Reference on Base: a chain-wide `logs` subscription we hold on Base's sequencer node (`mainnet-preconf.base.org`) in every region, the first sighting of each transaction taken as the zero point. Measured 2026-11-06 against two public Base WebSockets, it saw the transaction first on 99 to 100 percent of about 1,500 trades, with a median lead of 117 and 151 ms."
   - "Base Denim (2026-11-05 18:00 UTC) replaced flashblocks with 200 ms canonical blocks and removed the preconfirmed state. Both former reference sources, the flashblock stream and `pendingLogs`, went silent at activation, so no Base trade was scored from 2026-11-05 18:00 UTC until the move to sealed logs on 2026-11-06. Base figures before Denim were measured against flashblock preconfirmations and are not comparable with figures after it."
@@ -94,7 +96,7 @@ methodology:
 findings:
   - "On Base {{best_name:chain:base}} reported {{best_p50:chain:base}} of trades before every other feed over the last 24 h; the trailer is {{worst_name:chain:base}} at {{worst_p50:chain:base}}."
   - "On Solana {{best_name:chain:solana}} leads at {{best_p50:chain:solana}} of trades, on BNB Chain {{best_name:chain:bnb}} at {{best_p50:chain:bnb}}, on Robinhood Chain {{best_name:chain:robinhood}} at {{best_p50:chain:robinhood}}. Which feed is first shifts by chain: pick on the chain you integrate."
-  - "A share of wins is not a speed ratio. A feed first on 3% of trades can trail the leader by a few milliseconds or by seconds; the share says who arrived first, not by how much."
+  - "A share of wins is not a speed ratio. A feed first on 3% of trades can trail the leader by a few milliseconds or by seconds; the share says who arrived first, and the Behind first columns say by how much."
   - "Push feeds (WebSocket, GraphQL subscription) emit the moment the provider's indexer has the event rather than on the next poll cycle, which is why every feed in this race is a push feed and why REST pollers cannot enter it."
   - "Before Denim, what a provider read on Base mattered more than its pipeline: flashblock preconfirmations came about 1.6 s (median over 21,538 transactions) before the sealed block was queryable. Since 2026-11-05 every block is sealed and 200 ms long, there is no preconfirmation layer left to read, and the Base race is decided by provider pipeline."
 
@@ -156,6 +158,41 @@ dimensions:
     - { value: us-east, label: US-East }
     - { value: eu-west, label: EU-West }
     - { value: sgp,     label: Singapore }
+
+# The share says who arrived first; these say by how much the others
+# trailed. Read from the harness histogram head_lag_behind_first_seconds
+# (race.go), one sample per feed per scored race, 0 for the winner. The
+# loader injects aggregator=, chain= and region= into the only brace, and
+# sum by (le) pools the three regions on the All regions view.
+metric_panels:
+  - id: behind_first_p50
+    label: Behind first, median
+    label_key: aggregator
+    metric: 1000 * histogram_quantile(0.5, sum by (le) (increase(head_lag_behind_first_seconds_bucket{}[24h])))
+    unit: ms
+    higher_is_better: false
+    description: "Median over 24 h of how far behind the first feed this feed delivered each trade, in ms, 0 on trades it won."
+  - id: behind_first_p90
+    label: Behind first, p90
+    label_key: aggregator
+    metric: 1000 * histogram_quantile(0.9, sum by (le) (increase(head_lag_behind_first_seconds_bucket{}[24h])))
+    unit: ms
+    higher_is_better: false
+    tab: false
+    description: "90th percentile over 24 h of how far behind the first feed this feed delivered each trade, in ms."
+
+ledger_columns:
+  # Declaring any column replaces the default layout, so the headline is
+  # re-declared first: it stays the sort key.
+  - label: "First to report"
+    slot: p50
+    unit: pct
+  - label: "Behind 1st, median"
+    panel: behind_first_p50
+    unit: ms
+  - label: "Behind 1st, p90"
+    panel: behind_first_p90
+    unit: ms
 
 # Rank matrix query gates the per-region badge claims. The bench
 # metric uses the `aggregator` label (legacy harness naming); we use
