@@ -5,7 +5,7 @@ go 1.24.0
 toolchain go1.24.4
 
 require (
-	github.com/ChainBench/OpenChainBench/harnesses/kit v0.0.0-20261217113825-e11b7fb96b44
+	github.com/ChainBench/OpenChainBench/harnesses/kit v0.0.0-20261217130227-d0d278f8c53b
 	github.com/ethereum/go-ethereum v1.17.2
 	github.com/gagliardetto/solana-go v1.18.0
 	github.com/mr-tron/base58 v1.2.0

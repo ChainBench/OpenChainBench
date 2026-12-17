@@ -3,7 +3,7 @@ module github.com/mobula/perp-liq-rate
 go 1.24.0
 
 require (
-	github.com/ChainBench/OpenChainBench/harnesses/kit v0.0.0-20261217113825-e11b7fb96b44
+	github.com/ChainBench/OpenChainBench/harnesses/kit v0.0.0-20261217130227-d0d278f8c53b
 	github.com/prometheus/client_golang v1.20.5
 	github.com/prometheus/client_model v0.6.1
 )
