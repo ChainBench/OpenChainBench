@@ -1,4 +1,4 @@
-FROM prom/prometheus:latest
+FROM prom/prometheus:latest@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
 
 USER root
 

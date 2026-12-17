@@ -15,7 +15,7 @@
 #     in railway.toml so the platform healthcheck routes to the same port.
 
 # ------------------------------------------------------------------ build --
-FROM golang:1.24-bookworm AS build
+FROM golang:1.24-bookworm@sha256:1a6d4452c65dea36aac2e2d606b01b4a029ec90cc1ae53890540ce6173ea77ac AS build
 
 WORKDIR /src
 
@@ -39,7 +39,7 @@ RUN CGO_ENABLED=1 GOOS=linux GOARCH=amd64 \
       -o /out/hl-archive ./cmd/hl-archive
 
 # -------------------------------------------------------------- runtime --
-FROM debian:bookworm-slim
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
 WORKDIR /app
 
