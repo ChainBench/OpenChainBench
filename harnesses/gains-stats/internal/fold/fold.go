@@ -2,6 +2,7 @@ package fold
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"math/big"
 	"sort"
@@ -13,9 +14,12 @@ import (
 )
 
 const (
-	usdE8      = 100_000_000
-	centsScale = 1_000_000
+	usdE8          = 100_000_000
+	centsScale     = 1_000_000
+	maxSafeInteger = 1<<53 - 1
 )
+
+var ErrOutOfRange = errors.New("value beyond the published integer range")
 
 type Collateral struct {
 	Index     uint8    `json:"index"`
@@ -105,7 +109,11 @@ func Day(
 		return ChainDay{}, Carry{}, err
 	}
 	next.Prices = prices
-	return s.row(day, collaterals, prices, next), next, nil
+	row, err := s.row(day, collaterals, prices, next)
+	if err != nil {
+		return ChainDay{}, Carry{}, err
+	}
+	return row, next, nil
 }
 
 func ordered(events []gains.Event) []gains.Event {
@@ -212,9 +220,10 @@ func (s *sums) row(
 	collaterals map[uint8]Collateral,
 	prices map[uint8]*big.Int,
 	carry Carry,
-) ChainDay {
+) (ChainDay, error) {
+	conv := &conversion{}
 	cents := func(idx uint8, amount *big.Int) int64 {
-		return Cents(amount, collaterals[idx].Precision, prices[idx])
+		return conv.keep(Cents(amount, collaterals[idx].Precision, prices[idx]))
 	}
 	row := ChainDay{Day: day, Actions: s.actions, Collaterals: map[uint8]CollateralDay{}}
 	longs, shorts := carry.openInterest()
@@ -237,7 +246,19 @@ func (s *sums) row(
 	}
 	row.Traders = sortedAddresses(s.traders)
 	row.Gns = s.gns.day(cents)
-	return row
+	if conv.err != nil {
+		return ChainDay{}, fmt.Errorf("%s: %w", day, conv.err)
+	}
+	return row, nil
+}
+
+type conversion struct{ err error }
+
+func (c *conversion) keep(v int64, err error) int64 {
+	if err != nil && c.err == nil {
+		c.err = err
+	}
+	return v
 }
 
 func (r *ChainDay) addShare(kind gains.FeeKind, cents int64) {
@@ -255,14 +276,23 @@ func (r *ChainDay) addShare(kind gains.FeeKind, cents int64) {
 	}
 }
 
-func Cents(amount, precision, priceE8 *big.Int) int64 {
+func Cents(amount, precision, priceE8 *big.Int) (int64, error) {
 	if amount == nil || amount.Sign() == 0 {
-		return 0
+		return 0, nil
 	}
-	num := new(big.Int).Mul(amount, priceE8)
-	den := new(big.Int).Mul(precision, big.NewInt(centsScale))
-	num.Add(num, new(big.Int).Quo(den, big.NewInt(2)))
-	return num.Quo(num, den).Int64()
+	return roundQuo(
+		new(big.Int).Mul(amount, priceE8),
+		new(big.Int).Mul(precision, big.NewInt(centsScale)),
+	)
+}
+
+func roundQuo(num, den *big.Int) (int64, error) {
+	q := new(big.Int).Add(num, new(big.Int).Quo(den, big.NewInt(2)))
+	q.Quo(q, den)
+	if q.CmpAbs(big.NewInt(maxSafeInteger)) > 0 {
+		return 0, ErrOutOfRange
+	}
+	return q.Int64(), nil
 }
 
 func addTo(m map[uint8]*big.Int, idx uint8, v *big.Int) {
