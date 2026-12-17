@@ -136,7 +136,7 @@ describe("toGainsView", () => {
 		expect(view?.windows.all.meanNewTraders).toBe(6);
 	});
 
-	test.each([
+	test.each<[string, number, string[]]>([
 		["no trade, nothing open, leaves", 0, ["arbitrum"]],
 		["no trade, still open, stays", 7_00, ["arbitrum", "megaeth"]],
 	])("chain in the 30-day breakdown: %s", (_, oiLongCents, chains) => {
