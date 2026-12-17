@@ -86,7 +86,7 @@ export function KpiStrip({ w }: { w: BoardWindow }) {
 				label={`New traders · ${label}`}
 				value={fmtCountFull(summary.newTraders)}
 			>
-				{fmtCountFull(summary.meanTraders)} traders a day on average
+				{fmtCountFull(summary.meanNewTraders)} new a day on average
 			</Kpi>
 			<Kpi
 				label="GNS supply"

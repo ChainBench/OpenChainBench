@@ -38,7 +38,7 @@ export type WindowSummary = {
 	feesUsd: number;
 	previousFeesUsd: number | null;
 	newTraders: number;
-	meanTraders: number;
+	meanNewTraders: number;
 	supplyChangeGns: number | null;
 	buybackUsd: number;
 	buybackGns: { burned: number; treasury: number; staking: number };
@@ -262,23 +262,27 @@ function chainBreakdown(
 	first: string,
 	last: string,
 ): WindowSummary["byChain"] {
-	return h.chains.map((c) => {
+	return h.chains.flatMap((c) => {
 		const rows = h.chainDays.filter(
 			(r) => r.chain === c.slug && inWindow(r.day, first, last),
 		);
 		const lastRow = rows.find((r) => r.day === last);
-		return {
-			key: c.slug,
-			label: c.name,
-			chain: c.slug,
-			volumeUsd: usd(sum(rows.map((r) => r.volumeCents))),
-			tradingFeesUsd: usd(
-				sum(rows.map((r) => r.tradingFeeCents + r.liquidationFeeCents)),
-			),
-			holdingFeesUsd: usd(sum(rows.map((r) => r.holdingFeeCents))),
-			oiUsd: lastRow ? usd(lastRow.oiLongCents + lastRow.oiShortCents) : 0,
-			tradersLastDay: lastRow?.traders ?? 0,
-		};
+		const oiCents = lastRow ? lastRow.oiLongCents + lastRow.oiShortCents : 0;
+		if (oiCents === 0 && rows.every((r) => r.actions === 0)) return [];
+		return [
+			{
+				key: c.slug,
+				label: c.name,
+				chain: c.slug,
+				volumeUsd: usd(sum(rows.map((r) => r.volumeCents))),
+				tradingFeesUsd: usd(
+					sum(rows.map((r) => r.tradingFeeCents + r.liquidationFeeCents)),
+				),
+				holdingFeesUsd: usd(sum(rows.map((r) => r.holdingFeeCents))),
+				oiUsd: usd(oiCents),
+				tradersLastDay: lastRow?.traders ?? 0,
+			},
+		];
 	});
 }
 
@@ -358,8 +362,8 @@ function windowSummary(
 		feesUsd: windowSum(fees),
 		previousFeesUsd: previous(fees),
 		newTraders: sum(totalDays.map((t) => t.newTraders)),
-		meanTraders: totalDays.length
-			? sum(totalDays.map((t) => t.traders)) / totalDays.length
+		meanNewTraders: totalDays.length
+			? sum(totalDays.map((t) => t.newTraders)) / totalDays.length
 			: 0,
 		supplyChangeGns: supplyByChain.length
 			? sum(supplyByChain.map((s) => s.changeGns))

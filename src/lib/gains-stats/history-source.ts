@@ -35,7 +35,7 @@ async function loadGainsView(): Promise<GainsView> {
 
 const getGainsViewCached = unstable_cache(
 	loadGainsView,
-	["gains-stats-view-v1"],
+	["gains-stats-view-v2"],
 	{
 		revalidate: REVALIDATE_S,
 		tags: ["gains-stats"],
