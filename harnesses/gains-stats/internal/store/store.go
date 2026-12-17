@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	stateVersion = 1
+	stateVersion = 2
 	stateMode    = 0o600
 )
 
@@ -31,6 +31,7 @@ type Row struct {
 }
 
 type ChainState struct {
+	Seeded        bool                      `json:"seeded"`
 	FrozenThrough utcday.Day                `json:"frozenThrough"`
 	Carry         fold.Carry                `json:"carry"`
 	Collaterals   map[uint8]fold.Collateral `json:"collaterals"`
@@ -78,6 +79,7 @@ func (s *Store) Chain(slug snapshot.ChainSlug) ChainState {
 	defer s.mu.Unlock()
 	cs := s.chain(slug)
 	return ChainState{
+		Seeded:        cs.Seeded,
 		FrozenThrough: cs.FrozenThrough,
 		Carry:         cs.Carry,
 		Collaterals:   copyCollaterals(cs.Collaterals),
@@ -88,6 +90,14 @@ func (s *Store) SetCollaterals(slug snapshot.ChainSlug, collaterals map[uint8]fo
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.chain(slug).Collaterals = copyCollaterals(collaterals)
+}
+
+func (s *Store) Seed(slug snapshot.ChainSlug, carry fold.Carry) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cs := s.chain(slug)
+	cs.Carry = carry
+	cs.Seeded = true
 }
 
 func (s *Store) Freeze(slug snapshot.ChainSlug, row fold.ChainDay, carry fold.Carry) error {

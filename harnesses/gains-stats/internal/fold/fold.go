@@ -22,7 +22,6 @@ const (
 var ErrOutOfRange = errors.New("value beyond the published integer range")
 
 type Collateral struct {
-	Index     uint8    `json:"index"`
 	Symbol    string   `json:"symbol"`
 	Precision *big.Int `json:"precision"`
 	Stable    bool     `json:"stable"`
@@ -41,7 +40,7 @@ type ChainDay struct {
 	Actions          int                     `json:"actions"`
 	GovFeeCents      int64                   `json:"govFeeCents"`
 	VaultFeeCents    int64                   `json:"vaultFeeCents"`
-	OtcFeeCents      int64                   `json:"otcFeeCents"`
+	StakerFeeCents   int64                   `json:"stakerFeeCents"`
 	TriggerFeeCents  int64                   `json:"triggerFeeCents"`
 	ReferralFeeCents int64                   `json:"referralFeeCents"`
 	HoldingFeeCents  int64                   `json:"holdingFeeCents"`
@@ -153,6 +152,9 @@ func (s *sums) add(ev gains.Event, collaterals map[uint8]Collateral, next Carry)
 	case gains.Oi:
 		key := OiKey{Collateral: e.Collateral, Pair: e.Pair}
 		next.Oi[key] = OiSides{Long: e.Long, Short: e.Short}
+	case gains.OiBeforeV10:
+		key := OiKey{Collateral: e.Collateral, Pair: e.Pair}
+		next.OiBeforeV10[key] = OiSides{Long: e.Long, Short: e.Short}
 	}
 	return nil
 }
@@ -197,9 +199,11 @@ func (s *sums) priced(carry Carry) map[uint8]struct{} {
 			need[idx] = struct{}{}
 		}
 	}
-	for k, sides := range carry.Oi {
-		if sides.Long.Sign() != 0 || sides.Short.Sign() != 0 {
-			need[k.Collateral] = struct{}{}
+	for _, book := range []map[OiKey]OiSides{carry.Oi, carry.OiBeforeV10} {
+		for k, sides := range book {
+			if sides.Long.Sign() != 0 || sides.Short.Sign() != 0 {
+				need[k.Collateral] = struct{}{}
+			}
 		}
 	}
 	return need
@@ -215,15 +219,19 @@ func (s *sums) row(
 	cents := func(idx uint8, amount *big.Int) int64 {
 		return conv.keep(Cents(amount, collaterals[idx].Precision, prices[idx]))
 	}
+	centsBeforeV10 := func(idx uint8, amount *big.Int) int64 {
+		return conv.keep(Cents(amount, gains.PrecisionBeforeV10, prices[idx]))
+	}
 	row := ChainDay{Day: day, Actions: s.actions, Collaterals: map[uint8]CollateralDay{}}
-	longs, shorts := carry.openInterest()
+	longs, shorts := openInterest(carry.Oi)
+	oldLongs, oldShorts := openInterest(carry.OiBeforeV10)
 	for idx := range s.priced(carry) {
 		row.Collaterals[idx] = CollateralDay{
 			VolumeCents:         cents(idx, s.volume[idx]),
 			TradingFeeCents:     cents(idx, s.tradingFee[idx]),
 			LiquidationFeeCents: cents(idx, s.liqFee[idx]),
-			OiLongCents:         cents(idx, longs[idx]),
-			OiShortCents:        cents(idx, shorts[idx]),
+			OiLongCents:         cents(idx, longs[idx]) + centsBeforeV10(idx, oldLongs[idx]),
+			OiShortCents:        cents(idx, shorts[idx]) + centsBeforeV10(idx, oldShorts[idx]),
 		}
 		row.HoldingFeeCents += cents(idx, s.holding[idx])
 	}
@@ -254,10 +262,10 @@ func (r *ChainDay) addShare(kind gains.FeeKind, cents int64) {
 	switch kind {
 	case gains.FeeGov:
 		r.GovFeeCents += cents
-	case gains.FeeVault, gains.FeeVaultOc:
+	case gains.FeeVault:
 		r.VaultFeeCents += cents
-	case gains.FeeOtc:
-		r.OtcFeeCents += cents
+	case gains.FeeOtc, gains.FeeVaultOc:
+		r.StakerFeeCents += cents
 	case gains.FeeReferral:
 		r.ReferralFeeCents += cents
 	case gains.FeeTrigger:

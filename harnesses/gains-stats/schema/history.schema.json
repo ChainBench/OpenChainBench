@@ -151,7 +151,7 @@
           "minimum": 0,
           "maximum": 9007199254740991
         },
-        "otcFeeCents": {
+        "stakerFeeCents": {
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
@@ -205,7 +205,7 @@
         "liquidationFeeCents",
         "govFeeCents",
         "vaultFeeCents",
-        "otcFeeCents",
+        "stakerFeeCents",
         "triggerFeeCents",
         "referralFeeCents",
         "holdingFeeCents",

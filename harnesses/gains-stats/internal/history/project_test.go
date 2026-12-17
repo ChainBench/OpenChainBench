@@ -25,7 +25,7 @@ func TestProject_TradersAcrossChainsAndWindows(t *testing.T) {
 		}
 		return out
 	}
-	d1, d8 := d0.Next(), d0.AddDays(8)
+	d1, d8 := d0.Next(), addDays(d0, 8)
 	snap := store.Snapshot{Chains: map[snapshot.ChainSlug]store.ChainSnapshot{
 		snapshot.ChainSlugArbitrum: {
 			FrozenThrough: d8,
@@ -51,6 +51,9 @@ func TestProject_TradersAcrossChainsAndWindows(t *testing.T) {
 		t.Errorf("day 8 totals = %+v, want 1 over 7 days, 4 over 30, 1 new", day8)
 	}
 	for _, row := range h.ChainDays {
+		if row.Chain == snapshot.ChainSlugBase && row.Day == d0.String() {
+			t.Errorf("base has a row on %s, before its first day", d0)
+		}
 		if row.Chain == snapshot.ChainSlugBase && row.Day == d1.String() && row.NewTraders != 2 {
 			t.Errorf(
 				"base new traders on its first day = %d, want 2 (new to the chain)",
@@ -67,13 +70,20 @@ func TestProject_CompleteThroughIsTheSlowestChain(t *testing.T) {
 		{Slug: snapshot.ChainSlugBase, FirstDay: d0},
 	}
 	snap := store.Snapshot{Chains: map[snapshot.ChainSlug]store.ChainSnapshot{
-		snapshot.ChainSlugArbitrum: {FrozenThrough: d0.AddDays(5)},
-		snapshot.ChainSlugBase:     {FrozenThrough: d0.AddDays(2)},
+		snapshot.ChainSlugArbitrum: {FrozenThrough: addDays(d0, 5)},
+		snapshot.ChainSlugBase:     {FrozenThrough: addDays(d0, 2)},
 	}}
 
 	h, ok := history.Project(chains, snap, time.Unix(0, 0))
 
-	if !ok || h.CompleteThrough != d0.AddDays(2).String() {
-		t.Fatalf("completeThrough = %s, want %s", h.CompleteThrough, d0.AddDays(2))
+	if !ok || h.CompleteThrough != addDays(d0, 2).String() {
+		t.Fatalf("completeThrough = %s, want %s", h.CompleteThrough, addDays(d0, 2))
 	}
+}
+
+func addDays(d utcday.Day, n int) utcday.Day {
+	for range n {
+		d = d.Next()
+	}
+	return d
 }

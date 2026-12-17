@@ -39,7 +39,6 @@ func (d Day) IsZero() bool      { return d.start.IsZero() }
 func (d Day) Before(o Day) bool { return d.start.Before(o.start) }
 func (d Day) After(o Day) bool  { return d.start.After(o.start) }
 func (d Day) String() string    { return d.start.Format(layout) }
-func (d Day) AddDays(n int) Day { return Day{start: d.start.AddDate(0, 0, n)} }
 func (d Day) Equal(o Day) bool  { return d.start.Equal(o.start) }
 func (d Day) MarshalText() ([]byte, error) {
 	if d.IsZero() {

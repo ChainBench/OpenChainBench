@@ -126,6 +126,14 @@ func (a *App) sweepChain(ctx context.Context, c chain.Chain, src Source) error {
 		return err
 	}
 	st := a.store.Chain(c.Slug)
+	if !st.Seeded {
+		seeded, err := seedOiBeforeV10(ctx, c, src, collaterals)
+		if err != nil {
+			return fmt.Errorf("%s seed: %w", c.Slug, err)
+		}
+		a.store.Seed(c.Slug, seeded)
+		st.Carry = seeded
+	}
 	day := c.FirstDay
 	if !st.FrozenThrough.IsZero() {
 		day = st.FrozenThrough.Next()
@@ -133,7 +141,7 @@ func (a *App) sweepChain(ctx context.Context, c chain.Chain, src Source) error {
 	if !closed(day, head) {
 		return nil
 	}
-	start, err := a.dayStart(ctx, src, day, head)
+	start, err := dayStart(ctx, src, day, head)
 	if err != nil {
 		return err
 	}
@@ -174,7 +182,6 @@ func (a *App) collaterals(
 	out := make(map[uint8]fold.Collateral, len(infos))
 	for _, info := range infos {
 		out[info.Index] = fold.Collateral{
-			Index:     info.Index,
 			Symbol:    info.Symbol,
 			Precision: info.Precision,
 			Stable:    fold.IsStable(info.Symbol),
@@ -184,7 +191,7 @@ func (a *App) collaterals(
 	return out, nil
 }
 
-func (a *App) dayStart(
+func dayStart(
 	ctx context.Context,
 	src Source,
 	day utcday.Day,
@@ -230,6 +237,9 @@ func (sw chainSweep) foldDay(
 				"block %d log %d: %w", lg.BlockNumber, lg.Index, err)
 		}
 		events = append(events, ev)
+	}
+	if err := gains.Verify(events); err != nil {
+		return fold.ChainDay{}, fold.Carry{}, err
 	}
 	return fold.Day(day, sw.collaterals, carry, events)
 }

@@ -33,7 +33,7 @@ const chainDaySchema = z
 		liquidationFeeCents: cents,
 		govFeeCents: cents,
 		vaultFeeCents: cents,
-		otcFeeCents: cents,
+		stakerFeeCents: cents,
 		triggerFeeCents: cents,
 		referralFeeCents: cents,
 		holdingFeeCents: cents,

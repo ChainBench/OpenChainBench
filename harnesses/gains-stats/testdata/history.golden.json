@@ -1,0 +1,158 @@
+{
+  "chainDays": [
+    {
+      "actions": 8,
+      "chain": "arbitrum",
+      "day": "2025-08-04",
+      "govFeeCents": 1851,
+      "holdingFeeCents": 114,
+      "liquidationFeeCents": 694,
+      "newTraders": 7,
+      "oiLongCents": 18068035,
+      "oiShortCents": 16991244,
+      "referralFeeCents": 0,
+      "stakerFeeCents": 0,
+      "traders": 7,
+      "tradingFeeCents": 1484,
+      "triggerFeeCents": 0,
+      "vaultFeeCents": 327,
+      "volumeCents": 11314775
+    },
+    {
+      "actions": 0,
+      "chain": "base",
+      "day": "2025-08-04",
+      "govFeeCents": 0,
+      "holdingFeeCents": 0,
+      "liquidationFeeCents": 0,
+      "newTraders": 0,
+      "oiLongCents": 0,
+      "oiShortCents": 0,
+      "referralFeeCents": 0,
+      "stakerFeeCents": 0,
+      "traders": 0,
+      "tradingFeeCents": 0,
+      "triggerFeeCents": 0,
+      "vaultFeeCents": 0,
+      "volumeCents": 0
+    },
+    {
+      "actions": 0,
+      "chain": "arbitrum",
+      "day": "2025-08-05",
+      "govFeeCents": 0,
+      "holdingFeeCents": 0,
+      "liquidationFeeCents": 0,
+      "newTraders": 0,
+      "oiLongCents": 18068035,
+      "oiShortCents": 16991244,
+      "referralFeeCents": 0,
+      "stakerFeeCents": 0,
+      "traders": 0,
+      "tradingFeeCents": 0,
+      "triggerFeeCents": 0,
+      "vaultFeeCents": 0,
+      "volumeCents": 0
+    },
+    {
+      "actions": 0,
+      "chain": "base",
+      "day": "2025-08-05",
+      "govFeeCents": 0,
+      "holdingFeeCents": 0,
+      "liquidationFeeCents": 0,
+      "newTraders": 0,
+      "oiLongCents": 0,
+      "oiShortCents": 0,
+      "referralFeeCents": 0,
+      "stakerFeeCents": 0,
+      "traders": 0,
+      "tradingFeeCents": 0,
+      "triggerFeeCents": 0,
+      "vaultFeeCents": 0,
+      "volumeCents": 0
+    }
+  ],
+  "chains": [
+    {
+      "chainId": 1,
+      "name": "arbitrum",
+      "slug": "arbitrum"
+    },
+    {
+      "chainId": 1,
+      "name": "base",
+      "slug": "base"
+    }
+  ],
+  "collateralDays": [
+    {
+      "chain": "arbitrum",
+      "collateral": "USDC",
+      "day": "2025-08-04",
+      "feeCents": 2178,
+      "oiCents": 35059279,
+      "volumeCents": 11314775
+    },
+    {
+      "chain": "arbitrum",
+      "collateral": "USDC",
+      "day": "2025-08-05",
+      "feeCents": 0,
+      "oiCents": 35059279,
+      "volumeCents": 0
+    }
+  ],
+  "collaterals": [
+    {
+      "chain": "arbitrum",
+      "index": 1,
+      "symbol": "DAI"
+    },
+    {
+      "chain": "arbitrum",
+      "index": 2,
+      "symbol": "WETH"
+    },
+    {
+      "chain": "arbitrum",
+      "index": 3,
+      "symbol": "USDC"
+    },
+    {
+      "chain": "base",
+      "index": 1,
+      "symbol": "DAI"
+    },
+    {
+      "chain": "base",
+      "index": 2,
+      "symbol": "WETH"
+    },
+    {
+      "chain": "base",
+      "index": 3,
+      "symbol": "USDC"
+    }
+  ],
+  "completeThrough": "2025-08-05",
+  "firstDay": "2025-08-04",
+  "generatedAt": "2025-08-06T03:00:00Z",
+  "totalDays": [
+    {
+      "day": "2025-08-04",
+      "newTraders": 7,
+      "traders": 7,
+      "traders30d": 7,
+      "traders7d": 7
+    },
+    {
+      "day": "2025-08-05",
+      "newTraders": 0,
+      "traders": 0,
+      "traders30d": 7,
+      "traders7d": 7
+    }
+  ],
+  "version": 1
+}

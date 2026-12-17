@@ -28,17 +28,25 @@ days closed since. A day is folded once its end is two hours old on the chain, t
 |---|---|---|
 | Volume | `FeesProcessed.positionSizeCollateral` | opens, closes, liquidations, resizes |
 | Trading and liquidation fees | `FeesProcessed.totalFeesCollateral` | order type 6 is the liquidation fee |
-| Fee destinations | `Gov`, `GToken`, `GTokenOc`, `GnsOtc`, `Referral`, `TriggerFeeCharged` | `GToken` and `GTokenOc` both count as vault |
+| Fee destinations | `Gov`, `GToken`, `GTokenOc`, `GnsOtc`, `Referral`, `TriggerFeeCharged` | `GToken` is the vault; `GTokenOc` and `GnsOtc` go to GNS stakers |
 | Holding fees | `HoldingFeesChargedOnTrade.amountSentToVaultCollateral` | funding plus borrowing to the vault |
 | Traders | `FeesProcessed.trader` | distinct per chain and day; 7 and 30 day windows across chains |
-| Open interest | `PairOiAfterV10Updated` post-state | last event of the day per collateral and pair; quiet pairs carry over |
-| Collateral price | `MarketExecuted` / `LimitExecuted.collateralPriceUsd` | daily mean; DAI, USDC, USDm at 1.00; a quiet day keeps the last price |
+| Open interest | `PairOiAfterV10Updated` post-state plus `BorrowingPairOiBeforeV10Updated` | last event of the day per collateral and pair; quiet pairs carry over; the pre-v10 book is seeded once from the diamond (see below) |
+| Collateral price | `collateralPriceUsd` of `MarketExecuted`, `LimitExecuted`, `PositionSizeIncreaseExecuted`, `PositionSizeDecreaseExecuted` | daily mean; DAI, USDC, USDm at 1.00; a quiet day keeps the last price |
 
 Amounts are summed in collateral units and converted to cents once per collateral and day.
 
+Positions opened before v10 move the `BeforeV10` book, which has no post-v10 event. On a chain's
+first run the harness reads `getBorrowingPairOiBeforeV10` for every pair at the head, then walks
+the `BorrowingPairOiBeforeV10Updated` logs from 2025-08-04: the first event of each pair gives its
+opening value. That costs one `eth_call` per pair (about 500 on Arbitrum) and one log scan.
+
 ## Failure behaviour
 
-A chain-day that fails (RPC error, unknown event layout, missing price) stops that chain's sweep;
+A chain-day that fails (RPC error, null block or logs, unknown event layout, missing price) stops
+that chain's sweep. So does a transaction that breaks the diamond's shape: a `FeesProcessed`
+without exactly one execution event, fee shares that do not add up to the total, or an execution
+without an open interest update. A renamed event then holds the day instead of reading as zero;
 the published history stops at the last day every chain has folded. The state file is written
 atomically and is a cache of the chain: deleting it costs one backfill.
 
