@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/gorilla/websocket"
 	"github.com/prometheus/client_golang/prometheus/testutil"
@@ -61,5 +62,33 @@ func TestCodexReports_DecodeError(t *testing.T) {
 
 	if got := testutil.ToFloat64(decodeErrors) - before; got != 1 {
 		t.Errorf("codex report_decode errors on bnb = %v, want 1", got)
+	}
+}
+
+func TestCodexLiveFrameVerdict(t *testing.T) {
+	const region = "codex-live-frame-test"
+	const hash = "0x1a483c1a76ec82ec1c1a22c590b2ca1b49340e24aa58eee730d1d522208fa440"
+	var msg CodexWSMessage
+	mustDecode(t, readFrame(t, "codex"), &msg)
+
+	saved := race
+	race = newTestBook()
+	t.Cleanup(func() { race = saved })
+	now := time.Now()
+	withPoolTrades(t, func(p *refClock) { p.observe("bnb", hash, now) })
+	trustMakers(race, "bnb", "codex")
+	complete := headLagReportVerdict.WithLabelValues("codex", "bnb", region, string(reportComplete))
+	before := testutil.ToFloat64(complete)
+
+	race.observe("codex", "bnb", region, hash, now, 0)
+	codexHandleReportMessage(&Config{MonitorRegion: region}, "[test]", "bnb", msg, now)
+	race.observe("okx", "bnb", region, hash, now, 0)
+	race.report("okx", "bnb", region, hash, now, tradeReport{
+		priceUSD: codexFixtureWBNBUSD, valueUSD: codexFixtureValueUSD,
+	})
+	race.resolve(now.Add(raceWindow + time.Second))
+
+	if got := testutil.ToFloat64(complete) - before; got != 1 {
+		t.Errorf("complete Codex reports = %v, want 1", got)
 	}
 }
