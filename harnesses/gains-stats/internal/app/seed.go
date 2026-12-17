@@ -31,7 +31,7 @@ func seedOiBeforeV10(
 		return fold.Carry{}, err
 	}
 	logs, err := src.Logs(ctx, start.Number, head.Number,
-		[]common.Address{c.Diamond}, []common.Hash{gains.TopicOiBeforeV10})
+		[]common.Address{c.Diamond}, [][]common.Hash{{gains.TopicOiBeforeV10}})
 	if err != nil {
 		return fold.Carry{}, err
 	}

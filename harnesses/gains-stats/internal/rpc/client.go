@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/big"
 	"net/http"
 	"net/url"
 	"strings"
@@ -93,10 +94,28 @@ func (c *Client) header(ctx context.Context, tag string) (Header, error) {
 }
 
 func (c *Client) Call(ctx context.Context, to common.Address, data []byte) ([]byte, error) {
+	return c.call(ctx, to, data, nil)
+}
+
+func (c *Client) CallAt(
+	ctx context.Context,
+	to common.Address,
+	data []byte,
+	block uint64,
+) ([]byte, error) {
+	return c.call(ctx, to, data, new(big.Int).SetUint64(block))
+}
+
+func (c *Client) call(
+	ctx context.Context,
+	to common.Address,
+	data []byte,
+	block *big.Int,
+) ([]byte, error) {
 	var out []byte
 	err := c.retry(ctx, func(ctx context.Context) error {
 		var err error
-		out, err = c.eth.CallContract(ctx, ethereum.CallMsg{To: &to, Data: data}, nil)
+		out, err = c.eth.CallContract(ctx, ethereum.CallMsg{To: &to, Data: data}, block)
 		return err
 	})
 	return out, err
@@ -106,7 +125,7 @@ func (c *Client) Logs(
 	ctx context.Context,
 	from, to uint64,
 	addresses []common.Address,
-	topics []common.Hash,
+	topics [][]common.Hash,
 ) ([]types.Log, error) {
 	var out []types.Log
 	for start := from; start <= to; {
@@ -115,7 +134,9 @@ func (c *Client) Logs(
 			"fromBlock": hexutil.EncodeUint64(start),
 			"toBlock":   hexutil.EncodeUint64(end),
 			"address":   addresses,
-			"topics":    [][]common.Hash{topics},
+		}
+		if topics != nil {
+			q["topics"] = topics
 		}
 		var logs []types.Log
 		err := c.retry(ctx, func(ctx context.Context) error {

@@ -24,6 +24,24 @@ const (
 	fakePairs    = 16
 )
 
+var (
+	gnsToken    = common.HexToAddress("0x6e5")
+	gnsBridge   = common.HexToAddress("0xb1d")
+	genesisGns  = new(big.Int).Mul(big.NewInt(1_000_000), big.NewInt(1e18))
+	transferSig = crypto.Keccak256Hash([]byte("Transfer(address,address,uint256)"))
+)
+
+func vaultAddr(index uint8) common.Address {
+	return common.BigToAddress(big.NewInt(int64(0x2000 + int(index))))
+}
+
+type fakeLog struct {
+	address common.Address
+	topics  []common.Hash
+	words   []*big.Int
+	tx      common.Hash
+}
+
 type fakeChain struct {
 	t        *testing.T
 	genesis  time.Time
@@ -36,6 +54,9 @@ type fakeChain struct {
 	poison      map[uint64]bool
 	oiBeforeV10 map[oiSlot][2]*big.Int
 	queried     [][2]uint64
+	supply      map[uint64]*big.Int
+	unseenG     *big.Int
+	logsLag     uint64
 }
 
 type oiSlot struct {
@@ -49,6 +70,7 @@ func newFakeChain(t *testing.T, genesis time.Time, diamond common.Address) (*fak
 		t: t, genesis: genesis, diamond: diamond, maxRange: 120,
 		logs: map[uint64][]map[string]any{}, poison: map[uint64]bool{},
 		oiBeforeV10: map[oiSlot][2]*big.Int{},
+		supply:      map[uint64]*big.Int{}, unseenG: new(big.Int),
 	}
 	srv := httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(srv.Close)
@@ -63,6 +85,12 @@ func (f *fakeChain) setHead(t time.Time) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.head = f.blockAt(t)
+}
+
+func (f *fakeChain) setLogsLag(d time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.logsLag = uint64(d / blockSpacing)
 }
 
 func (f *fakeChain) setPoison(block uint64, on bool) {
@@ -99,12 +127,78 @@ func (f *fakeChain) addFixtureLogsExcept(
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	for i, lg := range logs {
+	for _, lg := range logs {
 		lg["address"] = f.diamond.Hex()
-		lg["blockNumber"] = hexutil.EncodeUint64(block)
-		lg["logIndex"] = hexutil.EncodeUint64(uint64(i))
-		f.logs[block] = append(f.logs[block], lg)
+		f.appendLog(block, lg)
 	}
+}
+
+func (f *fakeChain) appendLog(block uint64, lg map[string]any) {
+	lg["blockNumber"] = hexutil.EncodeUint64(block)
+	lg["logIndex"] = hexutil.EncodeUint64(uint64(len(f.logs[block])))
+	f.logs[block] = append(f.logs[block], lg)
+}
+
+func (f *fakeChain) addLog(block uint64, lg fakeLog) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	topics := make([]string, len(lg.topics))
+	for i, tp := range lg.topics {
+		topics[i] = tp.Hex()
+	}
+	data := make([]byte, 0, len(lg.words)*32)
+	for _, w := range lg.words {
+		data = append(data, common.LeftPadBytes(w.Bytes(), 32)...)
+	}
+	f.appendLog(block, map[string]any{
+		"address":          lg.address.Hex(),
+		"topics":           topics,
+		"data":             hexutil.Encode(data),
+		"transactionHash":  lg.tx.Hex(),
+		"blockHash":        common.Hash{}.Hex(),
+		"transactionIndex": "0x0",
+		"removed":          false,
+	})
+}
+
+func (f *fakeChain) transfer(block uint64, tx common.Hash, from, to common.Address, gns int64) {
+	amount := new(big.Int).Mul(big.NewInt(gns), big.NewInt(1e18))
+	f.addLog(block, fakeLog{
+		address: gnsToken,
+		topics: []common.Hash{
+			transferSig,
+			common.BytesToHash(from.Bytes()),
+			common.BytesToHash(to.Bytes()),
+		},
+		words: []*big.Int{amount},
+		tx:    tx,
+	})
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.supply[block] == nil {
+		f.supply[block] = new(big.Int)
+	}
+	if from == (common.Address{}) {
+		f.supply[block].Add(f.supply[block], amount)
+	} else {
+		f.supply[block].Sub(f.supply[block], amount)
+	}
+}
+
+func (f *fakeChain) mintUnseen(gns int64) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.unseenG.Add(f.unseenG, new(big.Int).Mul(big.NewInt(gns), big.NewInt(1e18)))
+}
+
+func (f *fakeChain) totalSupply(block uint64) *big.Int {
+	out := new(big.Int).Add(genesisGns, f.unseenG)
+	for n, delta := range f.supply {
+		if n <= block {
+			out.Add(out, delta)
+		}
+	}
+	return out
 }
 
 type rpcRequest struct {
@@ -149,7 +243,13 @@ func (f *fakeChain) handle(req rpcRequest) (any, map[string]any) {
 	case "eth_getLogs":
 		return f.getLogs(req.Params[0])
 	case "eth_call":
-		return f.call(req.Params[0])
+		var tag string
+		_ = json.Unmarshal(req.Params[1], &tag)
+		block := f.head
+		if tag != "latest" {
+			block = hexutil.MustDecodeUint64(tag)
+		}
+		return f.call(req.Params[0], block)
 	}
 	return nil, map[string]any{"code": -32601, "message": "method not found"}
 }
@@ -198,13 +298,10 @@ func (f *fakeChain) getLogs(raw json.RawMessage) (any, map[string]any) {
 	var q struct {
 		FromBlock string     `json:"fromBlock"`
 		ToBlock   string     `json:"toBlock"`
+		Address   []string   `json:"address"`
 		Topics    [][]string `json:"topics"`
 	}
 	_ = json.Unmarshal(raw, &q)
-	wanted := map[string]bool{}
-	for _, t := range q.Topics[0] {
-		wanted[strings.ToLower(t)] = true
-	}
 	from, to := hexutil.MustDecodeUint64(q.FromBlock), hexutil.MustDecodeUint64(q.ToBlock)
 	f.queried = append(f.queried, [2]uint64{from, to})
 	if to-from+1 > f.maxRange {
@@ -213,14 +310,14 @@ func (f *fakeChain) getLogs(raw json.RawMessage) (any, map[string]any) {
 			"message": "query returned more than 10000 results",
 		}
 	}
+	to = min(to, f.head-f.logsLag)
 	out := []map[string]any{}
 	for n := from; n <= to; n++ {
 		if f.poison[n] {
 			return nil, map[string]any{"code": -32000, "message": "header not found"}
 		}
 		for _, lg := range f.logs[n] {
-			topics, _ := lg["topics"].([]any)
-			if first, _ := topics[0].(string); wanted[strings.ToLower(first)] {
+			if logMatches(lg, q.Address, q.Topics) {
 				out = append(out, lg)
 			}
 		}
@@ -228,15 +325,63 @@ func (f *fakeChain) getLogs(raw json.RawMessage) (any, map[string]any) {
 	return out, nil
 }
 
-func (f *fakeChain) call(raw json.RawMessage) (any, map[string]any) {
+func logMatches(lg map[string]any, addresses []string, topics [][]string) bool {
+	address, _ := lg["address"].(string)
+	if len(addresses) > 0 && !containsFold(addresses, address) {
+		return false
+	}
+	have := logTopics(lg)
+	for i, options := range topics {
+		if len(options) == 0 {
+			continue
+		}
+		if i >= len(have) || !containsFold(options, have[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func logTopics(lg map[string]any) []string {
+	switch tp := lg["topics"].(type) {
+	case []string:
+		return tp
+	case []any:
+		out := make([]string, len(tp))
+		for i, v := range tp {
+			out[i], _ = v.(string)
+		}
+		return out
+	}
+	return nil
+}
+
+func containsFold(options []string, v string) bool {
+	for _, o := range options {
+		if strings.EqualFold(o, v) {
+			return true
+		}
+	}
+	return false
+}
+
+func selectorOf(sig string) string {
+	return hexutil.Encode(crypto.Keccak256([]byte(sig))[:4])
+}
+
+func (f *fakeChain) call(raw json.RawMessage, block uint64) (any, map[string]any) {
 	var msg struct {
 		To    string `json:"to"`
 		Input string `json:"input"`
 		Data  string `json:"data"`
 	}
 	_ = json.Unmarshal(raw, &msg)
+	input := hexutil.MustDecode(msg.Input + strings.TrimPrefix(msg.Data, "0x"))
+	if strings.EqualFold(msg.To, gnsToken.Hex()) {
+		return hexutil.Encode(words(f.totalSupply(block))), nil
+	}
 	if strings.EqualFold(msg.To, f.diamond.Hex()) {
-		return f.diamondCall(hexutil.MustDecode(msg.Input + strings.TrimPrefix(msg.Data, "0x")))
+		return f.diamondCall(input)
 	}
 	symbols := map[string]string{
 		tokenAddr(1).Hex(): "DAI",
@@ -259,6 +404,12 @@ func (f *fakeChain) diamondCall(input []byte) (any, map[string]any) {
 	switch hexutil.Encode(input[:4]) {
 	case hexutil.Encode(crypto.Keccak256([]byte("getCollaterals()"))[:4]):
 		return hexutil.Encode(collateralsResult()), nil
+	case selectorOf("getAddresses()"):
+		gns := new(big.Int).SetBytes(gnsToken.Bytes())
+		return hexutil.Encode(words(gns, new(big.Int), new(big.Int))), nil
+	case selectorOf("getGToken(uint8)"):
+		vault := new(big.Int).SetBytes(vaultAddr(input[35]).Bytes())
+		return hexutil.Encode(words(vault)), nil
 	case hexutil.Encode(crypto.Keccak256([]byte("pairsCount()"))[:4]):
 		return hexutil.Encode(words(big.NewInt(fakePairs))), nil
 	case hexutil.Encode(crypto.Keccak256([]byte("getBorrowingPairOiBeforeV10(uint8,uint16)"))[:4]):

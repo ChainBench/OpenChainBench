@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/big"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,7 +20,7 @@ import (
 )
 
 const (
-	stateVersion = 2
+	stateVersion = 3
 	stateMode    = 0o600
 )
 
@@ -36,6 +37,7 @@ type ChainState struct {
 	Carry         fold.Carry                `json:"carry"`
 	Collaterals   map[uint8]fold.Collateral `json:"collaterals"`
 	Rows          map[string]Row            `json:"rows"`
+	GnsSupply     *big.Int                  `json:"gnsSupply,omitempty"`
 }
 
 type state struct {
@@ -83,6 +85,7 @@ func (s *Store) Chain(slug snapshot.ChainSlug) ChainState {
 		FrozenThrough: cs.FrozenThrough,
 		Carry:         cs.Carry,
 		Collaterals:   copyCollaterals(cs.Collaterals),
+		GnsSupply:     copyInt(cs.GnsSupply),
 	}
 }
 
@@ -90,6 +93,28 @@ func (s *Store) SetCollaterals(slug snapshot.ChainSlug, collaterals map[uint8]fo
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.chain(slug).Collaterals = copyCollaterals(collaterals)
+}
+
+func (s *Store) SetGnsSupply(slug snapshot.ChainSlug, supply *big.Int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.chain(slug).GnsSupply = copyInt(supply)
+}
+
+func (s *Store) BookSupplyDrift(slug snapshot.ChainSlug, drift, supply *big.Int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cs := s.chain(slug)
+	key := cs.FrozenThrough.String()
+	row := cs.Rows[key]
+	gns, err := row.Gns.WithDrift(drift)
+	if err != nil {
+		return fmt.Errorf("%s %s supply drift: %w", slug, key, err)
+	}
+	row.Gns = gns
+	cs.Rows[key] = row
+	cs.GnsSupply = copyInt(supply)
+	return nil
 }
 
 func (s *Store) Seed(slug snapshot.ChainSlug, carry fold.Carry) {
@@ -115,6 +140,9 @@ func (s *Store) Freeze(slug snapshot.ChainSlug, row fold.ChainDay, carry fold.Ca
 	cs.Rows[row.Day.String()] = Row{ChainDay: row, TraderIDs: s.traderIDs(row.Traders)}
 	cs.FrozenThrough = row.Day
 	cs.Carry = carry
+	if cs.GnsSupply != nil && row.Gns.Net != nil {
+		cs.GnsSupply = new(big.Int).Add(cs.GnsSupply, row.Gns.Net)
+	}
 	return nil
 }
 
@@ -136,6 +164,7 @@ type ChainSnapshot struct {
 	FrozenThrough utcday.Day
 	Collaterals   map[uint8]fold.Collateral
 	Rows          map[string]Row
+	GnsSupply     *big.Int
 }
 
 func (s *Store) Snapshot() Snapshot {
@@ -151,6 +180,7 @@ func (s *Store) Snapshot() Snapshot {
 			FrozenThrough: cs.FrozenThrough,
 			Collaterals:   copyCollaterals(cs.Collaterals),
 			Rows:          rows,
+			GnsSupply:     copyInt(cs.GnsSupply),
 		}
 	}
 	return out
@@ -181,6 +211,13 @@ func (s *Store) traderIDs(addresses []common.Address) []uint32 {
 		ids[i] = id
 	}
 	return ids
+}
+
+func copyInt(v *big.Int) *big.Int {
+	if v == nil {
+		return nil
+	}
+	return new(big.Int).Set(v)
 }
 
 func copyCollaterals(in map[uint8]fold.Collateral) map[uint8]fold.Collateral {

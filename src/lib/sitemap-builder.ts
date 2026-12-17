@@ -199,6 +199,7 @@ function perpHubRoutes(catalogTs: Date): MetadataRoute.Sitemap {
   return [
     { url: `${SITE.url}/perps`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.9 },
     { url: `${SITE.url}/perps/leaderboard`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.85 },
+    { url: `${SITE.url}/gains`, lastModified: catalogTs, changeFrequency: "daily", priority: 0.85 },
     ...perpScreenRoutes(catalogTs),
     { url: `${SITE.url}/perps/eth`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.8 },
     { url: `${SITE.url}/perps/btc`, lastModified: catalogTs, changeFrequency: "hourly", priority: 0.8 },

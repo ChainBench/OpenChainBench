@@ -26,6 +26,7 @@ const (
 	sigLimitExecuted = "LimitExecuted((address,uint32),address,uint32,uint32," + tradeTuple +
 		",address,uint8,uint256,uint256,uint256," + priceImpactTuple +
 		",int256,uint256,uint256,bool)"
+	sigOtcExecuted = "OtcExecuted(uint8,uint256,uint256,uint256,uint256,uint256)"
 	sigHoldingFees = "HoldingFeesChargedOnTrade(uint8,address,uint32,uint64," +
 		"(int256,uint256,uint256,int256),uint256,uint256,uint256,int256)"
 	sizeChangeHead   = "((address,uint32),uint8,uint8,address,uint256,uint256,bool,uint256,uint256,uint256,uint256,"
@@ -172,6 +173,7 @@ func NewDecoder() *Decoder {
 		topic(sigSizeIncreased): priceDecoder(
 			layout{"PositionSizeIncreaseExecuted", 30, 4}, 6, topicWord(1), dataWord(2)),
 		topic(sigHoldingFees): decodeHoldingFee,
+		topic(sigOtcExecuted): decodeBuyback,
 	}
 	shares := map[string]FeeKind{
 		"GovFeeCharged":      FeeGov,

@@ -104,6 +104,52 @@ type CollateralDay struct {
 	VolumeCents int `json:"volumeCents"`
 }
 
+type GnsDay struct {
+	// BridgeInMilli corresponds to the JSON schema field "bridgeInMilli".
+	BridgeInMilli int `json:"bridgeInMilli"`
+
+	// BridgeOutMilli corresponds to the JSON schema field "bridgeOutMilli".
+	BridgeOutMilli int `json:"bridgeOutMilli"`
+
+	// BuybackBurnMilli corresponds to the JSON schema field "buybackBurnMilli".
+	BuybackBurnMilli int `json:"buybackBurnMilli"`
+
+	// BuybackSpentCents corresponds to the JSON schema field "buybackSpentCents".
+	BuybackSpentCents int `json:"buybackSpentCents"`
+
+	// BuybackToStakingMilli corresponds to the JSON schema field
+	// "buybackToStakingMilli".
+	BuybackToStakingMilli int `json:"buybackToStakingMilli"`
+
+	// BuybackToTreasuryMilli corresponds to the JSON schema field
+	// "buybackToTreasuryMilli".
+	BuybackToTreasuryMilli int `json:"buybackToTreasuryMilli"`
+
+	// Chain corresponds to the JSON schema field "chain".
+	Chain ChainSlug `json:"chain"`
+
+	// Day corresponds to the JSON schema field "day".
+	Day string `json:"day"`
+
+	// OtherBurnMilli corresponds to the JSON schema field "otherBurnMilli".
+	OtherBurnMilli int `json:"otherBurnMilli"`
+
+	// OtherMintMilli corresponds to the JSON schema field "otherMintMilli".
+	OtherMintMilli int `json:"otherMintMilli"`
+
+	// RewardsMintMilli corresponds to the JSON schema field "rewardsMintMilli".
+	RewardsMintMilli int `json:"rewardsMintMilli"`
+
+	// SupplyMilli corresponds to the JSON schema field "supplyMilli".
+	SupplyMilli int `json:"supplyMilli"`
+
+	// VaultBurnMilli corresponds to the JSON schema field "vaultBurnMilli".
+	VaultBurnMilli int `json:"vaultBurnMilli"`
+
+	// VaultMintMilli corresponds to the JSON schema field "vaultMintMilli".
+	VaultMintMilli int `json:"vaultMintMilli"`
+}
+
 type History struct {
 	// ChainDays corresponds to the JSON schema field "chainDays".
 	ChainDays []ChainDay `json:"chainDays"`
@@ -125,6 +171,9 @@ type History struct {
 
 	// GeneratedAt corresponds to the JSON schema field "generatedAt".
 	GeneratedAt time.Time `json:"generatedAt"`
+
+	// GnsDays corresponds to the JSON schema field "gnsDays".
+	GnsDays []GnsDay `json:"gnsDays"`
 
 	// TotalDays corresponds to the JSON schema field "totalDays".
 	TotalDays []TotalDay `json:"totalDays"`

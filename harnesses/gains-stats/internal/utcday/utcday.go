@@ -35,6 +35,7 @@ func MustParse(s string) Day {
 func (d Day) Start() time.Time  { return d.start }
 func (d Day) End() time.Time    { return d.start.AddDate(0, 0, 1) }
 func (d Day) Next() Day         { return Day{start: d.End()} }
+func (d Day) Prev() Day         { return Day{start: d.start.AddDate(0, 0, -1)} }
 func (d Day) IsZero() bool      { return d.start.IsZero() }
 func (d Day) Before(o Day) bool { return d.start.Before(o.start) }
 func (d Day) After(o Day) bool  { return d.start.After(o.start) }

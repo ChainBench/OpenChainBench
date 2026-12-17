@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math/big"
 	"sync"
 	"time"
 
@@ -35,9 +36,10 @@ type Source interface {
 		ctx context.Context,
 		from, to uint64,
 		addresses []common.Address,
-		topics []common.Hash,
+		topics [][]common.Hash,
 	) ([]types.Log, error)
 	Call(ctx context.Context, to common.Address, data []byte) ([]byte, error)
+	CallAt(ctx context.Context, to common.Address, data []byte, block uint64) ([]byte, error)
 }
 
 type App struct {
@@ -101,9 +103,9 @@ func (a *App) Sweep(ctx context.Context) error {
 	if err := a.store.Save(); err != nil {
 		return err
 	}
-	h, ok := history.Project(a.chains, a.store.Snapshot(), a.now())
-	if !ok {
-		return nil
+	h, ok, err := history.Project(a.chains, a.store.Snapshot(), a.now())
+	if err != nil || !ok {
+		return err
 	}
 	if err := a.publisher.Publish(h); err != nil {
 		return err
@@ -121,13 +123,13 @@ func (a *App) sweepChain(ctx context.Context, c chain.Chain, src Source) error {
 	if err != nil {
 		return err
 	}
-	collaterals, err := a.collaterals(ctx, c, src)
+	sw, err := a.newChainSweep(ctx, c, src)
 	if err != nil {
 		return err
 	}
 	st := a.store.Chain(c.Slug)
 	if !st.Seeded {
-		seeded, err := seedOiBeforeV10(ctx, c, src, collaterals)
+		seeded, err := seedOiBeforeV10(ctx, c, src, sw.collaterals)
 		if err != nil {
 			return fmt.Errorf("%s seed: %w", c.Slug, err)
 		}
@@ -145,7 +147,6 @@ func (a *App) sweepChain(ctx context.Context, c chain.Chain, src Source) error {
 	if err != nil {
 		return err
 	}
-	sw := chainSweep{chain: c, src: src, collaterals: collaterals, decoder: a.decoder}
 	carry := st.Carry
 	for folded := 1; closed(day, head); folded++ {
 		end, err := src.FirstBlockAtOrAfter(ctx, day.End(), start, head)
@@ -167,28 +168,61 @@ func (a *App) sweepChain(ctx context.Context, c chain.Chain, src Source) error {
 		}
 		carry, start, day = next, end, day.Next()
 	}
-	return nil
+	return a.anchorSupply(ctx, sw, start, head)
 }
 
-func (a *App) collaterals(
-	ctx context.Context,
-	c chain.Chain,
-	src Source,
-) (map[uint8]fold.Collateral, error) {
+func (a *App) anchorSupply(ctx context.Context, sw chainSweep, openFrom, head rpc.Header) error {
+	if !sw.contracts.HasGns() {
+		return nil
+	}
+	confirmed, err := sw.src.FirstBlockAtOrAfter(ctx, head.Time.Add(-reorgMargin), openFrom, head)
+	if err != nil {
+		return err
+	}
+	anchor, err := sw.supplyBefore(ctx, openFrom.Number, confirmed.Number)
+	if err != nil {
+		return err
+	}
+	slug := sw.chain.Slug
+	folded := a.store.Chain(slug).GnsSupply
+	if folded == nil {
+		a.store.SetGnsSupply(slug, anchor)
+		return nil
+	}
+	drift := new(big.Int).Sub(anchor, folded)
+	if drift.Sign() == 0 {
+		return nil
+	}
+	a.metrics.SupplyDrift(slug)
+	a.log.Error("gns supply drift", "chain", slug, "folded", folded, "read", anchor)
+	return a.store.BookSupplyDrift(slug, drift, anchor)
+}
+
+func (a *App) newChainSweep(ctx context.Context, c chain.Chain, src Source) (chainSweep, error) {
 	infos, err := gains.Collaterals(ctx, src, c.Diamond)
 	if err != nil {
-		return nil, fmt.Errorf("%s collaterals: %w", c.Slug, err)
+		return chainSweep{}, fmt.Errorf("%s collaterals: %w", c.Slug, err)
 	}
-	out := make(map[uint8]fold.Collateral, len(infos))
+	contracts, err := gains.ResolveContracts(ctx, src, c.Diamond, c.Bridge, infos)
+	if err != nil {
+		return chainSweep{}, fmt.Errorf("%s contracts: %w", c.Slug, err)
+	}
+	collaterals := make(map[uint8]fold.Collateral, len(infos))
 	for _, info := range infos {
-		out[info.Index] = fold.Collateral{
+		collaterals[info.Index] = fold.Collateral{
 			Symbol:    info.Symbol,
 			Precision: info.Precision,
 			Stable:    fold.IsStable(info.Symbol),
 		}
 	}
-	a.store.SetCollaterals(c.Slug, out)
-	return out, nil
+	a.store.SetCollaterals(c.Slug, collaterals)
+	return chainSweep{
+		chain:       c,
+		src:         src,
+		collaterals: collaterals,
+		contracts:   contracts,
+		decoder:     a.decoder,
+	}, nil
 }
 
 func dayStart(
@@ -202,46 +236,6 @@ func dayStart(
 		return rpc.Header{}, err
 	}
 	return src.FirstBlockAtOrAfter(ctx, day.Start(), first, head)
-}
-
-type chainSweep struct {
-	chain       chain.Chain
-	src         Source
-	collaterals map[uint8]fold.Collateral
-	decoder     *gains.Decoder
-}
-
-func (sw chainSweep) foldDay(
-	ctx context.Context,
-	day utcday.Day,
-	from, end uint64,
-	carry fold.Carry,
-) (fold.ChainDay, fold.Carry, error) {
-	var logs []types.Log
-	if end > from {
-		var err error
-		addresses := []common.Address{sw.chain.Diamond}
-		logs, err = sw.src.Logs(ctx, from, end-1, addresses, sw.decoder.Topics())
-		if err != nil {
-			return fold.ChainDay{}, fold.Carry{}, err
-		}
-	}
-	events := make([]gains.Event, 0, len(logs))
-	for _, lg := range logs {
-		if lg.Removed {
-			continue
-		}
-		ev, err := sw.decoder.Decode(lg)
-		if err != nil {
-			return fold.ChainDay{}, fold.Carry{}, fmt.Errorf(
-				"block %d log %d: %w", lg.BlockNumber, lg.Index, err)
-		}
-		events = append(events, ev)
-	}
-	if err := gains.Verify(events); err != nil {
-		return fold.ChainDay{}, fold.Carry{}, err
-	}
-	return fold.Day(day, sw.collaterals, carry, events)
 }
 
 func closed(day utcday.Day, head rpc.Header) bool {
