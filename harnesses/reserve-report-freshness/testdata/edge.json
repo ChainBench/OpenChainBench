@@ -1,0 +1,137 @@
+{
+  "updatedAt": "2026-12-15T02:00:00Z",
+  "sources": [
+    {
+      "id": "usdc",
+      "latestListed": {
+        "fingerprint": "0xABC"
+      }
+    },
+    {
+      "id": "pyusd",
+      "latestListed": {
+        "fingerprint": "0xp"
+      }
+    },
+    {
+      "id": "usdp",
+      "latestListed": {
+        "fingerprint": "0xu"
+      }
+    },
+    {
+      "id": "usdg",
+      "latestListed": {
+        "fingerprint": "0xg"
+      }
+    },
+    {
+      "id": "usdt",
+      "latestListed": {
+        "fingerprint": "0xt"
+      }
+    },
+    {
+      "id": "kraken-por",
+      "latestListed": {
+        "fingerprint": "0xk"
+      }
+    },
+    {
+      "id": "eurc",
+      "latestListed": {
+        "fingerprint": "0xe"
+      }
+    }
+  ],
+  "records": [
+    {
+      "source": "usdc",
+      "fingerprint": "0x111",
+      "periodEnd": "2026-09-30T23:59:59Z",
+      "firstSeenAt": "2026-11-01T00:00:00Z",
+      "backfilled": true,
+      "block": 1,
+      "tx": "0x1"
+    },
+    {
+      "source": "usdc",
+      "fingerprint": "0xabc",
+      "periodEnd": "2026-11-30T23:59:59Z",
+      "firstSeenAt": "2026-12-12T08:00:00Z",
+      "backfilled": false,
+      "block": 2,
+      "tx": "0x2"
+    },
+    {
+      "source": "pyusd",
+      "fingerprint": "0xp",
+      "periodEnd": "2026-11-30T23:59:59Z",
+      "firstSeenAt": "2026-12-14T08:00:00Z",
+      "backfilled": false
+    },
+    {
+      "source": "usdp",
+      "fingerprint": "0xu",
+      "periodEnd": "2026-11-30T23:59:59Z",
+      "firstSeenAt": "2026-12-14T08:00:00Z",
+      "block": 3,
+      "tx": "0x3"
+    },
+    {
+      "source": "usdg",
+      "fingerprint": "0xg",
+      "periodEnd": "2027-01-31T23:59:59Z",
+      "firstSeenAt": "2026-12-14T08:00:00Z",
+      "backfilled": false,
+      "block": 4,
+      "tx": "0x4"
+    },
+    {
+      "source": "usdt",
+      "fingerprint": "0xt",
+      "periodEnd": "September 30, 2026",
+      "firstSeenAt": "2026-12-14T08:00:00Z",
+      "backfilled": true,
+      "block": 5,
+      "tx": "0x5"
+    },
+    {
+      "source": "kraken-por",
+      "fingerprint": "0xk",
+      "periodEnd": "2026-11-30T23:59:59Z",
+      "firstSeenAt": "2026-11-15T00:00:00Z",
+      "backfilled": true,
+      "block": 6,
+      "tx": "0x6"
+    },
+    {
+      "source": "eurc",
+      "fingerprint": "0xe",
+      "periodEnd": "2026-11-30T23:59:59Z",
+      "firstSeenAt": "2026-12-14T08:00:00Z",
+      "backfilled": true,
+      "block": 7,
+      "tx": "0x7"
+    }
+  ],
+  "changes": [
+    {
+      "type": "REMOVED",
+      "source": "usdc",
+      "confirmedAt": "2026-12-13T00:00:00Z",
+      "fingerprintBefore": "0x111"
+    },
+    {
+      "type": "CHANGED",
+      "source": "pyusd",
+      "fingerprintBefore": "0xold"
+    },
+    {
+      "type": "REMOVED",
+      "source": "eurc",
+      "confirmedAt": "2026-12-13T00:00:00Z",
+      "fingerprintBefore": "0xe"
+    }
+  ]
+}
