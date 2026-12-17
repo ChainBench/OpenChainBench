@@ -34,15 +34,3 @@ export const SHORT_COLOR = "#b91c1c";
 export const NEW_COLOR = "#ea580c";
 export const RETURNING_COLOR = "#94a3b8";
 export const INK_COLOR = "#64748b";
-
-export const MINT_COLORS: Record<string, string> = {
-	vault: "#2563eb",
-	rewards: "#0d9488",
-	other: "#cbd5e1",
-};
-
-export const BURN_COLORS: Record<string, string> = {
-	buyback: "#ea580c",
-	vault: "#7c3aed",
-	other: "#94a3b8",
-};

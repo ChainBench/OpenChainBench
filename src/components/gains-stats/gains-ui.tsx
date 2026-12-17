@@ -28,7 +28,6 @@ export function colored(
 	series: Series[],
 	colors: Record<string, string> | string[],
 	from: number,
-	sign = 1,
 ): ChartSeries[] {
 	return series
 		.map((s, i) => ({
@@ -36,7 +35,7 @@ export function colored(
 			color: Array.isArray(colors)
 				? colors[i % colors.length]
 				: (colors[s.key] ?? INK_COLOR),
-			values: s.values.slice(from).map((v) => v * sign),
+			values: s.values.slice(from),
 		}))
 		.filter((s) => s.values.some((v) => v !== 0));
 }
@@ -117,7 +116,6 @@ export function ChartPanel({
 	unit,
 	zeroBaseline,
 	legend = true,
-	children,
 }: {
 	title: string;
 	note: string;
@@ -127,7 +125,6 @@ export function ChartPanel({
 	unit: GainsUnit;
 	zeroBaseline?: boolean;
 	legend?: boolean;
-	children?: React.ReactNode;
 }) {
 	return (
 		<Panel title={title} note={note}>
@@ -140,7 +137,6 @@ export function ChartPanel({
 				zeroBaseline={zeroBaseline}
 			/>
 			{legend && <ChartLegend series={series} />}
-			{children}
 		</Panel>
 	);
 }

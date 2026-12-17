@@ -3,6 +3,7 @@
 import { Fragment, useMemo, useRef, useState } from "react";
 import type { Benchmark } from "@/types/benchmark";
 import { FootnoteMark } from "@/components/provider-footnotes";
+import { barProjection } from "@/lib/bar-projection";
 import { fmtHeadline, fmtUnit } from "@/lib/format";
 import { buildProviderColors } from "@/lib/series-colors";
 import { MIN_DISPLAY_SUCCESS_PCT } from "@/lib/provider-filters";
@@ -134,26 +135,9 @@ export function RankedBarChart({
   const visibleValues = rows
     .filter((r) => !excluded.has(r.slug))
     .map((r) => magnitude(r.value));
-  const maxV = Math.max(...visibleValues, 1);
-  const minV = Math.min(...visibleValues.filter((v) => v > 0), maxV);
-
-  // Use log scale when dynamic range > 50x - typical for finality where
-  // sub-second chains coexist with 30-min ones. Linear scale crushes
-  // everything below the slowest chain into invisible slivers. Min-clamp
-  // is a tiny epsilon (not 1) so sub-1 ranges — typical for second-scale
-  // latency benches — get detected as wide-dynamic-range correctly and
-  // sub-1 values don't all collapse to 0 width on the log axis.
-  const EPS = 1e-6;
-  const useLog = maxV / Math.max(minV, EPS) > 50;
-
-  const project = (value: number) => {
-    const v = magnitude(value);
-    if (!useLog) return Math.max(0, v) / maxV;
-    if (v <= 0) return 0;
-    const lo = Math.log10(Math.max(minV / 2, EPS));
-    const hi = Math.log10(maxV);
-    return Math.max(0, (Math.log10(v) - lo) / (hi - lo));
-  };
+  const scale = barProjection(visibleValues);
+  const useLog = scale.log;
+  const project = (value: number) => scale.project(magnitude(value));
 
   const firstNotRanked = rows.find((r) => !rankedSet.has(r.slug))?.slug;
   const notRankedRows = benchmark.results.filter((r) => !rankedSet.has(r.slug) && rows.some((x) => x.slug === r.slug));

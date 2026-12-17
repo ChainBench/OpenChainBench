@@ -13,7 +13,7 @@ import { shiftDay } from "@/lib/utc-day";
 export const revalidate = 3600;
 
 const DESCRIPTION =
-	"Volume, fees, open interest and traders on gTrade across Arbitrum, Polygon, Base, MegaETH and ApeChain, and GNS supply, mints, burns and buybacks, read from on-chain event logs.";
+	"Volume, fees, open interest and traders on Gains across Arbitrum, Polygon, Base, MegaETH and ApeChain, and GAINS supply, read from on-chain event logs.";
 
 function lede(view: GainsView): string {
 	const quarter = view.windows["90d"];
@@ -23,7 +23,7 @@ function lede(view: GainsView): string {
 			? Math.round((arbitrum.volumeUsd / quarter.volumeUsd) * 100)
 			: null;
 	const parts = [
-		`As of ${formatDay(view.completeThrough, true)}, gTrade traded ${formatGains(quarter.volumeUsd, "usd")} over ${quarter.days} days`,
+		`As of ${formatDay(view.completeThrough, true)}, Gains traded ${formatGains(quarter.volumeUsd, "usd")} over ${quarter.days} days`,
 	];
 	if (arbitrumShare !== null) parts.push(`${arbitrumShare}% of it on Arbitrum`);
 	if (
@@ -32,7 +32,7 @@ function lede(view: GainsView): string {
 	) {
 		const verb = quarter.supplyChangeGns <= 0 ? "fell" : "rose";
 		parts.push(
-			`and GNS supply ${verb} by ${formatGains(Math.abs(quarter.supplyChangeGns), "gns")} GNS`,
+			`and GAINS supply ${verb} by ${formatGains(Math.abs(quarter.supplyChangeGns), "gns")} GAINS`,
 		);
 	}
 	return `${parts.join(", ")}.`;
@@ -42,7 +42,7 @@ export async function generateMetadata(): Promise<import("next").Metadata> {
 	const view = await getGainsView();
 	return pageMetadata({
 		path: "/gains",
-		title: "Gains Network stats: gTrade volume, fees, open interest, GNS",
+		title: "Gains Network stats: volume, fees, open interest, GAINS",
 		description: view
 			? `${lede(view)} Daily, from on-chain logs.`
 			: DESCRIPTION,
@@ -124,10 +124,9 @@ export default async function GainsPage() {
 					Gains Network stats
 				</h1>
 				<p className="mt-4 max-w-2xl text-base leading-snug text-ink-soft sm:text-lg">
-					Volume, fees, open interest and traders on gTrade across Arbitrum,
-					Polygon, Base, MegaETH and ApeChain, and GNS supply, mints, burns and
-					buybacks. Every figure is read from the chains&apos; event logs, one
-					row per closed UTC day.
+					Volume, fees, open interest and traders on Gains across Arbitrum,
+					Polygon, Base, MegaETH and ApeChain, and GAINS supply. Every figure is
+					read from the chains&apos; event logs, one row per closed UTC day.
 				</p>
 				{view && (
 					<p className="mt-3 max-w-2xl text-sm text-ink-soft">{lede(view)}</p>
@@ -172,15 +171,15 @@ export default async function GainsPage() {
 
 			<h2 className="label-mono mt-12 text-ink-muted">Sources</h2>
 			<p className="mt-2 max-w-4xl text-[11px] italic leading-relaxed text-ink-faint">
-				Event logs of the Gains diamond, the GNS token, the gToken vaults and
-				the GNS bridge on Arbitrum, Polygon, Base, MegaETH and ApeChain, read
+				Event logs of the Gains diamond, the GAINS token, the gToken vaults and
+				the GAINS bridge on Arbitrum, Polygon, Base, MegaETH and ApeChain, read
 				through public RPCs: FeesProcessed, the fee destination events,
 				HoldingFeesChargedOnTrade, PairOiAfterV10Updated, MarketExecuted and
 				LimitExecuted for collateral prices, OtcExecuted, Transfer, Refilled and
 				Depleted. A UTC day is published once it closed two hours ago on every
-				chain, and its trading figures never change afterwards. GNS supply
+				chain, and its trading figures never change afterwards. GAINS supply
 				starts from each token&apos;s current totalSupply() and is walked back
-				day by day through mints and burns. Non-stable collaterals are valued at
+				day by day through its Transfer events. Non-stable collaterals are valued at
 				the day&apos;s mean execution price. History starts on 5 August 2025,
 				the first whole day after the first FeesProcessed event.
 			</p>

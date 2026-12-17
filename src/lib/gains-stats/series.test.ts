@@ -204,13 +204,13 @@ describe("toGainsView", () => {
 			"USDC",
 			"DAI",
 			"WETH",
-			"GNS",
+			"GAINS",
 			"Other",
 		]);
 		expect(view?.volumeByCollateral[4].values).toEqual([0, 11, 0]);
 	});
 
-	test("GNS supply sums chains, bridge excluded", () => {
+	test("GAINS supply sums chains, bridge excluded", () => {
 		const view = toGainsView(
 			history({
 				gnsDays: [
@@ -219,7 +219,6 @@ describe("toGainsView", () => {
 						supplyMilli: 990_000,
 						bridgeOutMilli: 5_000,
 						buybackBurnMilli: 5_000,
-						buybackSpentCents: 12_00,
 					}),
 					gnsDay("2026-12-02", "megaeth", {
 						supplyMilli: 5_000,
@@ -232,23 +231,14 @@ describe("toGainsView", () => {
 		);
 
 		expect(view?.gns?.supply).toEqual([1000, 995, 995]);
-		const burned = view?.gns?.burns
-			.flatMap((s) => s.values)
-			.reduce((a, b) => a + b, 0);
-		const minted = view?.gns?.mints
-			.flatMap((s) => s.values)
-			.reduce((a, b) => a + b, 0);
-		expect(burned).toBe(5);
-		expect(minted).toBe(0);
 		expect(view?.windows.all.supplyChangeGns).toBe(-5);
-		expect(view?.windows.all.buybackUsd).toBe(12);
 	});
 
-	test("no GNS rows, no GNS view", () => {
+	test("no GAINS rows, no GAINS view", () => {
 		expect(toGainsView(history({}))?.gns).toBeNull();
 	});
 
-	test("GNS waits for every chain's supply", () => {
+	test("GAINS waits for every chain's supply", () => {
 		const view = toGainsView(
 			history({
 				gnsDays: [
