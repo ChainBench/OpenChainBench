@@ -103,9 +103,13 @@ func (a *App) Sweep(ctx context.Context) error {
 	if err := a.store.Save(); err != nil {
 		return err
 	}
-	h, ok, err := history.Project(a.chains, a.store.Snapshot(), a.now())
-	if err != nil || !ok {
-		return err
+	h, gaps, ok := history.Project(a.chains, a.store.Snapshot(), a.now())
+	for _, gap := range gaps {
+		a.metrics.SweepError(gap.Chain)
+		a.log.Error("gns days left out", "chain", gap.Chain, "err", gap.Err)
+	}
+	if !ok {
+		return nil
 	}
 	if err := a.publisher.Publish(h); err != nil {
 		return err
@@ -140,10 +144,12 @@ func (a *App) sweepChain(ctx context.Context, c chain.Chain, src Source) error {
 	if !st.FrozenThrough.IsZero() {
 		day = st.FrozenThrough.Next()
 	}
-	if !closed(day, head) {
+	unanchored := sw.contracts.HasGns() && st.GnsSupply == nil &&
+		!head.Time.Before(day.Start().Add(reorgMargin))
+	if !closed(day, head) && !unanchored {
 		return nil
 	}
-	start, err := dayStart(ctx, src, day, head)
+	start, err := dayStart(ctx, src, day, head, st.OpenDayStart)
 	if err != nil {
 		return err
 	}
@@ -157,7 +163,7 @@ func (a *App) sweepChain(ctx context.Context, c chain.Chain, src Source) error {
 		if err != nil {
 			return fmt.Errorf("%s %s: %w", c.Slug, day, err)
 		}
-		if err := a.store.Freeze(c.Slug, row, next); err != nil {
+		if err := a.store.Freeze(c.Slug, row, next, end.Number); err != nil {
 			return err
 		}
 		a.metrics.FrozenThrough(c.Slug, day.End())
@@ -230,12 +236,13 @@ func dayStart(
 	src Source,
 	day utcday.Day,
 	head rpc.Header,
+	known uint64,
 ) (rpc.Header, error) {
-	first, err := src.HeaderAt(ctx, 1)
+	lo, err := src.HeaderAt(ctx, max(known, 1))
 	if err != nil {
 		return rpc.Header{}, err
 	}
-	return src.FirstBlockAtOrAfter(ctx, day.Start(), first, head)
+	return src.FirstBlockAtOrAfter(ctx, day.Start(), lo, head)
 }
 
 func closed(day utcday.Day, head rpc.Header) bool {

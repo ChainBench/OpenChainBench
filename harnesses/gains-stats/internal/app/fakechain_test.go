@@ -48,15 +48,17 @@ type fakeChain struct {
 	diamond  common.Address
 	maxRange uint64
 
-	mu          sync.Mutex
-	head        uint64
-	logs        map[uint64][]map[string]any
-	poison      map[uint64]bool
-	oiBeforeV10 map[oiSlot][2]*big.Int
-	queried     [][2]uint64
-	supply      map[uint64]*big.Int
-	unseenG     *big.Int
-	logsLag     uint64
+	mu            sync.Mutex
+	head          uint64
+	logs          map[uint64][]map[string]any
+	poison        map[uint64]bool
+	oiBeforeV10   map[oiSlot][2]*big.Int
+	queried       [][2]uint64
+	supply        map[uint64]*big.Int
+	unseenG       *big.Int
+	logsLag       uint64
+	supplyMissing bool
+	headers       []uint64
 }
 
 type oiSlot struct {
@@ -91,6 +93,12 @@ func (f *fakeChain) setLogsLag(d time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.logsLag = uint64(d / blockSpacing)
+}
+
+func (f *fakeChain) setSupplyMissing(on bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.supplyMissing = on
 }
 
 func (f *fakeChain) setPoison(block uint64, on bool) {
@@ -234,6 +242,7 @@ func (f *fakeChain) handle(req rpcRequest) (any, map[string]any) {
 		n := f.head
 		if tag != "latest" {
 			n = hexutil.MustDecodeUint64(tag)
+			f.headers = append(f.headers, n)
 		}
 		ts := f.genesis.Add(time.Duration(n) * blockSpacing).Unix()
 		return map[string]string{
@@ -286,6 +295,12 @@ func (f *fakeChain) addOiBeforeV10Log(
 		"blockHash":        common.BigToHash(big.NewInt(int64(block))).Hex(),
 		"removed":          false,
 	})
+}
+
+func (f *fakeChain) queriedHeaders() []uint64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]uint64(nil), f.headers...)
 }
 
 func (f *fakeChain) queriedBlocks() [][2]uint64 {
@@ -378,6 +393,9 @@ func (f *fakeChain) call(raw json.RawMessage, block uint64) (any, map[string]any
 	_ = json.Unmarshal(raw, &msg)
 	input := hexutil.MustDecode(msg.Input + strings.TrimPrefix(msg.Data, "0x"))
 	if strings.EqualFold(msg.To, gnsToken.Hex()) {
+		if f.supplyMissing {
+			return nil, map[string]any{"code": -32000, "message": "missing trie node"}
+		}
 		return hexutil.Encode(words(f.totalSupply(block))), nil
 	}
 	if strings.EqualFold(msg.To, f.diamond.Hex()) {

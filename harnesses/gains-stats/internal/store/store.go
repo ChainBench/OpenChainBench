@@ -38,6 +38,7 @@ type ChainState struct {
 	Collaterals   map[uint8]fold.Collateral `json:"collaterals"`
 	Rows          map[string]Row            `json:"rows"`
 	GnsSupply     *big.Int                  `json:"gnsSupply,omitempty"`
+	OpenDayStart  uint64                    `json:"openDayStart,omitempty"`
 }
 
 type state struct {
@@ -86,6 +87,7 @@ func (s *Store) Chain(slug snapshot.ChainSlug) ChainState {
 		Carry:         cs.Carry,
 		Collaterals:   copyCollaterals(cs.Collaterals),
 		GnsSupply:     copyInt(cs.GnsSupply),
+		OpenDayStart:  cs.OpenDayStart,
 	}
 }
 
@@ -125,7 +127,12 @@ func (s *Store) Seed(slug snapshot.ChainSlug, carry fold.Carry) {
 	cs.Seeded = true
 }
 
-func (s *Store) Freeze(slug snapshot.ChainSlug, row fold.ChainDay, carry fold.Carry) error {
+func (s *Store) Freeze(
+	slug snapshot.ChainSlug,
+	row fold.ChainDay,
+	carry fold.Carry,
+	nextDayStart uint64,
+) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	cs := s.chain(slug)
@@ -140,6 +147,7 @@ func (s *Store) Freeze(slug snapshot.ChainSlug, row fold.ChainDay, carry fold.Ca
 	cs.Rows[row.Day.String()] = Row{ChainDay: row, TraderIDs: s.traderIDs(row.Traders)}
 	cs.FrozenThrough = row.Day
 	cs.Carry = carry
+	cs.OpenDayStart = nextDayStart
 	if cs.GnsSupply != nil && row.Gns.Net != nil {
 		cs.GnsSupply = new(big.Int).Add(cs.GnsSupply, row.Gns.Net)
 	}
