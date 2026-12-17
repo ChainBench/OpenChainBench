@@ -18,7 +18,7 @@ function chainDay(
 		liquidationFeeCents: 0,
 		govFeeCents: 0,
 		vaultFeeCents: 0,
-		otcFeeCents: 0,
+		stakerFeeCents: 0,
 		triggerFeeCents: 0,
 		referralFeeCents: 0,
 		holdingFeeCents: 0,
@@ -91,6 +91,7 @@ describe("toGainsView", () => {
 					chainDay("2026-12-03", "arbitrum", {
 						volumeCents: 300_00,
 						tradingFeeCents: 1_00,
+						stakerFeeCents: 50,
 					}),
 					chainDay("2026-12-03", "megaeth", {
 						volumeCents: 50_00,
@@ -111,6 +112,9 @@ describe("toGainsView", () => {
 		expect(all?.byChain.find((r) => r.chain === "megaeth")?.oiUsd).toBe(10);
 		expect(view?.oiLong).toEqual([90, 0, 7]);
 		expect(view?.oiShort).toEqual([10, 0, 3]);
+		expect(
+			view?.feeDestinations.find((s) => s.key === "staker")?.values,
+		).toEqual([0, 0, 0.5]);
 	});
 
 	test("previous window needs full history", () => {

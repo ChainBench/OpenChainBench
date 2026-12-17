@@ -22,7 +22,7 @@ export const SERIES_COLORS = [
 
 export const FEE_COLORS: Record<string, string> = {
 	vault: "#2563eb",
-	otc: "#0d9488",
+	staker: "#0d9488",
 	gov: "#7c3aed",
 	referral: "#f59e0b",
 	trigger: "#db2777",

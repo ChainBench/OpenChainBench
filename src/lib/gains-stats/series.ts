@@ -159,7 +159,7 @@ function collateralSeries(h: GainsHistory, days: readonly string[]): Series[] {
 function feeDestinations(h: GainsHistory, days: readonly string[]): Series[] {
 	const parts: [string, string, (r: ChainDay) => number][] = [
 		["vault", "Vaults", (r) => r.vaultFeeCents],
-		["otc", "GNS buyback (OTC)", (r) => r.otcFeeCents],
+		["staker", "GNS stakers", (r) => r.stakerFeeCents],
 		["gov", "Governance", (r) => r.govFeeCents],
 		["referral", "Referrals", (r) => r.referralFeeCents],
 		["trigger", "Trigger bots", (r) => r.triggerFeeCents],
