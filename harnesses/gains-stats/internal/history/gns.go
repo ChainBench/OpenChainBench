@@ -1,6 +1,7 @@
 package history
 
 import (
+	"fmt"
 	"math/big"
 
 	"github.com/ChainBench/OpenChainBench/harnesses/gains-stats/internal/fold"
@@ -13,9 +14,9 @@ func gnsDays(
 	slug snapshot.ChainSlug,
 	cs store.ChainSnapshot,
 	first, through utcday.Day,
-) []snapshot.GnsDay {
+) ([]snapshot.GnsDay, error) {
 	if cs.GnsSupply == nil {
-		return nil
+		return nil, nil
 	}
 	supply := supplyAtDayEnds(cs, first)
 	out := []snapshot.GnsDay{}
@@ -24,11 +25,15 @@ func gnsDays(
 		if !ok {
 			continue
 		}
+		supplyMilli, err := fold.Milli(supply[day.String()])
+		if err != nil {
+			return nil, fmt.Errorf("%s %s gns supply: %w", slug, day, err)
+		}
 		g := row.Gns
 		out = append(out, snapshot.GnsDay{
 			Day:                    day.String(),
 			Chain:                  slug,
-			SupplyMilli:            int(fold.Milli(supply[day.String()])),
+			SupplyMilli:            int(supplyMilli),
 			VaultMintMilli:         int(g.VaultMintMilli),
 			RewardsMintMilli:       int(g.RewardsMintMilli),
 			BridgeInMilli:          int(g.BridgeInMilli),
@@ -42,7 +47,7 @@ func gnsDays(
 			BuybackToStakingMilli:  int(g.BuybackToStakingMilli),
 		})
 	}
-	return out
+	return out, nil
 }
 
 func supplyAtDayEnds(cs store.ChainSnapshot, first utcday.Day) map[string]*big.Int {

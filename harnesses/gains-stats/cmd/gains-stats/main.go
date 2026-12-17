@@ -51,7 +51,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	for _, c := range chains {
 		client, err := rpc.Dial(ctx, c.RPCURL, c.LogWindow)
 		if err != nil {
-			return err
+			return fmt.Errorf("%s rpc: %w", c.Slug, err)
 		}
 		defer client.Close()
 		sources[c.Slug] = client

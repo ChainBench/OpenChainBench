@@ -106,15 +106,12 @@ func (sw chainSweep) supplyContext(ctx context.Context, from, to uint64) ([]type
 	return out, nil
 }
 
-func (sw chainSweep) supplyBefore(ctx context.Context, block, head uint64) (*big.Int, error) {
-	supply, err := gains.TotalSupplyAt(ctx, sw.src, sw.contracts.Gns, head)
+func (sw chainSweep) supplyBefore(ctx context.Context, block, at uint64) (*big.Int, error) {
+	supply, err := gains.TotalSupplyAt(ctx, sw.src, sw.contracts.Gns, at)
 	if err != nil {
 		return nil, err
 	}
-	if block > head {
-		return supply, nil
-	}
-	changes, err := sw.supplyChanges(ctx, block, head)
+	changes, err := sw.supplyChanges(ctx, block, at)
 	if err != nil {
 		return nil, err
 	}

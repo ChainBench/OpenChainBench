@@ -56,7 +56,8 @@ func (g *gnsSums) addBuyback(e gains.Buyback) {
 	g.toStaking.Add(g.toStaking, e.ToStaking)
 }
 
-func (g *gnsSums) day(cents func(uint8, *big.Int) int64) GnsDay {
+func (g *gnsSums) day(cents func(uint8, *big.Int) int64, conv *conversion) GnsDay {
+	milli := func(raw *big.Int) int64 { return conv.keep(Milli(raw)) }
 	net := new(big.Int)
 	for _, v := range g.mint {
 		net.Add(net, v)
@@ -65,16 +66,16 @@ func (g *gnsSums) day(cents func(uint8, *big.Int) int64) GnsDay {
 		net.Sub(net, v)
 	}
 	out := GnsDay{
-		VaultMintMilli:         Milli(g.mint[gains.CauseVault]),
-		RewardsMintMilli:       Milli(g.mint[gains.CauseRewards]),
-		BridgeInMilli:          Milli(g.mint[gains.CauseBridge]),
-		OtherMintMilli:         Milli(g.mint[gains.CauseOther]),
-		VaultBurnMilli:         Milli(g.burn[gains.CauseVault]),
-		BuybackBurnMilli:       Milli(g.burn[gains.CauseBuyback]),
-		BridgeOutMilli:         Milli(g.burn[gains.CauseBridge]),
-		OtherBurnMilli:         Milli(g.burn[gains.CauseOther]),
-		BuybackToTreasuryMilli: Milli(g.toTreasury),
-		BuybackToStakingMilli:  Milli(g.toStaking),
+		VaultMintMilli:         milli(g.mint[gains.CauseVault]),
+		RewardsMintMilli:       milli(g.mint[gains.CauseRewards]),
+		BridgeInMilli:          milli(g.mint[gains.CauseBridge]),
+		OtherMintMilli:         milli(g.mint[gains.CauseOther]),
+		VaultBurnMilli:         milli(g.burn[gains.CauseVault]),
+		BuybackBurnMilli:       milli(g.burn[gains.CauseBuyback]),
+		BridgeOutMilli:         milli(g.burn[gains.CauseBridge]),
+		OtherBurnMilli:         milli(g.burn[gains.CauseOther]),
+		BuybackToTreasuryMilli: milli(g.toTreasury),
+		BuybackToStakingMilli:  milli(g.toStaking),
 		Net:                    net,
 	}
 	for idx, amount := range g.buybackSpent {
@@ -83,11 +84,26 @@ func (g *gnsSums) day(cents func(uint8, *big.Int) int64) GnsDay {
 	return out
 }
 
-func Milli(raw *big.Int) int64 {
-	if raw == nil || raw.Sign() == 0 {
-		return 0
+func (g GnsDay) WithDrift(drift *big.Int) (GnsDay, error) {
+	magnitude, err := Milli(new(big.Int).Abs(drift))
+	if err != nil {
+		return GnsDay{}, err
 	}
-	unit := big.NewInt(weiPerMilliGns)
-	half := new(big.Int).Quo(unit, big.NewInt(2))
-	return new(big.Int).Quo(new(big.Int).Add(raw, half), unit).Int64()
+	if drift.Sign() > 0 {
+		g.OtherMintMilli += magnitude
+	} else {
+		g.OtherBurnMilli += magnitude
+	}
+	g.Net = new(big.Int).Add(g.Net, drift)
+	return g, nil
+}
+
+func Milli(raw *big.Int) (int64, error) {
+	if raw == nil {
+		return 0, nil
+	}
+	if raw.Sign() < 0 {
+		return 0, ErrOutOfRange
+	}
+	return roundQuo(raw, big.NewInt(weiPerMilliGns))
 }

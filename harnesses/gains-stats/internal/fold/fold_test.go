@@ -198,3 +198,21 @@ func TestDay_NoPriceFailsTheDay(t *testing.T) {
 		t.Fatalf("err = %v, want NoPriceError on collateral %d", err, weth)
 	}
 }
+
+func TestDay_AmountBeyondPublishedRangeFailsTheDay(t *testing.T) {
+	events := []gains.Event{
+		gains.Fee{
+			Pos:          at(1, 0),
+			Collateral:   usdc,
+			Trader:       alice,
+			PositionSize: units(100_000_000_000_000, collaterals[usdc].Precision),
+			TotalFees:    big.NewInt(1),
+		},
+	}
+
+	_, _, err := fold.Day(day, collaterals, fold.NewCarry(), events)
+
+	if !errors.Is(err, fold.ErrOutOfRange) {
+		t.Fatalf("err = %v, want ErrOutOfRange", err)
+	}
+}

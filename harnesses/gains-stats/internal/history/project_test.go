@@ -1,6 +1,8 @@
 package history_test
 
 import (
+	"errors"
+	"math/big"
 	"testing"
 	"time"
 
@@ -37,7 +39,10 @@ func TestProject_TradersAcrossChainsAndWindows(t *testing.T) {
 		},
 	}}
 
-	h, ok := history.Project(chains, snap, time.Unix(0, 0))
+	h, ok, err := history.Project(chains, snap, time.Unix(0, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if !ok || h.CompleteThrough != d8.String() || len(h.TotalDays) != 9 {
 		t.Fatalf("ok=%v completeThrough=%s days=%d", ok, h.CompleteThrough, len(h.TotalDays))
@@ -71,9 +76,38 @@ func TestProject_CompleteThroughIsTheSlowestChain(t *testing.T) {
 		snapshot.ChainSlugBase:     {FrozenThrough: d0.AddDays(2)},
 	}}
 
-	h, ok := history.Project(chains, snap, time.Unix(0, 0))
+	h, ok, err := history.Project(chains, snap, time.Unix(0, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if !ok || h.CompleteThrough != d0.AddDays(2).String() {
 		t.Fatalf("completeThrough = %s, want %s", h.CompleteThrough, d0.AddDays(2))
+	}
+}
+
+func TestProject_NegativeGnsSupplyFailsThePublish(t *testing.T) {
+	d0 := utcday.MustParse("2026-01-01")
+	chains := []chain.Chain{{Slug: snapshot.ChainSlugArbitrum, FirstDay: d0}}
+	gns := func(n int64) *big.Int { return new(big.Int).Mul(big.NewInt(n), big.NewInt(1e18)) }
+	snap := store.Snapshot{Chains: map[snapshot.ChainSlug]store.ChainSnapshot{
+		snapshot.ChainSlugArbitrum: {
+			FrozenThrough: d0.Next(),
+			GnsSupply:     gns(1),
+			Rows: map[string]store.Row{
+				d0.String(): {
+					ChainDay: fold.ChainDay{Day: d0, Gns: fold.GnsDay{Net: new(big.Int)}},
+				},
+				d0.Next().String(): {
+					ChainDay: fold.ChainDay{Day: d0.Next(), Gns: fold.GnsDay{Net: gns(5)}},
+				},
+			},
+		},
+	}}
+
+	_, _, err := history.Project(chains, snap, time.Unix(0, 0))
+
+	if !errors.Is(err, fold.ErrOutOfRange) {
+		t.Fatalf("err = %v, want ErrOutOfRange", err)
 	}
 }

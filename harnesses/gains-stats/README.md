@@ -35,7 +35,7 @@ days closed since. A day is folded once its end is two hours old on the chain, t
 | Collateral price | `MarketExecuted` / `LimitExecuted.collateralPriceUsd` | daily mean; DAI, USDC, USDm at 1.00; a quiet day keeps the last price |
 | GNS mint and burn | GNS `Transfer` from or to the zero address | cause from the same transaction, below |
 | GNS buyback | `OtcExecuted` | collateral spent in cents, GNS sent to treasury and staking |
-| GNS supply | `totalSupply()` at the head | minus the mints and burns after the last folded day, then walked back day by day |
+| GNS supply | `totalSupply()` two hours behind the head | minus the mints and burns after the last folded day, then walked back day by day |
 
 A GNS mint or burn takes its cause from the other logs of its transaction, first match wins:
 a gToken vault `Refilled` (mint) or `Depleted` (burn) is **vault**; a mint to the diamond is
@@ -54,5 +54,6 @@ atomically and is a cache of the chain: deleting it costs one backfill.
 
 `gains_stats_chain_frozen_through_unix{chain}`, `gains_stats_sweep_errors_total{chain}`,
 `gains_stats_complete_through_unix`, `gains_stats_last_publish_unix`,
-`gains_stats_gns_supply_invariant_ok{chain}` (0 when `totalSupply()` moved by a mint or burn the
-fold did not see; the anchor then follows the chain).
+`gains_stats_gns_supply_drift_total{chain}` (counts `totalSupply()` reads that the folded mints and
+burns do not explain; the gap is booked as an other mint or burn on the last folded day, so earlier
+days keep their supply).
