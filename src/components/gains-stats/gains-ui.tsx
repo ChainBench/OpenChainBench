@@ -30,13 +30,15 @@ export function colored(
 	from: number,
 	sign = 1,
 ): ChartSeries[] {
-	return series.map((s, i) => ({
-		label: s.label,
-		color: Array.isArray(colors)
-			? colors[i % colors.length]
-			: (colors[s.key] ?? INK_COLOR),
-		values: s.values.slice(from).map((v) => v * sign),
-	}));
+	return series
+		.map((s, i) => ({
+			label: s.label,
+			color: Array.isArray(colors)
+				? colors[i % colors.length]
+				: (colors[s.key] ?? INK_COLOR),
+			values: s.values.slice(from).map((v) => v * sign),
+		}))
+		.filter((s) => s.values.some((v) => v !== 0));
 }
 
 export function Kpi({

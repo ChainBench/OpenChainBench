@@ -59,7 +59,7 @@ function history(over: Partial<GainsHistory>): GainsHistory {
 	return {
 		version: 1,
 		generatedAt: "2026-12-17T10:00:00Z",
-		firstDay: "2026-12-01",
+		firstDay: "2026-11-30",
 		completeThrough: "2026-12-03",
 		chains: [
 			{ slug: "arbitrum", name: "Arbitrum", chainId: 42161 },
@@ -80,6 +80,7 @@ describe("toGainsView", () => {
 			history({
 				chainDays: [
 					chainDay("2026-12-01", "arbitrum", {
+						actions: 1,
 						volumeCents: 100_00,
 						holdingFeeCents: 2_00,
 					}),
@@ -94,6 +95,7 @@ describe("toGainsView", () => {
 						stakerFeeCents: 50,
 					}),
 					chainDay("2026-12-03", "megaeth", {
+						actions: 1,
 						volumeCents: 50_00,
 						oiLongCents: 7_00,
 						oiShortCents: 3_00,
@@ -117,16 +119,90 @@ describe("toGainsView", () => {
 		).toEqual([0, 0, 0.5]);
 	});
 
+	test("first day starts mid-day and is left out", () => {
+		const view = toGainsView(
+			history({
+				chainDays: [
+					chainDay("2026-11-30", "arbitrum", {
+						actions: 1,
+						volumeCents: 10_00,
+						govFeeCents: 30_00,
+						holdingFeeCents: 20_00,
+					}),
+					chainDay("2026-12-01", "arbitrum", {
+						actions: 1,
+						volumeCents: 100_00,
+						govFeeCents: 1_00,
+					}),
+				],
+			}),
+		);
+
+		expect(view?.days[0]).toBe("2026-12-01");
+		expect(view?.windows.all.volumeUsd).toBe(100);
+		expect(view?.windows.all.feesUsd).toBe(0);
+		expect(
+			view?.feeDestinations.find((s) => s.key === "gov")?.values,
+		).toEqual([1, 0, 0]);
+	});
+
+	test("history of one partial day, no view", () => {
+		expect(
+			toGainsView(
+				history({ firstDay: "2026-12-03", completeThrough: "2026-12-03" }),
+			),
+		).toBeNull();
+	});
+
+	test("new traders averaged per day", () => {
+		const view = toGainsView(
+			history({
+				totalDays: ["2026-12-01", "2026-12-02", "2026-12-03"].map((day) => ({
+					day,
+					traders: 100,
+					newTraders: 6,
+					traders7d: 100,
+					traders30d: 100,
+				})),
+			}),
+		);
+
+		expect(view?.windows.all.newTraders).toBe(18);
+		expect(view?.windows.all.meanNewTraders).toBe(6);
+	});
+
+	test("chain without trades in the window leaves the breakdown", () => {
+		const view = toGainsView(
+			history({
+				firstDay: "2026-08-31",
+				chainDays: [
+					chainDay("2026-09-10", "megaeth", { actions: 2, volumeCents: 5_00 }),
+					chainDay("2026-12-03", "megaeth", { oiLongCents: 7_00 }),
+					chainDay("2026-12-03", "arbitrum", { actions: 1, volumeCents: 9_00 }),
+				],
+			}),
+		);
+
+		expect(view?.windows.all.byChain.map((r) => r.chain)).toEqual([
+			"arbitrum",
+			"megaeth",
+		]);
+		expect(view?.windows["30d"].byChain.map((r) => r.chain)).toEqual([
+			"arbitrum",
+		]);
+	});
+
 	test("previous window needs full history", () => {
 		const days = Array.from({ length: 60 }, (_, i) =>
 			new Date(Date.UTC(2026, 9, 1 + i)).toISOString().slice(0, 10),
 		);
 		const view = toGainsView(
 			history({
-				firstDay: days[0],
+				firstDay: "2026-09-30",
 				completeThrough: days[59],
 				chainDays: days.map((d, i) =>
 					chainDay(d, "arbitrum", {
+						actions: 1,
 						volumeCents: i < 30 ? 100 : 200,
 						tradingFeeCents: i < 30 ? 10 : 30,
 					}),

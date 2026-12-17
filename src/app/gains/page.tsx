@@ -16,20 +16,23 @@ const DESCRIPTION =
 	"Volume, fees, open interest and traders on gTrade across Arbitrum, Polygon, Base, MegaETH and ApeChain, and GNS supply, mints, burns and buybacks, read from on-chain event logs.";
 
 function lede(view: GainsView): string {
-	const month = view.windows["30d"];
-	const arbitrum = month.byChain.find((r) => r.chain === "arbitrum");
+	const quarter = view.windows["90d"];
+	const arbitrum = quarter.byChain.find((r) => r.chain === "arbitrum");
 	const arbitrumShare =
-		arbitrum && month.volumeUsd > 0
-			? Math.round((arbitrum.volumeUsd / month.volumeUsd) * 100)
+		arbitrum && quarter.volumeUsd > 0
+			? Math.round((arbitrum.volumeUsd / quarter.volumeUsd) * 100)
 			: null;
 	const parts = [
-		`As of ${formatDay(view.completeThrough, true)}, gTrade traded ${formatGains(month.volumeUsd, "usd")} over 30 days`,
+		`As of ${formatDay(view.completeThrough, true)}, gTrade traded ${formatGains(quarter.volumeUsd, "usd")} over ${quarter.days} days`,
 	];
 	if (arbitrumShare !== null) parts.push(`${arbitrumShare}% of it on Arbitrum`);
-	if (month.supplyChangeGns !== null && Math.round(month.supplyChangeGns) !== 0) {
-		const verb = month.supplyChangeGns <= 0 ? "fell" : "rose";
+	if (
+		quarter.supplyChangeGns !== null &&
+		Math.round(quarter.supplyChangeGns) !== 0
+	) {
+		const verb = quarter.supplyChangeGns <= 0 ? "fell" : "rose";
 		parts.push(
-			`and GNS supply ${verb} by ${formatGains(Math.abs(month.supplyChangeGns), "gns")} GNS`,
+			`and GNS supply ${verb} by ${formatGains(Math.abs(quarter.supplyChangeGns), "gns")} GNS`,
 		);
 	}
 	return `${parts.join(", ")}.`;
@@ -178,8 +181,9 @@ export default async function GainsPage() {
 				chain, and its trading figures never change afterwards. GNS supply
 				starts from each token&apos;s current totalSupply() and is walked back
 				day by day through mints and burns. Non-stable collaterals are valued at
-				the day&apos;s mean execution price. History starts on 4 August 2025,
-				the first FeesProcessed event.
+				the day&apos;s mean execution price. The first FeesProcessed event came
+				on 4 August 2025, partway through the day, so figures start on 5
+				August 2025.
 			</p>
 		</article>
 	);
