@@ -1,0 +1,72 @@
+{
+  "updatedAt": "2026-12-14T02:29:10.820Z",
+  "sources": [
+    {
+      "id": "usdc",
+      "latestListed": {
+        "periodEnd": "2026-10-31T23:59:59Z",
+        "backfilled": true,
+        "fingerprint": "0xa"
+      }
+    },
+    {
+      "id": "usdg",
+      "latestListed": {
+        "periodEnd": "2026-10-31T23:59:59Z",
+        "backfilled": false,
+        "fingerprint": "0xb"
+      }
+    },
+    {
+      "id": "usdt",
+      "latestListed": {
+        "periodEnd": "2026-09-30T23:59:59Z",
+        "backfilled": true,
+        "fingerprint": "0xc"
+      }
+    }
+  ],
+  "records": [
+    {
+      "source": "usdc",
+      "periodEnd": "2026-10-31T23:59:59Z",
+      "backfilled": true,
+      "fingerprint": "0xa",
+      "firstSeenAt": "2026-11-25T20:13:07.641Z",
+      "block": 1,
+      "tx": "0x1"
+    },
+    {
+      "source": "usdt",
+      "periodEnd": "2026-09-30T23:59:59Z",
+      "backfilled": true,
+      "fingerprint": "0xc",
+      "firstSeenAt": "2026-11-25T19:09:11.879Z",
+      "block": 1,
+      "tx": "0x1"
+    },
+    {
+      "source": "usdg",
+      "periodEnd": "2026-10-31T23:59:59Z",
+      "backfilled": false,
+      "fingerprint": "0xb",
+      "firstSeenAt": "2026-12-10T20:52:07.380Z",
+      "block": 2,
+      "tx": "0x2"
+    }
+  ],
+  "changes": [
+    {
+      "type": "NEW",
+      "source": "usdg",
+      "confirmedAt": "2026-12-10T22:00:00Z",
+      "fingerprintBefore": null
+    },
+    {
+      "type": "CHANGED",
+      "source": "usdc",
+      "confirmedAt": "2026-12-01T00:00:00Z",
+      "fingerprintBefore": "0xold"
+    }
+  ]
+}
