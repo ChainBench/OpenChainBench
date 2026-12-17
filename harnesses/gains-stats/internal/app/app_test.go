@@ -61,7 +61,7 @@ func newHarness(t *testing.T) *harness {
 		h.fakes[slug] = fake
 		h.chains = append(h.chains, chain.Chain{
 			Slug: slug, Name: string(slug), ID: 1, RPCURL: url, Diamond: diamond,
-			Bridge: gnsBridge, FirstDay: firstDay, LogWindow: 1_000,
+			Bridge: gnsBridge, FirstDay: firstDay, LogWindow: 1_000, ReorgMargin: 2 * time.Hour,
 		})
 	}
 	return h
@@ -446,4 +446,32 @@ func TestSweep_GnsAnchorBehindALaggingLogNode(t *testing.T) {
 	if got := h.arbitrumDrift(); got != 0 {
 		t.Errorf("drift with logs one hour behind the head = %v, want 0", got)
 	}
+}
+
+func TestSweep_GnsAnchorWithinArbitrumStateWindow(t *testing.T) {
+	h := newHarness(t)
+	h.chains[0].ReorgMargin = defaultChain(t, snapshot.ChainSlugArbitrum).ReorgMargin
+	arb := h.fakes[snapshot.ChainSlugArbitrum]
+	arb.keepStateFor(time.Hour)
+	minted := arb.blockAt(firstDay.Start().Add(5 * time.Hour))
+	arb.transfer(minted, tx(1), common.Address{}, diamond, 5)
+	now := firstDay.Next().Start().Add(3 * time.Hour)
+	h.setHead(now)
+
+	hist := h.sweep(now)
+
+	if got := arbitrumGns(t, hist, firstDay).SupplyMilli; got != 1_000_005_000 {
+		t.Errorf("arbitrum supply = %d, want 1000005000", got)
+	}
+}
+
+func defaultChain(t *testing.T, slug snapshot.ChainSlug) chain.Chain {
+	t.Helper()
+	for _, c := range chain.All(func(string) string { return "" }) {
+		if c.Slug == slug {
+			return c
+		}
+	}
+	t.Fatalf("no default chain %s", slug)
+	return chain.Chain{}
 }

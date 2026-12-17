@@ -12,7 +12,7 @@ curl localhost:2112/v1/history | jq '.completeThrough'
 ```
 
 The first run backfills from 2025-08-04 (the first `FeesProcessed` event); later runs fold only the
-days closed since. A day is folded once its end is two hours old on the chain, then never again.
+days closed since. A day is folded once its end is two hours old on the chain (30 minutes on Arbitrum, whose public RPC drops state older than about an hour), then never again.
 
 | Env | Default | Meaning |
 |---|---|---|
@@ -35,7 +35,7 @@ days closed since. A day is folded once its end is two hours old on the chain, t
 | Collateral price | `collateralPriceUsd` of `MarketExecuted`, `LimitExecuted`, `PositionSizeIncreaseExecuted`, `PositionSizeDecreaseExecuted` | daily mean; DAI, USDC, USDm at 1.00; a quiet day keeps the last price |
 | GNS mint and burn | GNS `Transfer` from or to the zero address | cause from the same transaction, below |
 | GNS buyback | `OtcExecuted` | collateral spent in cents, GNS sent to treasury and staking |
-| GNS supply | `totalSupply()` two hours behind the head | minus the mints and burns after the last folded day, then walked back day by day |
+| GNS supply | `totalSupply()` at the same margin behind the head | minus the mints and burns after the last folded day, then walked back day by day |
 
 A GNS mint or burn takes its cause from the other logs of its transaction, first match wins:
 a gToken vault `Refilled` (mint) or `Depleted` (burn) is **vault**; a mint to the diamond is

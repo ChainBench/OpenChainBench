@@ -24,8 +24,7 @@ import (
 )
 
 const (
-	reorgMargin = 2 * time.Hour
-	saveEvery   = 30
+	saveEvery = 30
 )
 
 type Source interface {
@@ -140,7 +139,7 @@ func (a *App) sweepChain(ctx context.Context, c chain.Chain, src Source) error {
 	if !st.FrozenThrough.IsZero() {
 		day = st.FrozenThrough.Next()
 	}
-	if !closed(day, head) {
+	if !closed(day, head, c.ReorgMargin) {
 		return nil
 	}
 	start, err := dayStart(ctx, src, day, head)
@@ -148,7 +147,7 @@ func (a *App) sweepChain(ctx context.Context, c chain.Chain, src Source) error {
 		return err
 	}
 	carry := st.Carry
-	for folded := 1; closed(day, head); folded++ {
+	for folded := 1; closed(day, head, c.ReorgMargin); folded++ {
 		end, err := src.FirstBlockAtOrAfter(ctx, day.End(), start, head)
 		if err != nil {
 			return err
@@ -175,7 +174,8 @@ func (a *App) anchorSupply(ctx context.Context, sw chainSweep, openFrom, head rp
 	if !sw.contracts.HasGns() {
 		return nil
 	}
-	confirmed, err := sw.src.FirstBlockAtOrAfter(ctx, head.Time.Add(-reorgMargin), openFrom, head)
+	settled := head.Time.Add(-sw.chain.ReorgMargin)
+	confirmed, err := sw.src.FirstBlockAtOrAfter(ctx, settled, openFrom, head)
 	if err != nil {
 		return err
 	}
@@ -238,6 +238,6 @@ func dayStart(
 	return src.FirstBlockAtOrAfter(ctx, day.Start(), first, head)
 }
 
-func closed(day utcday.Day, head rpc.Header) bool {
-	return !head.Time.Before(day.End().Add(reorgMargin))
+func closed(day utcday.Day, head rpc.Header, margin time.Duration) bool {
+	return !head.Time.Before(day.End().Add(margin))
 }

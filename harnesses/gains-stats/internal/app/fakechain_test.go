@@ -57,6 +57,7 @@ type fakeChain struct {
 	supply      map[uint64]*big.Int
 	unseenG     *big.Int
 	logsLag     uint64
+	stateKept   uint64
 }
 
 type oiSlot struct {
@@ -91,6 +92,12 @@ func (f *fakeChain) setLogsLag(d time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.logsLag = uint64(d / blockSpacing)
+}
+
+func (f *fakeChain) keepStateFor(d time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.stateKept = uint64(d / blockSpacing)
 }
 
 func (f *fakeChain) setPoison(block uint64, on bool) {
@@ -248,6 +255,9 @@ func (f *fakeChain) handle(req rpcRequest) (any, map[string]any) {
 		block := f.head
 		if tag != "latest" {
 			block = hexutil.MustDecodeUint64(tag)
+		}
+		if f.stateKept > 0 && block+f.stateKept < f.head {
+			return nil, map[string]any{"code": -32000, "message": "missing trie node"}
 		}
 		return f.call(req.Params[0], block)
 	}
