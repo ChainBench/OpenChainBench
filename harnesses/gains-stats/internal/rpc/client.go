@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/ethereum/go-ethereum"
@@ -38,14 +39,14 @@ type Client struct {
 	sleep     func(context.Context, time.Duration) error
 }
 
-func Dial(ctx context.Context, url string, window uint64) (*Client, error) {
+func Dial(ctx context.Context, endpoint string, window uint64) (*Client, error) {
 	raw, err := gethrpc.DialOptions(
 		ctx,
-		url,
+		endpoint,
 		gethrpc.WithHTTPClient(&http.Client{Timeout: requestTimeout}),
 	)
 	if err != nil {
-		return nil, fmt.Errorf("dial %s: %w", url, err)
+		return nil, fmt.Errorf("dial: %w", redact(err))
 	}
 	return &Client{
 		raw:       raw,
@@ -143,14 +144,22 @@ func (c *Client) retry(ctx context.Context, call func(context.Context) error) er
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
 		err = call(ctx)
 		if err == nil || !transient(err) || attempt == maxAttempts {
-			return err
+			return redact(err)
 		}
 		if serr := c.sleep(ctx, backoff); serr != nil {
-			return errors.Join(err, serr)
+			return errors.Join(redact(err), serr)
 		}
 		backoff *= 2
 	}
-	return err
+	return redact(err)
+}
+
+func redact(err error) error {
+	var urlErr *url.Error
+	if !errors.As(err, &urlErr) {
+		return err
+	}
+	return fmt.Errorf("%s: %w", urlErr.Op, urlErr.Err)
 }
 
 func rangeRefused(err error) bool {
