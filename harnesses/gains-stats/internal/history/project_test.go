@@ -39,10 +39,7 @@ func TestProject_TradersAcrossChainsAndWindows(t *testing.T) {
 		},
 	}}
 
-	h, ok, err := history.Project(chains, snap, time.Unix(0, 0))
-	if err != nil {
-		t.Fatal(err)
-	}
+	h, _, ok := history.Project(chains, snap, time.Unix(0, 0))
 
 	if !ok || h.CompleteThrough != d8.String() || len(h.TotalDays) != 9 {
 		t.Fatalf("ok=%v completeThrough=%s days=%d", ok, h.CompleteThrough, len(h.TotalDays))
@@ -79,39 +76,45 @@ func TestProject_CompleteThroughIsTheSlowestChain(t *testing.T) {
 		snapshot.ChainSlugBase:     {FrozenThrough: addDays(d0, 2)},
 	}}
 
-	h, ok, err := history.Project(chains, snap, time.Unix(0, 0))
-	if err != nil {
-		t.Fatal(err)
-	}
+	h, _, ok := history.Project(chains, snap, time.Unix(0, 0))
 
 	if !ok || h.CompleteThrough != addDays(d0, 2).String() {
 		t.Fatalf("completeThrough = %s, want %s", h.CompleteThrough, addDays(d0, 2))
 	}
 }
 
-func TestProject_NegativeGnsSupplyFailsThePublish(t *testing.T) {
+func TestProject_NegativeGnsSupplyLeavesOnlyThatChainOut(t *testing.T) {
 	d0 := utcday.MustParse("2026-01-01")
-	chains := []chain.Chain{{Slug: snapshot.ChainSlugArbitrum, FirstDay: d0}}
+	chains := []chain.Chain{
+		{Slug: snapshot.ChainSlugArbitrum, FirstDay: d0},
+		{Slug: snapshot.ChainSlugBase, FirstDay: d0},
+	}
 	gns := func(n int64) *big.Int { return new(big.Int).Mul(big.NewInt(n), big.NewInt(1e18)) }
-	snap := store.Snapshot{Chains: map[snapshot.ChainSlug]store.ChainSnapshot{
-		snapshot.ChainSlugArbitrum: {
-			FrozenThrough: d0.Next(),
-			GnsSupply:     gns(1),
-			Rows: map[string]store.Row{
-				d0.String(): {
-					ChainDay: fold.ChainDay{Day: d0, Gns: fold.GnsDay{Net: new(big.Int)}},
-				},
-				d0.Next().String(): {
-					ChainDay: fold.ChainDay{Day: d0.Next(), Gns: fold.GnsDay{Net: gns(5)}},
-				},
+	rows := func(lastNet int64) map[string]store.Row {
+		return map[string]store.Row{
+			d0.String(): {ChainDay: fold.ChainDay{Day: d0, Gns: fold.GnsDay{Net: new(big.Int)}}},
+			d0.Next().String(): {
+				ChainDay: fold.ChainDay{Day: d0.Next(), Gns: fold.GnsDay{Net: gns(lastNet)}},
 			},
-		},
+		}
+	}
+	snap := store.Snapshot{Chains: map[snapshot.ChainSlug]store.ChainSnapshot{
+		snapshot.ChainSlugArbitrum: {FrozenThrough: d0.Next(), GnsSupply: gns(1), Rows: rows(5)},
+		snapshot.ChainSlugBase:     {FrozenThrough: d0.Next(), GnsSupply: gns(3), Rows: rows(0)},
 	}}
 
-	_, _, err := history.Project(chains, snap, time.Unix(0, 0))
+	h, gaps, ok := history.Project(chains, snap, time.Unix(0, 0))
 
-	if !errors.Is(err, fold.ErrOutOfRange) {
-		t.Fatalf("err = %v, want ErrOutOfRange", err)
+	if !ok {
+		t.Fatal("history not published")
+	}
+	if len(gaps) != 1 || gaps[0].Chain != snapshot.ChainSlugArbitrum ||
+		!errors.Is(gaps[0].Err, fold.ErrOutOfRange) {
+		t.Fatalf("gaps = %+v, want arbitrum out of range", gaps)
+	}
+	if len(h.GnsDays) != 2 || h.GnsDays[0].Chain != snapshot.ChainSlugBase ||
+		h.GnsDays[1].SupplyMilli != 3_000 {
+		t.Errorf("gns days = %+v, want base only at 3 GNS", h.GnsDays)
 	}
 }
 

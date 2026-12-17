@@ -26,7 +26,7 @@ func seedOiBeforeV10(
 	if err != nil {
 		return fold.Carry{}, err
 	}
-	start, err := dayStart(ctx, src, c.FirstDay, head)
+	start, err := dayStart(ctx, src, c.FirstDay, head, 0)
 	if err != nil {
 		return fold.Carry{}, err
 	}
