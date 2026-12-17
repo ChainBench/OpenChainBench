@@ -27,7 +27,7 @@ func defaults() []Chain {
 			Slug:      snapshot.ChainSlugArbitrum,
 			Name:      "Arbitrum",
 			ID:        42161,
-			RPCURL:    "https://arb1.arbitrum.io/rpc",
+			RPCURL:    "https://arbitrum.gateway.tenderly.co",
 			Diamond:   common.HexToAddress("0xFF162c694eAA571f685030649814282eA457f169"),
 			Bridge:    common.HexToAddress("0x01cAaaA682Ceba8cd6c02f93BB1393fB415fA5e2"),
 			FirstDay:  feesProcessedStart,
