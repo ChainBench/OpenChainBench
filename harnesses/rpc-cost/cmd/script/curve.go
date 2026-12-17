@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+
+	"github.com/ChainBench/OpenChainBench/harnesses/kit/atomicfile"
 )
 
 // Emits the cost curve so a reader can move a slider instead of picking one
@@ -425,11 +427,7 @@ func WriteCurves(c *Catalogue, path string) error {
 		return err
 	}
 	buf = append(buf, '\n')
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, buf, 0o644); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err := atomicfile.Write(path, buf, 0o644); err != nil {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "wrote %s (%d profiles, %.0f KB)\n", path, len(BuildCurves(c).Profiles), float64(len(buf))/1024)

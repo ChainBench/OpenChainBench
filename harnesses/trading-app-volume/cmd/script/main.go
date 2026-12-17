@@ -45,6 +45,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ChainBench/OpenChainBench/harnesses/kit/atomicfile"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
@@ -683,11 +684,7 @@ func writeAtomic(path string, h *History) error {
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return atomicfile.Write(path, b, 0o644)
 }
 
 func utcDay(t time.Time) time.Time {
