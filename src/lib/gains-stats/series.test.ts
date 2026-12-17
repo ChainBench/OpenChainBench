@@ -80,6 +80,7 @@ describe("toGainsView", () => {
 			history({
 				chainDays: [
 					chainDay("2026-12-01", "arbitrum", {
+						actions: 1,
 						volumeCents: 100_00,
 						holdingFeeCents: 2_00,
 					}),
@@ -94,6 +95,7 @@ describe("toGainsView", () => {
 						stakerFeeCents: 50,
 					}),
 					chainDay("2026-12-03", "megaeth", {
+						actions: 1,
 						volumeCents: 50_00,
 						oiLongCents: 7_00,
 						oiShortCents: 3_00,
@@ -117,6 +119,45 @@ describe("toGainsView", () => {
 		).toEqual([0, 0, 0.5]);
 	});
 
+	test("new traders averaged per day", () => {
+		const view = toGainsView(
+			history({
+				totalDays: ["2026-12-01", "2026-12-02", "2026-12-03"].map((day) => ({
+					day,
+					traders: 100,
+					newTraders: 6,
+					traders7d: 100,
+					traders30d: 100,
+				})),
+			}),
+		);
+
+		expect(view?.windows.all.newTraders).toBe(18);
+		expect(view?.windows.all.meanNewTraders).toBe(6);
+	});
+
+	test.each<[string, number, ChainDay["chain"][]]>([
+		["no trade, nothing open, leaves", 0, ["arbitrum"]],
+		["no trade, still open, stays", 7_00, ["arbitrum", "megaeth"]],
+	])("chain in the 30-day breakdown: %s", (_, oiLongCents, chains) => {
+		const view = toGainsView(
+			history({
+				firstDay: "2026-09-01",
+				chainDays: [
+					chainDay("2026-09-10", "megaeth", { actions: 2, volumeCents: 5_00 }),
+					chainDay("2026-12-03", "megaeth", { oiLongCents }),
+					chainDay("2026-12-03", "arbitrum", { actions: 1, volumeCents: 9_00 }),
+				],
+			}),
+		);
+
+		expect(view?.windows.all.byChain.map((r) => r.chain)).toEqual([
+			"arbitrum",
+			"megaeth",
+		]);
+		expect(view?.windows["30d"].byChain.map((r) => r.chain)).toEqual(chains);
+	});
+
 	test("previous window needs full history", () => {
 		const days = Array.from({ length: 60 }, (_, i) =>
 			new Date(Date.UTC(2026, 9, 1 + i)).toISOString().slice(0, 10),
@@ -127,6 +168,7 @@ describe("toGainsView", () => {
 				completeThrough: days[59],
 				chainDays: days.map((d, i) =>
 					chainDay(d, "arbitrum", {
+						actions: 1,
 						volumeCents: i < 30 ? 100 : 200,
 						tradingFeeCents: i < 30 ? 10 : 30,
 					}),

@@ -56,7 +56,7 @@ export function GainsStatsBoard({ view }: { view: GainsView }) {
 
 	return (
 		<>
-			<div className="mt-8 flex flex-wrap items-end gap-x-4 gap-y-2 border-b border-rule-strong bg-paper py-3 sm:sticky sm:top-[var(--site-topbar-h)] sm:z-10">
+			<div className="mt-8 flex flex-wrap items-end gap-x-4 gap-y-2 border-b border-rule-strong py-3">
 				<Segmented
 					id="gains-range"
 					label="Range"
