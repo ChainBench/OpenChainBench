@@ -83,7 +83,9 @@ func main() {
 	publish(store, sources)
 	go func() {
 		if publicPath != "" {
-			_ = store.writePublic(publicPath, sources)
+			if err := store.writePublic(publicPath, sources); err != nil {
+				fmt.Fprintf(os.Stderr, "public write: %v\n", err)
+			}
 		}
 	}()
 
@@ -94,7 +96,9 @@ func main() {
 	<-sig
 	fmt.Println("shutting down")
 	cancel()
-	_ = store.flush()
+	if err := store.flush(); err != nil {
+		fmt.Fprintf(os.Stderr, "store flush: %v\n", err)
+	}
 }
 
 // runLoop backfills every venue that has less history than requested,

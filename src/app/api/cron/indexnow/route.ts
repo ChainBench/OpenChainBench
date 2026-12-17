@@ -136,6 +136,7 @@ async function buildFingerprintMap(
     "/rpc",
     "/prediction-markets",
     "/hyperliquid",
+    "/gains",
     "/perps",
     "/rwa",
     "/chains",

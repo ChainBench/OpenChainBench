@@ -64,16 +64,35 @@ jobs:
             (cd "harnesses/$dir" && go test ./...)
             echo "::endgroup::"
           done
+      - name: go test the kit's consumers against the kit in this change
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet "$BASE" HEAD -- harnesses/kit; then exit 0; fi
+          root=$PWD
+          grep -l 'harnesses/kit v' harnesses/*/go.mod | while read -r mod; do
+            dir=$(dirname "$mod")
+            work=$(mktemp -d)
+            (cd "$work" && go work init "$root/harnesses/kit" "$root/$dir")
+            echo "::group::$dir against harnesses/kit"
+            (cd "$dir" && GOWORK="$work/go.work" go test ./...)
+            echo "::endgroup::"
+          done
 
-  perp-markets:
+  contract-harnesses:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
       pull-requests: read
+    strategy:
+      fail-fast: false
+      matrix:
+        harness: [perp-markets, gains-stats]
     defaults:
       run:
-        working-directory: harnesses/perp-markets
+        working-directory: harnesses/${{ matrix.harness }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
@@ -81,13 +100,13 @@ jobs:
         with:
           filters: |
             harness:
-              - 'harnesses/perp-markets/**'
-              - 'src/lib/perp-markets/**'
+              - 'harnesses/${{ matrix.harness }}/**'
+              - 'src/lib/${{ matrix.harness }}/**'
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
         if: steps.changed.outputs.harness == 'true'
         with:
-          go-version-file: harnesses/perp-markets/go.mod
-          cache-dependency-path: harnesses/perp-markets/go.sum
+          go-version-file: harnesses/${{ matrix.harness }}/go.mod
+          cache-dependency-path: harnesses/${{ matrix.harness }}/go.sum
       - run: go vet ./...
         if: steps.changed.outputs.harness == 'true'
       - run: go test -race ./...

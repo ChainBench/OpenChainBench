@@ -173,6 +173,19 @@ scrape_configs:
           benchmark: perp-daily-volume
           host: openchainbench
 
+  # ─ Gains protocol stats (/gains) ──────────────────────────────────────
+  # Container ocb-gains-stats on the Paris VPS. Folds the diamond's logs
+  # per chain and UTC day; the history is served by Caddy at
+  # kv.openchainbench.com/aggregate/gains-stats/history.json. Health only.
+  - job_name: gains-stats
+    metrics_path: /metrics
+    scheme: http
+    static_configs:
+      - targets:
+          - ocb-gains-stats:2112
+        labels:
+          host: openchainbench
+
   # ─ Trading app daily volume (bench 267) ───────────────────────────────
   # Container ocb-trading-app-volume on the Paris VPS. Cross-chain swap
   # volume per trading app / Telegram bot per closed UTC day from
