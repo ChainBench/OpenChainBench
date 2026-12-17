@@ -297,6 +297,7 @@ function HubLinks() {
       </PerpScreenLink>
       <HubPill href="/perps/leaderboard" tag="Leaderboard" label="Perp trader PnL leaderboard" />
       <HubPill href="/hyperliquid" tag="Hub" label="Hyperliquid" />
+      <HubPill href="/gains" tag="Hub" label="Gains Network stats" />
       <Link
         href="/methodology"
         className="inline-flex items-center gap-1.5 rounded-full border border-ink/10 px-3 py-1 text-ink-soft hover:text-ink"
