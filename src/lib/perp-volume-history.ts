@@ -10,6 +10,7 @@
  */
 
 import { unstable_cache } from "next/cache";
+import { shiftDay } from "./utc-day";
 
 const DEFAULT_URL = "https://kv.openchainbench.com/aggregate/perp-volume/history.json";
 
@@ -122,11 +123,6 @@ export function findVenue(
 // Pure helpers (also used by tests)
 // ---------------------------------------------------------------------
 
-const DAY_MS = 86_400_000;
-
-export function shiftDay(day: string, delta: number): string {
-  return new Date(Date.parse(`${day}T00:00:00Z`) + delta * DAY_MS).toISOString().slice(0, 10);
-}
 
 /** Sum of the window [end-days+1, end]; null when any day is missing. */
 export function windowSum(
