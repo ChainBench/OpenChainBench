@@ -98,3 +98,5 @@ export const historySchema = z.object({
 	totalDays: z.array(totalDaySchema),
 	gnsDays: z.array(gnsDaySchema),
 });
+
+export type GainsHistory = z.infer<typeof historySchema>;
