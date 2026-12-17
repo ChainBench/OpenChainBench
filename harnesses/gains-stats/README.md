@@ -1,0 +1,48 @@
+# gains-stats
+
+Gains protocol activity per chain and UTC day, read from the diamond's logs on Arbitrum, Polygon,
+Base, MegaETH and ApeChain, and published as one JSON history for the `/gains` page. No Dune, no
+indexer: every figure comes from `eth_getLogs` on public RPCs. Design: ADR 0005.
+
+## Run it
+
+```bash
+STATE_FILE=./out/state.json HISTORY_FILE=./out/history.json go run ./cmd/gains-stats
+curl localhost:2112/v1/history | jq '.completeThrough'
+```
+
+The first run backfills from 2025-08-04 (the first `FeesProcessed` event); later runs fold only the
+days closed since. A day is folded once its end is two hours old on the chain, then never again.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `STATE_FILE` | `/data/state/gains-stats.json` | cursors, folded rows, trader registry |
+| `HISTORY_FILE` | `/data/public/history.json` | the file Caddy serves |
+| `METRICS_ADDR` | `:2112` | `/metrics` and `/v1/history` |
+| `SWEEP_EVERY` | `1h` | sweep interval |
+| `GAINS_RPC_<CHAIN>` | public RPC | override per chain (`ARBITRUM`, `POLYGON`, `BASE`, `MEGAETH`, `APECHAIN`) |
+
+## Figures
+
+| Figure | Event | Rule |
+|---|---|---|
+| Volume | `FeesProcessed.positionSizeCollateral` | opens, closes, liquidations, resizes |
+| Trading and liquidation fees | `FeesProcessed.totalFeesCollateral` | order type 6 is the liquidation fee |
+| Fee destinations | `Gov`, `GToken`, `GTokenOc`, `GnsOtc`, `Referral`, `TriggerFeeCharged` | `GToken` and `GTokenOc` both count as vault |
+| Holding fees | `HoldingFeesChargedOnTrade.amountSentToVaultCollateral` | funding plus borrowing to the vault |
+| Traders | `FeesProcessed.trader` | distinct per chain and day; 7 and 30 day windows across chains |
+| Open interest | `PairOiAfterV10Updated` post-state | last event of the day per collateral and pair; quiet pairs carry over |
+| Collateral price | `MarketExecuted` / `LimitExecuted.collateralPriceUsd` | daily mean; DAI, USDC, USDm at 1.00; a quiet day keeps the last price |
+
+Amounts are summed in collateral units and converted to cents once per collateral and day.
+
+## Failure behaviour
+
+A chain-day that fails (RPC error, unknown event layout, missing price) stops that chain's sweep;
+the published history stops at the last day every chain has folded. The state file is written
+atomically and is a cache of the chain: deleting it costs one backfill.
+
+## Metrics
+
+`gains_stats_chain_frozen_through_unix{chain}`, `gains_stats_sweep_errors_total{chain}`,
+`gains_stats_complete_through_unix`, `gains_stats_last_publish_unix`.
