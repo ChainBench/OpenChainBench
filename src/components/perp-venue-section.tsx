@@ -375,7 +375,7 @@ export async function PerpVenueSection({
           <>
             <span aria-hidden>·</span>
             <Link href="/gains" className="hover:text-ink underline underline-offset-2">
-              Gains volume, fees and GNS on /gains
+              Gains volume, fees and GAINS on /gains
             </Link>
           </>
         )}

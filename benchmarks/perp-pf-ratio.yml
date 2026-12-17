@@ -231,7 +231,7 @@ providers:
       series: perp_protocol_pf_ratio{protocol="gmx"}
 
   - slug: gains
-    name: GNS
+    name: GAINS
     tag: "Gains, multi-chain"
     formula: "P/F = CoinGecko circulating market cap / (DeFiLlama 30d fees x 365/30), parent scope"
     queries:

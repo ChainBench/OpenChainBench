@@ -62,7 +62,7 @@ export function SupplyByChainTable({ summary }: { summary: WindowSummary }) {
 			<thead>
 				<tr className="border-b border-rule-strong">
 					<th className={TH}>Chain</th>
-					<th className={TH}>Supply, GNS</th>
+					<th className={TH}>Supply, GAINS</th>
 					<th className={TH}>Change</th>
 				</tr>
 			</thead>
@@ -85,36 +85,6 @@ export function SupplyByChainTable({ summary }: { summary: WindowSummary }) {
 	);
 }
 
-export function BuybackTable({ summary }: { summary: WindowSummary }) {
-	const { burned, treasury, staking } = summary.buybackGns;
-	const total = burned + treasury + staking;
-	const rows: [string, number][] = [
-		["Burned", burned],
-		["Treasury", treasury],
-		["Stakers", staking],
-	];
-	return (
-		<table className="w-full border-collapse text-[13px]">
-			<thead>
-				<tr className="border-b border-rule-strong">
-					<th className={TH}>Destination</th>
-					<th className={TH}>GNS</th>
-					<th className={TH}>Share</th>
-				</tr>
-			</thead>
-			<tbody>
-				{rows.map(([label, v]) => (
-					<tr key={label} className="border-b border-rule">
-						<td className={TD}>{label}</td>
-						<td className={TD}>{fmtCountFull(v)}</td>
-						<td className={TD}>{share(v, total)}</td>
-					</tr>
-				))}
-			</tbody>
-		</table>
-	);
-}
-
 export function BreakdownTable({
 	summary,
 	split,
@@ -129,7 +99,6 @@ export function BreakdownTable({
 	const tradersByKey = new Map(
 		summary.byChain.map((r) => [r.key, r.tradersLastDay]),
 	);
-	const max = Math.max(...rows.map((r) => r.volumeUsd), 1);
 	return (
 		<table className="w-full min-w-[640px] border-collapse text-[13px]">
 			<caption className="sr-only">
@@ -153,14 +122,7 @@ export function BreakdownTable({
 							<ChainDot chain={r.chain} />
 							{r.label}
 						</td>
-						<td className={TD}>
-							{formatGains(r.volumeUsd, "usd")}
-							<span
-								className="ml-2 inline-block h-1.5 rounded-full bg-ink-faint/35 align-middle"
-								style={{ width: `${(r.volumeUsd / max) * 80}px` }}
-								aria-hidden
-							/>
-						</td>
+						<td className={TD}>{formatGains(r.volumeUsd, "usd")}</td>
 						<td className={TD}>{share(r.volumeUsd, summary.volumeUsd)}</td>
 						<td className={TD}>{formatGains(r.tradingFeesUsd, "usd")}</td>
 						<td className={TD}>{formatGains(r.oiUsd, "usd")}</td>

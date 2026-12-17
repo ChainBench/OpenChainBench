@@ -19,6 +19,7 @@ const RANGE_DAYS: Record<GainsRange, number | null> = {
 };
 
 const TOP_COLLATERALS = 4;
+const COLLATERAL_NAMES: Record<string, string> = { GNS: "GAINS" };
 const CENTS = 100;
 const MILLI = 1000;
 
@@ -40,8 +41,6 @@ export type WindowSummary = {
 	newTraders: number;
 	meanNewTraders: number;
 	supplyChangeGns: number | null;
-	buybackUsd: number;
-	buybackGns: { burned: number; treasury: number; staking: number };
 	byChain: (BreakdownRow & {
 		holdingFeesUsd: number;
 		tradersLastDay: number;
@@ -57,9 +56,6 @@ export type WindowSummary = {
 
 type GainsGns = {
 	supply: number[];
-	mints: Series[];
-	burns: Series[];
-	buybackUsd: number[];
 };
 
 export type GainsView = {
@@ -133,6 +129,10 @@ function totals(series: readonly Series[], length: number): number[] {
 	return out;
 }
 
+function collateralName(symbol: string): string {
+	return COLLATERAL_NAMES[symbol] ?? symbol;
+}
+
 function collateralSeries(h: GainsHistory, days: readonly string[]): Series[] {
 	const bySymbol = new Map<string, number[]>();
 	const index = new Map(days.map((d, i) => [d, i]));
@@ -147,7 +147,7 @@ function collateralSeries(h: GainsHistory, days: readonly string[]): Series[] {
 	const ranked = [...bySymbol.entries()].sort((a, b) => sum(b[1]) - sum(a[1]));
 	const top = ranked.slice(0, TOP_COLLATERALS).map(([symbol, values]) => ({
 		key: symbol,
-		label: symbol,
+		label: collateralName(symbol),
 		values,
 	}));
 	const rest = ranked.slice(TOP_COLLATERALS);
@@ -159,7 +159,7 @@ function collateralSeries(h: GainsHistory, days: readonly string[]): Series[] {
 function feeDestinations(h: GainsHistory, days: readonly string[]): Series[] {
 	const parts: [string, string, (r: ChainDay) => number][] = [
 		["vault", "Vaults", (r) => r.vaultFeeCents],
-		["staker", "GNS stakers", (r) => r.stakerFeeCents],
+		["staker", "Buybacks", (r) => r.stakerFeeCents],
 		["gov", "Governance", (r) => r.govFeeCents],
 		["referral", "Referrals", (r) => r.referralFeeCents],
 		["trigger", "Trigger bots", (r) => r.triggerFeeCents],
@@ -178,42 +178,13 @@ function feeDestinations(h: GainsHistory, days: readonly string[]): Series[] {
 function gnsView(h: GainsHistory, days: readonly string[]): GainsGns | null {
 	if (h.gnsDays.length === 0) return null;
 	const index = new Map(days.map((d, i) => [d, i]));
-	const zero = () => new Array<number>(days.length).fill(0);
-	const supply = zero();
-	const buybackUsd = zero();
-	const mintParts: [string, string, (g: GnsDay) => number][] = [
-		["vault", "Vault mint", (g) => g.vaultMintMilli],
-		["rewards", "Rewards mint", (g) => g.rewardsMintMilli],
-		["other", "Other mint", (g) => g.otherMintMilli],
-	];
-	const burnParts: [string, string, (g: GnsDay) => number][] = [
-		["buyback", "Buyback burn", (g) => g.buybackBurnMilli],
-		["vault", "Vault burn", (g) => g.vaultBurnMilli],
-		["other", "Other burn", (g) => g.otherBurnMilli],
-	];
-	const mints = mintParts.map(([key, label]) => ({
-		key,
-		label,
-		values: zero(),
-	}));
-	const burns = burnParts.map(([key, label]) => ({
-		key,
-		label,
-		values: zero(),
-	}));
+	const supply = new Array<number>(days.length).fill(0);
 	for (const g of h.gnsDays) {
 		const i = index.get(g.day);
 		if (i === undefined) continue;
 		supply[i] += gns(g.supplyMilli);
-		buybackUsd[i] += usd(g.buybackSpentCents);
-		mintParts.forEach(([, , pick], k) => {
-			mints[k].values[i] += gns(pick(g));
-		});
-		burnParts.forEach(([, , pick], k) => {
-			burns[k].values[i] += gns(pick(g));
-		});
 	}
-	return { supply, mints, burns, buybackUsd };
+	return { supply };
 }
 
 function latestOnOrBefore<T extends { day: string }>(
@@ -298,7 +269,7 @@ function collateralBreakdown(
 		const key = `${r.chain}:${r.collateral}`;
 		const row = rows.get(key) ?? {
 			key,
-			label: `${r.collateral} · ${names.get(r.chain) ?? r.chain}`,
+			label: `${collateralName(r.collateral)} · ${names.get(r.chain) ?? r.chain}`,
 			chain: r.chain,
 			volumeUsd: 0,
 			tradingFeesUsd: 0,
@@ -353,7 +324,6 @@ function windowSummary(
 	const previous = (values: number[]) =>
 		from - span >= 0 ? sum(values.slice(from - span, from)) : null;
 	const totalDays = h.totalDays.filter((t) => inWindow(t.day, first, last));
-	const gnsRows = h.gnsDays.filter((g) => inWindow(g.day, first, last));
 	const supplyByChain = supplyBreakdown(h, first, last);
 	return {
 		days: span,
@@ -368,12 +338,6 @@ function windowSummary(
 		supplyChangeGns: supplyByChain.length
 			? sum(supplyByChain.map((s) => s.changeGns))
 			: null,
-		buybackUsd: usd(sum(gnsRows.map((g) => g.buybackSpentCents))),
-		buybackGns: {
-			burned: gns(sum(gnsRows.map((g) => g.buybackBurnMilli))),
-			treasury: gns(sum(gnsRows.map((g) => g.buybackToTreasuryMilli))),
-			staking: gns(sum(gnsRows.map((g) => g.buybackToStakingMilli))),
-		},
 		byChain: chainBreakdown(h, first, last),
 		byCollateral: collateralBreakdown(h, first, last),
 		supplyByChain,
