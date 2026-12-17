@@ -305,12 +305,17 @@ func TestSweep_FailedDayHoldsBackEveryChainUntilRescanned(t *testing.T) {
 
 func (h *harness) arbitrumDrift() float64 {
 	h.t.Helper()
+	return h.arbitrumCounter("gains_stats_gns_supply_drift_total")
+}
+
+func (h *harness) arbitrumCounter(name string) float64 {
+	h.t.Helper()
 	families, err := h.reg.Gather()
 	if err != nil {
 		h.t.Fatal(err)
 	}
 	for _, f := range families {
-		if f.GetName() != "gains_stats_gns_supply_drift_total" {
+		if f.GetName() != name {
 			continue
 		}
 		for _, m := range f.GetMetric() {
@@ -319,7 +324,7 @@ func (h *harness) arbitrumDrift() float64 {
 			}
 		}
 	}
-	h.t.Fatal("no supply drift counter for arbitrum")
+	h.t.Fatalf("no %s counter for arbitrum", name)
 	return 0
 }
 
@@ -451,18 +456,70 @@ func TestSweep_GnsAnchorBehindALaggingLogNode(t *testing.T) {
 func TestSweep_GnsAnchorRetriedBeforeTheNextDayCloses(t *testing.T) {
 	h := newHarness(t)
 	arb := h.fakes[snapshot.ChainSlugArbitrum]
-	arb.transfer(arb.blockAt(firstDay.Start().Add(5*time.Hour)), tx(1), common.Address{}, diamond, 5)
+	frozenDayMint := firstDay.Start().Add(5 * time.Hour)
+	arb.transfer(arb.blockAt(frozenDayMint), tx(1), common.Address{}, diamond, 5)
+	arb.setSupplyMissing(true)
+	now := firstDay.Next().Start().Add(3 * time.Hour)
+	h.setHead(now)
+	hist := h.sweep(now)
+	if hasArbitrumGns(hist) || h.arbitrumCounter("gains_stats_sweep_errors_total") != 1 {
+		t.Fatal("first anchor read did not fail")
+	}
+
+	openDayMint := firstDay.Next().Start().Add(time.Hour)
+	arb.transfer(arb.blockAt(openDayMint), tx(2), common.Address{}, diamond, 5)
+	arb.setSupplyMissing(false)
+	now = now.Add(time.Hour)
+	h.setHead(now)
+	hist = h.sweep(now)
+
+	if got := arbitrumGns(t, hist, firstDay).SupplyMilli; got != 1_000_005_000 {
+		t.Errorf("first day supply = %d, want 1000005000", got)
+	}
+}
+
+func TestSweep_GnsAnchorWaitsForTheReorgMarginWhenTheHeadGoesBack(t *testing.T) {
+	h := newHarness(t)
+	arb := h.fakes[snapshot.ChainSlugArbitrum]
 	arb.setSupplyMissing(true)
 	now := firstDay.Next().Start().Add(3 * time.Hour)
 	h.setHead(now)
 	h.sweepOnly(now)
 
 	arb.setSupplyMissing(false)
-	now = now.Add(time.Hour)
-	h.setHead(now)
-	hist := h.sweep(now)
+	h.setHead(firstDay.Next().Start().Add(time.Hour))
+	hist := h.sweep(now.Add(time.Hour))
 
-	if got := arbitrumGns(t, hist, firstDay).SupplyMilli; got != 1_000_005_000 {
-		t.Errorf("first day supply = %d, want 1000005000", got)
+	if hasArbitrumGns(hist) {
+		t.Error("supply anchored less than the reorg margin behind the head")
 	}
+}
+
+func TestSweep_OpenDayStartReadFromTheStore(t *testing.T) {
+	h := newHarness(t)
+	arb := h.fakes[snapshot.ChainSlugArbitrum]
+	now := firstDay.Next().Start().Add(3 * time.Hour)
+	h.setHead(now)
+	h.sweepOnly(now)
+	before := len(arb.queriedHeaders())
+
+	now = firstDay.Next().Next().Start().Add(3 * time.Hour)
+	h.setHead(now)
+	h.sweepOnly(now)
+
+	openDay := arb.blockAt(firstDay.Next().Start())
+	for _, n := range arb.queriedHeaders()[before:] {
+		if n < openDay {
+			t.Fatalf("searched block %d, before the open day's first block %d", n, openDay)
+		}
+	}
+}
+
+func hasArbitrumGns(hist snapshot.History) bool {
+	for _, d := range hist.GnsDays {
+		if d.Chain == snapshot.ChainSlugArbitrum {
+			return true
+		}
+	}
+	return false
 }

@@ -16,11 +16,16 @@ const (
 	month = 30
 )
 
+type GnsGap struct {
+	Chain snapshot.ChainSlug
+	Err   error
+}
+
 func Project(
 	chains []chain.Chain,
 	snap store.Snapshot,
 	generatedAt time.Time,
-) (snapshot.History, bool, error) {
+) (snapshot.History, []GnsGap, bool) {
 	through, ok := completeThrough(chains, snap)
 	first := chain.FirstDay(chains)
 	h := snapshot.History{
@@ -35,7 +40,7 @@ func Project(
 		GnsDays:        []snapshot.GnsDay{},
 	}
 	if !ok || through.Before(first) {
-		return h, false, nil
+		return h, nil, false
 	}
 	h.CompleteThrough = through.String()
 	for _, c := range chains {
@@ -63,15 +68,17 @@ func Project(
 		}
 		h.TotalDays = append(h.TotalDays, traders.total(day, dayIDs))
 	}
+	var gaps []GnsGap
 	for _, c := range chains {
 		days, err := gnsDays(c.Slug, snap.Chains[c.Slug], first, through)
 		if err != nil {
-			return snapshot.History{}, false, err
+			gaps = append(gaps, GnsGap{Chain: c.Slug, Err: err})
+			continue
 		}
 		h.GnsDays = append(h.GnsDays, days...)
 	}
 	sort.SliceStable(h.GnsDays, func(i, j int) bool { return h.GnsDays[i].Day < h.GnsDays[j].Day })
-	return h, true, nil
+	return h, gaps, true
 }
 
 func completeThrough(chains []chain.Chain, snap store.Snapshot) (utcday.Day, bool) {
