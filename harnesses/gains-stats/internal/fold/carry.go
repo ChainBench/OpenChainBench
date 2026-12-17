@@ -2,6 +2,7 @@ package fold
 
 import (
 	"encoding/json"
+	"maps"
 	"math/big"
 	"sort"
 )
@@ -17,28 +18,30 @@ type OiSides struct {
 }
 
 type Carry struct {
-	Oi     map[OiKey]OiSides
-	Prices map[uint8]*big.Int
+	Oi          map[OiKey]OiSides
+	OiBeforeV10 map[OiKey]OiSides
+	Prices      map[uint8]*big.Int
 }
 
 func NewCarry() Carry {
-	return Carry{Oi: map[OiKey]OiSides{}, Prices: map[uint8]*big.Int{}}
+	return Carry{
+		Oi:          map[OiKey]OiSides{},
+		OiBeforeV10: map[OiKey]OiSides{},
+		Prices:      map[uint8]*big.Int{},
+	}
 }
 
 func (c Carry) clone() Carry {
 	out := NewCarry()
-	for k, v := range c.Oi {
-		out.Oi[k] = v
-	}
-	for k, v := range c.Prices {
-		out.Prices[k] = v
-	}
+	maps.Copy(out.Oi, c.Oi)
+	maps.Copy(out.OiBeforeV10, c.OiBeforeV10)
+	maps.Copy(out.Prices, c.Prices)
 	return out
 }
 
-func (c Carry) openInterest() (map[uint8]*big.Int, map[uint8]*big.Int) {
+func openInterest(book map[OiKey]OiSides) (map[uint8]*big.Int, map[uint8]*big.Int) {
 	longs, shorts := map[uint8]*big.Int{}, map[uint8]*big.Int{}
-	for k, sides := range c.Oi {
+	for k, sides := range book {
 		addTo(longs, k.Collateral, sides.Long)
 		addTo(shorts, k.Collateral, sides.Short)
 	}
@@ -53,13 +56,22 @@ type oiEntry struct {
 }
 
 type carryJSON struct {
-	Oi     []oiEntry          `json:"oi"`
-	Prices map[uint8]*big.Int `json:"prices"`
+	Oi          []oiEntry          `json:"oi"`
+	OiBeforeV10 []oiEntry          `json:"oiBeforeV10"`
+	Prices      map[uint8]*big.Int `json:"prices"`
 }
 
 func (c Carry) MarshalJSON() ([]byte, error) {
-	entries := make([]oiEntry, 0, len(c.Oi))
-	for k, v := range c.Oi {
+	return json.Marshal(carryJSON{
+		Oi:          oiEntries(c.Oi),
+		OiBeforeV10: oiEntries(c.OiBeforeV10),
+		Prices:      c.Prices,
+	})
+}
+
+func oiEntries(book map[OiKey]OiSides) []oiEntry {
+	entries := make([]oiEntry, 0, len(book))
+	for k, v := range book {
 		entries = append(
 			entries,
 			oiEntry{Collateral: k.Collateral, Pair: k.Pair, Long: v.Long, Short: v.Short},
@@ -71,7 +83,7 @@ func (c Carry) MarshalJSON() ([]byte, error) {
 		}
 		return entries[i].Pair < entries[j].Pair
 	})
-	return json.Marshal(carryJSON{Oi: entries, Prices: c.Prices})
+	return entries
 }
 
 func (c *Carry) UnmarshalJSON(b []byte) error {
@@ -80,15 +92,15 @@ func (c *Carry) UnmarshalJSON(b []byte) error {
 		return err
 	}
 	out := NewCarry()
-	for _, e := range raw.Oi {
-		out.Oi[OiKey{Collateral: e.Collateral, Pair: e.Pair}] = OiSides{
-			Long:  e.Long,
-			Short: e.Short,
-		}
-	}
-	for k, v := range raw.Prices {
-		out.Prices[k] = v
-	}
+	fillOi(out.Oi, raw.Oi)
+	fillOi(out.OiBeforeV10, raw.OiBeforeV10)
+	maps.Copy(out.Prices, raw.Prices)
 	*c = out
 	return nil
+}
+
+func fillOi(book map[OiKey]OiSides, entries []oiEntry) {
+	for _, e := range entries {
+		book[OiKey{Collateral: e.Collateral, Pair: e.Pair}] = OiSides{Long: e.Long, Short: e.Short}
+	}
 }

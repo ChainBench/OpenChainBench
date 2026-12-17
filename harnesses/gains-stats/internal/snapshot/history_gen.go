@@ -43,11 +43,11 @@ type ChainDay struct {
 	// OiShortCents corresponds to the JSON schema field "oiShortCents".
 	OiShortCents int `json:"oiShortCents"`
 
-	// OtcFeeCents corresponds to the JSON schema field "otcFeeCents".
-	OtcFeeCents int `json:"otcFeeCents"`
-
 	// ReferralFeeCents corresponds to the JSON schema field "referralFeeCents".
 	ReferralFeeCents int `json:"referralFeeCents"`
+
+	// StakerFeeCents corresponds to the JSON schema field "stakerFeeCents".
+	StakerFeeCents int `json:"stakerFeeCents"`
 
 	// Traders corresponds to the JSON schema field "traders".
 	Traders int `json:"traders"`

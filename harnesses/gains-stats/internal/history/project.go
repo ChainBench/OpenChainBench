@@ -48,6 +48,9 @@ func Project(
 	for day := first; !day.After(through); day = day.Next() {
 		dayIDs := map[uint32]struct{}{}
 		for _, c := range chains {
+			if day.Before(c.FirstDay) {
+				continue
+			}
 			row, symbols := snap.Chains[c.Slug].Rows[day.String()], snap.Chains[c.Slug].Collaterals
 			newOnChain := traders.seeChain(c.Slug, row.TraderIDs)
 			h.ChainDays = append(h.ChainDays, chainDay(day, c.Slug, row, newOnChain))
@@ -105,7 +108,7 @@ func chainDay(
 		Chain:            slug,
 		GovFeeCents:      int(row.GovFeeCents),
 		VaultFeeCents:    int(row.VaultFeeCents),
-		OtcFeeCents:      int(row.OtcFeeCents),
+		StakerFeeCents:   int(row.StakerFeeCents),
 		TriggerFeeCents:  int(row.TriggerFeeCents),
 		ReferralFeeCents: int(row.ReferralFeeCents),
 		HoldingFeeCents:  int(row.HoldingFeeCents),

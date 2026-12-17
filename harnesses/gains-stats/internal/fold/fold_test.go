@@ -24,8 +24,8 @@ var (
 	alice       = common.HexToAddress("0xa1")
 	bob         = common.HexToAddress("0xb2")
 	collaterals = map[uint8]fold.Collateral{
-		usdc: {Index: usdc, Symbol: "USDC", Precision: big.NewInt(1e6), Stable: true},
-		weth: {Index: weth, Symbol: "WETH", Precision: pow10(18), Stable: false},
+		usdc: {Symbol: "USDC", Precision: big.NewInt(1e6), Stable: true},
+		weth: {Symbol: "WETH", Precision: pow10(18), Stable: false},
 	}
 )
 
@@ -96,8 +96,8 @@ func TestDay_VolumeFeesAndTraders(t *testing.T) {
 	if diff := cmp.Diff(want, row.Collaterals); diff != "" {
 		t.Errorf("collaterals (-want +got):\n%s", diff)
 	}
-	if row.Actions != 3 || row.GovFeeCents != 300 || row.VaultFeeCents != 100 ||
-		row.HoldingFeeCents != 200 {
+	if row.Actions != 3 || row.GovFeeCents != 300 || row.VaultFeeCents != 50 ||
+		row.StakerFeeCents != 50 || row.HoldingFeeCents != 200 {
 		t.Errorf("row = %+v", row)
 	}
 	if diff := cmp.Diff([]common.Address{alice, bob}, row.Traders); diff != "" {
@@ -123,16 +123,27 @@ func TestDay_OpenInterestCarriesAndLaterLogWins(t *testing.T) {
 			Short:      units(1, usdcP),
 		},
 		gains.Oi{
-			Pos:        at(11, 0),
+			Pos:        at(12, 0),
 			Collateral: usdc,
 			Pair:       1,
 			Long:       units(50, usdcP),
 			Short:      units(0, usdcP),
 		},
+		gains.Oi{
+			Pos:        at(11, 0),
+			Collateral: usdc,
+			Pair:       1,
+			Long:       units(7, usdcP),
+			Short:      units(7, usdcP),
+		},
 	}
-	_, carry, err := fold.Day(day, collaterals, fold.NewCarry(), first)
+	firstRow, carry, err := fold.Day(day, collaterals, fold.NewCarry(), first)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if got := firstRow.Collaterals[usdc]; got.OiLongCents != 95_000 || got.OiShortCents != 10_000 {
+		t.Errorf("first day oi long %d short %d cents, want 95000 and 10000",
+			got.OiLongCents, got.OiShortCents)
 	}
 	second := []gains.Event{
 		gains.Oi{
@@ -156,6 +167,37 @@ func TestDay_OpenInterestCarriesAndLaterLogWins(t *testing.T) {
 			got.OiLongCents,
 			got.OiShortCents,
 		)
+	}
+}
+
+func TestDay_OpenInterestBeforeV10(t *testing.T) {
+	carry := fold.NewCarry()
+	carry.OiBeforeV10[fold.OiKey{Collateral: weth, Pair: 4}] = fold.OiSides{
+		Long:  units(3, gains.PrecisionBeforeV10),
+		Short: new(big.Int),
+	}
+	events := []gains.Event{
+		gains.Price{Pos: at(1, 0), Collateral: weth, UsdE8: big.NewInt(2_000e8)},
+		gains.OiBeforeV10{
+			Pos: at(2, 0), Collateral: weth, Pair: 4, MovedLong: true,
+			Delta: units(1, gains.PrecisionBeforeV10),
+			Long:  units(2, gains.PrecisionBeforeV10), Short: new(big.Int),
+		},
+		gains.Oi{
+			Pos: at(3, 0), Collateral: weth, Pair: 4,
+			Long:  units(1, collaterals[weth].Precision),
+			Short: units(1, collaterals[weth].Precision),
+		},
+	}
+
+	row, _, err := fold.Day(day, collaterals, carry, events)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := row.Collaterals[weth]; got.OiLongCents != 600_000 || got.OiShortCents != 200_000 {
+		t.Errorf("oi long %d short %d cents, want 600000 and 200000",
+			got.OiLongCents, got.OiShortCents)
 	}
 }
 

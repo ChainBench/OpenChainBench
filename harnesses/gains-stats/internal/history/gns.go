@@ -53,7 +53,7 @@ func gnsDays(
 func supplyAtDayEnds(cs store.ChainSnapshot, first utcday.Day) map[string]*big.Int {
 	out := map[string]*big.Int{}
 	supply := new(big.Int).Set(cs.GnsSupply)
-	for day := cs.FrozenThrough; !day.Before(first); day = day.AddDays(-1) {
+	for day := cs.FrozenThrough; !day.Before(first); day = day.Prev() {
 		out[day.String()] = new(big.Int).Set(supply)
 		if net := cs.Rows[day.String()].Gns.Net; net != nil {
 			supply.Sub(supply, net)

@@ -41,6 +41,9 @@ func (sw chainSweep) foldDay(
 	if err != nil {
 		return fold.ChainDay{}, fold.Carry{}, err
 	}
+	if err := gains.Verify(events); err != nil {
+		return fold.ChainDay{}, fold.Carry{}, err
+	}
 	supply, err := sw.supplyChanges(ctx, from, last)
 	if err != nil {
 		return fold.ChainDay{}, fold.Carry{}, err

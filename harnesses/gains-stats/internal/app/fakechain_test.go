@@ -1,7 +1,6 @@
 package app_test
 
 import (
-	"encoding/hex"
 	"encoding/json"
 	"math/big"
 	"net/http"
@@ -16,9 +15,14 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/common/hexutil"
 	"github.com/ethereum/go-ethereum/crypto"
+
+	"github.com/ChainBench/OpenChainBench/harnesses/gains-stats/internal/gains"
 )
 
-const blockSpacing = 10 * time.Minute
+const (
+	blockSpacing = 10 * time.Minute
+	fakePairs    = 16
+)
 
 var (
 	gnsToken    = common.HexToAddress("0x6e5")
@@ -44,13 +48,20 @@ type fakeChain struct {
 	diamond  common.Address
 	maxRange uint64
 
-	mu      sync.Mutex
-	head    uint64
-	logs    map[uint64][]map[string]any
-	poison  map[uint64]bool
-	supply  map[uint64]*big.Int
-	unseenG *big.Int
-	logsLag uint64
+	mu          sync.Mutex
+	head        uint64
+	logs        map[uint64][]map[string]any
+	poison      map[uint64]bool
+	oiBeforeV10 map[oiSlot][2]*big.Int
+	queried     [][2]uint64
+	supply      map[uint64]*big.Int
+	unseenG     *big.Int
+	logsLag     uint64
+}
+
+type oiSlot struct {
+	collateral uint8
+	pair       uint16
 }
 
 func newFakeChain(t *testing.T, genesis time.Time, diamond common.Address) (*fakeChain, string) {
@@ -58,7 +69,8 @@ func newFakeChain(t *testing.T, genesis time.Time, diamond common.Address) (*fak
 	f := &fakeChain{
 		t: t, genesis: genesis, diamond: diamond, maxRange: 120,
 		logs: map[uint64][]map[string]any{}, poison: map[uint64]bool{},
-		supply: map[uint64]*big.Int{}, unseenG: new(big.Int),
+		oiBeforeV10: map[oiSlot][2]*big.Int{},
+		supply:      map[uint64]*big.Int{}, unseenG: new(big.Int),
 	}
 	srv := httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(srv.Close)
@@ -89,13 +101,29 @@ func (f *fakeChain) setPoison(block uint64, on bool) {
 
 func (f *fakeChain) addFixtureLogs(t *testing.T, path string, block uint64) {
 	t.Helper()
+	f.addFixtureLogsExcept(t, path, block, func(map[string]any) bool { return false })
+}
+
+func (f *fakeChain) addFixtureLogsExcept(
+	t *testing.T,
+	path string,
+	block uint64,
+	drop func(map[string]any) bool,
+) {
+	t.Helper()
 	b, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var logs []map[string]any
-	if err := json.Unmarshal(b, &logs); err != nil {
+	var all []map[string]any
+	if err := json.Unmarshal(b, &all); err != nil {
 		t.Fatal(err)
+	}
+	logs := all[:0]
+	for _, lg := range all {
+		if !drop(lg) {
+			logs = append(logs, lg)
+		}
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -226,6 +254,46 @@ func (f *fakeChain) handle(req rpcRequest) (any, map[string]any) {
 	return nil, map[string]any{"code": -32601, "message": "method not found"}
 }
 
+func (f *fakeChain) setOiBeforeV10(collateral uint8, pair uint16, long, short *big.Int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.oiBeforeV10[oiSlot{collateral, pair}] = [2]*big.Int{long, short}
+}
+
+func (f *fakeChain) addOiBeforeV10Log(
+	block uint64, slot oiSlot, movedLong bool, delta, long, short *big.Int,
+) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	flag := func(b bool) *big.Int {
+		if b {
+			return big.NewInt(1)
+		}
+		return new(big.Int)
+	}
+	f.logs[block] = append(f.logs[block], map[string]any{
+		"address": f.diamond.Hex(),
+		"topics": []any{
+			gains.TopicOiBeforeV10.Hex(),
+			common.BigToHash(big.NewInt(int64(slot.collateral))).Hex(),
+			common.BigToHash(big.NewInt(int64(slot.pair))).Hex(),
+		},
+		"data":             hexutil.Encode(words(flag(movedLong), flag(false), delta, long, short)),
+		"blockNumber":      hexutil.EncodeUint64(block),
+		"logIndex":         hexutil.EncodeUint64(uint64(len(f.logs[block]))),
+		"transactionHash":  common.BigToHash(big.NewInt(int64(block))).Hex(),
+		"transactionIndex": "0x0",
+		"blockHash":        common.BigToHash(big.NewInt(int64(block))).Hex(),
+		"removed":          false,
+	})
+}
+
+func (f *fakeChain) queriedBlocks() [][2]uint64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([][2]uint64(nil), f.queried...)
+}
+
 func (f *fakeChain) getLogs(raw json.RawMessage) (any, map[string]any) {
 	var q struct {
 		FromBlock string     `json:"fromBlock"`
@@ -235,6 +303,7 @@ func (f *fakeChain) getLogs(raw json.RawMessage) (any, map[string]any) {
 	}
 	_ = json.Unmarshal(raw, &q)
 	from, to := hexutil.MustDecodeUint64(q.FromBlock), hexutil.MustDecodeUint64(q.ToBlock)
+	f.queried = append(f.queried, [2]uint64{from, to})
 	if to-from+1 > f.maxRange {
 		return nil, map[string]any{
 			"code":    -32005,
@@ -307,18 +376,12 @@ func (f *fakeChain) call(raw json.RawMessage, block uint64) (any, map[string]any
 		Data  string `json:"data"`
 	}
 	_ = json.Unmarshal(raw, &msg)
-	input := msg.Input + msg.Data
-	word := func(v []byte) string { return hexutil.Encode(common.LeftPadBytes(v, 32)) }
-	switch {
-	case strings.HasPrefix(input, selectorOf("getCollaterals()")):
-		return hexutil.Encode(collateralsResult()), nil
-	case strings.HasPrefix(input, selectorOf("getAddresses()")):
-		return word(gnsToken.Bytes()) + strings.Repeat("0", 128), nil
-	case strings.HasPrefix(input, selectorOf("getGToken(uint8)")):
-		index := hexutil.MustDecode(input)[35]
-		return word(vaultAddr(index).Bytes()), nil
-	case strings.HasPrefix(input, selectorOf("totalSupply()")):
-		return word(f.totalSupply(block).Bytes()), nil
+	input := hexutil.MustDecode(msg.Input + strings.TrimPrefix(msg.Data, "0x"))
+	if strings.EqualFold(msg.To, gnsToken.Hex()) {
+		return hexutil.Encode(words(f.totalSupply(block))), nil
+	}
+	if strings.EqualFold(msg.To, f.diamond.Hex()) {
+		return f.diamondCall(input)
 	}
 	symbols := map[string]string{
 		tokenAddr(1).Hex(): "DAI",
@@ -337,15 +400,49 @@ func (f *fakeChain) call(raw json.RawMessage, block uint64) (any, map[string]any
 	return hexutil.Encode(packed), nil
 }
 
+func (f *fakeChain) diamondCall(input []byte) (any, map[string]any) {
+	switch hexutil.Encode(input[:4]) {
+	case hexutil.Encode(crypto.Keccak256([]byte("getCollaterals()"))[:4]):
+		return hexutil.Encode(collateralsResult()), nil
+	case selectorOf("getAddresses()"):
+		gns := new(big.Int).SetBytes(gnsToken.Bytes())
+		return hexutil.Encode(words(gns, new(big.Int), new(big.Int))), nil
+	case selectorOf("getGToken(uint8)"):
+		vault := new(big.Int).SetBytes(vaultAddr(input[35]).Bytes())
+		return hexutil.Encode(words(vault)), nil
+	case hexutil.Encode(crypto.Keccak256([]byte("pairsCount()"))[:4]):
+		return hexutil.Encode(words(big.NewInt(fakePairs))), nil
+	case hexutil.Encode(crypto.Keccak256([]byte("getBorrowingPairOiBeforeV10(uint8,uint16)"))[:4]):
+		slot := oiSlot{
+			collateral: input[4+31],
+			pair:       uint16(new(big.Int).SetBytes(input[4+32 : 4+64]).Uint64()),
+		}
+		sides, ok := f.oiBeforeV10[slot]
+		if !ok {
+			sides = [2]*big.Int{new(big.Int), new(big.Int)}
+		}
+		return hexutil.Encode(words(sides[0], sides[1], new(big.Int), new(big.Int))), nil
+	}
+	return nil, map[string]any{"code": 3, "message": "execution reverted"}
+}
+
+func words(values ...*big.Int) []byte {
+	out := make([]byte, 0, len(values)*32)
+	for _, v := range values {
+		out = append(out, common.LeftPadBytes(v.Bytes(), 32)...)
+	}
+	return out
+}
+
 func tokenAddr(i int) common.Address { return common.BigToAddress(big.NewInt(int64(0x1000 + i))) }
 
 func collateralsResult() []byte {
 	precisions := []int64{18, 18, 6}
-	words := []*big.Int{big.NewInt(32), big.NewInt(int64(len(precisions)))}
+	fields := []*big.Int{big.NewInt(32), big.NewInt(int64(len(precisions)))}
 	for i, p := range precisions {
 		precision := new(big.Int).Exp(big.NewInt(10), big.NewInt(p), nil)
-		words = append(
-			words,
+		fields = append(
+			fields,
 			new(big.Int).SetBytes(tokenAddr(i+1).Bytes()),
 			big.NewInt(1),
 			big.NewInt(0),
@@ -353,34 +450,5 @@ func collateralsResult() []byte {
 			big.NewInt(1),
 		)
 	}
-	out := make([]byte, 0, len(words)*32)
-	for _, w := range words {
-		out = append(out, common.LeftPadBytes(w.Bytes(), 32)...)
-	}
-	return out
-}
-
-func fixtureVolumeCents(t *testing.T, path string) int64 {
-	t.Helper()
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var logs []struct {
-		Topics []string `json:"topics"`
-		Data   string   `json:"data"`
-	}
-	if err := json.Unmarshal(b, &logs); err != nil {
-		t.Fatal(err)
-	}
-	const feesProcessed = "0x71555a7cc983000fe069574303ed2e47aa16417d297441f6d5e314bd6c58b2fe"
-	total := new(big.Int)
-	for _, lg := range logs {
-		if lg.Topics[0] != feesProcessed {
-			continue
-		}
-		data, _ := hex.DecodeString(strings.TrimPrefix(lg.Data, "0x"))
-		total.Add(total, new(big.Int).SetBytes(data[:32]))
-	}
-	return new(big.Int).Quo(total, big.NewInt(10_000)).Int64()
+	return words(fields...)
 }
