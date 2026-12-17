@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math/big"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/ethereum/go-ethereum"
@@ -24,6 +24,8 @@ const (
 	firstBackoff   = time.Second
 	requestTimeout = 60 * time.Second
 )
+
+var ErrNullResult = errors.New("node returned null")
 
 type Header struct {
 	Number uint64
@@ -73,7 +75,13 @@ func (c *Client) header(ctx context.Context, tag string) (Header, error) {
 		Timestamp *hexutil.Big   `json:"timestamp"`
 	}
 	err := c.retry(ctx, func(ctx context.Context) error {
-		return c.raw.CallContext(ctx, &raw, "eth_getBlockByNumber", tag, false)
+		if err := c.raw.CallContext(ctx, &raw, "eth_getBlockByNumber", tag, false); err != nil {
+			return err
+		}
+		if raw.Timestamp == nil {
+			return ErrNullResult
+		}
+		return nil
 	})
 	if err != nil {
 		return Header{}, fmt.Errorf("block %s: %w", tag, err)
@@ -103,17 +111,22 @@ func (c *Client) Logs(
 	var out []types.Log
 	for start := from; start <= to; {
 		end := min(start+c.window-1, to)
-		q := ethereum.FilterQuery{
-			FromBlock: new(big.Int).SetUint64(start),
-			ToBlock:   new(big.Int).SetUint64(end),
-			Addresses: addresses,
-			Topics:    [][]common.Hash{topics},
+		q := map[string]any{
+			"fromBlock": hexutil.EncodeUint64(start),
+			"toBlock":   hexutil.EncodeUint64(end),
+			"address":   addresses,
+			"topics":    [][]common.Hash{topics},
 		}
 		var logs []types.Log
 		err := c.retry(ctx, func(ctx context.Context) error {
-			var err error
-			logs, err = c.eth.FilterLogs(ctx, q)
-			return err
+			logs = nil
+			if err := c.raw.CallContext(ctx, &logs, "eth_getLogs", q); err != nil {
+				return err
+			}
+			if logs == nil {
+				return ErrNullResult
+			}
+			return nil
 		})
 		if rangeRefused(err) && c.window > minWindow {
 			c.window = max(c.window/2, minWindow)
@@ -165,7 +178,7 @@ func redact(err error) error {
 func rangeRefused(err error) bool {
 	var rpcErr gethrpc.Error
 	if errors.As(err, &rpcErr) {
-		return true
+		return !rateLimited(rpcErr)
 	}
 	var httpErr gethrpc.HTTPError
 	return errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusRequestEntityTooLarge
@@ -179,9 +192,16 @@ func transient(err error) bool {
 	}
 	var rpcErr gethrpc.Error
 	if errors.As(err, &rpcErr) {
-		return false
+		return rateLimited(rpcErr)
 	}
 	return !errors.Is(err, context.Canceled)
+}
+
+func rateLimited(err gethrpc.Error) bool {
+	msg := strings.ToLower(err.Error())
+	return err.ErrorCode() == http.StatusTooManyRequests ||
+		strings.Contains(msg, "rate limit") ||
+		strings.Contains(msg, "too many requests")
 }
 
 func sleepCtx(ctx context.Context, d time.Duration) error {
