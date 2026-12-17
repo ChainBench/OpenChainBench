@@ -9,7 +9,8 @@ RUN CGO_ENABLED=0 GOOS=linux go build -mod=readonly -o /app/harness ./cmd/script
 
 FROM debian:bookworm-slim
 WORKDIR /app
-RUN apt-get update && apt-get install -y ca-certificates && rm -rf /var/lib/apt/lists/* \
+# hadolint ignore=DL3008
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10001 --no-create-home harness
 COPY --from=builder /app/harness /app/harness
 USER 10001
