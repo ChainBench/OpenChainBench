@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"sort"
 	"sync"
+
+	"github.com/ChainBench/OpenChainBench/harnesses/kit/atomicfile"
 )
 
 // dayTotals is the per (builder slug, UTC day) row of the persisted ledger:
@@ -126,20 +128,7 @@ func (s *State) save() error {
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(s.path), "state-*.json.tmp")
-	if err != nil {
-		return err
-	}
-	if _, err := tmp.Write(raw); err != nil {
-		tmp.Close()
-		_ = os.Remove(tmp.Name())
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		_ = os.Remove(tmp.Name())
-		return err
-	}
-	return os.Rename(tmp.Name(), s.path)
+	return atomicfile.Write(s.path, raw, 0o600)
 }
 
 func (s *State) setLedger(slug, day string, t dayTotals) {

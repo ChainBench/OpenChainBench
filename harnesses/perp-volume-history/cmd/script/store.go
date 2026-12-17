@@ -8,6 +8,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/ChainBench/OpenChainBench/harnesses/kit/atomicfile"
 )
 
 // Store is the on-disk history: venue -> day -> point. One JSON file,
@@ -168,7 +170,7 @@ func (s *Store) flush() error {
 	if err != nil {
 		return err
 	}
-	if err := writeAtomic(s.path, b); err != nil {
+	if err := atomicfile.Write(s.path, b, 0o644); err != nil {
 		return err
 	}
 	s.dirty = false
@@ -234,13 +236,5 @@ func (s *Store) writePublic(path string, sources []Source) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return writeAtomic(path, b)
-}
-
-func writeAtomic(path string, b []byte) error {
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return atomicfile.Write(path, b, 0o644)
 }

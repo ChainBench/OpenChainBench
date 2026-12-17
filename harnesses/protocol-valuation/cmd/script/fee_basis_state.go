@@ -4,9 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/ChainBench/OpenChainBench/harnesses/kit/atomicfile"
 )
 
 // A detected fee-basis shift has to outlive the tick that found it. The
@@ -90,27 +91,8 @@ func (m *feeBasisMemoryStore) save() {
 	if err != nil {
 		return
 	}
-	dir := filepath.Dir(m.path)
-	tmp, err := os.CreateTemp(dir, ".fee-basis-*.json")
-	if err != nil {
-		if !m.warn {
-			fmt.Printf("[basis] cannot write %s: %v (memory is in-process only)\n", m.path, err)
-			m.warn = true
-		}
-		return
-	}
-	name := tmp.Name()
-	_, werr := tmp.Write(b)
-	cerr := tmp.Close()
-	if werr != nil || cerr != nil {
-		os.Remove(name)
-		return
-	}
-	if err := os.Rename(name, m.path); err != nil {
-		os.Remove(name)
-		if !m.warn {
-			fmt.Printf("[basis] cannot replace %s: %v (memory is in-process only)\n", m.path, err)
-			m.warn = true
-		}
+	if err := atomicfile.Write(m.path, b, 0o600); err != nil && !m.warn {
+		fmt.Printf("[basis] cannot write %s: %v (memory is in-process only)\n", m.path, err)
+		m.warn = true
 	}
 }

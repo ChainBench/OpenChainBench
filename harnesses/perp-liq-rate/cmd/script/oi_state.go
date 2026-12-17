@@ -34,6 +34,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/ChainBench/OpenChainBench/harnesses/kit/atomicfile"
 )
 
 // oiSample is one open-interest reading as it sits on disk.
@@ -238,16 +240,8 @@ func (s *oiStateStore) save(pairs []*pairRuntime, now time.Time) {
 		s.warnOnce("cannot create %s: %v", filepath.Dir(s.path), err)
 		return
 	}
-	// Write and rename, so a crash mid-write cannot leave a half file that
-	// the next boot then refuses to parse.
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
-		s.warnOnce("cannot write %s: %v", tmp, err)
-		return
-	}
-	if err := os.Rename(tmp, s.path); err != nil {
-		s.warnOnce("cannot replace %s: %v", s.path, err)
-		return
+	if err := atomicfile.Write(s.path, b, 0o644); err != nil {
+		s.warnOnce("cannot write %s: %v", s.path, err)
 	}
 }
 

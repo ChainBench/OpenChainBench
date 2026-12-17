@@ -64,6 +64,21 @@ jobs:
             (cd "harnesses/$dir" && go test ./...)
             echo "::endgroup::"
           done
+      - name: go test the kit's consumers against the kit in this change
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet "$BASE" HEAD -- harnesses/kit; then exit 0; fi
+          root=$PWD
+          grep -l 'harnesses/kit v' harnesses/*/go.mod | while read -r mod; do
+            dir=$(dirname "$mod")
+            work=$(mktemp -d)
+            (cd "$work" && go work init "$root/harnesses/kit" "$root/$dir")
+            echo "::group::$dir against harnesses/kit"
+            (cd "$dir" && GOWORK="$work/go.work" go test ./...)
+            echo "::endgroup::"
+          done
 
   # crm/ is its own package (Railway); the root typecheck excludes it, so it
   # gets its own check. Runs only when the app changes.
