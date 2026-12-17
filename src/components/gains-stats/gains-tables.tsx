@@ -1,3 +1,4 @@
+import { barProjection } from "@/lib/bar-projection";
 import type { BreakdownRow, WindowSummary } from "@/lib/gains-stats/series";
 import { fmtCountFull } from "@/lib/live/format";
 import { formatGains } from "./format";
@@ -7,6 +8,7 @@ import { CHAIN_COLORS } from "./palette";
 const TH =
 	"px-2.5 py-2 text-right text-[10px] font-medium uppercase tracking-[0.14em] text-ink-faint first:text-left";
 const TD = "px-2.5 py-2.5 text-right tabular-nums first:text-left";
+const BAR_PX = 80;
 
 function ChainDot({ chain }: { chain: string }) {
 	return (
@@ -99,6 +101,7 @@ export function BreakdownTable({
 	const tradersByKey = new Map(
 		summary.byChain.map((r) => [r.key, r.tradersLastDay]),
 	);
+	const scale = barProjection(rows.map((r) => r.volumeUsd));
 	return (
 		<table className="w-full min-w-[640px] border-collapse text-[13px]">
 			<caption className="sr-only">
@@ -108,7 +111,7 @@ export function BreakdownTable({
 			<thead>
 				<tr className="border-b border-rule-strong">
 					<th className={TH}>{split === "chain" ? "Chain" : "Collateral"}</th>
-					<th className={TH}>Volume</th>
+					<th className={TH}>{scale.log ? "Volume, log bars" : "Volume"}</th>
 					<th className={TH}>Share</th>
 					<th className={TH}>Trading fees</th>
 					<th className={TH}>Open interest</th>
@@ -122,7 +125,14 @@ export function BreakdownTable({
 							<ChainDot chain={r.chain} />
 							{r.label}
 						</td>
-						<td className={TD}>{formatGains(r.volumeUsd, "usd")}</td>
+						<td className={TD}>
+							{formatGains(r.volumeUsd, "usd")}
+							<span
+								className="ml-2 inline-block h-1.5 rounded-full bg-ink-faint/35 align-middle"
+								style={{ width: `${scale.project(r.volumeUsd) * BAR_PX}px` }}
+								aria-hidden
+							/>
+						</td>
 						<td className={TD}>{share(r.volumeUsd, summary.volumeUsd)}</td>
 						<td className={TD}>{formatGains(r.tradingFeesUsd, "usd")}</td>
 						<td className={TD}>{formatGains(r.oiUsd, "usd")}</td>

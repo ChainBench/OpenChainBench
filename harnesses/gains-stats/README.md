@@ -29,7 +29,7 @@ before v10); later runs fold only the days closed since. A day is folded once it
 |---|---|---|
 | Volume | `FeesProcessed.positionSizeCollateral` | opens, closes, liquidations, resizes |
 | Trading and liquidation fees | `FeesProcessed.totalFeesCollateral` | order type 6 is the liquidation fee |
-| Fee destinations | `Gov`, `GToken`, `GTokenOc`, `GnsOtc`, `Referral`, `TriggerFeeCharged` | `GToken` is the vault; `GTokenOc` and `GnsOtc` go to GNS stakers |
+| Fee destinations | `Gov`, `GToken`, `GTokenOc`, `GnsOtc`, `Referral`, `TriggerFeeCharged` | `GToken` and `GTokenOc` (its collateral buffer) are the vault; `GnsOtc` is the GNS buyback |
 | Holding fees | `HoldingFeesChargedOnTrade.amountSentToVaultCollateral` | funding plus borrowing to the vault |
 | Traders | `FeesProcessed.trader` | distinct per chain and day; 7 and 30 day windows across chains |
 | Open interest | `PairOiAfterV10Updated` post-state plus `BorrowingPairOiBeforeV10Updated` | last event of the day per collateral and pair; quiet pairs carry over; the pre-v10 book is seeded once from the diamond (see below) |

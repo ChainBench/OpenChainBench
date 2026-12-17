@@ -273,9 +273,9 @@ func (r *ChainDay) addShare(kind gains.FeeKind, cents int64) {
 	switch kind {
 	case gains.FeeGov:
 		r.GovFeeCents += cents
-	case gains.FeeVault:
+	case gains.FeeVault, gains.FeeVaultOc:
 		r.VaultFeeCents += cents
-	case gains.FeeOtc, gains.FeeVaultOc:
+	case gains.FeeOtc:
 		r.StakerFeeCents += cents
 	case gains.FeeReferral:
 		r.ReferralFeeCents += cents
