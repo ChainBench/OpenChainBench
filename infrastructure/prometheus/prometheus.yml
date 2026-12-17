@@ -301,7 +301,10 @@ scrape_configs:
     follow_redirects: false
     metric_relabel_configs:
       - source_labels: [__name__]
-        regex: 'ocb_reserve_.*'
+        regex: 'ocb_reserve_(report_age_seconds|publication_lag_seconds|report_seen_age_seconds|reports_sealed|report_change_events|report_latest_found|report_latest_sealed|report_valid|report_valid_timestamp_seconds|watch_updated_timestamp_seconds|harness_last_success_timestamp_seconds|harness_poll_errors_total)'
+        action: keep
+      - source_labels: [provider, issuer, asset, region]
+        regex: ';;;|usdc;circle;USDC;global|usdt;tether;USDT;global|pyusd;paxos;PYUSD;global|usdg;paxos;USDG;global|usdp;paxos;USDP;global|kraken-por;kraken;reserves;global'
         action: keep
       - regex: '__name__|provider|issuer|asset|region|job|instance|benchmark|host'
         action: labelkeep

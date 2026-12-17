@@ -231,6 +231,28 @@ func TestLatestListedFallback(t *testing.T) {
 	want(t, s, "ocb_reserve_publication_lag_seconds", "usdc", math.Round(ts("2026-12-10T00:00:00Z")-ts("2026-11-30T23:59:59Z")))
 }
 
+func TestSeenInFuture(t *testing.T) {
+	w, err := Decode([]byte(`{"updatedAt":"2026-12-15T02:00:00Z","sources":[{"id":"usdc","latestListed":{"fingerprint":"0xab"}}],` +
+		`"records":[{"source":"usdc","fingerprint":"0xab","periodEnd":"2026-11-30T23:59:59Z","backfilled":false,"firstSeenAt":"2026-12-16T00:00:00Z"}],"changes":[]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := Compute(w, ts("2026-12-15T12:00:00Z"))
+	want(t, s, "ocb_reserve_report_valid", "usdc", 0)
+	absent(t, s, "ocb_reserve_report_age_seconds", "usdc")
+}
+
+func TestDuplicateSourceID(t *testing.T) {
+	w, err := Decode([]byte(`{"updatedAt":"2026-12-15T02:00:00Z","sources":[{"id":"usdc","latestListed":{"fingerprint":"0xab"}},{"id":"usdc","latestListed":{"fingerprint":"0xnone"}}],` +
+		`"records":[{"source":"usdc","fingerprint":"0xab","periodEnd":"2026-11-30T23:59:59Z","backfilled":false,"firstSeenAt":"2026-12-10T00:00:00Z"}],"changes":[]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := Compute(w, ts("2026-12-15T12:00:00Z"))
+	want(t, s, "ocb_reserve_report_valid", "usdc", 1)
+	want(t, s, "ocb_reserve_report_latest_found", "usdc", 1)
+}
+
 // poll keeps the last good copy on a non-200, a null body or a truncated file, and counts each failure.
 func TestPoll(t *testing.T) {
 	good, err := os.ReadFile("testdata/live.json")
