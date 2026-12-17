@@ -266,8 +266,9 @@ function chainBreakdown(
 		const rows = h.chainDays.filter(
 			(r) => r.chain === c.slug && inWindow(r.day, first, last),
 		);
-		if (rows.every((r) => r.actions === 0)) return [];
 		const lastRow = rows.find((r) => r.day === last);
+		const oiCents = lastRow ? lastRow.oiLongCents + lastRow.oiShortCents : 0;
+		if (oiCents === 0 && rows.every((r) => r.actions === 0)) return [];
 		return [
 			{
 				key: c.slug,
@@ -278,7 +279,7 @@ function chainBreakdown(
 					sum(rows.map((r) => r.tradingFeeCents + r.liquidationFeeCents)),
 				),
 				holdingFeesUsd: usd(sum(rows.map((r) => r.holdingFeeCents))),
-				oiUsd: lastRow ? usd(lastRow.oiLongCents + lastRow.oiShortCents) : 0,
+				oiUsd: usd(oiCents),
 				tradersLastDay: lastRow?.traders ?? 0,
 			},
 		];

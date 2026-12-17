@@ -136,13 +136,16 @@ describe("toGainsView", () => {
 		expect(view?.windows.all.meanNewTraders).toBe(6);
 	});
 
-	test("chain without trades in the window leaves the breakdown", () => {
+	test.each([
+		["no trade, nothing open, leaves", 0, ["arbitrum"]],
+		["no trade, still open, stays", 7_00, ["arbitrum", "megaeth"]],
+	])("chain in the 30-day breakdown: %s", (_, oiLongCents, chains) => {
 		const view = toGainsView(
 			history({
 				firstDay: "2026-09-01",
 				chainDays: [
 					chainDay("2026-09-10", "megaeth", { actions: 2, volumeCents: 5_00 }),
-					chainDay("2026-12-03", "megaeth", { oiLongCents: 7_00 }),
+					chainDay("2026-12-03", "megaeth", { oiLongCents }),
 					chainDay("2026-12-03", "arbitrum", { actions: 1, volumeCents: 9_00 }),
 				],
 			}),
@@ -152,9 +155,7 @@ describe("toGainsView", () => {
 			"arbitrum",
 			"megaeth",
 		]);
-		expect(view?.windows["30d"].byChain.map((r) => r.chain)).toEqual([
-			"arbitrum",
-		]);
+		expect(view?.windows["30d"].byChain.map((r) => r.chain)).toEqual(chains);
 	});
 
 	test("previous window needs full history", () => {
