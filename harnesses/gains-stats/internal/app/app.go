@@ -140,7 +140,8 @@ func (a *App) sweepChain(ctx context.Context, c chain.Chain, src Source) error {
 	if !st.FrozenThrough.IsZero() {
 		day = st.FrozenThrough.Next()
 	}
-	if !closed(day, head) {
+	unanchored := sw.contracts.HasGns() && st.GnsSupply == nil
+	if !closed(day, head) && !unanchored {
 		return nil
 	}
 	start, err := dayStart(ctx, src, day, head)

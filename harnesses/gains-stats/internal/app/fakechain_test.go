@@ -57,6 +57,7 @@ type fakeChain struct {
 	supply      map[uint64]*big.Int
 	unseenG     *big.Int
 	logsLag     uint64
+	noSupply    bool
 }
 
 type oiSlot struct {
@@ -91,6 +92,12 @@ func (f *fakeChain) setLogsLag(d time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.logsLag = uint64(d / blockSpacing)
+}
+
+func (f *fakeChain) setSupplyMissing(on bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.noSupply = on
 }
 
 func (f *fakeChain) setPoison(block uint64, on bool) {
@@ -378,6 +385,9 @@ func (f *fakeChain) call(raw json.RawMessage, block uint64) (any, map[string]any
 	_ = json.Unmarshal(raw, &msg)
 	input := hexutil.MustDecode(msg.Input + strings.TrimPrefix(msg.Data, "0x"))
 	if strings.EqualFold(msg.To, gnsToken.Hex()) {
+		if f.noSupply {
+			return nil, map[string]any{"code": -32000, "message": "missing trie node"}
+		}
 		return hexutil.Encode(words(f.totalSupply(block))), nil
 	}
 	if strings.EqualFold(msg.To, f.diamond.Hex()) {

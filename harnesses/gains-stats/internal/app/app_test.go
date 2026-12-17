@@ -447,3 +447,22 @@ func TestSweep_GnsAnchorBehindALaggingLogNode(t *testing.T) {
 		t.Errorf("drift with logs one hour behind the head = %v, want 0", got)
 	}
 }
+
+func TestSweep_GnsAnchorRetriedBeforeTheNextDayCloses(t *testing.T) {
+	h := newHarness(t)
+	arb := h.fakes[snapshot.ChainSlugArbitrum]
+	arb.transfer(arb.blockAt(firstDay.Start().Add(5*time.Hour)), tx(1), common.Address{}, diamond, 5)
+	arb.setSupplyMissing(true)
+	now := firstDay.Next().Start().Add(3 * time.Hour)
+	h.setHead(now)
+	h.sweepOnly(now)
+
+	arb.setSupplyMissing(false)
+	now = now.Add(time.Hour)
+	h.setHead(now)
+	hist := h.sweep(now)
+
+	if got := arbitrumGns(t, hist, firstDay).SupplyMilli; got != 1_000_005_000 {
+		t.Errorf("first day supply = %d, want 1000005000", got)
+	}
+}
