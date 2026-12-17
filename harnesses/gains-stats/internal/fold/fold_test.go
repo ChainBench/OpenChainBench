@@ -79,13 +79,7 @@ func TestDay_VolumeFeesAndTraders(t *testing.T) {
 			Pos:        at(1, 3),
 			Kind:       gains.FeeVaultOc,
 			Collateral: usdc,
-			Amount:     big.NewInt(250_000),
-		},
-		gains.FeeShare{
-			Pos:        at(1, 4),
-			Kind:       gains.FeeOtc,
-			Collateral: usdc,
-			Amount:     big.NewInt(250_000),
+			Amount:     big.NewInt(500_000),
 		},
 		gains.HoldingFee{Pos: at(2, 1), Collateral: usdc, ToVault: units(2, usdcP)},
 	}
@@ -102,8 +96,8 @@ func TestDay_VolumeFeesAndTraders(t *testing.T) {
 	if diff := cmp.Diff(want, row.Collaterals); diff != "" {
 		t.Errorf("collaterals (-want +got):\n%s", diff)
 	}
-	if row.Actions != 3 || row.GovFeeCents != 300 || row.VaultFeeCents != 75 ||
-		row.StakerFeeCents != 25 || row.HoldingFeeCents != 200 {
+	if row.Actions != 3 || row.GovFeeCents != 300 || row.VaultFeeCents != 50 ||
+		row.StakerFeeCents != 50 || row.HoldingFeeCents != 200 {
 		t.Errorf("row = %+v", row)
 	}
 	if diff := cmp.Diff([]common.Address{alice, bob}, row.Traders); diff != "" {
