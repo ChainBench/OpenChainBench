@@ -99,7 +99,7 @@ const STATIC_PAGES: Array<{ url: string; title: string; description: string; tag
   {
     url: "/gains",
     title: "Gains Network stats",
-    description: "gTrade volume, fees, open interest, traders and GNS supply, mints, burns and buybacks per day.",
+    description: "Gains volume, fees, open interest, traders and GNS supply, mints, burns and buybacks per day.",
     tags: ["perps", "gains"],
   },
   {

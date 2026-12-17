@@ -13,7 +13,7 @@ import { shiftDay } from "@/lib/utc-day";
 export const revalidate = 3600;
 
 const DESCRIPTION =
-	"Volume, fees, open interest and traders on gTrade across Arbitrum, Polygon, Base, MegaETH and ApeChain, and GNS supply, mints, burns and buybacks, read from on-chain event logs.";
+	"Volume, fees, open interest and traders on Gains across Arbitrum, Polygon, Base, MegaETH and ApeChain, and GNS supply, mints, burns and buybacks, read from on-chain event logs.";
 
 function lede(view: GainsView): string {
 	const quarter = view.windows["90d"];
@@ -23,7 +23,7 @@ function lede(view: GainsView): string {
 			? Math.round((arbitrum.volumeUsd / quarter.volumeUsd) * 100)
 			: null;
 	const parts = [
-		`As of ${formatDay(view.completeThrough, true)}, gTrade traded ${formatGains(quarter.volumeUsd, "usd")} over ${quarter.days} days`,
+		`As of ${formatDay(view.completeThrough, true)}, Gains traded ${formatGains(quarter.volumeUsd, "usd")} over ${quarter.days} days`,
 	];
 	if (arbitrumShare !== null) parts.push(`${arbitrumShare}% of it on Arbitrum`);
 	if (
@@ -42,7 +42,7 @@ export async function generateMetadata(): Promise<import("next").Metadata> {
 	const view = await getGainsView();
 	return pageMetadata({
 		path: "/gains",
-		title: "Gains Network stats: gTrade volume, fees, open interest, GNS",
+		title: "Gains Network stats: volume, fees, open interest, GNS",
 		description: view
 			? `${lede(view)} Daily, from on-chain logs.`
 			: DESCRIPTION,
@@ -124,7 +124,7 @@ export default async function GainsPage() {
 					Gains Network stats
 				</h1>
 				<p className="mt-4 max-w-2xl text-base leading-snug text-ink-soft sm:text-lg">
-					Volume, fees, open interest and traders on gTrade across Arbitrum,
+					Volume, fees, open interest and traders on Gains across Arbitrum,
 					Polygon, Base, MegaETH and ApeChain, and GNS supply, mints, burns and
 					buybacks. Every figure is read from the chains&apos; event logs, one
 					row per closed UTC day.
