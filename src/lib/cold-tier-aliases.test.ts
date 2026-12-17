@@ -51,7 +51,11 @@ describe("cold-start tier aliases", () => {
   });
 
   test("every cold slug resolves to its vendor's product page", () => {
-    const wrong = slugs.filter((slug) => canonicalize(slug).slug !== slug.replace(/-cold$/, ""));
+    // Through canonicalize on both sides: willowkeyed-cold belongs to willowkeyed,
+    // itself an alias of willow (the keyless row holds that slug).
+    const wrong = slugs.filter(
+      (slug) => canonicalize(slug).slug !== canonicalize(slug.replace(/-cold$/, "")).slug,
+    );
     expect(wrong).toEqual([]);
   });
 

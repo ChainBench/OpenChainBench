@@ -88,6 +88,10 @@ const PRODUCT_ALIASES: Record<string, string> = {
   "fluxrpc-cold": "fluxrpc",
   "blockmachine-cold": "blockmachine",
   "holosol-cold": "holosol",
+  // Willow measured with an API key. Its slug differs from "willow", the
+  // keyless row on the public cohort, so the two never share a series.
+  willowkeyed: "willow",
+  "willowkeyed-cold": "willow",
   // The heavy-call arm, added 2026-11-03: the same endpoints measured on a
   // Multicall3 of fifty state reads. A measurement arm, not a product, and
   // the same rule as the cold tier above: without a line here each slug
@@ -99,6 +103,7 @@ const PRODUCT_ALIASES: Record<string, string> = {
   "dwellir-heavy": "dwellir",
   "blockmachine-heavy": "blockmachine",
   "holosol-heavy": "holosol",
+  "willowkeyed-heavy": "willow",
   "validationcloud-cold": "validationcloud",
   // The cost benches 282 and 283 priced Validation Cloud under its hyphenated
   // slug while the RPC cohort uses the one-word one, which built two product
@@ -1114,7 +1119,9 @@ const buildProvidersCached = unstable_cache(
   // v96: Carbium gains a bench 102 appearance.
   // v97: bench 318 adds six issuer appearances (usdc, usdt, pyusd, usdg,
   //      usdp, kraken-por). Lockstep with bench-unfiltered-v229.
-  ["providers-v97"],
+  // v98: Willow gains its keyed rows on four RPC pages. Lockstep with
+  //      bench-unfiltered-v230.
+  ["providers-v98"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).
