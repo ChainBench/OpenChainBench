@@ -31,7 +31,7 @@ func defaults() []Chain {
 			Diamond:   common.HexToAddress("0xFF162c694eAA571f685030649814282eA457f169"),
 			Bridge:    common.HexToAddress("0x01cAaaA682Ceba8cd6c02f93BB1393fB415fA5e2"),
 			FirstDay:  feesProcessedStart,
-			LogWindow: 100_000,
+			LogWindow: 64_000,
 		},
 		{
 			Slug:      snapshot.ChainSlugPolygon,
