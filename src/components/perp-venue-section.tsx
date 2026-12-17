@@ -371,6 +371,14 @@ export async function PerpVenueSection({
           {externalHost}
           <ArrowUpRight size={11} strokeWidth={2} />
         </OutboundLink>
+        {slug === "gains" && (
+          <>
+            <span aria-hidden>·</span>
+            <Link href="/gains" className="hover:text-ink underline underline-offset-2">
+              Gains volume, fees and GNS on /gains
+            </Link>
+          </>
+        )}
         {slug === "hyperliquid" && (
           <>
             <span aria-hidden>·</span>
