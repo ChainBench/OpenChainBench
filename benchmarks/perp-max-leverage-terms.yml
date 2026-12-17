@@ -106,7 +106,7 @@ methodology:
 findings:
   - "At 500x, a Gains position is closed on a 0.12 percent move against it and a Papertrade one on 0.15 percent; at 1000x, Gains' x1000 pair on 0.06 percent and Papertrade on about 0.05. Neither returns anything. Gains' figure is the one 11 real liquidations show, not the 0.16 percent its threshold alone would imply."
   - "The fee is what separates the threshold from the outcome on Gains. Its contract liquidates at 80 percent of collateral, but the position pays its 0.02 percent fee on the way in and again on the way out, and at 500x those two legs are 20 points of collateral. Liquidations fire at a median 59.4 percent, so the room is a fifth smaller than the parameter suggests."
-  - "The order changes with the leverage, which is why the selector is part of the measurement. At each venue's own maximum, room shrinks as leverage grows. At 10x, which all five offer, Papertrade leaves the most room and Nova the least, because the gTrade venues liquidate at a share of collateral whatever the leverage while Papertrade's buffer is five basis points of price. Nova sits just below Gains on the pairs both list, at a higher fee; its BTC x1000 pair is its own."
+  - "The order changes with the leverage, which is why the selector is part of the measurement. At each venue's own maximum, room shrinks as leverage grows. At 10x, which all five offer, Papertrade leaves the most room and Nova the least, because the Gains venues liquidate at a share of collateral whatever the leverage while Papertrade's buffer is five basis points of price. Nova sits just below Gains on the pairs both list, at a higher fee; its BTC x1000 pair is its own."
   - "Neither high leverage venue gives anything back. Gains returns nothing on all 27 liquidations measured from 7.5x to 500x, and Papertrade forfeits the whole margin by rule. The two margin fraction venues do return collateral: dYdX 60 percent and Hyperliquid 50 percent at their own maxima."
   - "Read the same rows in collateral terms and the picture changes again. At 1000x Papertrade busts after losing 52 percent of the margin, leaving 48 percent that the hard bust then takes, and Gains' x1000 pair after losing 60. At 500x it busts at 76 percent against Gains at 60 percent, so the venue that closes you later in price closes you later in collateral too."
 
@@ -203,7 +203,7 @@ providers:
 
   - slug: nova
     name: Nova
-    tag: The same gTrade contract as Gains at a different address, priced higher
+    tag: The same contract as Gains at a different address, priced higher
     confidence_tier: onchain
     formula: "The same read on Nova's Arbitrum diamond, from its own pair list. Standard and x500 pairs as on Gains; the standard pair charges 0.050% a leg against Gains' 0.035%, read 2026-10-22. BTC adds pair 458, fixed at 1000x."
     queries:

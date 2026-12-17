@@ -223,7 +223,7 @@ providers:
 
   - slug: gains
     name: Gains
-    tag: gTrade synthetic perps on Arbitrum, Polygon, Base, MegaETH
+    tag: Gains synthetic perps on Arbitrum, Polygon, Base, MegaETH
     formula: "Backend volume-mix auto + direct notional per UTC day (Dune view dune.gains.result_g_trade_stats_defi_llama when keyed)."
     queries:
       p50: perp_daily_volume_usd{venue="gains",window="1d"}

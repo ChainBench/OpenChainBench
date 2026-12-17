@@ -155,7 +155,7 @@ export default function PerpCostToolPage() {
         <p className="mb-3">
           <strong className="font-semibold text-ink">Nova</strong>, Arbitrum diamond{" "}
           <code className="font-mono text-xs">0x1410FA3F…34f3</code>: the same five reads on a
-          deployment of the same gTrade contract, so the thresholds of its standard and x500 pairs
+          deployment of the same Gains contract, so the thresholds of its standard and x500 pairs
           and the leverage bounds of its standard pair are identical to Gains and only the pricing
           differs. Its x500 pair carries no leverage of its own and takes its group&apos;s 500x to
           500.001x, which this page rounds to 500x. Its standard pair reads
@@ -260,7 +260,7 @@ export default function PerpCostToolPage() {
           costs at least $0.10 on Gains, $0.63 on Nova&apos;s standard pair, $1.00 on its x500 pair
           and $0.05 on its x1000 pair. Aster Shield needs 5 USDT of margin, Papertrade $10 of
           margin and a position of $500, and Hyperliquid a
-          position of $10 to open, and the gTrade contract behind Gains and Nova refuses a margin
+          position of $10 to open, and the contract behind Gains and Nova refuses a margin
           under five times the pair&apos;s{" "}
           <code className="font-mono text-xs">pairMinFeeUsd</code>: $3.125 on Nova&apos;s standard
           pair and $5 on its x500 pair. Below that the row is listed as too small. The order books

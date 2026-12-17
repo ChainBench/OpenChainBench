@@ -37,7 +37,7 @@ aggregate_filters:
   kind: BTC
 
 disclaimer: |
-  An expected value under a price with no drift, not a forecast. Gains, Nova and Papertrade liquidation terms, gTrade fees and the two Papertrade haircut multipliers are read live; Aster Shield, moon.com, the rest of the Papertrade haircut curve, the Gains borrowing curve and the volatility are fixed figures read on 2026-12-10, Gains' x1000 open interest cap on 2026-12-16. PAPER minted on a loss is counted as zero dollars.
+  An expected value under a price with no drift, not a forecast. Gains, Nova and Papertrade liquidation terms, Gains fees and the two Papertrade haircut multipliers are read live; Aster Shield, moon.com, the rest of the Papertrade haircut curve, the Gains borrowing curve and the volatility are fixed figures read on 2026-12-10, Gains' x1000 open interest cap on 2026-12-16. PAPER minted on a loss is counted as zero dollars.
 
 seo_intro: |
   A venue that offers 1000x is selling a bet that closes in minutes. The price
@@ -132,7 +132,7 @@ providers:
 
   - slug: nova
     name: Nova x500
-    tag: The gTrade contract at a different address, degen pairs fixed at 500x
+    tag: The Gains contract at a different address, degen pairs fixed at 500x
     confidence_tier: onchain
     formula: "The same read and formula as Gains degen on Nova's diamond, fixed at 500x. No borrowing."
     queries:

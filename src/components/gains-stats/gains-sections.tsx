@@ -2,7 +2,6 @@ import { fmtCountFull } from "@/lib/live/format";
 import { formatDay, formatGains } from "./format";
 import {
 	BreakdownTable,
-	BuybackTable,
 	FeesByChainTable,
 	SupplyByChainTable,
 } from "./gains-tables";
@@ -17,12 +16,10 @@ import {
 	Section,
 } from "./gains-ui";
 import {
-	BURN_COLORS,
 	CHAIN_COLORS,
 	FEE_COLORS,
 	INK_COLOR,
 	LONG_COLOR,
-	MINT_COLORS,
 	NEW_COLOR,
 	RETURNING_COLOR,
 	SERIES_COLORS,
@@ -48,7 +45,7 @@ function OpenInterestKpi({ long, short }: { long: number; short: number }) {
 function supplyNote(change: number | null, period: string): string {
 	if (change === null) return "Published once every chain's supply is read";
 	const sign = change >= 0 ? "+" : "−";
-	return `${sign}${formatGains(Math.abs(change), "gns")} GNS ${period}`;
+	return `${sign}${formatGains(Math.abs(change), "gns")} GAINS ${period}`;
 }
 
 export function KpiStrip({ w }: { w: BoardWindow }) {
@@ -89,7 +86,7 @@ export function KpiStrip({ w }: { w: BoardWindow }) {
 				{fmtCountFull(summary.meanNewTraders)} new a day on average
 			</Kpi>
 			<Kpi
-				label="GNS supply"
+				label="GAINS supply"
 				value={view.gns ? formatGains(view.gns.supply[last], "gns") : "Not yet"}
 			>
 				{supplyNote(summary.supplyChangeGns, period)}
@@ -212,18 +209,14 @@ export function GnsSection({ w }: { w: BoardWindow }) {
 	const { view, days, from, summary, period } = w;
 	const gns = view.gns;
 	if (!gns) return null;
-	const mintsBurns = [
-		...colored(gns.mints, MINT_COLORS, from),
-		...colored(gns.burns, BURN_COLORS, from, -1),
-	];
 	return (
 		<Section
-			title="GNS"
-			intro="Mints and burns are GNS transfers from or to the zero address, labelled by the other logs of the same transaction. Bridged GNS is burned on one chain and minted on another, so bridge moves are left out of these charts and cancel out in the total supply."
+			title="GAINS"
+			intro="Supply is the GAINS token held on every chain at the end of each UTC day. Bridged GAINS leaves one chain and arrives on another, so bridge moves cancel out in the total."
 		>
 			<ChartPanel
 				title="Supply"
-				note="GNS at the end of each UTC day, all chains. The axis does not start at zero."
+				note="GAINS at the end of each UTC day, all chains. The axis does not start at zero."
 				days={days}
 				series={[
 					{ label: "Supply", color: INK_COLOR, values: gns.supply.slice(from) },
@@ -232,40 +225,10 @@ export function GnsSection({ w }: { w: BoardWindow }) {
 				unit="gns"
 				zeroBaseline={false}
 				legend={false}
-			>
+			/>
+			<Panel title="Supply by chain" note={`Change ${period}`}>
 				<div className="overflow-x-auto">
 					<SupplyByChainTable summary={summary} />
-				</div>
-			</ChartPanel>
-			<ChartPanel
-				title="Mints and burns"
-				note="GNS per day, mints above the line, burns below"
-				days={days}
-				series={mintsBurns}
-				kind="stack"
-				unit="gns"
-			/>
-			<ChartPanel
-				title="Buybacks"
-				note="USD spent buying GNS back, per day"
-				days={days}
-				series={[
-					{
-						label: "Spent",
-						color: BURN_COLORS.buyback,
-						values: gns.buybackUsd.slice(from),
-					},
-				]}
-				kind="stack"
-				unit="usd"
-				legend={false}
-			/>
-			<Panel
-				title="Where bought-back GNS went"
-				note={`${capitalized(period)}: ${formatGains(summary.buybackUsd, "usd")} spent`}
-			>
-				<div className="overflow-x-auto">
-					<BuybackTable summary={summary} />
 				</div>
 			</Panel>
 		</Section>
