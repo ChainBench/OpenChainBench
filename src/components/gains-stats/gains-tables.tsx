@@ -128,10 +128,15 @@ export function BreakdownTable({
 						<td className={TD}>
 							{formatGains(r.volumeUsd, "usd")}
 							<span
-								className="ml-2 inline-block h-1.5 rounded-full bg-ink-faint/35 align-middle"
-								style={{ width: `${scale.project(r.volumeUsd) * BAR_PX}px` }}
+								className="ml-2 inline-block h-1.5 align-middle"
+								style={{ width: `${BAR_PX}px` }}
 								aria-hidden
-							/>
+							>
+								<span
+									className="block h-full rounded-full bg-ink-faint/35"
+									style={{ width: `${scale.project(r.volumeUsd) * BAR_PX}px` }}
+								/>
+							</span>
 						</td>
 						<td className={TD}>{share(r.volumeUsd, summary.volumeUsd)}</td>
 						<td className={TD}>{formatGains(r.tradingFeesUsd, "usd")}</td>
