@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	stateVersion = 1
+	stateVersion = 2
 	stateMode    = 0o600
 )
 
@@ -97,6 +97,22 @@ func (s *Store) SetGnsSupply(slug snapshot.ChainSlug, supply *big.Int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.chain(slug).GnsSupply = copyInt(supply)
+}
+
+func (s *Store) BookSupplyDrift(slug snapshot.ChainSlug, drift, supply *big.Int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cs := s.chain(slug)
+	key := cs.FrozenThrough.String()
+	row := cs.Rows[key]
+	gns, err := row.Gns.WithDrift(drift)
+	if err != nil {
+		return fmt.Errorf("%s %s supply drift: %w", slug, key, err)
+	}
+	row.Gns = gns
+	cs.Rows[key] = row
+	cs.GnsSupply = copyInt(supply)
+	return nil
 }
 
 func (s *Store) Freeze(slug snapshot.ChainSlug, row fold.ChainDay, carry fold.Carry) error {

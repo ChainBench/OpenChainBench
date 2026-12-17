@@ -103,9 +103,9 @@ func (a *App) Sweep(ctx context.Context) error {
 	if err := a.store.Save(); err != nil {
 		return err
 	}
-	h, ok := history.Project(a.chains, a.store.Snapshot(), a.now())
-	if !ok {
-		return nil
+	h, ok, err := history.Project(a.chains, a.store.Snapshot(), a.now())
+	if err != nil || !ok {
+		return err
 	}
 	if err := a.publisher.Publish(h); err != nil {
 		return err
@@ -157,35 +157,37 @@ func (a *App) sweepChain(ctx context.Context, c chain.Chain, src Source) error {
 		}
 		carry, start, day = next, end, day.Next()
 	}
-	if day.Equal(c.FirstDay) {
+	if a.store.Chain(c.Slug).FrozenThrough.IsZero() {
 		return nil
 	}
-	return a.anchorSupply(ctx, sw, a.store.Chain(c.Slug).GnsSupply, start.Number, head.Number)
+	return a.anchorSupply(ctx, sw, start, head)
 }
 
-func (a *App) anchorSupply(
-	ctx context.Context,
-	sw chainSweep,
-	rolled *big.Int,
-	openFrom, head uint64,
-) error {
+func (a *App) anchorSupply(ctx context.Context, sw chainSweep, openFrom, head rpc.Header) error {
 	if !sw.contracts.HasGns() {
 		return nil
 	}
-	anchor, err := sw.supplyBefore(ctx, openFrom, head)
+	confirmed, err := sw.src.FirstBlockAtOrAfter(ctx, head.Time.Add(-reorgMargin), openFrom, head)
+	if err != nil {
+		return err
+	}
+	anchor, err := sw.supplyBefore(ctx, openFrom.Number, confirmed.Number)
 	if err != nil {
 		return err
 	}
 	slug := sw.chain.Slug
-	if rolled != nil {
-		ok := rolled.Cmp(anchor) == 0
-		a.metrics.SupplyInvariant(slug, ok)
-		if !ok {
-			a.log.Error("gns supply drift", "chain", slug, "folded", rolled, "read", anchor)
-		}
+	folded := a.store.Chain(slug).GnsSupply
+	if folded == nil {
+		a.store.SetGnsSupply(slug, anchor)
+		return nil
 	}
-	a.store.SetGnsSupply(slug, anchor)
-	return nil
+	drift := new(big.Int).Sub(anchor, folded)
+	if drift.Sign() == 0 {
+		return nil
+	}
+	a.metrics.SupplyDrift(slug)
+	a.log.Error("gns supply drift", "chain", slug, "folded", folded, "read", anchor)
+	return a.store.BookSupplyDrift(slug, drift, anchor)
 }
 
 func (a *App) newChainSweep(ctx context.Context, c chain.Chain, src Source) (chainSweep, error) {

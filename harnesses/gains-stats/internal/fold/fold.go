@@ -245,7 +245,7 @@ func (s *sums) row(
 		row.addShare(kind, total)
 	}
 	row.Traders = sortedAddresses(s.traders)
-	row.Gns = s.gns.day(cents)
+	row.Gns = s.gns.day(cents, conv)
 	if conv.err != nil {
 		return ChainDay{}, fmt.Errorf("%s: %w", day, conv.err)
 	}

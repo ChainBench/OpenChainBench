@@ -47,9 +47,7 @@ type Contracts struct {
 
 func (c Contracts) HasGns() bool { return c.Gns != (common.Address{}) }
 
-func TransferTopic() common.Hash {
-	return topic("Transfer(address,address,uint256)")
-}
+func TransferTopic() common.Hash { return topic(sigTransfer) }
 
 func ResolveContracts(
 	ctx context.Context,
@@ -62,7 +60,7 @@ func ResolveContracts(
 		return Contracts{}, fmt.Errorf("getAddresses: %w", err)
 	}
 	if len(out) < wordSize {
-		return Contracts{}, &LayoutError{Event: "getAddresses", Words: 3, Got: len(out)}
+		return Contracts{}, &LayoutError{Event: "getAddresses", Words: 1, Got: len(out)}
 	}
 	c := Contracts{Diamond: diamond, Gns: common.BytesToAddress(out[:wordSize]), Bridge: bridge}
 	for _, info := range collaterals {
@@ -83,23 +81,51 @@ func ResolveContracts(
 	return c, nil
 }
 
+const (
+	sigTransfer = "Transfer(address,address,uint256)"
+	sigRefilled = "Refilled(address,uint256,uint256)"
+	sigDepleted = "Depleted(address,uint256,uint256)"
+)
+
 func VaultFlowTopics() []common.Hash {
-	return []common.Hash{
-		topic("Refilled(address,uint256,uint256)"),
-		topic("Depleted(address,uint256,uint256)"),
-	}
+	return []common.Hash{topic(sigRefilled), topic(sigDepleted)}
 }
 
-func SupplyChanges(c Contracts, transfers, context []types.Log) ([]Event, error) {
-	flowTopics := VaultFlowTopics()
-	refilled, depleted := flowTopics[0], flowTopics[1]
+type txFlags struct{ refill, deplete, bridge bool }
+
+func SupplyChanges(c Contracts, transfers, related []types.Log) ([]Event, error) {
+	flags := flagsByTx(c, related)
+	out := make([]Event, 0, len(transfers))
+	for _, lg := range transfers {
+		p, err := read(lg, layout{"Transfer", 1, 3})
+		if err != nil {
+			return nil, err
+		}
+		from := common.BytesToAddress(lg.Topics[1].Bytes())
+		to := common.BytesToAddress(lg.Topics[2].Bytes())
+		mint := from == common.Address{}
+		holder := from
+		if mint {
+			holder = to
+		}
+		out = append(out, SupplyChange{
+			Pos:    position(lg),
+			Mint:   mint,
+			Cause:  supplyCause(c, holder, mint, flags[lg.TxHash]),
+			Amount: amount(p[0]),
+		})
+	}
+	return out, nil
+}
+
+func flagsByTx(c Contracts, related []types.Log) map[common.Hash]txFlags {
 	vaults := map[common.Address]bool{}
 	for _, v := range c.Vaults {
 		vaults[v] = true
 	}
-	type txFlags struct{ refill, deplete, bridge bool }
+	refilled, depleted := topic(sigRefilled), topic(sigDepleted)
 	flags := map[common.Hash]txFlags{}
-	for _, lg := range context {
+	for _, lg := range related {
 		f := flags[lg.TxHash]
 		switch {
 		case lg.Address == c.Bridge:
@@ -111,37 +137,21 @@ func SupplyChanges(c Contracts, transfers, context []types.Log) ([]Event, error)
 		}
 		flags[lg.TxHash] = f
 	}
-	out := make([]Event, 0, len(transfers))
-	for _, lg := range transfers {
-		p, err := read(lg, layout{"Transfer", 1, 3})
-		if err != nil {
-			return nil, err
-		}
-		from := common.BytesToAddress(lg.Topics[1].Bytes())
-		to := common.BytesToAddress(lg.Topics[2].Bytes())
-		mint := from == common.Address{}
-		holder, f := to, flags[lg.TxHash]
-		vaultFlow := f.refill
-		if !mint {
-			holder, vaultFlow = from, f.deplete
-		}
-		cause := CauseOther
-		switch {
-		case vaultFlow:
-			cause = CauseVault
-		case holder == c.Diamond && mint:
-			cause = CauseRewards
-		case holder == c.Diamond:
-			cause = CauseBuyback
-		case f.bridge:
-			cause = CauseBridge
-		}
-		out = append(
-			out,
-			SupplyChange{Pos: position(lg), Mint: mint, Cause: cause, Amount: amount(p[0])},
-		)
+	return flags
+}
+
+func supplyCause(c Contracts, holder common.Address, mint bool, f txFlags) SupplyCause {
+	switch {
+	case mint && f.refill, !mint && f.deplete:
+		return CauseVault
+	case holder == c.Diamond && mint:
+		return CauseRewards
+	case holder == c.Diamond:
+		return CauseBuyback
+	case f.bridge:
+		return CauseBridge
 	}
-	return out, nil
+	return CauseOther
 }
 
 func decodeBuyback(lg types.Log) (Event, error) {

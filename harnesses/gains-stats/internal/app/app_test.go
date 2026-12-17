@@ -190,23 +190,23 @@ func TestSweep_FailedDayHoldsBackEveryChainUntilRescanned(t *testing.T) {
 	}
 }
 
-func (h *harness) supplyInvariant(slug snapshot.ChainSlug) float64 {
+func (h *harness) arbitrumDrift() float64 {
 	h.t.Helper()
 	families, err := h.reg.Gather()
 	if err != nil {
 		h.t.Fatal(err)
 	}
 	for _, f := range families {
-		if f.GetName() != "gains_stats_gns_supply_invariant_ok" {
+		if f.GetName() != "gains_stats_gns_supply_drift_total" {
 			continue
 		}
 		for _, m := range f.GetMetric() {
-			if m.GetLabel()[0].GetValue() == string(slug) {
-				return m.GetGauge().GetValue()
+			if m.GetLabel()[0].GetValue() == string(snapshot.ChainSlugArbitrum) {
+				return m.GetCounter().GetValue()
 			}
 		}
 	}
-	h.t.Fatalf("no supply invariant gauge for %s", slug)
+	h.t.Fatal("no supply drift counter for arbitrum")
 	return 0
 }
 
@@ -247,6 +247,9 @@ func TestSweep_GnsMintAndBurnCauses(t *testing.T) {
 	arb.transfer(block, tx(4), user, zero, 7)
 	arb.transfer(block, tx(5), user, zero, 1)
 	now := firstDay.AddDays(2).Start().Add(3 * time.Hour)
+	arb.transfer(arb.blockAt(now.Add(-150*time.Minute)), tx(6), zero, user, 20)
+	arb.transfer(arb.blockAt(now.Add(-140*time.Minute)), tx(7), user, zero, 3)
+	arb.transfer(arb.blockAt(now.Add(-30*time.Minute)), tx(8), zero, user, 40)
 	h.setHead(now)
 
 	hist := h.sweep(now)
@@ -270,33 +273,64 @@ func TestSweep_GnsMintAndBurnCauses(t *testing.T) {
 	}
 }
 
-func TestSweep_GnsSupplyInvariant(t *testing.T) {
+func TestSweep_GnsSupplyDriftBookedOnLastFrozenDay(t *testing.T) {
 	h := newHarness(t)
 	arb := h.fakes[snapshot.ChainSlugArbitrum]
 	day := firstDay.Start().Add(5 * time.Hour)
 	arb.transfer(arb.blockAt(day), tx(1), common.Address{}, diamond, 5)
-	now := firstDay.AddDays(1).Start().Add(3 * time.Hour)
+	arb.transfer(arb.blockAt(day.Add(24*time.Hour)), tx(2), diamond, common.Address{}, 2)
+	now := firstDay.AddDays(2).Start().Add(3 * time.Hour)
 	h.setHead(now)
 	h.sweep(now)
 
-	arb.transfer(arb.blockAt(day.Add(24*time.Hour)), tx(2), diamond, common.Address{}, 2)
-	now = now.Add(24 * time.Hour)
-	h.setHead(now)
-	hist := h.sweep(now)
-
-	if got := h.supplyInvariant(snapshot.ChainSlugArbitrum); got != 1 {
-		t.Fatalf("invariant after folded mints and burns = %v, want 1", got)
-	}
-	if got := arbitrumGns(t, hist, firstDay).SupplyMilli; got != 1_000_005_000 {
-		t.Errorf("first day supply = %d, want 1000005000", got)
+	if got := h.arbitrumDrift(); got != 0 {
+		t.Fatalf("drift after folded mints and burns = %v, want 0", got)
 	}
 
 	arb.mintUnseen(4)
 	now = now.Add(24 * time.Hour)
 	h.setHead(now)
+	hist := h.sweep(now)
+
+	if got := h.arbitrumDrift(); got != 1 {
+		t.Errorf("drift after a mint outside the folded logs = %v, want 1", got)
+	}
+	assertDriftOnDay := func(hist snapshot.History) {
+		t.Helper()
+		if got := arbitrumGns(t, hist, firstDay).SupplyMilli; got != 1_000_005_000 {
+			t.Errorf("first day supply = %d, want 1000005000", got)
+		}
+		last := arbitrumGns(t, hist, firstDay.AddDays(2))
+		if last.OtherMintMilli != 4_000 || last.SupplyMilli != 1_000_007_000 {
+			t.Errorf("last frozen day = %+v, want 4000 other mint and 1000007000 supply", last)
+		}
+	}
+	assertDriftOnDay(hist)
+
+	now = now.Add(time.Hour)
+	h.setHead(now)
+	hist = h.sweep(now)
+
+	if got := h.arbitrumDrift(); got != 0 {
+		t.Errorf("drift on the sweep after booking = %v, want 0", got)
+	}
+	assertDriftOnDay(hist)
+}
+
+func TestSweep_GnsAnchorBehindALaggingLogNode(t *testing.T) {
+	h := newHarness(t)
+	arb := h.fakes[snapshot.ChainSlugArbitrum]
+	arb.setLogsLag(time.Hour)
+	now := firstDay.Next().Start().Add(3 * time.Hour)
+	arb.transfer(arb.blockAt(now.Add(-30*time.Minute)), tx(1), common.Address{}, diamond, 40)
+	h.setHead(now)
 	h.sweep(now)
 
-	if got := h.supplyInvariant(snapshot.ChainSlugArbitrum); got != 0 {
-		t.Errorf("invariant after a mint outside the folded logs = %v, want 0", got)
+	now = now.Add(time.Hour)
+	h.setHead(now)
+	h.sweep(now)
+
+	if got := h.arbitrumDrift(); got != 0 {
+		t.Errorf("drift with logs one hour behind the head = %v, want 0", got)
 	}
 }

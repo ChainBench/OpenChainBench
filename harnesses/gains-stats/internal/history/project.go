@@ -20,7 +20,7 @@ func Project(
 	chains []chain.Chain,
 	snap store.Snapshot,
 	generatedAt time.Time,
-) (snapshot.History, bool) {
+) (snapshot.History, bool, error) {
 	through, ok := completeThrough(chains, snap)
 	first := chain.FirstDay(chains)
 	h := snapshot.History{
@@ -35,7 +35,7 @@ func Project(
 		GnsDays:        []snapshot.GnsDay{},
 	}
 	if !ok || through.Before(first) {
-		return h, false
+		return h, false, nil
 	}
 	h.CompleteThrough = through.String()
 	for _, c := range chains {
@@ -61,10 +61,14 @@ func Project(
 		h.TotalDays = append(h.TotalDays, traders.total(day, dayIDs))
 	}
 	for _, c := range chains {
-		h.GnsDays = append(h.GnsDays, gnsDays(c.Slug, snap.Chains[c.Slug], first, through)...)
+		days, err := gnsDays(c.Slug, snap.Chains[c.Slug], first, through)
+		if err != nil {
+			return snapshot.History{}, false, err
+		}
+		h.GnsDays = append(h.GnsDays, days...)
 	}
 	sort.SliceStable(h.GnsDays, func(i, j int) bool { return h.GnsDays[i].Day < h.GnsDays[j].Day })
-	return h, true
+	return h, true, nil
 }
 
 func completeThrough(chains []chain.Chain, snap store.Snapshot) (utcday.Day, bool) {

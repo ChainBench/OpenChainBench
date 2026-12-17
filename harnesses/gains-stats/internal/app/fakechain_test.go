@@ -50,6 +50,7 @@ type fakeChain struct {
 	poison  map[uint64]bool
 	supply  map[uint64]*big.Int
 	unseenG *big.Int
+	logsLag uint64
 }
 
 func newFakeChain(t *testing.T, genesis time.Time, diamond common.Address) (*fakeChain, string) {
@@ -72,6 +73,12 @@ func (f *fakeChain) setHead(t time.Time) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.head = f.blockAt(t)
+}
+
+func (f *fakeChain) setLogsLag(d time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.logsLag = uint64(d / blockSpacing)
 }
 
 func (f *fakeChain) setPoison(block uint64, on bool) {
@@ -234,6 +241,7 @@ func (f *fakeChain) getLogs(raw json.RawMessage) (any, map[string]any) {
 			"message": "query returned more than 10000 results",
 		}
 	}
+	to = min(to, f.head-f.logsLag)
 	out := []map[string]any{}
 	for n := from; n <= to; n++ {
 		if f.poison[n] {
