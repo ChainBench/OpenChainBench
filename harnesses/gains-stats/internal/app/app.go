@@ -128,11 +128,22 @@ func (a *App) sweepChain(ctx context.Context, c chain.Chain, src Source) error {
 		return err
 	}
 	st := a.store.Chain(c.Slug)
+	if !st.Seeded {
+		seeded, err := seedOiBeforeV10(ctx, c, src, sw.collaterals)
+		if err != nil {
+			return fmt.Errorf("%s seed: %w", c.Slug, err)
+		}
+		a.store.Seed(c.Slug, seeded)
+		st.Carry = seeded
+	}
 	day := c.FirstDay
 	if !st.FrozenThrough.IsZero() {
 		day = st.FrozenThrough.Next()
 	}
-	start, err := a.dayStart(ctx, src, day, head)
+	if !closed(day, head) {
+		return nil
+	}
+	start, err := dayStart(ctx, src, day, head)
 	if err != nil {
 		return err
 	}
@@ -156,9 +167,6 @@ func (a *App) sweepChain(ctx context.Context, c chain.Chain, src Source) error {
 			}
 		}
 		carry, start, day = next, end, day.Next()
-	}
-	if a.store.Chain(c.Slug).FrozenThrough.IsZero() {
-		return nil
 	}
 	return a.anchorSupply(ctx, sw, start, head)
 }
@@ -202,7 +210,6 @@ func (a *App) newChainSweep(ctx context.Context, c chain.Chain, src Source) (cha
 	collaterals := make(map[uint8]fold.Collateral, len(infos))
 	for _, info := range infos {
 		collaterals[info.Index] = fold.Collateral{
-			Index:     info.Index,
 			Symbol:    info.Symbol,
 			Precision: info.Precision,
 			Stable:    fold.IsStable(info.Symbol),
@@ -218,7 +225,7 @@ func (a *App) newChainSweep(ctx context.Context, c chain.Chain, src Source) (cha
 	}, nil
 }
 
-func (a *App) dayStart(
+func dayStart(
 	ctx context.Context,
 	src Source,
 	day utcday.Day,

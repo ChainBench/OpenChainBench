@@ -29,7 +29,17 @@ const (
 	sigOtcExecuted = "OtcExecuted(uint8,uint256,uint256,uint256,uint256,uint256)"
 	sigHoldingFees = "HoldingFeesChargedOnTrade(uint8,address,uint32,uint64," +
 		"(int256,uint256,uint256,int256),uint256,uint256,uint256,int256)"
+	sizeChangeHead   = "((address,uint32),uint8,uint8,address,uint256,uint256,bool,uint256,uint256,uint256,uint256,"
+	sigSizeDecreased = "PositionSizeDecreaseExecuted" + sizeChangeHead +
+		"(bool,uint256,uint256,uint256,uint256," + priceImpactTuple +
+		",int256,int256,int256,int256,uint256,uint256,int256,int256,uint120,uint24))"
+	sigSizeIncreased = "PositionSizeIncreaseExecuted" + sizeChangeHead +
+		"(uint256,uint256,uint256,uint256,uint256," + priceImpactTuple +
+		",int256,uint256,uint256,uint256,uint256,uint256,bool,uint256,uint256,uint256))"
+	sigOiBeforeV10 = "BorrowingPairOiBeforeV10Updated(uint8,uint16,bool,bool,uint72,uint72,uint72)"
 )
+
+var TopicOiBeforeV10 = topic(sigOiBeforeV10)
 
 type FeeKind uint8
 
@@ -106,10 +116,39 @@ type Oi struct {
 
 func (o Oi) At() Position { return o.Pos }
 
+type OiBeforeV10 struct {
+	Pos        Position
+	Collateral uint8
+	Pair       uint16
+	MovedLong  bool
+	Increase   bool
+	Delta      *big.Int
+	Long       *big.Int
+	Short      *big.Int
+}
+
+func (o OiBeforeV10) At() Position { return o.Pos }
+
+func (o OiBeforeV10) Before() (long, short *big.Int) {
+	moved := o.Short
+	if o.MovedLong {
+		moved = o.Long
+	}
+	prior := new(big.Int).Add(moved, o.Delta)
+	if o.Increase {
+		prior.Sub(moved, o.Delta)
+	}
+	if o.MovedLong {
+		return prior, new(big.Int).Set(o.Short)
+	}
+	return new(big.Int).Set(o.Long), prior
+}
+
 type Price struct {
 	Pos        Position
 	Collateral uint8
 	UsdE8      *big.Int
+	Canceled   bool
 }
 
 func (p Price) At() Position { return p.Pos }
@@ -122,12 +161,19 @@ type Decoder struct {
 
 func NewDecoder() *Decoder {
 	byTopic := map[common.Hash]decodeFunc{
-		topic(sigFeesProcessed):  decodeFee,
-		topic(sigOi):             decodeOi,
-		topic(sigMarketExecuted): priceDecoder(layout{"MarketExecuted", 30, 3}, 29),
-		topic(sigLimitExecuted):  priceDecoder(layout{"LimitExecuted", 32, 4}, 30),
-		topic(sigHoldingFees):    decodeHoldingFee,
-		topic(sigOtcExecuted):    decodeBuyback,
+		topic(sigFeesProcessed): decodeFee,
+		topic(sigOi):            decodeOi,
+		TopicOiBeforeV10:        decodeOiBeforeV10,
+		topic(sigMarketExecuted): priceDecoder(
+			layout{"MarketExecuted", 30, 3}, 29, dataWord(8), neverCanceled),
+		topic(sigLimitExecuted): priceDecoder(
+			layout{"LimitExecuted", 32, 4}, 30, dataWord(8), neverCanceled),
+		topic(sigSizeDecreased): priceDecoder(
+			layout{"PositionSizeDecreaseExecuted", 30, 4}, 6, topicWord(1), dataWord(2)),
+		topic(sigSizeIncreased): priceDecoder(
+			layout{"PositionSizeIncreaseExecuted", 30, 4}, 6, topicWord(1), dataWord(2)),
+		topic(sigHoldingFees): decodeHoldingFee,
+		topic(sigOtcExecuted): decodeBuyback,
 	}
 	shares := map[string]FeeKind{
 		"GovFeeCharged":      FeeGov,
@@ -232,18 +278,62 @@ func decodeOi(lg types.Log) (Event, error) {
 	}, nil
 }
 
-func priceDecoder(l layout, priceWord int) decodeFunc {
-	const collateralWord = 8
+func decodeOiBeforeV10(lg types.Log) (Event, error) {
+	p, err := read(lg, layout{"BorrowingPairOiBeforeV10Updated", 5, 3})
+	if err != nil {
+		return nil, err
+	}
+	collateral, err1 := u8(lg.Topics[1].Bytes())
+	pair, err2 := u16(lg.Topics[2].Bytes())
+	movedLong, err3 := boolean(p[0])
+	increase, err4 := boolean(p[1])
+	if err := errors.Join(err1, err2, err3, err4); err != nil {
+		return nil, fmt.Errorf("BorrowingPairOiBeforeV10Updated: %w", err)
+	}
+	return OiBeforeV10{
+		Pos:        position(lg),
+		Collateral: collateral,
+		Pair:       pair,
+		MovedLong:  movedLong,
+		Increase:   increase,
+		Delta:      amount(p[2]),
+		Long:       amount(p[3]),
+		Short:      amount(p[4]),
+	}, nil
+}
+
+type wordOf func(lg types.Log, data [][]byte) []byte
+
+func dataWord(i int) wordOf {
+	return func(_ types.Log, data [][]byte) []byte { return data[i] }
+}
+
+func topicWord(i int) wordOf {
+	return func(lg types.Log, _ [][]byte) []byte { return lg.Topics[i].Bytes() }
+}
+
+func neverCanceled(types.Log, [][]byte) []byte { return make([]byte, wordSize) }
+
+func priceDecoder(l layout, priceWord int, collateralAt, cancelReasonAt wordOf) decodeFunc {
 	return func(lg types.Log) (Event, error) {
 		p, err := read(lg, l)
 		if err != nil {
 			return nil, err
 		}
-		collateral, err := u8(p[collateralWord])
+		cancelReason, err := u8(cancelReasonAt(lg, p))
+		if err != nil {
+			return nil, fmt.Errorf("%s cancel reason: %w", l.event, err)
+		}
+		collateral, err := u8(collateralAt(lg, p))
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", l.event, err)
 		}
-		return Price{Pos: position(lg), Collateral: collateral, UsdE8: amount(p[priceWord])}, nil
+		return Price{
+			Pos:        position(lg),
+			Collateral: collateral,
+			UsdE8:      amount(p[priceWord]),
+			Canceled:   cancelReason != 0,
+		}, nil
 	}
 }
 
@@ -272,6 +362,14 @@ func u8(word []byte) (uint8, error) {
 		return 0, err
 	}
 	return tail[0], nil
+}
+
+func boolean(word []byte) (bool, error) {
+	v, err := u8(word)
+	if err != nil || v > 1 {
+		return false, fmt.Errorf("%w: bool %x", ErrOutOfRange, word)
+	}
+	return v == 1, nil
 }
 
 func u16(word []byte) (uint16, error) {

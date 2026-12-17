@@ -3,11 +3,14 @@ package gains_test
 import (
 	"encoding/json"
 	"errors"
+	"math/big"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/google/go-cmp/cmp"
 
 	"github.com/ChainBench/OpenChainBench/harnesses/gains-stats/internal/gains"
 )
@@ -66,8 +69,46 @@ func TestDecode_RealArbitrumReceipts(t *testing.T) {
 			t.Errorf("tx %s: %d FeesProcessed, %d GovFeeCharged", tx, fees, govShares)
 		}
 	}
-	if prices < 5 {
-		t.Errorf("%d execution prices decoded, want one per market or limit execution", prices)
+	if prices != len(loadReceipts(t)) {
+		t.Errorf("%d execution prices decoded, want one per transaction", prices)
+	}
+}
+
+func TestDecode_PartialIncrease(t *testing.T) {
+	const partialIncrease = "0xe2d76f1d"
+	var got []gains.Event
+	for hash, logs := range loadReceipts(t) {
+		if !strings.HasPrefix(hash.Hex(), partialIncrease) {
+			continue
+		}
+		for _, lg := range logs {
+			if ev, err := gains.NewDecoder().Decode(lg); err == nil {
+				got = append(got, ev)
+			}
+		}
+	}
+	n := func(v int64) *big.Int { return big.NewInt(v) }
+	want := []gains.Event{
+		gains.HoldingFee{Collateral: 3, ToVault: n(184_856)},
+		gains.Oi{Collateral: 3, Pair: 314, Long: n(7_200_000_000), Short: n(0)},
+		gains.FeeShare{Kind: gains.FeeGov, Collateral: 3, Amount: n(169_998)},
+		gains.FeeShare{Kind: gains.FeeOtc, Collateral: 3, Amount: n(2)},
+		gains.FeeShare{Kind: gains.FeeVault, Collateral: 3, Amount: n(30_000)},
+		gains.Fee{
+			Collateral:   3,
+			Trader:       common.HexToAddress("0x9Bb4562AE8a3Ef17580Dc54B9710D81Ae4343608"),
+			PositionSize: n(1_000_000_000),
+			OrderType:    8,
+			TotalFees:    n(200_000),
+		},
+		gains.Price{Collateral: 3, UsdE8: n(99_984_621)},
+	}
+	ignorePos := cmp.FilterPath(func(p cmp.Path) bool {
+		return p.Last().String() == ".Pos"
+	}, cmp.Ignore())
+	bigEqual := cmp.Comparer(func(a, b *big.Int) bool { return a.Cmp(b) == 0 })
+	if diff := cmp.Diff(want, got, ignorePos, bigEqual); diff != "" {
+		t.Errorf("decoded (-want +got):\n%s", diff)
 	}
 }
 
