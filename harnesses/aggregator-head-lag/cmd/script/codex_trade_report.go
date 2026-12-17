@@ -9,7 +9,8 @@ import (
 
 const (
 	codexRaceEventFields   = "blockNumber timestamp transactionHash eventType"
-	codexReportEventFields = "transactionHash eventType eventDisplayType maker token0SwapValueUsd token1SwapValueUsd" +
+	codexReportEventFields = "transactionHash eventType eventDisplayType maker exchangeName" +
+		" token0SwapValueUsd token1SwapValueUsd" +
 		" data { ... on SwapEventData { priceUsd priceUsdTotal } }"
 	codexReportSubPrefix = "report_"
 )
@@ -88,6 +89,7 @@ type codexReportEvent struct {
 	EventType          string     `json:"eventType"`
 	EventDisplayType   flexString `json:"eventDisplayType"`
 	Maker              flexString `json:"maker"`
+	ExchangeName       flexString `json:"exchangeName"`
 	Token0SwapValueUSD flexFloat  `json:"token0SwapValueUsd"`
 	Token1SwapValueUSD flexFloat  `json:"token1SwapValueUsd"`
 	Data               struct {
@@ -107,7 +109,7 @@ type codexReportPayload struct {
 
 func (e codexReportEvent) report() tradeReport {
 	prices := []flexFloat{e.Data.PriceUSD, e.Token0SwapValueUSD, e.Token1SwapValueUSD}
-	return newTradeReport(prices, e.Data.PriceUSDTotal, e.Maker, flexString{}, e.EventDisplayType)
+	return newTradeReport(prices, e.Data.PriceUSDTotal, e.Maker, e.ExchangeName, e.EventDisplayType)
 }
 
 func codexHandleReportMessage(config *Config, tag, chain string, m CodexWSMessage, receiveTime time.Time) {
