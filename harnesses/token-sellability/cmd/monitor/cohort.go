@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/ChainBench/OpenChainBench/harnesses/kit/atomicfile"
 )
 
 // cohortMemory decides which failed exits are worth scoring a company
@@ -92,16 +94,8 @@ func (m *cohortMemory) save() {
 	if err != nil {
 		return
 	}
-	tmp := m.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+	if err := atomicfile.Write(m.path, b, 0o644); err != nil {
 		log.Printf("[sellability] cohort state write: %v", err)
-		return
-	}
-	// Renamed into place, so a restart during a write cannot leave half a
-	// file that reads as empty state. Starting from nothing is the exact
-	// failure this file exists to stop.
-	if err := os.Rename(tmp, m.path); err != nil {
-		log.Printf("[sellability] cohort state rename: %v", err)
 	}
 }
 

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/ChainBench/OpenChainBench/harnesses/kit/atomicfile"
 )
 
 // Last-execution times survive restarts.
@@ -57,9 +59,5 @@ func (s *lastExecStore) record(bridge, region string, t time.Time) {
 	if err != nil {
 		return
 	}
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
-		return
-	}
-	_ = os.Rename(tmp, s.path)
+	_ = atomicfile.Write(s.path, raw, 0o600)
 }
