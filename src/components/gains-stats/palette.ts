@@ -1,10 +1,16 @@
-export const CHAIN_COLORS: Record<string, string> = {
-	arbitrum: "#2563eb",
-	polygon: "#7c3aed",
-	base: "#0d9488",
+import { brandColor } from "@/lib/brand";
+
+const UNBRANDED_CHAIN_COLORS: Record<string, string> = {
 	megaeth: "#db2777",
 	apechain: "#64748b",
 };
+
+export const CHAIN_COLORS: Record<string, string> = Object.fromEntries(
+	["arbitrum", "polygon", "base", "megaeth", "apechain"].map((slug) => [
+		slug,
+		brandColor(slug) ?? UNBRANDED_CHAIN_COLORS[slug],
+	]),
+);
 
 export const SERIES_COLORS = [
 	"#2563eb",

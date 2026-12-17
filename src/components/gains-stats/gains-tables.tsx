@@ -1,5 +1,7 @@
 import type { BreakdownRow, WindowSummary } from "@/lib/gains-stats/series";
-import { formatCount, formatGains } from "./format";
+import { fmtCountFull } from "@/lib/live/format";
+import { formatGains } from "./format";
+import type { Split } from "./gains-ui";
 import { CHAIN_COLORS } from "./palette";
 
 const TH =
@@ -71,10 +73,10 @@ export function SupplyByChainTable({ summary }: { summary: WindowSummary }) {
 							<ChainDot chain={r.chain} />
 							{r.label}
 						</td>
-						<td className={TD}>{formatCount(r.supplyGns)}</td>
+						<td className={TD}>{fmtCountFull(r.supplyGns)}</td>
 						<td className={TD}>
 							{r.changeGns >= 0 ? "+" : "−"}
-							{formatCount(Math.abs(r.changeGns))}
+							{fmtCountFull(Math.abs(r.changeGns))}
 						</td>
 					</tr>
 				))}
@@ -104,7 +106,7 @@ export function BuybackTable({ summary }: { summary: WindowSummary }) {
 				{rows.map(([label, v]) => (
 					<tr key={label} className="border-b border-rule">
 						<td className={TD}>{label}</td>
-						<td className={TD}>{formatCount(v)}</td>
+						<td className={TD}>{fmtCountFull(v)}</td>
 						<td className={TD}>{share(v, total)}</td>
 					</tr>
 				))}
@@ -119,7 +121,7 @@ export function BreakdownTable({
 	lastDay,
 }: {
 	summary: WindowSummary;
-	split: "chain" | "collateral";
+	split: Split;
 	lastDay: string;
 }) {
 	const rows: BreakdownRow[] =
@@ -164,7 +166,7 @@ export function BreakdownTable({
 						<td className={TD}>{formatGains(r.oiUsd, "usd")}</td>
 						{split === "chain" && (
 							<td className={TD}>
-								{formatCount(tradersByKey.get(r.key) ?? 0)}
+								{fmtCountFull(tradersByKey.get(r.key) ?? 0)}
 							</td>
 						)}
 					</tr>

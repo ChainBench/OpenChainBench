@@ -1,3 +1,4 @@
+import { shiftDay } from "@/lib/utc-day";
 import type { GainsHistory } from "./history-schema";
 
 type ChainDay = GainsHistory["chainDays"][number];
@@ -78,11 +79,6 @@ export type GainsView = {
 	gns: GainsGns | null;
 	windows: Record<GainsRange, WindowSummary>;
 };
-
-function shiftDay(day: string, delta: number): string {
-	const ms = Date.parse(`${day}T00:00:00Z`) + delta * 86_400_000;
-	return new Date(ms).toISOString().slice(0, 10);
-}
 
 function daysBetween(first: string, last: string): string[] {
 	const out: string[] = [];
@@ -220,7 +216,7 @@ function gnsView(h: GainsHistory, days: readonly string[]): GainsGns | null {
 	return { supply, mints, burns, buybackUsd };
 }
 
-function lastBefore<T extends { day: string }>(
+function latestOnOrBefore<T extends { day: string }>(
 	rows: readonly T[],
 	day: string,
 ): T | undefined {
@@ -228,6 +224,33 @@ function lastBefore<T extends { day: string }>(
 	for (const r of rows)
 		if (r.day <= day && (!best || r.day > best.day)) best = r;
 	return best;
+}
+
+function earliestOnOrAfter<T extends { day: string }>(
+	rows: readonly T[],
+	day: string,
+): T | undefined {
+	let best: T | undefined;
+	for (const r of rows)
+		if (r.day >= day && (!best || r.day < best.day)) best = r;
+	return best;
+}
+
+function openingSupplyMilli(g: GnsDay): number {
+	const minted =
+		g.vaultMintMilli + g.rewardsMintMilli + g.bridgeInMilli + g.otherMintMilli;
+	const burned =
+		g.vaultBurnMilli +
+		g.buybackBurnMilli +
+		g.bridgeOutMilli +
+		g.otherBurnMilli;
+	return g.supplyMilli - minted + burned;
+}
+
+function everyChainHasSupply(h: GainsHistory): boolean {
+	return h.chains.every((c) =>
+		h.gnsDays.some((g) => g.chain === c.slug && g.day === h.completeThrough),
+	);
 }
 
 function inWindow(day: string, first: string, last: string): boolean {
@@ -292,12 +315,13 @@ function supplyBreakdown(
 ): WindowSummary["supplyByChain"] {
 	return h.chains.flatMap((c) => {
 		const rows = h.gnsDays.filter((g) => g.chain === c.slug);
-		const end = lastBefore(rows, last);
+		const end = latestOnOrBefore(rows, last);
 		if (!end) return [];
-		const start =
-			lastBefore(rows, shiftDay(first, -1)) ??
-			rows.find((g) => g.day === first);
-		const startSupply = start ? gns(start.supplyMilli) : 0;
+		const prior = latestOnOrBefore(rows, shiftDay(first, -1));
+		const startSupply = gns(
+			prior?.supplyMilli ??
+				openingSupplyMilli(earliestOnOrAfter(rows, first) ?? end),
+		);
 		return [
 			{
 				chain: c.slug,
@@ -352,8 +376,11 @@ function windowSummary(
 	};
 }
 
-export function toGainsView(h: GainsHistory): GainsView | null {
-	if (h.completeThrough < h.firstDay) return null;
+export function toGainsView(history: GainsHistory): GainsView | null {
+	if (history.completeThrough < history.firstDay) return null;
+	const h = everyChainHasSupply(history)
+		? history
+		: { ...history, gnsDays: [] };
 	const days = daysBetween(h.firstDay, h.completeThrough);
 	const volumeByChain = chainSeries(h, days, (r) => usd(r.volumeCents));
 	const totalByDay = new Map(h.totalDays.map((t) => [t.day, t]));

@@ -83,6 +83,11 @@ describe("toGainsView", () => {
 						volumeCents: 100_00,
 						holdingFeeCents: 2_00,
 					}),
+					chainDay("2026-12-01", "megaeth", {
+						liquidationFeeCents: 4_00,
+						oiLongCents: 90_00,
+						oiShortCents: 10_00,
+					}),
 					chainDay("2026-12-03", "arbitrum", {
 						volumeCents: 300_00,
 						tradingFeeCents: 1_00,
@@ -102,8 +107,10 @@ describe("toGainsView", () => {
 		).toEqual([0, 0, 50]);
 		const all = view?.windows.all;
 		expect(all?.volumeUsd).toBe(450);
-		expect(all?.feesUsd).toBe(3);
+		expect(all?.feesUsd).toBe(7);
 		expect(all?.byChain.find((r) => r.chain === "megaeth")?.oiUsd).toBe(10);
+		expect(view?.oiLong).toEqual([90, 0, 7]);
+		expect(view?.oiShort).toEqual([10, 0, 3]);
 	});
 
 	test("previous window needs full history", () => {
@@ -115,13 +122,19 @@ describe("toGainsView", () => {
 				firstDay: days[0],
 				completeThrough: days[59],
 				chainDays: days.map((d, i) =>
-					chainDay(d, "arbitrum", { volumeCents: i < 30 ? 100 : 200 }),
+					chainDay(d, "arbitrum", {
+						volumeCents: i < 30 ? 100 : 200,
+						tradingFeeCents: i < 30 ? 10 : 30,
+					}),
 				),
 			}),
 		);
 
 		expect(view?.windows["30d"].volumeUsd).toBe(60);
 		expect(view?.windows["30d"].previousVolumeUsd).toBe(30);
+		expect(view?.windows["30d"].byChain[0].volumeUsd).toBe(60);
+		expect(view?.windows["30d"].feesUsd).toBeCloseTo(9);
+		expect(view?.windows["30d"].previousFeesUsd).toBeCloseTo(3);
 		expect(view?.windows["90d"].days).toBe(60);
 		expect(view?.windows["90d"].previousVolumeUsd).toBeNull();
 	});
@@ -187,5 +200,37 @@ describe("toGainsView", () => {
 
 	test("no GNS rows, no GNS view", () => {
 		expect(toGainsView(history({}))?.gns).toBeNull();
+	});
+
+	test("GNS waits for every chain's supply", () => {
+		const view = toGainsView(
+			history({
+				gnsDays: [
+					gnsDay("2026-12-02", "arbitrum", { supplyMilli: 1_000_000 }),
+					gnsDay("2026-12-03", "arbitrum", { supplyMilli: 990_000 }),
+				],
+			}),
+		);
+
+		expect(view?.gns).toBeNull();
+		expect(view?.windows["30d"].supplyChangeGns).toBeNull();
+		expect(view?.windows["30d"].supplyByChain).toEqual([]);
+	});
+
+	test("all-time supply change counts the first day", () => {
+		const days = ["2026-12-01", "2026-12-02", "2026-12-03"];
+		const view = toGainsView(
+			history({
+				gnsDays: days.flatMap((d, i) => [
+					gnsDay(d, "arbitrum", {
+						supplyMilli: 990_000,
+						buybackBurnMilli: i === 0 ? 10_000 : 0,
+					}),
+					gnsDay(d, "megaeth", { supplyMilli: 0 }),
+				]),
+			}),
+		);
+
+		expect(view?.windows.all.supplyChangeGns).toBe(-10);
 	});
 });

@@ -3,10 +3,9 @@ import type {
 	Series,
 	WindowSummary,
 } from "@/lib/gains-stats/series";
-import { formatChange } from "./format";
+import { formatChange, type GainsUnit } from "./format";
 import { ChartLegend, type ChartSeries, GainsChart } from "./gains-chart";
 import { INK_COLOR } from "./palette";
-import type { GainsUnit } from "./format";
 
 export type Split = "chain" | "collateral";
 
@@ -17,8 +16,13 @@ export type BoardWindow = {
 	from: number;
 	last: number;
 	label: string;
+	period: string;
 	split: Split;
 };
+
+export function capitalized(text: string): string {
+	return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+}
 
 export function colored(
 	series: Series[],

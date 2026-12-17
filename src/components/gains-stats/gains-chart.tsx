@@ -1,7 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { type GainsUnit, formatGains, formatDay } from "./format";
+import { niceTicks } from "@/components/time-series-chart/scales";
+import { fmtCountFull } from "@/lib/live/format";
+import {
+	type GainsUnit,
+	formatDay,
+	formatGains,
+	tickFormatter,
+} from "./format";
 
 export type ChartSeries = { label: string; color: string; values: number[] };
 
@@ -22,13 +29,6 @@ const PLOT_H = H - PAD.t - PAD.b;
 const X_TICKS = 5;
 const Y_STEPS = 4;
 
-function niceStep(raw: number): number {
-	if (!(raw > 0)) return 1;
-	const p = 10 ** Math.floor(Math.log10(raw));
-	const f = raw / p;
-	return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
-}
-
 function extent(
 	series: ChartSeries[],
 	kind: Props["kind"],
@@ -36,7 +36,7 @@ function extent(
 	zero: boolean,
 ) {
 	let lo = zero ? 0 : Number.POSITIVE_INFINITY;
-	let hi = 0;
+	let hi = zero ? 0 : Number.NEGATIVE_INFINITY;
 	for (let i = 0; i < n; i++) {
 		if (kind === "lines") {
 			for (const s of series) {
@@ -54,13 +54,11 @@ function extent(
 		hi = Math.max(hi, up);
 		lo = Math.min(lo, down);
 	}
-	if (!Number.isFinite(lo)) lo = 0;
-	const step = niceStep((hi - lo) / Y_STEPS);
-	return {
-		lo: Math.floor(lo / step) * step,
-		hi: Math.max(Math.ceil(hi / step) * step, step),
-		step,
-	};
+	return niceTicks(lo, hi === lo ? lo + 1 : hi, Y_STEPS);
+}
+
+function formatValue(v: number, unit: GainsUnit): string {
+	return unit === "usd" ? formatGains(v, unit) : fmtCountFull(v);
 }
 
 function Bars({
@@ -134,7 +132,7 @@ function describe(
 	unit: GainsUnit,
 ): string {
 	const values = series.map(
-		(s) => `${s.label} ${formatGains(Math.abs(s.values[i]), unit)}`,
+		(s) => `${s.label} ${formatValue(Math.abs(s.values[i]), unit)}`,
 	);
 	return `${formatDay(days[i], true)}: ${values.join(", ")}`;
 }
@@ -148,13 +146,12 @@ function Axes({
 }: {
 	days: string[];
 	unit: GainsUnit;
-	scale: { lo: number; hi: number; step: number; y: (v: number) => number };
+	scale: { lo: number; ticks: number[]; y: (v: number) => number };
 }) {
 	const n = days.length;
 	const bw = PLOT_W / n;
-	const { lo, hi, step, y } = scale;
-	const ticks: number[] = [];
-	for (let v = lo; v <= hi + step / 2; v += step) ticks.push(v);
+	const { lo, ticks, y } = scale;
+	const formatTick = tickFormatter(ticks, unit);
 	const xTicks = Array.from({ length: X_TICKS }, (_, k) =>
 		Math.round(((n - 1) * k) / (X_TICKS - 1)),
 	);
@@ -171,7 +168,7 @@ function Axes({
 						strokeWidth={0.6}
 					/>
 					<text x={PAD.l - 6} y={y(v) + 3} textAnchor="end" className={LABEL}>
-						{formatGains(v, unit)}
+						{formatTick(v)}
 					</text>
 				</g>
 			))}
@@ -227,7 +224,7 @@ function Tooltip({
 						style={{ background: s.color }}
 						aria-hidden
 					/>
-					{s.label}: {formatGains(Math.abs(s.values[focus]), unit)}
+					{s.label}: {formatValue(Math.abs(s.values[focus]), unit)}
 				</p>
 			))}
 		</div>
@@ -245,7 +242,7 @@ export function GainsChart({
 	const n = days.length;
 	const [focus, setFocus] = useState<number | null>(null);
 	if (n === 0) return null;
-	const { lo, hi, step } = extent(series, kind, n, zeroBaseline);
+	const { lo, hi, yTicks } = extent(series, kind, n, zeroBaseline);
 	const y = (v: number) => PAD.t + (PLOT_H * (hi - v)) / (hi - lo);
 	const bw = PLOT_W / n;
 	const indexAt = (clientX: number, rect: DOMRect) =>
@@ -283,7 +280,7 @@ export function GainsChart({
 				className="block h-auto w-full"
 				aria-hidden
 			>
-				<Axes days={days} unit={unit} scale={{ lo, hi, step, y }} />
+				<Axes days={days} unit={unit} scale={{ lo, ticks: yTicks, y }} />
 				{kind === "stack" ? (
 					<Bars series={series} days={days} y={y} />
 				) : (

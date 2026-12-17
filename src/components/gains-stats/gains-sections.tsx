@@ -1,4 +1,5 @@
-import { formatCount, formatDay, formatGains } from "./format";
+import { fmtCountFull } from "@/lib/live/format";
+import { formatDay, formatGains } from "./format";
 import {
 	BreakdownTable,
 	BuybackTable,
@@ -8,6 +9,7 @@ import {
 import {
 	type BoardWindow,
 	Change,
+	capitalized,
 	ChartPanel,
 	colored,
 	Kpi,
@@ -43,14 +45,14 @@ function OpenInterestKpi({ long, short }: { long: number; short: number }) {
 	);
 }
 
-function supplyNote(change: number | null, label: string): string {
+function supplyNote(change: number | null, period: string): string {
 	if (change === null) return "Published once every chain's supply is read";
 	const sign = change >= 0 ? "+" : "−";
-	return `${sign}${formatGains(Math.abs(change), "gns")} GNS over ${label}`;
+	return `${sign}${formatGains(Math.abs(change), "gns")} GNS ${period}`;
 }
 
 export function KpiStrip({ w }: { w: BoardWindow }) {
-	const { view, summary, last, label } = w;
+	const { view, summary, last, label, period } = w;
 	return (
 		<div className="mt-6 grid grid-cols-2 rounded-xl border border-rule-strong sm:grid-cols-3 lg:grid-cols-6">
 			<Kpi
@@ -76,21 +78,21 @@ export function KpiStrip({ w }: { w: BoardWindow }) {
 			<OpenInterestKpi long={view.oiLong[last]} short={view.oiShort[last]} />
 			<Kpi
 				label="Active traders · 30 days"
-				value={formatCount(view.active30d[last])}
+				value={fmtCountFull(view.active30d[last])}
 			>
-				{formatCount(view.active7d[last])} over 7 days
+				{fmtCountFull(view.active7d[last])} over 7 days
 			</Kpi>
 			<Kpi
 				label={`New traders · ${label}`}
-				value={formatCount(summary.newTraders)}
+				value={fmtCountFull(summary.newTraders)}
 			>
-				{formatCount(summary.meanTraders)} traders a day on average
+				{fmtCountFull(summary.meanTraders)} traders a day on average
 			</Kpi>
 			<Kpi
 				label="GNS supply"
 				value={view.gns ? formatGains(view.gns.supply[last], "gns") : "Not yet"}
 			>
-				{supplyNote(summary.supplyChangeGns, label)}
+				{supplyNote(summary.supplyChangeGns, period)}
 			</Kpi>
 		</div>
 	);
@@ -148,7 +150,7 @@ export function FeesSection({ w }: { w: BoardWindow }) {
 				kind="stack"
 				unit="usd"
 			/>
-			<Panel title="Fees by chain" note={`Over ${w.label}`}>
+			<Panel title="Fees by chain" note={capitalized(w.period)}>
 				<div className="overflow-x-auto">
 					<FeesByChainTable summary={w.summary} />
 				</div>
@@ -207,7 +209,7 @@ export function TradersSection({ w }: { w: BoardWindow }) {
 }
 
 export function GnsSection({ w }: { w: BoardWindow }) {
-	const { view, days, from, summary, label } = w;
+	const { view, days, from, summary, period } = w;
 	const gns = view.gns;
 	if (!gns) return null;
 	const mintsBurns = [
@@ -260,7 +262,7 @@ export function GnsSection({ w }: { w: BoardWindow }) {
 			/>
 			<Panel
 				title="Where bought-back GNS went"
-				note={`Over ${label}: ${formatGains(summary.buybackUsd, "usd")} spent`}
+				note={`${capitalized(period)}: ${formatGains(summary.buybackUsd, "usd")} spent`}
 			>
 				<div className="overflow-x-auto">
 					<BuybackTable summary={summary} />
@@ -278,7 +280,7 @@ export function BreakdownSection({ w }: { w: BoardWindow }) {
 				{w.split === "chain" ? "By chain" : "By collateral"}
 			</h2>
 			<p className="mt-1.5 text-sm text-ink-muted">
-				Over {w.label}. Open interest is at the end of {lastDay}.
+				{capitalized(w.period)}. Open interest is at the end of {lastDay}.
 			</p>
 			<div className="mt-3 overflow-x-auto">
 				<BreakdownTable summary={w.summary} split={w.split} lastDay={lastDay} />

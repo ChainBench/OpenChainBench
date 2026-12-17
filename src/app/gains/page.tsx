@@ -1,18 +1,19 @@
 import Link from "next/link";
 import { GainsStatsBoard } from "@/components/gains-stats/gains-stats-board";
 import { formatDay, formatGains } from "@/components/gains-stats/format";
-import { getGainsView } from "@/lib/gains-stats/history-source";
+import {
+	gainsHistoryUrl,
+	getGainsView,
+} from "@/lib/gains-stats/history-source";
 import type { GainsView } from "@/lib/gains-stats/series";
 import { safeJsonLd } from "@/lib/jsonld";
 import { pageMetadata } from "@/lib/page-metadata";
+import { shiftDay } from "@/lib/utc-day";
 
 export const revalidate = 3600;
 
 const DESCRIPTION =
 	"Volume, fees, open interest and traders on gTrade across Arbitrum, Polygon, Base, MegaETH and ApeChain, and GNS supply, mints, burns and buybacks, read from on-chain event logs.";
-
-const HISTORY_URL =
-	"https://kv.openchainbench.com/aggregate/gains-stats/history.json";
 
 function lede(view: GainsView): string {
 	const month = view.windows["30d"];
@@ -25,7 +26,7 @@ function lede(view: GainsView): string {
 		`As of ${formatDay(view.completeThrough, true)}, gTrade traded ${formatGains(month.volumeUsd, "usd")} over 30 days`,
 	];
 	if (arbitrumShare !== null) parts.push(`${arbitrumShare}% of it on Arbitrum`);
-	if (month.supplyChangeGns !== null) {
+	if (month.supplyChangeGns !== null && Math.round(month.supplyChangeGns) !== 0) {
 		const verb = month.supplyChangeGns <= 0 ? "fell" : "rose";
 		parts.push(
 			`and GNS supply ${verb} by ${formatGains(Math.abs(month.supplyChangeGns), "gns")} GNS`,
@@ -83,7 +84,7 @@ function datasetLd(view: GainsView) {
 		distribution: {
 			"@type": "DataDownload",
 			encodingFormat: "application/json",
-			contentUrl: HISTORY_URL,
+			contentUrl: gainsHistoryUrl(),
 		},
 	};
 }
@@ -91,10 +92,7 @@ function datasetLd(view: GainsView) {
 const LAG_DAYS = 2;
 
 function isBehind(completeThrough: string, now: Date): boolean {
-	const expected = new Date(now.getTime() - LAG_DAYS * 86_400_000)
-		.toISOString()
-		.slice(0, 10);
-	return completeThrough < expected;
+	return completeThrough < shiftDay(now.toISOString().slice(0, 10), -LAG_DAYS);
 }
 
 const CHIP =
@@ -102,6 +100,7 @@ const CHIP =
 
 export default async function GainsPage() {
 	const view = await getGainsView();
+	const historyUrl = gainsHistoryUrl();
 	return (
 		<article className="mx-auto max-w-[1400px] px-4 py-12 sm:px-6 sm:py-16">
 			<script
@@ -135,7 +134,7 @@ export default async function GainsPage() {
 						<span className="label-mono text-[10px] text-ink-faint">Venue</span>
 						<span className="text-ink">Gains on OpenChainBench →</span>
 					</Link>
-					<a href={HISTORY_URL} className={CHIP}>
+					<a href={historyUrl} className={CHIP}>
 						<span className="label-mono text-[10px] text-ink-faint">Data</span>
 						<span className="text-ink">history.json</span>
 					</a>
@@ -161,8 +160,8 @@ export default async function GainsPage() {
 				<p className="mt-10 max-w-2xl text-sm text-ink-soft">
 					The Gains history file could not be read, so no figure is shown rather
 					than a stale or partial one. The file is public at{" "}
-					<a href={HISTORY_URL} className="underline">
-						{HISTORY_URL}
+					<a href={historyUrl} className="underline">
+						{historyUrl}
 					</a>
 					; this page retries within the hour.
 				</p>
@@ -176,7 +175,9 @@ export default async function GainsPage() {
 				HoldingFeesChargedOnTrade, PairOiAfterV10Updated, MarketExecuted and
 				LimitExecuted for collateral prices, OtcExecuted, Transfer, Refilled and
 				Depleted. A UTC day is published once it closed two hours ago on every
-				chain and never changes afterwards. Non-stable collaterals are valued at
+				chain, and its trading figures never change afterwards. GNS supply
+				starts from each token&apos;s current totalSupply() and is walked back
+				day by day through mints and burns. Non-stable collaterals are valued at
 				the day&apos;s mean execution price. History starts on 4 August 2025,
 				the first FeesProcessed event.
 			</p>
