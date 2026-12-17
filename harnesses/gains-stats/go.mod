@@ -3,8 +3,9 @@ module github.com/ChainBench/OpenChainBench/harnesses/gains-stats
 go 1.27
 
 require (
-	github.com/ChainBench/OpenChainBench/harnesses/kit v0.0.0-20261217102157-356ef09f26b9
+	github.com/ChainBench/OpenChainBench/harnesses/kit v0.0.0-20261217130022-7c14d40f17ad
 	github.com/ethereum/go-ethereum v1.17.2
+	github.com/google/go-cmp v0.7.0
 	github.com/prometheus/client_golang v1.25.0
 )
 
@@ -23,7 +24,6 @@ require (
 	github.com/go-logr/logr v1.4.3 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
-	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/gorilla/websocket v1.4.2 // indirect
 	github.com/holiman/uint256 v1.3.2 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
