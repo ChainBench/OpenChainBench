@@ -3,6 +3,7 @@ module rpc-cost
 go 1.24.0
 
 require (
+	github.com/ChainBench/OpenChainBench/harnesses/kit v0.0.0-20261217130227-d0d278f8c53b
 	github.com/prometheus/client_golang v1.23.2
 	gopkg.in/yaml.v3 v3.0.1
 )

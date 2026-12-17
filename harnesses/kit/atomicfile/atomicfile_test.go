@@ -161,6 +161,34 @@ func TestWrite_RemovesStaleTempsOnly(t *testing.T) {
 	}
 }
 
+func TestWriteWith_FailedFillKeepsTarget(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "day.json.gz")
+	if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cut := errors.New("stream cut")
+
+	err := atomicfile.WriteWith(path, 0o644, func(w io.Writer) error {
+		if _, err := w.Write([]byte("partial")); err != nil {
+			return err
+		}
+		return cut
+	})
+
+	if !errors.Is(err, cut) {
+		t.Fatalf("err = %v, want the fill error", err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "old" {
+		t.Errorf("content = %q, want %q", got, "old")
+	}
+	assertOnlyEntry(t, dir, "day.json.gz")
+}
+
 func assertOnlyEntry(t *testing.T, dir, name string) {
 	t.Helper()
 	entries, err := os.ReadDir(dir)

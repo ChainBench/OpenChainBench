@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -13,6 +14,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/ChainBench/OpenChainBench/harnesses/kit/atomicfile"
 )
 
 // hoursInWholeDay is how many hourly files a day has when the node was up for
@@ -372,24 +375,13 @@ func (r *Reducer) reduceHour(path string, acc map[string]*Totals) (string, strin
 }
 
 func (r *Reducer) write(d *Day) error {
-	tmp, err := os.CreateTemp(r.OutDir, d.Day+".*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	zw := gzip.NewWriter(tmp)
-	if err := json.NewEncoder(zw).Encode(d); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := zw.Close(); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), r.outPath(d.Day))
+	return atomicfile.WriteWith(r.outPath(d.Day), 0o600, func(w io.Writer) error {
+		zw := gzip.NewWriter(w)
+		if err := json.NewEncoder(zw).Encode(d); err != nil {
+			return err
+		}
+		return zw.Close()
+	})
 }
 
 // LoadDay reads a reduced day back.

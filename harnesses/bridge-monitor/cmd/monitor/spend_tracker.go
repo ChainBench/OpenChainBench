@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/ChainBench/OpenChainBench/harnesses/kit/atomicfile"
 )
 
 // execMu is the package-level single-flight lock for every code path that can
@@ -96,12 +98,7 @@ func (t *SpendTracker) saveLocked() {
 	if err != nil {
 		return
 	}
-	tmp := t.path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		log.Printf("⚠️  Failed to persist spend state to %s: %v", tmp, err)
-		return
-	}
-	if err := os.Rename(tmp, t.path); err != nil {
+	if err := atomicfile.Write(t.path, data, 0o644); err != nil {
 		log.Printf("⚠️  Failed to persist spend state to %s: %v", t.path, err)
 	}
 }

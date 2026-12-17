@@ -1,8 +1,10 @@
 package atomicfile
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +14,13 @@ import (
 const staleTempAge = time.Hour
 
 func Write(path string, body []byte, perm os.FileMode) error {
+	return WriteWith(path, perm, func(w io.Writer) error {
+		_, err := io.Copy(w, bytes.NewReader(body))
+		return err
+	})
+}
+
+func WriteWith(path string, perm os.FileMode, fill func(io.Writer) error) error {
 	dir, base := filepath.Split(path)
 	dir = filepath.Clean(dir)
 	tmp, err := os.CreateTemp(dir, base+".*.tmp")
@@ -19,7 +28,7 @@ func Write(path string, body []byte, perm os.FileMode) error {
 		return fmt.Errorf("create temp file in %s: %w", dir, err)
 	}
 	defer func() { _ = os.Remove(tmp.Name()) }()
-	if _, err := tmp.Write(body); err != nil {
+	if err := fill(tmp); err != nil {
 		return errors.Join(fmt.Errorf("write %s: %w", tmp.Name(), err), tmp.Close())
 	}
 	if err := tmp.Chmod(perm); err != nil {
