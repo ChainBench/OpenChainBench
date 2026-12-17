@@ -181,9 +181,8 @@ export default async function GainsPage() {
 				chain, and its trading figures never change afterwards. GNS supply
 				starts from each token&apos;s current totalSupply() and is walked back
 				day by day through mints and burns. Non-stable collaterals are valued at
-				the day&apos;s mean execution price. The first FeesProcessed event came
-				on 4 August 2025, partway through the day, so figures start on 5
-				August 2025.
+				the day&apos;s mean execution price. History starts on 5 August 2025,
+				the first whole day after the first FeesProcessed event.
 			</p>
 		</article>
 	);

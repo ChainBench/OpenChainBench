@@ -380,12 +380,11 @@ function windowSummary(
 }
 
 export function toGainsView(history: GainsHistory): GainsView | null {
-	const firstWholeDay = shiftDay(history.firstDay, 1);
-	if (history.completeThrough < firstWholeDay) return null;
+	if (history.completeThrough < history.firstDay) return null;
 	const h = everyChainHasSupply(history)
 		? history
 		: { ...history, gnsDays: [] };
-	const days = daysBetween(firstWholeDay, h.completeThrough);
+	const days = daysBetween(h.firstDay, h.completeThrough);
 	const volumeByChain = chainSeries(h, days, (r) => usd(r.volumeCents));
 	const totalByDay = new Map(h.totalDays.map((t) => [t.day, t]));
 	const dayTotals = days.map((d) => totalByDay.get(d));

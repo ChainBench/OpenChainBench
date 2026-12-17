@@ -11,8 +11,9 @@ STATE_FILE=./out/state.json HISTORY_FILE=./out/history.json go run ./cmd/gains-s
 curl localhost:2112/v1/history | jq '.completeThrough'
 ```
 
-The first run backfills from 2025-08-04 (the first `FeesProcessed` event); later runs fold only the
-days closed since. A day is folded once its end is two hours old on the chain, then never again.
+The first run backfills from 2025-08-05, the first whole day after the first `FeesProcessed` event
+(2025-08-04, partway through the day: that day's destination and holding fees also cover trades
+before v10); later runs fold only the days closed since. A day is folded once its end is two hours old on the chain, then never again.
 
 | Env | Default | Meaning |
 |---|---|---|
@@ -46,7 +47,7 @@ Amounts are summed in collateral units and converted to cents once per collatera
 
 Positions opened before v10 move the `BeforeV10` book, which has no post-v10 event. On a chain's
 first run the harness reads `getBorrowingPairOiBeforeV10` for every pair at the head, then walks
-the `BorrowingPairOiBeforeV10Updated` logs from 2025-08-04: the first event of each pair gives its
+the `BorrowingPairOiBeforeV10Updated` logs from 2025-08-05: the first event of each pair gives its
 opening value. That costs one `eth_call` per pair (about 500 on Arbitrum) and one log scan.
 
 ## Failure behaviour
