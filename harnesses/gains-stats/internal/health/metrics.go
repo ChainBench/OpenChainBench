@@ -10,6 +10,7 @@ import (
 
 type Metrics struct {
 	frozenThrough   *prometheus.GaugeVec
+	supplyOK        *prometheus.GaugeVec
 	sweepErrors     *prometheus.CounterVec
 	completeThrough prometheus.Gauge
 	lastPublish     prometheus.Gauge
@@ -20,6 +21,10 @@ func NewMetrics(reg prometheus.Registerer, chains []snapshot.ChainSlug) *Metrics
 		frozenThrough: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "gains_stats_chain_frozen_through_unix",
 			Help: "Unix time of the end of the chain's last folded UTC day.",
+		}, []string{"chain"}),
+		supplyOK: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "gains_stats_gns_supply_invariant_ok",
+			Help: "1 when GNS totalSupply matches the anchor plus the folded mints and burns.",
 		}, []string{"chain"}),
 		sweepErrors: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "gains_stats_sweep_errors_total",
@@ -34,7 +39,7 @@ func NewMetrics(reg prometheus.Registerer, chains []snapshot.ChainSlug) *Metrics
 			Help: "Unix time of the history last written to the file and served.",
 		}),
 	}
-	reg.MustRegister(m.frozenThrough, m.sweepErrors, m.completeThrough, m.lastPublish)
+	reg.MustRegister(m.frozenThrough, m.supplyOK, m.sweepErrors, m.completeThrough, m.lastPublish)
 	for _, c := range chains {
 		m.sweepErrors.WithLabelValues(string(c)).Add(0)
 	}
@@ -43,6 +48,14 @@ func NewMetrics(reg prometheus.Registerer, chains []snapshot.ChainSlug) *Metrics
 
 func (m *Metrics) FrozenThrough(chain snapshot.ChainSlug, dayEnd time.Time) {
 	m.frozenThrough.WithLabelValues(string(chain)).Set(float64(dayEnd.Unix()))
+}
+
+func (m *Metrics) SupplyInvariant(chain snapshot.ChainSlug, ok bool) {
+	v := 0.0
+	if ok {
+		v = 1
+	}
+	m.supplyOK.WithLabelValues(string(chain)).Set(v)
 }
 
 func (m *Metrics) SweepError(chain snapshot.ChainSlug) {

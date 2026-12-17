@@ -3,6 +3,7 @@ import { z } from "zod";
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const cents = z.number().int().nonnegative();
 const count = z.number().int().nonnegative();
+const milliGns = z.number().int().nonnegative();
 
 const chainSlugSchema = z
 	.enum(["arbitrum", "polygon", "base", "megaeth", "apechain"])
@@ -66,6 +67,25 @@ const totalDaySchema = z
 	})
 	.meta({ id: "TotalDay" });
 
+const gnsDaySchema = z
+	.object({
+		day,
+		chain: chainSlugSchema,
+		supplyMilli: milliGns,
+		vaultMintMilli: milliGns,
+		rewardsMintMilli: milliGns,
+		bridgeInMilli: milliGns,
+		otherMintMilli: milliGns,
+		vaultBurnMilli: milliGns,
+		buybackBurnMilli: milliGns,
+		bridgeOutMilli: milliGns,
+		otherBurnMilli: milliGns,
+		buybackSpentCents: cents,
+		buybackToTreasuryMilli: milliGns,
+		buybackToStakingMilli: milliGns,
+	})
+	.meta({ id: "GnsDay" });
+
 export const historySchema = z.object({
 	version: z.literal(1),
 	generatedAt: z.iso.datetime(),
@@ -76,4 +96,5 @@ export const historySchema = z.object({
 	chainDays: z.array(chainDaySchema),
 	collateralDays: z.array(collateralDaySchema),
 	totalDays: z.array(totalDaySchema),
+	gnsDays: z.array(gnsDaySchema),
 });

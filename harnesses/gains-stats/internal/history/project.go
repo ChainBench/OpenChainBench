@@ -32,6 +32,7 @@ func Project(
 		ChainDays:      []snapshot.ChainDay{},
 		CollateralDays: []snapshot.CollateralDay{},
 		TotalDays:      []snapshot.TotalDay{},
+		GnsDays:        []snapshot.GnsDay{},
 	}
 	if !ok || through.Before(first) {
 		return h, false
@@ -59,6 +60,10 @@ func Project(
 		}
 		h.TotalDays = append(h.TotalDays, traders.total(day, dayIDs))
 	}
+	for _, c := range chains {
+		h.GnsDays = append(h.GnsDays, gnsDays(c.Slug, snap.Chains[c.Slug], first, through)...)
+	}
+	sort.SliceStable(h.GnsDays, func(i, j int) bool { return h.GnsDays[i].Day < h.GnsDays[j].Day })
 	return h, true
 }
 

@@ -42,6 +42,7 @@ type ChainDay struct {
 	ReferralFeeCents int64                   `json:"referralFeeCents"`
 	HoldingFeeCents  int64                   `json:"holdingFeeCents"`
 	Collaterals      map[uint8]CollateralDay `json:"collaterals"`
+	Gns              GnsDay                  `json:"gns"`
 	Traders          []common.Address        `json:"-"`
 }
 
@@ -69,6 +70,7 @@ type sums struct {
 	priceCount                          map[uint8]int64
 	traders                             map[common.Address]struct{}
 	actions                             int
+	gns                                 *gnsSums
 }
 
 func newSums() *sums {
@@ -81,6 +83,7 @@ func newSums() *sums {
 		priceSum:   map[uint8]*big.Int{},
 		priceCount: map[uint8]int64{},
 		traders:    map[common.Address]struct{}{},
+		gns:        newGnsSums(),
 	}
 }
 
@@ -137,6 +140,10 @@ func (s *sums) add(ev gains.Event, collaterals map[uint8]Collateral, next Carry)
 			s.shares[e.Kind] = map[uint8]*big.Int{}
 		}
 		addTo(s.shares[e.Kind], e.Collateral, e.Amount)
+	case gains.SupplyChange:
+		s.gns.addSupply(e)
+	case gains.Buyback:
+		s.gns.addBuyback(e)
 	case gains.HoldingFee:
 		addTo(s.holding, e.Collateral, e.ToVault)
 	case gains.Price:
@@ -189,6 +196,9 @@ func (s *sums) priced(carry Carry) map[uint8]struct{} {
 			need[idx] = struct{}{}
 		}
 	}
+	for idx := range s.gns.buybackSpent {
+		need[idx] = struct{}{}
+	}
 	for k, sides := range carry.Oi {
 		if sides.Long.Sign() != 0 || sides.Short.Sign() != 0 {
 			need[k.Collateral] = struct{}{}
@@ -226,6 +236,7 @@ func (s *sums) row(
 		row.addShare(kind, total)
 	}
 	row.Traders = sortedAddresses(s.traders)
+	row.Gns = s.gns.day(cents)
 	return row
 }
 
