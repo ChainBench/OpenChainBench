@@ -19,8 +19,6 @@ describe("PerpCostClient high-leverage set", () => {
   test("lists the 500x and 1000x products only", () => {
     for (const name of [
       "Gains",
-      "Nova",
-      "x1000, fixed",
       "Papertrade",
       "Shield, 10% of the gain",
       "Shield, flat fee",
@@ -28,7 +26,7 @@ describe("PerpCostClient high-leverage set", () => {
     ]) {
       expect(costTable).toContain(name);
     }
-    for (const name of ORDER_BOOKS) {
+    for (const name of [...ORDER_BOOKS, "Nova"]) {
       expect(costTable).not.toContain(name);
     }
     expect(html).not.toContain("GMX");

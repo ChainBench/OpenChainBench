@@ -15,6 +15,14 @@ import { HIGH_LEVERAGE_FLOOR, NOT_SHOWN } from "@/lib/perp-cost-model";
 
 const LEVERAGES = [HIGH_LEVERAGE_FLOOR, 1000] as const;
 
+const PAGE_NOT_SHOWN = [
+  ...NOT_SHOWN,
+  {
+    name: "Nova",
+    reason: "its x1000 pairs charge an hourly borrowing fee this page does not model yet",
+  },
+];
+
 export const metadata: Metadata = pageMetadata({
   path: PATH,
   title: TITLE,
@@ -63,9 +71,7 @@ export default function HighLeverageBenchPage() {
       </h1>
       <p className="mt-4 max-w-2xl text-base leading-snug text-ink-soft">
         Only the products that open a BTC or ETH position at {HIGH_LEVERAGE_FLOOR}x or more are
-        here: Gains degen from 500x to 1000x, Nova on its fixed x500 pair and its BTC x1000 pair,
-        Papertrade,
-        Aster Shield in both fee modes, and{" "}
+        here: Gains degen from 500x to 1000x, Papertrade, Aster Shield in both fee modes, and{" "}
         <VenueSiteLink slug="moon" className="underline">
           moon.com
         </VenueSiteLink>
@@ -81,7 +87,7 @@ export default function HighLeverageBenchPage() {
         <Link href="/benchmarks/perp-max-leverage-terms" className="underline">
           leverage terms benchmark
         </Link>{" "}
-        reads the liquidation distance of Gains, Nova and Papertrade live; the figures here are
+        reads the liquidation distance of Gains and Papertrade live; the figures here are
         fixed on the date beside each row. The same calculator across every leverage and the order-book venues is the{" "}
         <Link href="/tools/perp-cost" className="underline">
           perp leverage cost tool
@@ -105,7 +111,7 @@ export default function HighLeverageBenchPage() {
         </p>
         <p className="mb-3">
           <strong className="font-semibold text-ink">Not shown.</strong>{" "}
-          {NOT_SHOWN.map((v, i) => (
+          {PAGE_NOT_SHOWN.map((v, i) => (
             <span key={v.name}>
               {i > 0 ? " " : ""}
               {v.name}: {v.reason}.
