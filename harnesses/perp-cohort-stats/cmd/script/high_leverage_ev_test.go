@@ -195,7 +195,9 @@ func TestPublishHighLeverageEV_OnlyOpenProducts(t *testing.T) {
 func TestPublishHighLeverageEV_SkipsNova(t *testing.T) {
 	publishHighLeverageEV(fixtureHighLeverageTerms(t))
 	for _, key := range [][3]string{
-		{"nova-x500", "BTC", "all"}, {"nova-x500", "ETH", "all"}, {"nova-x1000", "BTC", "1000x-tp010"},
+		{"nova-x500", "BTC", "all"},
+		{"nova-x500", "ETH", "all"},
+		{"nova-x1000", "BTC", "1000x-tp010"},
 	} {
 		if _, ok := published(key[0], key[1], key[2]); ok {
 			t.Errorf("%v: published", key)
