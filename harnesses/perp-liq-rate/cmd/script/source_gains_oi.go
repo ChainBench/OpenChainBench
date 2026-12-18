@@ -45,7 +45,6 @@ import (
 	"math/big"
 	"sort"
 	"strings"
-	"time"
 )
 
 // PairOiAfterV10Updated, pinned as the literal the chain emits rather than
@@ -441,11 +440,4 @@ func checkOIHead(venue, asset string, history []oiReading, head float64) (float6
 	log.Printf("[%s/%s] open interest reconstructed from %d readings: head %.2f against %.2f live, %.3f%% apart",
 		venue, asset, len(history), recon, head, gap*100)
 	return gap, true
-}
-
-// oiHistoryAge is how far back a history read asks. The numerator covers the
-// window, so the denominator has to as well, and the scan's own buffer is
-// pruned to the window plus the fetch overlap anyway.
-func oiHistorySince(now time.Time) int64 {
-	return now.Add(-windowSpan).UnixMilli()
 }

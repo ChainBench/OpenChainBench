@@ -514,13 +514,6 @@ func (g *Gains) scan() error {
 	return g.foldRange(from, latest, now, true)
 }
 
-// scanRange folds an explicit block range into the buffer without moving the
-// cursor or pruning, so a past window can be audited against the venue's own
-// figure for the same window. Used by the live audit test only.
-func (g *Gains) scanRange(from, to uint64) error {
-	return g.foldRange(from, to, time.Now(), false)
-}
-
 // foldRange reads the diamond's execution logs over [from, to] and folds them
 // into the buffer. commit moves the cursor, prunes the window and stamps the
 // scan; an audit of a past range does none of that.
@@ -719,29 +712,6 @@ func decodeGainsExecution(lg ethLog, decimals map[uint64]int) (gainsExecution, b
 		return decodeGainsResize(lg, gainsKindDecrease, decimals)
 	}
 	return gainsExecution{}, false, fmt.Errorf("unknown topic %s", lg.Topics[0])
-}
-
-// decodeGainsLimitExecuted decodes one LimitExecuted log and reports whether
-// it is a liquidation (orderType LIQ_CLOSE) of the wanted pair, with its
-// timestamp estimated from the block distance to latest at the nominal block
-// time. Kept as the entry point the decode tests pin the word offsets
-// through; the scan uses decodeGainsExecution and a header-anchored clock.
-func decodeGainsLimitExecuted(lg ethLog, wantPair uint64, latest uint64, nowMs int64, blockTimeMs int64, decimals map[uint64]int) (LiqEvent, bool, error) {
-	ex, ok, err := decodeGainsTradeLeg(lg, gainsKindLimit, decimals)
-	if err != nil || !ok {
-		return LiqEvent{}, false, err
-	}
-	if !ex.liquidation || ex.pair != wantPair {
-		return LiqEvent{}, false, nil
-	}
-	tsMs := nowMs
-	if ex.block < latest {
-		tsMs = nowMs - int64(latest-ex.block)*blockTimeMs
-	}
-	return LiqEvent{Key: ex.key, NotionalUSD: ex.notionalUSD, TimestampMs: tsMs,
-		CollateralUSD: ex.collateralUSD, Leverage: ex.leverage,
-		HasForfeitDetail: ex.hasForfeit, LossAtTriggerPct: ex.lossAtTriggerPct,
-		ReturnedUSD: ex.returnedUSD}, true, nil
 }
 
 // decodeGainsTradeLeg decodes a LimitExecuted or MarketExecuted log: a full
