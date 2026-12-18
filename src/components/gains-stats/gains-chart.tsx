@@ -18,7 +18,6 @@ type Props = {
 	series: ChartSeries[];
 	kind: "stack" | "lines";
 	unit: GainsUnit;
-	zeroBaseline?: boolean;
 };
 
 const W = 640;
@@ -33,10 +32,9 @@ function extent(
 	series: ChartSeries[],
 	kind: Props["kind"],
 	n: number,
-	zero: boolean,
 ) {
-	let lo = zero ? 0 : Number.POSITIVE_INFINITY;
-	let hi = zero ? 0 : Number.NEGATIVE_INFINITY;
+	let lo = 0;
+	let hi = 0;
 	for (let i = 0; i < n; i++) {
 		if (kind === "lines") {
 			for (const s of series) {
@@ -237,12 +235,11 @@ export function GainsChart({
 	series,
 	kind,
 	unit,
-	zeroBaseline = true,
 }: Props) {
 	const n = days.length;
 	const [focus, setFocus] = useState<number | null>(null);
 	if (n === 0) return null;
-	const { lo, hi, yTicks } = extent(series, kind, n, zeroBaseline);
+	const { lo, hi, yTicks } = extent(series, kind, n);
 	const y = (v: number) => PAD.t + (PLOT_H * (hi - v)) / (hi - lo);
 	const bw = PLOT_W / n;
 	const indexAt = (clientX: number, rect: DOMRect) =>
