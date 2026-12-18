@@ -164,7 +164,7 @@ func priorityMap(venue, metric string) []string {
 		case "gains":
 			return []string{srcGainsNative, srcDefillama}
 		case "nova":
-			// No DefiLlama entry at all, so the Gains backend is the only
+			// No DefiLlama entry at all, so Nova's own backend is the only
 			// path rather than the preferred one.
 			return []string{srcNovaNative}
 		case "dydx":

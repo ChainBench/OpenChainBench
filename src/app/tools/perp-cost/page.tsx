@@ -155,7 +155,7 @@ export default function PerpCostToolPage() {
         <p className="mb-3">
           <strong className="font-semibold text-ink">Nova</strong>, Arbitrum diamond{" "}
           <code className="font-mono text-xs">0x1410FA3F…34f3</code>: the same five reads on a
-          deployment of the same contract, so the thresholds of its standard and x500 pairs
+          deployment of the same Gains contract, so the thresholds of its standard and x500 pairs
           and the leverage bounds of its standard pair are identical to Gains and only the pricing
           differs. Its x500 pair carries no leverage of its own and takes its group&apos;s 500x to
           500.001x, which this page rounds to 500x. Its standard pair reads
