@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { getProviderRegistry } from "@/data/provider-registry";
+import { logoPath } from "@/lib/logo-manifest";
 import { canonicalize } from "./providers";
 
 // The 2026-09-22 SEO audit: /hyperliquid/tuleep 308s to /products/tuleep,
@@ -26,5 +28,20 @@ describe("product slug aliases", () => {
 
   test("case does not matter, the rewrites pass through whatever was linked", () => {
     expect(canonicalize("Tuleep").slug).toBe("tuleep-trade");
+  });
+});
+
+describe("reserve report issuers", () => {
+  test.each([
+    ["pyusd", "pyusd", "Paxos PYUSD", "/logos/pyusd.svg"],
+    ["usdg", "usdg", "Paxos USDG", "/logos/usdg.svg"],
+    ["usdp", "usdp", "Paxos USDP", "/logos/usdp.svg"],
+    ["kraken-por", "kraken", "Kraken", "/logos/kraken.svg"],
+  ])("%s has a product page entry and a logo", (row, slug, name, logo) => {
+    expect(canonicalize(row)).toEqual({ slug, name });
+    expect(logoPath(row)).toBe(logo);
+    const entry = getProviderRegistry(slug);
+    expect(entry?.url).toStartWith("https://");
+    expect(entry?.description).toBeTruthy();
   });
 });
