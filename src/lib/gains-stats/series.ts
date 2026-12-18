@@ -146,7 +146,7 @@ function collateralSeries(h: GainsHistory, days: readonly string[]): Series[] {
 	}
 	const ranked = [...bySymbol.entries()].sort((a, b) => sum(b[1]) - sum(a[1]));
 	const top = ranked.slice(0, TOP_COLLATERALS).map(([symbol, values]) => ({
-		key: symbol,
+		key: collateralName(symbol),
 		label: collateralName(symbol),
 		values,
 	}));
@@ -266,7 +266,7 @@ function collateralBreakdown(
 	const rows = new Map<string, BreakdownRow>();
 	for (const r of h.collateralDays) {
 		if (!inWindow(r.day, first, last)) continue;
-		const key = `${r.chain}:${r.collateral}`;
+		const key = `${r.chain}:${collateralName(r.collateral)}`;
 		const row = rows.get(key) ?? {
 			key,
 			label: `${collateralName(r.collateral)} · ${names.get(r.chain) ?? r.chain}`,

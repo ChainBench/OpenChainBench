@@ -89,7 +89,6 @@ var gtradeHighLeverageProducts = map[string]map[int64]gtradeProduct{
 		300: {"gains-x500", "degen"}, 313: {"gains-x500", "degen"},
 		496: {"gains-x500", "x1000"}, 497: {"gains-x500", "x1000"},
 	},
-	"nova": {300: {"nova-x500", ""}, 313: {"nova-x500", ""}, 458: {"nova-x1000", ""}},
 }
 
 type evBucket struct {
@@ -207,7 +206,7 @@ func liveHighLeverageProduct(t venueTerms) (highLeverageProduct, bool) {
 		},
 	}
 	switch t.venue {
-	case "gains", "nova":
+	case "gains":
 		product, known := gtradeHighLeverageProducts[t.venue][t.pair]
 		if !known {
 			return highLeverageProduct{}, false

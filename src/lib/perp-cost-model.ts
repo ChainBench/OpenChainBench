@@ -285,7 +285,7 @@ export const VENUES: readonly Venue[] = [
     },
   },
   {
-    // Nova runs the same gTrade contract as Gains at a different address, so
+    // Nova runs the same contract as Gains at a different address, so
     // the thresholds, the standard pair's leverage bounds and the degen
     // pair's fee are identical and only the standard pair's pricing differs.
     // Read on chain
@@ -312,8 +312,8 @@ export const VENUES: readonly Venue[] = [
     maintenance: (lev) => (100 - gainsStandardThresholdPct(lev)) / 100 / lev,
     feeInTrigger: true,
     onLiquidation: { kind: "forfeit" },
-    borrowPerHour: { BTC: 0, ETH: 0 },
-    measuredAt: "2026-10-22",
+    borrowPerHour: { BTC: 1.7122e-5, ETH: 1.7122e-5 },
+    measuredAt: "2026-12-18",
   },
   {
     id: "nova-degen",
@@ -333,7 +333,7 @@ export const VENUES: readonly Venue[] = [
     feeInTrigger: true,
     onLiquidation: { kind: "forfeit" },
     borrowPerHour: { BTC: 0, ETH: 0 },
-    measuredAt: "2026-10-22",
+    measuredAt: "2026-12-18",
   },
   {
     id: "nova-1000",
@@ -341,19 +341,19 @@ export const VENUES: readonly Venue[] = [
     chain: "Arbitrum",
     execution: "Oracle pool",
     name: "Nova",
-    sub: "BTC x1000, fixed",
+    sub: "x1000, fixed",
     onGain: { kind: "none" },
     src: "chain",
     takerBps: 1.0,
     minFeeNotionalUsd: 500,
     halfSpreadBps: { BTC: 0, ETH: 0 },
     minLeverage: 999.999,
-    maxLeverage: { BTC: 1000 },
+    maxLeverage: { BTC: 1000, ETH: 1000 },
     maintenance: (lev) => 20 / 100 / lev,
     feeInTrigger: true,
     onLiquidation: { kind: "forfeit" },
-    borrowPerHour: { BTC: 0, ETH: 0 },
-    measuredAt: "2026-12-10",
+    borrowPerHour: { BTC: 6.8494e-5, ETH: 6.8494e-5 },
+    measuredAt: "2026-12-18",
   },
   {
     id: "papertrade",

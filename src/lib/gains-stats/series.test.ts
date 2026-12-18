@@ -210,6 +210,26 @@ describe("toGainsView", () => {
 		expect(view?.volumeByCollateral[4].values).toEqual([0, 11, 0]);
 	});
 
+	test("the GNS collateral is GAINS in keys and labels", () => {
+		const view = toGainsView(
+			history({
+				collateralDays: [
+					{
+						day: "2026-12-02",
+						chain: "arbitrum" as const,
+						collateral: "GNS",
+						volumeCents: 100,
+						feeCents: 0,
+						oiCents: 0,
+					},
+				],
+			}),
+		);
+
+		expect(JSON.stringify(view)).not.toContain("GNS");
+		expect(view?.windows["30d"].byCollateral[0].key).toBe("arbitrum:GAINS");
+	});
+
 	test("GAINS supply sums chains, bridge excluded", () => {
 		const view = toGainsView(
 			history({

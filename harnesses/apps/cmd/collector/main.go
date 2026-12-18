@@ -38,7 +38,7 @@ func main() {
 
 	gainsWS := rest.NewGainsTradeWS()
 
-	// WebSocket collector: real-time per-trade fees from gTrade first-party backend.
+	// WebSocket collector: real-time per-trade fees from Gains first-party backend.
 	// Runs as a persistent goroutine; reconnects on any error.
 	go func() {
 		for {

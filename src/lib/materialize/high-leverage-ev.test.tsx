@@ -9,8 +9,6 @@ import type { Benchmark } from "@/types/benchmark";
 const EV_PCT: Record<string, number> = {
   papertrade: -22.3,
   "gains-x500": -32.5,
-  "nova-x500": -29.1,
-  "nova-x1000": -35.4,
   "aster-shield-profit": -25.5,
   "aster-shield-flat": -43.0,
   moon: -7.7,
@@ -40,7 +38,7 @@ describe("bench 317, every value negative", () => {
     const bench = await loadBench();
     const html = text(renderToStaticMarkup(<RankedBarChart benchmark={bench} />));
     expect(html).not.toContain("Nothing to show");
-    const order = ["Papertrade", "Aster Shield, profit mode", "Nova x500", "Gains degen"];
+    const order = ["Papertrade", "Aster Shield, profit mode", "Gains degen"];
     const at = order.map((name) => html.indexOf(` ${name} `));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);

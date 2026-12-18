@@ -12,8 +12,6 @@ const MOVES = [0.0002, 0.001, 0.002, 0.005];
 
 const HARNESS_PRODUCT: Record<string, string> = {
   "gains-degen": "gains-x500",
-  "nova-degen": "nova-x500",
-  "nova-1000": "nova-x1000",
   papertrade: "papertrade",
   "aster-shield-profit": "aster-shield-profit",
   "aster-shield-flat": "aster-shield-flat",

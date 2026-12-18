@@ -44,8 +44,8 @@ export { NOTIONAL_NOT_COMPARABLE };
  * exists for the same reason: the figure is real, what it counts is not the
  * same thing.
  *
- * Nova: it runs the same gTrade software as Gains and serves the identical
- * 493-pair registry. gTrade delists a pair by setting its max leverage
+ * Nova: it runs the same software as Gains and serves the identical
+ * 493-pair registry. Gains delists a pair by setting its max leverage
  * override to 0.001x rather than removing it; Gains carries that override on
  * 315 pairs and counts 178, Nova carries it on none, and 40 of Nova's pairs
  * have no override entry at all (both read 2026-10-22). So Nova's 493 is the
@@ -164,7 +164,7 @@ export const PERP_VENUES: VenueSeed[] = [
   { slug: "lighter",     name: "Lighter",     chain: "Lighter L2",    venueType: "onchain" },
   { slug: "gmx-v2",      name: "GMX",         chain: "Arbitrum",      venueType: "onchain" },
   { slug: "gains",       name: "Gains",         chain: "Arbitrum",    venueType: "onchain" },
-  // Nova runs the same gTrade software as Gains on Arbitrum, read from its
+  // Nova runs the same software as Gains on Arbitrum, read from its
   // own backend rather than from Gains'. Distinct venue, distinct numbers.
   { slug: "nova",        name: "Nova",          chain: "Arbitrum",    venueType: "onchain" },
   { slug: "dydx",        name: "dYdX v4",     chain: "Cosmos",        venueType: "onchain" },

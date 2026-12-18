@@ -114,7 +114,7 @@ func TestProject_NegativeGnsSupplyLeavesOnlyThatChainOut(t *testing.T) {
 	}
 	if len(h.GnsDays) != 2 || h.GnsDays[0].Chain != snapshot.ChainSlugBase ||
 		h.GnsDays[1].SupplyMilli != 3_000 {
-		t.Errorf("gns days = %+v, want base only at 3 GNS", h.GnsDays)
+		t.Errorf("gns days = %+v, want base only at 3 GAINS", h.GnsDays)
 	}
 }
 
