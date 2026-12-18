@@ -204,7 +204,7 @@ function Axes({
 }
 
 const TOTAL_ROW =
-	"mt-1 border-t border-rule pt-1 font-medium tabular-nums text-ink";
+	"mt-1 border-t border-rule pt-1 pl-4 font-medium tabular-nums text-ink";
 
 function Tooltip({
 	days,
