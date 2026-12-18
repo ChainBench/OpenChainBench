@@ -167,13 +167,14 @@ describe("isOpenAt", () => {
     expect(isOpenAt(dydx, "BTC", 50.1)).toBe(false);
   });
 
-  test("Nova x1000 opens at 1000x on BTC and is absent on ETH", () => {
+  test("Nova x1000 opens at 1000x only, on BTC and ETH", () => {
     const nova = VENUES.find((v) => v.id === "nova-1000")!;
-    expect(isOpenAt(nova, "BTC", 999)).toBe(false);
-    expect(isOpenAt(nova, "BTC", 1000)).toBe(true);
-    const eth = computeCostModel({ side: "long", margin: 1000, leverage: 1000, market: "ETH", move: 0.002 });
-    const ids = [...eth.live, ...eth.unavailable].map((r) => r.venue.id);
-    expect(ids).not.toContain("nova-1000");
+    for (const market of ["BTC", "ETH"] as const) {
+      expect(isOpenAt(nova, market, 999)).toBe(false);
+      expect(isOpenAt(nova, market, 1000)).toBe(true);
+      const model = computeCostModel({ side: "long", margin: 1000, leverage: 1000, market, move: 0.002 });
+      expect(model.live.map((r) => r.venue.id)).toContain("nova-1000");
+    }
   });
 
   test("Gains degen opens from 500x to 1000x on BTC and ETH", () => {
