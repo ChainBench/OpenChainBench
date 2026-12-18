@@ -110,8 +110,8 @@ describe("the model's provenance discipline", () => {
   test("Nova carries its own read date, since it is not MEASURED_AT", () => {
     // The footer prints MEASURED_AT for everything without an override, so a
     // row read on another day has to say so or the page misdates it.
-    for (const id of ["nova-std", "nova-degen"]) {
-      expect(byId(id).measuredAt).toBe("2026-10-22");
+    for (const id of ["nova-std", "nova-degen", "nova-1000"]) {
+      expect(byId(id).measuredAt).toBe("2026-12-18");
       expect(byId(id).measuredAt).not.toBe(MEASURED_AT);
     }
   });

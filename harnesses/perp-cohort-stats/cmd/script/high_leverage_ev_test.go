@@ -135,7 +135,7 @@ func TestPublishHighLeverageEV_Buckets(t *testing.T) {
 		{"papertrade", "BTC", "max-tp020", 1000, 0.002},
 		{"papertrade", "BTC", "all", 500, 0.002},
 		{"papertrade", "BTC", "500x-tp050", 500, 0.005},
-		{"nova-x1000", "BTC", "1000x-tp010", 1000, 0.001},
+		{"gains-x500", "BTC", "1000x-tp010", 1000, 0.001},
 		{"gains-x500", "ETH", "all", 500, 0.002},
 		{"gains-x500", "ETH", "1000x-tp020", 1000, 0.002},
 		{"gains-x500", "BTC", "max-tp020", 1000, 0.002},
@@ -176,7 +176,7 @@ func TestGainsDegenLadder(t *testing.T) {
 func TestPublishHighLeverageEV_OnlyOpenProducts(t *testing.T) {
 	publishHighLeverageEV(fixtureHighLeverageTerms(t))
 	for _, key := range [][3]string{
-		{"gains-x500", "BTC", "all"}, {"nova-x1000", "BTC", "1000x-tp010"},
+		{"gains-x500", "BTC", "all"}, {"gains-x500", "BTC", "1000x-tp010"},
 		{"aster-shield-flat", "ETH", "max-tp020"}, {"moon", "ETH", "1000x-tp050"}, {"papertrade", "ETH", "500x-tp010"},
 	} {
 		if _, ok := published(key[0], key[1], key[2]); !ok {
@@ -184,10 +184,23 @@ func TestPublishHighLeverageEV_OnlyOpenProducts(t *testing.T) {
 		}
 	}
 	for _, key := range [][3]string{
-		{"nova-x1000", "BTC", "all"}, {"gains-x200", "BTC", "max-tp020"}, {"gains-x1000", "BTC", "1000x-tp020"},
+		{"gains-x200", "BTC", "max-tp020"}, {"gains-x1000", "BTC", "1000x-tp020"},
 	} {
 		if _, ok := published(key[0], key[1], key[2]); ok {
 			t.Errorf("%v: published for a product that cannot open there", key)
+		}
+	}
+}
+
+func TestPublishHighLeverageEV_SkipsNova(t *testing.T) {
+	publishHighLeverageEV(fixtureHighLeverageTerms(t))
+	for _, key := range [][3]string{
+		{"nova-x500", "BTC", "all"},
+		{"nova-x500", "ETH", "all"},
+		{"nova-x1000", "BTC", "1000x-tp010"},
+	} {
+		if _, ok := published(key[0], key[1], key[2]); ok {
+			t.Errorf("%v: published", key)
 		}
 	}
 }
@@ -209,8 +222,8 @@ func TestPublishHighLeverageEV_ClearsDroppedProducts(t *testing.T) {
 	if _, ok := published("gains-x500", "BTC", "all"); ok {
 		t.Error("gains-x500 BTC still published after its read failed")
 	}
-	if _, ok := published("nova-x500", "BTC", "all"); !ok {
-		t.Error("nova-x500 BTC dropped with gains")
+	if _, ok := published("papertrade", "BTC", "all"); !ok {
+		t.Error("papertrade BTC dropped with gains")
 	}
 }
 
@@ -222,9 +235,8 @@ func TestDefaultViewChanges(t *testing.T) {
 	gainsETH := highLeverageKey{"gains-x500", "ETH"}
 
 	boot, view := defaultViewChanges(nil, publishHighLeverageEV(terms))
-	wantBoot := []defaultViewChange{{highLeverageKey{"nova-x1000", "BTC"}, viewOutside, "cannot open at 500x, its minimum is 1000x"}}
-	if !reflect.DeepEqual(boot, wantBoot) {
-		t.Errorf("boot = %v, want %v", boot, wantBoot)
+	if len(boot) != 0 {
+		t.Errorf("boot = %v, want no change", boot)
 	}
 
 	passes := []struct {

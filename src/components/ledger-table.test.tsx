@@ -5,9 +5,7 @@ import { LedgerTable } from "./ledger-table";
 import type { Benchmark, MetricPanel } from "@/types/benchmark";
 
 const RESULT_PCT: Record<string, number> = {
-  nova: -32.5,
   gains: -32.5365,
-  "nova-x1000": -35.3846,
   "aster-shield-profit": -35.749,
   papertrade: -46.1528,
   "aster-shield-flat": -68.7384,
@@ -51,8 +49,8 @@ function deltaCell(html: string, name: string): string {
 
 describe("Δ field on a board where every value is negative", () => {
   test.each([
-    ["Nova x500", "+22%"],
-    ["Aster Shield, flat fee", "−64%"],
+    ["Gains degen", "+29%"],
+    ["Aster Shield, flat fee", "−50%"],
     ["moon.com", "—"],
   ])("%s reads %s against the ranked field", async (name, expected) => {
     const html = renderToStaticMarkup(<LedgerTable benchmark={await highLeverageEv()} />);
@@ -62,12 +60,12 @@ describe("Δ field on a board where every value is negative", () => {
 
 describe("Δ field on a board whose values cross zero", () => {
   test.each([
-    ["Nova x500", 12.5],
+    ["Gains degen", 12.5],
     ["Aster Shield, flat fee", 12.5],
-    ["Nova x500", 400],
+    ["Gains degen", 400],
     ["Aster Shield, flat fee", 400],
-  ])("%s reads - when Nova reads %d", async (name, nova) => {
-    const board = await highLeverageEv({ ...RESULT_PCT, nova });
+  ])("%s reads - when Gains reads %d", async (name, gains) => {
+    const board = await highLeverageEv({ ...RESULT_PCT, gains });
     const html = renderToStaticMarkup(<LedgerTable benchmark={board} />);
     expect(deltaCell(html, name)).toBe("-");
   });
@@ -90,7 +88,7 @@ describe("Δ field on a board whose values cross zero", () => {
   });
 
   test("the Δ field header does not offer a sort", async () => {
-    const board = await highLeverageEv({ ...RESULT_PCT, nova: 400 });
+    const board = await highLeverageEv({ ...RESULT_PCT, gains: 400 });
     const html = renderToStaticMarkup(<LedgerTable benchmark={board} />);
     expect(html).toMatch(/<th[^>]*>\s*Δ field\s*<\/th>/);
     expect(html).not.toMatch(/<button[^>]*><span>Δ field<\/span>/);
@@ -101,20 +99,20 @@ describe("Δ field next to a row left out of the ranking", () => {
   test("a Provisional row above zero leaves the ranked deltas", async () => {
     const board = await highLeverageEv({ ...RESULT_PCT, moon: 5 });
     const html = renderToStaticMarkup(<LedgerTable benchmark={board} />);
-    expect(deltaCell(html, "Nova x500")).toBe("+22%");
+    expect(deltaCell(html, "Gains degen")).toBe("+29%");
   });
 
   test("a row under the success floor stays out of the field mean", async () => {
     const board = await highLeverageEv({ ...RESULT_PCT, "aster-shield-profit": 12.5 }, { "aster-shield-profit": 30 });
     const html = renderToStaticMarkup(<LedgerTable benchmark={board} />);
-    expect(deltaCell(html, "Nova x500")).toBe("+25%");
+    expect(deltaCell(html, "Gains degen")).toBe("+34%");
   });
 });
 
 describe("Δ field on a lower-is-better column with a gap", () => {
   test("a provider without a value leaves the others' deltas", async () => {
     const base = await highLeverageEv();
-    const cost: Record<string, number> = { nova: 1, gains: 2, papertrade: 3 };
+    const cost: Record<string, number> = { gains: 1, papertrade: 2, "aster-shield-profit": 3 };
     const board: Benchmark = {
       ...base,
       higherIsBetter: false,
@@ -124,6 +122,6 @@ describe("Δ field on a lower-is-better column with a gap", () => {
       ],
     };
     const html = renderToStaticMarkup(<LedgerTable benchmark={board} />);
-    expect(deltaCell(html, "Nova x500")).toBe("−50%");
+    expect(deltaCell(html, "Gains degen")).toBe("−50%");
   });
 });
