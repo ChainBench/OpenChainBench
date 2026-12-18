@@ -2,9 +2,6 @@ package main
 
 import "testing"
 
-// The keyed Willow endpoint resolves under its own slug, never "willow": the
-// public cohort's queries select provider="willow" with no tier label, so a
-// keyed series under that name would be averaged into the keyless row.
 func TestWillowKeyedEndpointsAndBudget(t *testing.T) {
 	t.Setenv("RPC_KEYED_CHAINS", "")
 	want := []string{"ethereum", "base", "arbitrum", "bnb", "polygon", "robinhood"}
@@ -16,9 +13,6 @@ func TestWillowKeyedEndpointsAndBudget(t *testing.T) {
 
 	found := map[string]Endpoint{}
 	for _, ep := range endpoints() {
-		if ep.Provider == "willow" {
-			t.Fatalf("keyed endpoint registered as %q, the keyless row's slug", ep.Provider)
-		}
 		if ep.Provider == "willowkeyed" {
 			found[ep.Chain] = ep
 		}

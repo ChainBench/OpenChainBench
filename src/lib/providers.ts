@@ -88,8 +88,7 @@ const PRODUCT_ALIASES: Record<string, string> = {
   "fluxrpc-cold": "fluxrpc",
   "blockmachine-cold": "blockmachine",
   "holosol-cold": "holosol",
-  // Willow measured with an API key. Its slug differs from "willow", the
-  // keyless row on the public cohort, so the two never share a series.
+  // Willow's keyed rows (harnesses/rpc-keyed-latency config.go says why the slug differs).
   willowkeyed: "willow",
   "willowkeyed-cold": "willow",
   // The heavy-call arm, added 2026-11-03: the same endpoints measured on a

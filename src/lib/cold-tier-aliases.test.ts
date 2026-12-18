@@ -50,13 +50,24 @@ describe("cold-start tier aliases", () => {
     for (const slug of slugs) expect(slug.endsWith("-cold")).toBe(true);
   });
 
+  // Keyed slugs that are themselves an alias, with the product each must land
+  // on. Written out here rather than read back through canonicalize, so an
+  // alias copied with the wrong target (acmekeyed: "willow") fails below.
+  const KEYED_SLUG_PRODUCT: Record<string, string> = { willowkeyed: "willow" };
+
   test("every cold slug resolves to its vendor's product page", () => {
-    // Through canonicalize on both sides: willowkeyed-cold belongs to willowkeyed,
-    // itself an alias of willow (the keyless row holds that slug).
-    const wrong = slugs.filter(
-      (slug) => canonicalize(slug).slug !== canonicalize(slug.replace(/-cold$/, "")).slug,
-    );
+    const wrong = slugs.filter((slug) => {
+      const keyed = slug.replace(/-cold$/, "");
+      return canonicalize(slug).slug !== (KEYED_SLUG_PRODUCT[keyed] ?? keyed);
+    });
     expect(wrong).toEqual([]);
+  });
+
+  test("each aliased keyed slug lands on the product written above", () => {
+    for (const [keyed, product] of Object.entries(KEYED_SLUG_PRODUCT)) {
+      expect(slugs).toContain(`${keyed}-cold`);
+      expect(canonicalize(keyed).slug).toBe(product);
+    }
   });
 
   test("every cold slug renders its vendor's logo, not initials", () => {

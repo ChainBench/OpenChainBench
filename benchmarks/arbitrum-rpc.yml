@@ -28,7 +28,7 @@ methodology:
   - "Private cohort (Access selector, Private): Alchemy, Chainstack, GetBlock, Quicknode, Dwellir, BlockMachine, Holosol and Willow probed on their keyed Arbitrum endpoints every 120 seconds from the same 3 regions, same call (eth_getBlockByNumber, rotating id), same ok / http_err / jsonrpc_err / stale / timeout classification."
   - "Keys live in the probe environment, never in the repo. Plan tiers, disclosed: Alchemy: an Enterprise trial key, measured on that tier since 10 November 2026, not a reader's tier; Alchemy states free and paid keys share one routing; Chainstack: a Global Node on the Growth plan; Quicknode: an endpoint on a Build plan ($49 per month), shared fleet; GetBlock: an endpoint on the Enterprise plan, shared by the three probe regions. Chainstack, GetBlock and Quicknode provided their endpoints."
   - "Holosol plan tier, disclosed: a prepaid session that Holosol supplied, 10 million credits, billed per call under its x402 pay-per-credit pricing. One session URL serves every chain Holosol covers, the same product a reader buys."
-  - "Willow plan tier, disclosed: a Free plan key, 10 million units a month. One hostname serves every chain Willow covers here, and DNS sends each region to its nearest Willow server."
+  - "Willow plan tier, disclosed: a Free plan key that Willow supplied, 10 million units a month. One hostname serves every chain Willow covers here, and DNS sends each region to its nearest Willow server. From Singapore, the block reads are served in Singapore, but the heavy call goes on to Willow's servers in the US or Europe, so the heavy-call figure carries that longer path for the Singapore probe."
   - "Dwellir plan tier, disclosed: a Developer plan key ($49 per month, 25 million API responses, 100 responses per second; 1 RPC response = 1 API credit, no compute units). Shared nodes, the same product a reader buys. Dwellir publishes no Solana endpoint, so it is absent from that page rather than shown as unavailable."
   - "GetBlock regional pairing: each probe region uses GetBlock's nearest endpoint, us-east to New York, eu-west to Frankfurt, sgp to Singapore. Alchemy, Chainstack and Quicknode publish one routed entry point per chain instead, which in the general case does land a probe on a nearby node. Some of any gap between the two arrangements is deployment topology rather than node speed, and a deployment in one of these regions would see the same benefit GetBlock's endpoint gives the probe."
   - "Two cohorts, two rankings: the public endpoints are shared, rate-limited gateways probed every 60 seconds; the keyed endpoints are metered or dedicated and probed every 120 seconds. The selector switches the whole page (ranking, chart, region tabs, badges, citation) between them. No figure on this page compares a public endpoint with a keyed one."
@@ -742,7 +742,7 @@ providers:
   - slug: willowkeyed
     name: Willow
     tier: keyed
-    tag: Free plan key, 10M units a month, plan disclosed
+    tag: Free plan key supplied by Willow, 10M units a month, plan disclosed
     formula: "p50 over 24h of round-trip latency (ms) for eth_getBlockByNumber probed every 120 s from us-east, eu-west and Singapore on Willow's keyed Arbitrum endpoint."
     queries:
       p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="willowkeyed",chain="arbitrum",tier="keyed"})
