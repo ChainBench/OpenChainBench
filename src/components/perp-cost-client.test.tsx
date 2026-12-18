@@ -20,7 +20,7 @@ describe("PerpCostClient high-leverage set", () => {
     for (const name of [
       "Gains",
       "Nova",
-      "BTC x1000",
+      "x1000, fixed",
       "Papertrade",
       "Shield, 10% of the gain",
       "Shield, flat fee",
