@@ -280,7 +280,7 @@ export function headlineSentence(b: Benchmark): string {
   return parts.claim ? `${parts.claim} ${parts.rest}` : parts.rest;
 }
 
-/** The headline sentence split in two: the leader claim ("GNS posts the
+/** The headline sentence split in two: the leader claim ("GAINS posts the
  *  lowest p/f ratio at 1.559x"), which the social cards highlight, and
  *  the qualifier that follows ("(p50, 24h) on <title>."). `claim` is
  *  empty when there is no leader to assert. Joined with one space they

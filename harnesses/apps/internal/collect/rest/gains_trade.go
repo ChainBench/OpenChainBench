@@ -84,7 +84,7 @@ func (c *GainsTradeCollector) Collect(
 		}
 		lpFees := arbFees - arbRev
 
-		// Treasury/token-holders: GNS stakers + governance (DeFiLlama "revenue")
+		// Treasury/token-holders: GAINS stakers + governance (DeFiLlama "revenue")
 		treasuryMicro := int64(math.Round(arbRev * 1e6))
 		// LPs: gToken vault + referrals + bots + borrowing (DeFiLlama "supply-side")
 		lpMicro := int64(math.Round(lpFees * 1e6))
