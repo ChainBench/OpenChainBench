@@ -289,7 +289,7 @@ type Gains struct {
 	// constant per chain.
 	logRange uint64
 	// collateralIndex -> decimals, from trading-variables (the index sets
-	// differ per deployment: Arbitrum DAI/WETH/USDC/GNS, Base USDC/BtcUSD).
+	// differ per deployment: Arbitrum DAI/WETH/USDC/GAINS, Base USDC/BtcUSD).
 	decimals   map[uint64]int
 	decimalsAt time.Time
 }
@@ -1041,7 +1041,7 @@ type gainsTV struct {
 
 // FetchOI returns the pair's open interest in USD from trading-variables:
 // long plus short, summed over every collateral of the deployment, each
-// converted with its decimals and its USD price (an OI in WETH or GNS
+// converted with its decimals and its USD price (an OI in WETH or GAINS
 // collateral counted at face value, or skipped, misstates the venue).
 func (g *Gains) FetchOI(asset string) (float64, error) {
 	var tv gainsTV

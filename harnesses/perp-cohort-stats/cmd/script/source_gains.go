@@ -180,7 +180,7 @@ type gainsTradingVariables struct {
 
 // gainsOpenInterestUSD sums long plus short across every pair and every
 // collateral, each converted with its own decimals and USD price. An OI
-// held in WETH or GNS counted at face value would misstate the venue, which
+// held in WETH or GAINS counted at face value would misstate the venue, which
 // is the same reasoning the perp-liq-rate harness documents for its read.
 //
 // ok is false when a collateral declares no decimals or no price: a zero
