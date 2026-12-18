@@ -1,10 +1,6 @@
 import { fmtCountFull } from "@/lib/live/format";
 import { formatDay, formatGains } from "./format";
-import {
-	BreakdownTable,
-	FeesByChainTable,
-	SupplyByChainTable,
-} from "./gains-tables";
+import { BreakdownTable, FeesByChainTable } from "./gains-tables";
 import {
 	type BoardWindow,
 	Change,
@@ -201,36 +197,6 @@ export function TradersSection({ w }: { w: BoardWindow }) {
 				kind="lines"
 				unit="count"
 			/>
-		</Section>
-	);
-}
-
-export function GnsSection({ w }: { w: BoardWindow }) {
-	const { view, days, from, summary, period } = w;
-	const gns = view.gns;
-	if (!gns) return null;
-	return (
-		<Section
-			title="GAINS"
-			intro="Supply is the GAINS token held on every chain at the end of each UTC day. Bridged GAINS leaves one chain and arrives on another, so bridge moves cancel out in the total."
-		>
-			<ChartPanel
-				title="Supply"
-				note="GAINS at the end of each UTC day, all chains. The axis does not start at zero."
-				days={days}
-				series={[
-					{ label: "Supply", color: INK_COLOR, values: gns.supply.slice(from) },
-				]}
-				kind="lines"
-				unit="gns"
-				zeroBaseline={false}
-				legend={false}
-			/>
-			<Panel title="Supply by chain" note={`Change ${period}`}>
-				<div className="overflow-x-auto">
-					<SupplyByChainTable summary={summary} />
-				</div>
-			</Panel>
 		</Section>
 	);
 }

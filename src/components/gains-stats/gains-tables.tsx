@@ -58,35 +58,6 @@ export function FeesByChainTable({ summary }: { summary: WindowSummary }) {
 	);
 }
 
-export function SupplyByChainTable({ summary }: { summary: WindowSummary }) {
-	return (
-		<table className="mt-3 w-full border-collapse text-[13px]">
-			<thead>
-				<tr className="border-b border-rule-strong">
-					<th className={TH}>Chain</th>
-					<th className={TH}>Supply, GAINS</th>
-					<th className={TH}>Change</th>
-				</tr>
-			</thead>
-			<tbody>
-				{summary.supplyByChain.map((r) => (
-					<tr key={r.chain} className="border-b border-rule">
-						<td className={TD}>
-							<ChainDot chain={r.chain} />
-							{r.label}
-						</td>
-						<td className={TD}>{fmtCountFull(r.supplyGns)}</td>
-						<td className={TD}>
-							{r.changeGns >= 0 ? "+" : "−"}
-							{fmtCountFull(Math.abs(r.changeGns))}
-						</td>
-					</tr>
-				))}
-			</tbody>
-		</table>
-	);
-}
-
 export function BreakdownTable({
 	summary,
 	split,

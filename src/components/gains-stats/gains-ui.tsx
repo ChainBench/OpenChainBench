@@ -114,8 +114,6 @@ export function ChartPanel({
 	series,
 	kind,
 	unit,
-	zeroBaseline,
-	legend = true,
 }: {
 	title: string;
 	note: string;
@@ -123,8 +121,6 @@ export function ChartPanel({
 	series: ChartSeries[];
 	kind: "stack" | "lines";
 	unit: GainsUnit;
-	zeroBaseline?: boolean;
-	legend?: boolean;
 }) {
 	return (
 		<Panel title={title} note={note}>
@@ -134,9 +130,8 @@ export function ChartPanel({
 				series={series}
 				kind={kind}
 				unit={unit}
-				zeroBaseline={zeroBaseline}
 			/>
-			{legend && <ChartLegend series={series} />}
+			<ChartLegend series={series} />
 		</Panel>
 	);
 }
