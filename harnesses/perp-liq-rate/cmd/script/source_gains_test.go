@@ -49,7 +49,9 @@ func makeEthLog(data, blockNum string) ethLog {
 
 var testDecimals = map[uint64]int{1: 18, 3: 6}
 
-func decodeLiquidation(lg ethLog, pair uint64, decimals map[uint64]int) (gainsExecution, bool, error) {
+func decodeLiquidation(
+	lg ethLog, pair uint64, decimals map[uint64]int,
+) (gainsExecution, bool, error) {
 	ex, ok, err := decodeGainsTradeLeg(lg, gainsKindLimit, decimals)
 	return ex, err == nil && ok && ex.liquidation && ex.pair == pair, err
 }
