@@ -1113,7 +1113,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v227: Carbium joins the public Solana RPC cohort (bench 075), new to the site.
   // v228: Carbium joins bench 102 (token-quote-coverage), Solana only.
   // v229: bench 318 reserve-report-freshness arrives (six issuer rows).
-  ["bench-unfiltered-v229", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v232: benches 268, 279 and 313 leave production (Quicknode kept for RPC benches only).
+  ["bench-unfiltered-v232", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1521,7 +1522,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v220: lockstep with bench-unfiltered-v227 (Carbium joins the public Solana RPC cohort).
   // v221: lockstep with bench-unfiltered-v228 (Carbium joins bench 102).
   // v222: lockstep with bench-unfiltered-v229 (bench 318 reserve-report-freshness arrives).
-  ["all-benchmarks-v222", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v225: lockstep with bench-unfiltered-v232 (benches 268, 279, 313 gated).
+  ["all-benchmarks-v225", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1838,7 +1840,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v136: lockstep with bench-unfiltered-v226 (bench 317 folds Gains x1000 into Gains degen).
   // v137: lockstep with bench-unfiltered-v227 (Carbium joins the public Solana RPC cohort).
   // v138: lockstep with bench-unfiltered-v228 (Carbium joins bench 102).
-  ["bench-filters-v138", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v141: lockstep with bench-unfiltered-v232 (benches 268, 279, 313 gated).
+  ["bench-filters-v141", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
