@@ -276,6 +276,9 @@ describe("the provider set behind the cache keys", () => {
     // six bench 001 feeds: v219/v212/v131, providers-v87.
     // An ADDITION on 2026-12-09: EntropyIO joins bench 030 (no
     // dimensions): v221/v214, providers-v89.
+    // An ADDITION on 2026-12-17: Willow joins the keyed cohorts of four RPC
+    // benches (Ethereum, Arbitrum, Base, Robinhood Chain): v231/v224/v140,
+    // providers-v99.
     expect(
       hash,
       [
@@ -294,6 +297,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("ffdd7f809d55bad9");
+    ).toBe("becf25a9b3035279");
   });
 });

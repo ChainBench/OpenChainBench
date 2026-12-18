@@ -1114,7 +1114,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v228: Carbium joins bench 102 (token-quote-coverage), Solana only.
   // v229: bench 318 reserve-report-freshness arrives (six issuer rows).
   // v230: bench 317 drops Nova x500 and Nova BTC x1000.
-  ["bench-unfiltered-v230", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v231: Willow joins the keyed RPC cohorts (Ethereum, Arbitrum, Base, Robinhood).
+  ["bench-unfiltered-v231", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1523,7 +1524,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v221: lockstep with bench-unfiltered-v228 (Carbium joins bench 102).
   // v222: lockstep with bench-unfiltered-v229 (bench 318 reserve-report-freshness arrives).
   // v223: lockstep with bench-unfiltered-v230 (bench 317 drops Nova).
-  ["all-benchmarks-v223", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v224: lockstep with bench-unfiltered-v231 (Willow joins the keyed RPC cohorts).
+  ["all-benchmarks-v224", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1841,7 +1843,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v137: lockstep with bench-unfiltered-v227 (Carbium joins the public Solana RPC cohort).
   // v138: lockstep with bench-unfiltered-v228 (Carbium joins bench 102).
   // v139: lockstep with bench-unfiltered-v230 (bench 317 drops Nova).
-  ["bench-filters-v139", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v140: lockstep with bench-unfiltered-v231 (Willow joins the keyed RPC cohorts).
+  ["bench-filters-v140", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
