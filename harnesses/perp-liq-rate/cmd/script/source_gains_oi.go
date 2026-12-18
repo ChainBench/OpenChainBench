@@ -11,7 +11,7 @@ package main
 // after it, 2.72M dollars against a book that had held 43.54M inside the
 // same window.
 //
-// The gTrade diamond does publish its history. PairOiAfterV10Updated fires on
+// The Gains diamond does publish its history. PairOiAfterV10Updated fires on
 // every open and close and carries the *post-state* open interest per
 // collateral, not only the delta, so one pass of the scan this harness
 // already makes over the diamond gives the whole curve, sampled at every

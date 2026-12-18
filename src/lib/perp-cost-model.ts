@@ -285,7 +285,7 @@ export const VENUES: readonly Venue[] = [
     },
   },
   {
-    // Nova runs the same gTrade contract as Gains at a different address, so
+    // Nova runs the same contract as Gains at a different address, so
     // the thresholds, the standard pair's leverage bounds and the degen
     // pair's fee are identical and only the standard pair's pricing differs.
     // Read on chain

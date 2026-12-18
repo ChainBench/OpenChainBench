@@ -1,11 +1,11 @@
 package main
 
-// source_gains.go: Gains (gTrade), one instance per deployment chain
+// source_gains.go: Gains, one instance per deployment chain
 // (Arbitrum, where the bulk of the open interest sits, and Base), summed by
 // GainsMulti into one venue row.
 //
 // Everything the row needs except open interest comes off one scan of the
-// gTrade diamond's execution logs. The diamond emits four events when a
+// Gains diamond's execution logs. The diamond emits four events when a
 // position changes size, and every one of them carries the pair index and
 // enough to price the leg in USD:
 //
@@ -50,7 +50,7 @@ import (
 const (
 	// Base deployment. The Arbitrum diamond (0xFF162c…7f169) is the one the
 	// Gains front end reads its close-fee settings from; both run the same
-	// gTrade v8 diamond and emit the same execution events.
+	// Gains v8 diamond and emit the same execution events.
 	gainsDiamond         = "0x6cd5ac19a07518a8092eeffda4f1174c72704eeb"
 	gainsArbitrumDiamond = "0xFF162c694eAA571f685030649814282eA457f169"
 	gainsTradingVarsURL  = "https://backend-base.gains.trade/trading-variables"
@@ -113,7 +113,7 @@ var (
 	gainsDecreaseTopic       = gainsTopic(gainsDecreaseSig)
 )
 
-// gainsPairIndex maps assets to gTrade pair indices (same on every
+// gainsPairIndex maps assets to Gains pair indices (same on every
 // deployment; confirmed from trading-variables: pairs[0]=BTC, pairs[1]=ETH).
 var gainsPairIndex = map[string]uint64{
 	"BTC": 0,

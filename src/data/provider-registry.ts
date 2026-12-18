@@ -1870,7 +1870,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   "nova-markets": {
     url: "https://nova.markets",
     description:
-      "Nova routes perpetual trades to Hyperliquid under its own builder code and also runs a venue on Arbitrum. The Arbitrum contract's proxy bytecode is byte-identical to the Gains Network diamond, so that side is a gTrade deployment with USDC collateral and leverage from 1.1x to 200x; its docs list one market trading, HYPE/USD. On OpenChainBench as a Hyperliquid builder row only: the fees its builder code collected on the last complete UTC day, from the same public fills feed as the other frontends.",
+      "Nova routes perpetual trades to Hyperliquid under its own builder code and also runs a venue on Arbitrum. The Arbitrum contract's proxy bytecode is byte-identical to the Gains Network diamond, so that side is a Gains deployment with USDC collateral and leverage from 1.1x to 200x; its docs list one market trading, HYPE/USD. On OpenChainBench as a Hyperliquid builder row only: the fees its builder code collected on the last complete UTC day, from the same public fills feed as the other frontends.",
     twitter: "@novadotmarkets",
   },
   "coinbase-international": {

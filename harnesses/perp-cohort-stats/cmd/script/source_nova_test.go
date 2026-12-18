@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// Nova is a gTrade deployment, so it is read by the Gains source with
+// Nova is a Gains deployment, so it is read by the Gains source with
 // different hosts rather than by a copy of it. These pin the two things that
 // make that safe: the venue and source labels do not leak across the two
 // configurations, and the open-interest read refuses to publish a figure it
@@ -164,7 +164,7 @@ func TestGtradeSourcesLive(t *testing.T) {
 		v := res.Values[s.venue]
 		t.Logf("%s: volume_24h=%.0f oi=%.0f active_markets=%.0f breadth=%v",
 			s.venue, v[mVolume24h], v[mOI], v[mActiveMarkets], res.Breadth[s.venue])
-		// A gTrade deployment that answers at all answers all three. A zero
+		// A Gains deployment that answers at all answers all three. A zero
 		// here is a shape change upstream, not a quiet venue.
 		if v[mActiveMarkets] <= 0 {
 			t.Errorf("%s published no active markets; trading-variables shape may have moved", s.venue)
