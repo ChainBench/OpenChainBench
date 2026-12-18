@@ -47,7 +47,7 @@ type GainsNativeSource struct {
 	client *http.Client
 	base   string
 	tvURL  string
-	// venue is the cohort slug the gauges carry. A gTrade deployment is
+	// venue is the cohort slug the gauges carry. A Gains deployment is
 	// the same software at a different host, so one parser serves them.
 	venue string
 	// name is the source label on the error counters, kept per venue so a
@@ -65,7 +65,7 @@ func NewGainsNativeSource() *GainsNativeSource {
 	}
 }
 
-// NewNovaNativeSource reads Nova, a gTrade deployment on Arbitrum. Its
+// NewNovaNativeSource reads Nova, a Gains deployment on Arbitrum. Its
 // trading contract 0x1410FA3F87F6A6ea221E5D2aB608C23005eC34f3 has the same
 // proxy bytecode as the Gains diamond, byte for byte, and its backend
 // answers the same two endpoints with the same shape: verified 2026-10-22,

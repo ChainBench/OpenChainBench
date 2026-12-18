@@ -11,7 +11,7 @@ import {
 } from "./perp-stats";
 
 /**
- * Nova and Gains ship the identical 493-pair gTrade registry. gTrade delists a
+ * Nova and Gains ship the identical 493-pair registry. Gains delists a
  * pair by setting its max leverage override to 0.001x rather than removing it:
  * Gains carries that override on 315 pairs and counts 178, Nova carries it on
  * none (read 2026-10-22). So the two counts are not the same measurement, and
