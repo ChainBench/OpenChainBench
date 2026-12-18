@@ -11,7 +11,6 @@ import { formatDay } from "./format";
 import {
 	BreakdownSection,
 	FeesSection,
-	GnsSection,
 	KpiStrip,
 	TradersSection,
 	TradingSection,
@@ -79,7 +78,6 @@ export function GainsStatsBoard({ view }: { view: GainsView }) {
 			<TradingSection w={w} />
 			<FeesSection w={w} />
 			<TradersSection w={w} />
-			<GnsSection w={w} />
 			<BreakdownSection w={w} />
 		</>
 	);
