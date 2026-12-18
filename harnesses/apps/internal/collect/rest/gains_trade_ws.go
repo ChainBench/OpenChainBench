@@ -34,7 +34,7 @@ var gainsCollDecimals = map[int]int{
 	4: 18, // ETH
 }
 
-// GainsTradeWSCollector streams real-time trade events from the gTrade first-party
+// GainsTradeWSCollector streams real-time trade events from the Gains first-party
 // WebSocket and resolves exact fee amounts via eth_getTransactionReceipt.
 // arb1.arbitrum.io allows receipt lookups without auth; no API key needed.
 type GainsTradeWSCollector struct {
@@ -53,7 +53,7 @@ type wsTradeMsg struct {
 	CollateralPriceUsd float64 `json:"collateralPriceUsd"`
 }
 
-// Stream connects to the gTrade Arbitrum WebSocket and sends fee events for every
+// Stream connects to the Gains Arbitrum WebSocket and sends fee events for every
 // trade that settled after `after`. It returns on connection error; the caller
 // is responsible for reconnecting.
 func (c *GainsTradeWSCollector) Stream(ctx context.Context, deploymentID string, after time.Time, out chan<- spec.FeeEvent) error {

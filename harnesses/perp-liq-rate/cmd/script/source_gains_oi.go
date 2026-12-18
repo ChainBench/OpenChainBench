@@ -11,7 +11,7 @@ package main
 // after it, 2.72M dollars against a book that had held 43.54M inside the
 // same window.
 //
-// The gTrade diamond does publish its history. PairOiAfterV10Updated fires on
+// The Gains diamond does publish its history. PairOiAfterV10Updated fires on
 // every open and close and carries the *post-state* open interest per
 // collateral, not only the delta, so one pass of the scan this harness
 // already makes over the diamond gives the whole curve, sampled at every
@@ -36,7 +36,7 @@ package main
 //     the window, so its head value from trading-variables is its value
 //     throughout, and no walk-back is needed
 //
-// Arbitrum runs four collaterals (1 DAI, 2 WETH, 3 USDC, 4 GNS) and all of
+// Arbitrum runs four collaterals (1 DAI, 2 WETH, 3 USDC, 4 GAINS) and all of
 // them can hold open interest, so none is special-cased.
 
 import (
@@ -228,7 +228,7 @@ type priceSeries map[uint64][]oiReading
 
 // priceAt returns the stamped price at or before tsMs, or the head price when
 // the window holds nothing earlier. Exact for a stablecoin either way; for
-// WETH or GNS it stops a book from a day when the collateral traded elsewhere
+// WETH or GAINS it stops a book from a day when the collateral traded elsewhere
 // being restated at today's price.
 func (ps priceSeries) priceAt(collateral uint64, tsMs int64, head float64) float64 {
 	pts := ps[collateral]
