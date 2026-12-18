@@ -168,12 +168,13 @@ export default function PerpCostToolPage() {
           thresholds. The degen pairs share a 0.0200% fee a leg and a flat 80% threshold, but not
           their leverage bounds, minimum fee, minimum margin or borrowing rate: Nova&apos;s is fixed at
           500x where Gains&apos; degen runs 500x to 1000x, and the two rows can differ on a
-          small position or over a long hold. Read on 2026-10-22, a day after the rest of this
-          page, and the standard and x500 rows carry that date beside their provenance tag. Nova
-          also lists a BTC-only x1000 pair, index 458 in its own registry, where Gains lists a
+          small position or over a long hold. Nova&apos;s borrowing is a flat rate per second,
+          whatever the size: 15% a year on its standard pairs, none on its x500 pairs. Nova
+          also lists a BTC x1000 pair, index 458 in its own registry, where Gains lists a
           stock at that index: its group bounds read 999.999x to
-          1000x, its fee group 0.0100% a leg, no spread, and the same flat 80% threshold. Read on
-          10 December; no ETH pair runs at that leverage.
+          1000x, its fee group 0.0100% a leg, no spread, the same flat 80% threshold and 60% a
+          year of borrowing. The three Nova rows were read on 18 December and carry that date
+          beside their provenance tag.
         </p>
 
         <p className="mb-3">

@@ -312,8 +312,8 @@ export const VENUES: readonly Venue[] = [
     maintenance: (lev) => (100 - gainsStandardThresholdPct(lev)) / 100 / lev,
     feeInTrigger: true,
     onLiquidation: { kind: "forfeit" },
-    borrowPerHour: { BTC: 0, ETH: 0 },
-    measuredAt: "2026-10-22",
+    borrowPerHour: { BTC: 1.7122e-5, ETH: 1.7122e-5 },
+    measuredAt: "2026-12-18",
   },
   {
     id: "nova-degen",
@@ -333,7 +333,7 @@ export const VENUES: readonly Venue[] = [
     feeInTrigger: true,
     onLiquidation: { kind: "forfeit" },
     borrowPerHour: { BTC: 0, ETH: 0 },
-    measuredAt: "2026-10-22",
+    measuredAt: "2026-12-18",
   },
   {
     id: "nova-1000",
@@ -352,8 +352,8 @@ export const VENUES: readonly Venue[] = [
     maintenance: (lev) => 20 / 100 / lev,
     feeInTrigger: true,
     onLiquidation: { kind: "forfeit" },
-    borrowPerHour: { BTC: 0, ETH: 0 },
-    measuredAt: "2026-12-10",
+    borrowPerHour: { BTC: 6.8494e-5, ETH: 6.8494e-5 },
+    measuredAt: "2026-12-18",
   },
   {
     id: "papertrade",
