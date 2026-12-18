@@ -97,6 +97,12 @@ const STATIC_PAGES: Array<{ url: string; title: string; description: string; tag
     tags: ["perps", "hl"],
   },
   {
+    url: "/gains",
+    title: "Gains Network stats",
+    description: "Gains volume, fees, open interest, traders and GAINS supply per day.",
+    tags: ["perps", "gains"],
+  },
+  {
     url: "/perps",
     title: "Perps hub",
     description: "Perpetual exchanges leaderboards and venue stats.",

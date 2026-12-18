@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ChainBench/OpenChainBench/harnesses/kit/atomicfile"
 	"github.com/pierrec/lz4/v4"
 )
 
@@ -177,22 +178,18 @@ func (m *Mirror) fetch(ctx context.Context, addr string, day time.Time) error {
 			resp.Body.Close()
 			return err
 		}
-		tmp := p + ".tmp"
-		f, err := os.Create(tmp)
-		if err != nil {
-			resp.Body.Close()
-			return err
-		}
-		_, copyErr := io.Copy(f, resp.Body)
+		var copyErr error
+		err = atomicfile.WriteWith(p, 0o644, func(w io.Writer) error {
+			_, copyErr = io.Copy(w, resp.Body)
+			return copyErr
+		})
 		resp.Body.Close()
-		closeErr := f.Close()
-		if copyErr != nil || closeErr != nil {
-			_ = os.Remove(tmp)
-			lastErr = fmt.Errorf("feed: download: %v %v", copyErr, closeErr)
+		if copyErr != nil {
+			lastErr = fmt.Errorf("feed: download: %w", copyErr)
 			feedFetchTotal.WithLabelValues("retry").Inc()
 			continue
 		}
-		if err := os.Rename(tmp, p); err != nil {
+		if err != nil {
 			return err
 		}
 		// Stamp the file with the CDN's Last-Modified (the batch upload

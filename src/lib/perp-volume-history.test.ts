@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
   headToHead,
-  shiftDay,
   windowSum,
   type PerpVolumeVenue,
 } from "./perp-volume-history";
+import { shiftDay } from "./utc-day";
 
 function venue(slug: string, series: Record<string, number>): PerpVolumeVenue {
   return {
