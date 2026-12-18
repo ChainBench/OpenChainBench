@@ -1563,6 +1563,27 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
       "Tether's USD-pegged stablecoin, the dominant pair currency on most non-US crypto venues. Primary-market redemption is slower than USDC; secondary-market peg carries a premium during risk-on minutes.",
     twitter: "@Tether_to",
   },
+  pyusd: {
+    url: "https://www.paxos.com/assets/pyusd",
+    description:
+      "PayPal USD (PYUSD) is PayPal's US dollar stablecoin, issued by Paxos and redeemable 1:1 for US dollars. Paxos holds the reserves in dollar deposits, US Treasuries and cash equivalents, and publishes a reserve report every month.",
+    twitter: "@Paxos",
+    docs: "https://docs.paxos.com/stablecoin/pyusd",
+  },
+  usdg: {
+    url: "https://globaldollar.com",
+    description:
+      "Global Dollar (USDG) is a US dollar stablecoin issued by Paxos from Singapore and the EU, redeemable 1:1 for US dollars. Paxos publishes a reserve report every month.",
+    twitter: "@global_dollar",
+    docs: "https://docs.paxos.com/stablecoin/usdg",
+  },
+  usdp: {
+    url: "https://www.paxos.com/assets/usdp",
+    description:
+      "Pax Dollar (USDP) is Paxos's own US dollar stablecoin, redeemable 1:1 for US dollars. Paxos holds the reserves in cash and cash equivalents, and publishes a reserve report every month.",
+    twitter: "@Paxos",
+    docs: "https://docs.paxos.com/stablecoin/usdp",
+  },
   dai: {
     url: "https://makerdao.com",
     description:

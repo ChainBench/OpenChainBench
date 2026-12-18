@@ -536,6 +536,9 @@ const RAW: Record<string, string> = {
   // ─── Stablecoins ───
   usdc: "/logos/usdc.png",
   usdt: "/logos/usdt.svg",
+  pyusd: "/logos/pyusd.svg",
+  usdg: "/logos/usdg.svg",
+  usdp: "/logos/usdp.svg",
   dai: "/logos/dai.png",
   fdusd: "/logos/fdusd.png",
   usde: "/logos/usde.png",
@@ -731,7 +734,7 @@ const RAW: Record<string, string> = {
   coinbase: "/logos/coinbase.png",
   deribit: "/logos/deribit.png",
   gate: "/logos/gate.png",
-  kraken: "/logos/kraken.png",
+  kraken: "/logos/kraken.svg",
   kucoin: "/logos/kucoin.png",
   mexc: "/logos/mexc.png",
 
@@ -1204,6 +1207,7 @@ const ALIASES: Record<string, string> = {
   "fluxrpc-cold": "fluxrpc",
   "validationcloud-cold": "validationcloud",
   "validation-cloud": "validationcloud",
+  "kraken-por": "kraken",
   "dwellir-unlimited": "dwellir",
   "getblock-dedicated": "getblock",
   "chainstack-dedicated": "chainstack",
