@@ -53,6 +53,9 @@ describe("the provider set behind the cache keys", () => {
     const hash = createHash("sha256").update(sets.join("\n")).digest("hex").slice(0, 16);
     const count = sets.reduce((n, s) => n + s.split(":")[1].split(",").length, 0);
 
+    // A REMOVAL on 2026-12-18: bench 317 drops Nova x500 and Nova BTC
+    // x1000 (kind and bucket dimensions): v230/v223/v139, providers-v98.
+    //
     // An ADDITION on 2026-12-16: Carbium joins bench 102 (venue and chain
     // dimensions): v228/v221/v138, providers-v96.
     // An ARRIVAL on 2026-12-16: bench 318 reserve-report-freshness adds
@@ -274,8 +277,8 @@ describe("the provider set behind the cache keys", () => {
     // An ADDITION on 2026-12-09: EntropyIO joins bench 030 (no
     // dimensions): v221/v214, providers-v89.
     // An ADDITION on 2026-12-17: Willow joins the keyed cohorts of four RPC
-    // benches (Ethereum, Arbitrum, Base, Robinhood Chain): v230/v223/v139,
-    // providers-v98.
+    // benches (Ethereum, Arbitrum, Base, Robinhood Chain): v231/v224/v140,
+    // providers-v99.
     expect(
       hash,
       [
@@ -294,6 +297,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("18da6d89722b2899");
+    ).toBe("becf25a9b3035279");
   });
 });

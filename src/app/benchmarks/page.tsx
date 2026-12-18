@@ -103,7 +103,7 @@ export default async function BenchmarksPage() {
           <Link href="/benchmarks/high-leverage" className="underline">
             high-leverage perp benchmark
           </Link>{" "}
-          compares Gains, Nova, Papertrade, Aster Shield and{" "}
+          compares Gains, Papertrade, Aster Shield and{" "}
           <VenueSiteLink slug="moon" className="underline">
             moon.com
           </VenueSiteLink>{" "}

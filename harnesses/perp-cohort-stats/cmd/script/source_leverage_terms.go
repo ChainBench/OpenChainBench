@@ -63,7 +63,7 @@ func (s *LeverageTermsSource) Name() string { return srcLeverageTerms }
 const (
 	gainsArbRPC     = "https://arbitrum-one-rpc.publicnode.com"
 	gainsDiamondArb = "0xFF162c694eAA571f685030649814282eA457f169"
-	// Nova runs the same gTrade software on Arbitrum: its proxy bytecode is
+	// Nova runs the same software on Arbitrum: its proxy bytecode is
 	// byte-identical to the Gains diamond and all five selectors below answer
 	// on it, verified 2026-10-22 for pairs 0, 1, 300 and 313 and 2026-12-10 for
 	// pair 458.
@@ -358,7 +358,7 @@ func termsAt(t venueTerms, lev float64) (roomPct, lostPct, keptPct float64, ok b
 
 // ---------------------------------------------------------------- Gains
 
-// fetchGtrade reads one gTrade deployment. The venue label, the diamond and the
+// fetchGtrade reads one Gains deployment. The venue label, the diamond and the
 // pair list are arguments because Nova is the same contract at a different
 // address with its own registry.
 func (s *LeverageTermsSource) fetchGtrade(venue, diamond string, pairs map[string][]int64) []venueTerms {
@@ -490,7 +490,7 @@ func (s *LeverageTermsSource) gtradePairFee(diamond string, pairIdx int64) (floa
 	return fee, nil
 }
 
-// interpolateThreshold mirrors getLiqPnlThresholdP in the gTrade contracts: the
+// interpolateThreshold mirrors getLiqPnlThresholdP in the Gains contracts: the
 // liquidation threshold is flat below startLeverage, flat above endLeverage,
 // and linear between the two. A degen pair sets both bounds to the same value,
 // which makes the threshold constant.

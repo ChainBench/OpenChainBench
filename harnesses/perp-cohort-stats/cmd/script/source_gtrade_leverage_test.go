@@ -58,7 +58,7 @@ func TestGtradePairIndicesCoverTheBenchMarkets(t *testing.T) {
 		for market := range leverageTermsMarkets {
 			idxs, ok := g.pairs[market]
 			if !ok || len(idxs) == 0 {
-				t.Errorf("%s: bench market %q has no gTrade pair indices", g.venue, market)
+				t.Errorf("%s: bench market %q has no Gains pair indices", g.venue, market)
 			}
 		}
 	}
@@ -335,8 +335,7 @@ func fetchLeverageTerms(t *testing.T, rpc fakeGtradeRPC) {
 func TestLeverageTermsFetch_PublishesHighLeverageEV(t *testing.T) {
 	fetchLeverageTerms(t, fakeGtradeRPC{t: t})
 	for _, key := range [][3]string{
-		{"nova-x1000", "BTC", "1000x-tp010"},
-		{"nova-x500", "ETH", "all"},
+		{"gains-x500", "ETH", "all"},
 		{"gains-x500", "BTC", "500x-tp050"},
 	} {
 		if _, ok := published(key[0], key[1], key[2]); !ok {
@@ -369,7 +368,7 @@ func TestLeverageTermsFetch_ScrapeDuringReadsSeesPreviousSweep(t *testing.T) {
 		during = append(during, testutil.ToFloat64(perpLeverageMax.WithLabelValues("nova", "BTC", "1000x")))
 	}})
 	if len(during) == 0 {
-		t.Fatal("no gTrade call was made")
+		t.Fatal("no Gains call was made")
 	}
 	for i, v := range during {
 		if v != 1000 {

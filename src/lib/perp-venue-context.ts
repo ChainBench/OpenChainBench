@@ -157,7 +157,7 @@ export function benchRowsForVenue(
   const cohortSize = measured.length;
 
   // The same exclusion the bench this card links to applies, for the same
-  // reason the CEX filter above exists: Nova's count is the unpruned gTrade
+  // reason the CEX filter above exists: Nova's count is the unpruned Gains
   // registry, so bench 116 carries it unranked and this card must agree
   // rather than publish a rank the bench refuses to give.
   const activeMarketsVenues = measured

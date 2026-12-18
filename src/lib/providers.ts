@@ -1118,9 +1118,11 @@ const buildProvidersCached = unstable_cache(
   // v96: Carbium gains a bench 102 appearance.
   // v97: bench 318 adds six issuer appearances (usdc, usdt, pyusd, usdg,
   //      usdp, kraken-por). Lockstep with bench-unfiltered-v229.
-  // v98: Willow gains its keyed rows on four RPC pages. Lockstep with
+  // v98: bench 317 drops Nova x500 and Nova BTC x1000. Lockstep with
   //      bench-unfiltered-v230.
-  ["providers-v98"],
+  // v99: Willow gains its keyed rows on four RPC pages. Lockstep with
+  //      bench-unfiltered-v231.
+  ["providers-v99"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).

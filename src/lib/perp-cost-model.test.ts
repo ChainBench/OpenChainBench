@@ -167,13 +167,14 @@ describe("isOpenAt", () => {
     expect(isOpenAt(dydx, "BTC", 50.1)).toBe(false);
   });
 
-  test("Nova x1000 opens at 1000x on BTC and is absent on ETH", () => {
+  test("Nova x1000 opens at 1000x only, on BTC and ETH", () => {
     const nova = VENUES.find((v) => v.id === "nova-1000")!;
-    expect(isOpenAt(nova, "BTC", 999)).toBe(false);
-    expect(isOpenAt(nova, "BTC", 1000)).toBe(true);
-    const eth = computeCostModel({ side: "long", margin: 1000, leverage: 1000, market: "ETH", move: 0.002 });
-    const ids = [...eth.live, ...eth.unavailable].map((r) => r.venue.id);
-    expect(ids).not.toContain("nova-1000");
+    for (const market of ["BTC", "ETH"] as const) {
+      expect(isOpenAt(nova, market, 999)).toBe(false);
+      expect(isOpenAt(nova, market, 1000)).toBe(true);
+      const model = computeCostModel({ side: "long", margin: 1000, leverage: 1000, market, move: 0.002 });
+      expect(model.live.map((r) => r.venue.id)).toContain("nova-1000");
+    }
   });
 
   test("Gains degen opens from 500x to 1000x on BTC and ETH", () => {
@@ -400,7 +401,7 @@ describe("computeCostModel", () => {
     expect(refused && unavailableReason(refused, 1000)).toBe("takes positions up to $10,000,000");
   });
 
-  test("a gTrade fee floor sets the cost of a small position", () => {
+  test("a Gains fee floor sets the cost of a small position", () => {
     const cost = (margin: number, leverage: number, id: string) =>
       computeCostModel({ side: "long", margin, leverage, market: "BTC", move: 0.002 }).live.find(
         (r) => r.venue.id === id,
@@ -410,7 +411,7 @@ describe("computeCostModel", () => {
     expect(cost(1, 1000, "nova-1000")).toBeCloseTo(2 * 0.0001 * 1000, 9);
   });
 
-  test("gTrade refuses a margin under five minimum fees", () => {
+  test("Gains refuses a margin under five minimum fees", () => {
     const at = (margin: number, leverage: number) =>
       computeCostModel({ side: "long", margin, leverage, market: "BTC", move: 0.002 });
     const nova = at(3.12, 100).unavailable.find((r) => r.venue.id === "nova-std");

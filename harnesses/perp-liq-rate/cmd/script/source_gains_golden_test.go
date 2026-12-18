@@ -104,10 +104,8 @@ func TestGainsDecode_GoldenCollateralAndLeverage(t *testing.T) {
 
 func TestGainsDecode_GoldenEthLiquidation(t *testing.T) {
 	lg := goldenGainsEthLiquidation()
-	latest := uint64(509189851)
-	nowMs := int64(1790500000000)
 
-	ev, matched, err := decodeGainsLimitExecuted(lg, 1, latest, nowMs, gainsArbitrumBlockMs, gainsArbDecimals)
+	ev, matched, err := decodeLiquidation(lg, 1, gainsArbDecimals)
 	if err != nil {
 		t.Fatalf("decode error: %v", err)
 	}
@@ -115,19 +113,16 @@ func TestGainsDecode_GoldenEthLiquidation(t *testing.T) {
 		t.Fatal("pair 1 LIQ_CLOSE should match the ETH request")
 	}
 	// 90519.729023 USDC x 136.337 x 0.99987055.
-	if ev.NotionalUSD < 12.33e6 || ev.NotionalUSD > 12.35e6 {
-		t.Fatalf("notional = %.2f, want about $12.34M", ev.NotionalUSD)
+	if ev.notionalUSD < 12.33e6 || ev.notionalUSD > 12.35e6 {
+		t.Fatalf("notional = %.2f, want about $12.34M", ev.notionalUSD)
 	}
-	if ev.Key != lg.TxHash+":"+lg.LogIndex {
-		t.Fatalf("key = %q, want txHash:logIndex", ev.Key)
-	}
-	if ev.Bucket {
-		t.Fatal("an on-chain log is an event, not a restatable bucket")
+	if ev.key != lg.TxHash+":"+lg.LogIndex {
+		t.Fatalf("key = %q, want txHash:logIndex", ev.key)
 	}
 
 	// A liquidation of a different pair must not land on this asset. The
 	// two whale events were on pair 1; the BTC row read $169 the same day.
-	if _, matched, err := decodeGainsLimitExecuted(lg, 0, latest, nowMs, gainsArbitrumBlockMs, gainsArbDecimals); err != nil || matched {
+	if _, matched, err := decodeLiquidation(lg, 0, gainsArbDecimals); err != nil || matched {
 		t.Fatalf("pair 1 event matched a pair 0 request (matched=%v err=%v)", matched, err)
 	}
 }
@@ -144,7 +139,7 @@ func TestGainsDecode_NonLiquidationOrderTypes(t *testing.T) {
 	} {
 		lg := goldenGainsEthLiquidation()
 		lg.Data = replaceWord(lg.Data, gainsWordOrderType, ot)
-		_, matched, err := decodeGainsLimitExecuted(lg, 1, 509189851, 1790500000000, gainsArbitrumBlockMs, gainsArbDecimals)
+		_, matched, err := decodeLiquidation(lg, 1, gainsArbDecimals)
 		if err != nil {
 			t.Fatalf("orderType %s: unexpected error %v", ot, err)
 		}
@@ -164,7 +159,7 @@ func TestGainsDecode_RefusesDisagreeingPositionSize(t *testing.T) {
 	lg := goldenGainsEthLiquidation()
 	lg.Data = replaceWord(lg.Data, gainsWordLeverage,
 		"000000000000000000000000000000000000000000000000000000000014cdaa")
-	_, matched, err := decodeGainsLimitExecuted(lg, 1, 509189851, 1790500000000, gainsArbitrumBlockMs, gainsArbDecimals)
+	_, matched, err := decodeLiquidation(lg, 1, gainsArbDecimals)
 	if err == nil {
 		t.Fatalf("a 10x leverage scale error decoded cleanly (matched=%v)", matched)
 	}
@@ -176,14 +171,13 @@ func TestGainsDecode_RefusesDisagreeingPositionSize(t *testing.T) {
 	lg3 := goldenGainsEthLiquidation()
 	lg3.Data = replaceWord(lg3.Data, gainsWordCollateralAmount,
 		"0000000000000000000000000000000000000000000000000000184fdab7e855")
-	if _, _, err := decodeGainsLimitExecuted(lg3, 1, 509189851, 1790500000000, gainsArbitrumBlockMs, gainsArbDecimals); err == nil {
+	if _, _, err := decodeLiquidation(lg3, 1, gainsArbDecimals); err == nil {
 		t.Fatal("a slipped collateral word decoded cleanly")
 	}
 
 	// Collateral read with 18 decimals instead of 6 collapses the notional.
 	lg2 := goldenGainsEthLiquidation()
-	_, _, err = decodeGainsLimitExecuted(lg2, 1, 509189851, 1790500000000, gainsArbitrumBlockMs,
-		map[uint64]int{3: 18})
+	_, _, err = decodeLiquidation(lg2, 1, map[uint64]int{3: 18})
 	if err == nil {
 		t.Fatal("wrong collateral decimals decoded cleanly")
 	}
@@ -214,11 +208,11 @@ func TestGainsDecode_GoldenSmallDegenLiquidation(t *testing.T) {
 	lg.Data = replaceWord(lg.Data, gainsWordPositionSizeToken,
 		"0000000000000000000000000000000000000000000000000014ff1bfeee5211") // 0.00590999524
 
-	ev, matched, err := decodeGainsLimitExecuted(lg, 300, 509454052, 1790500000000, gainsArbitrumBlockMs, gainsArbDecimals)
+	ev, matched, err := decodeLiquidation(lg, 300, gainsArbDecimals)
 	if err != nil || !matched {
 		t.Fatalf("decode (matched=%v): %v", matched, err)
 	}
-	if ev.NotionalUSD < 499 || ev.NotionalUSD > 501 {
-		t.Fatalf("notional = %.2f, want about $499.94", ev.NotionalUSD)
+	if ev.notionalUSD < 499 || ev.notionalUSD > 501 {
+		t.Fatalf("notional = %.2f, want about $499.94", ev.notionalUSD)
 	}
 }

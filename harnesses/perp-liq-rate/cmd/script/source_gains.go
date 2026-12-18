@@ -1,11 +1,11 @@
 package main
 
-// source_gains.go: Gains (gTrade), one instance per deployment chain
+// source_gains.go: Gains, one instance per deployment chain
 // (Arbitrum, where the bulk of the open interest sits, and Base), summed by
 // GainsMulti into one venue row.
 //
 // Everything the row needs except open interest comes off one scan of the
-// gTrade diamond's execution logs. The diamond emits four events when a
+// Gains diamond's execution logs. The diamond emits four events when a
 // position changes size, and every one of them carries the pair index and
 // enough to price the leg in USD:
 //
@@ -50,7 +50,7 @@ import (
 const (
 	// Base deployment. The Arbitrum diamond (0xFF162c…7f169) is the one the
 	// Gains front end reads its close-fee settings from; both run the same
-	// gTrade v8 diamond and emit the same execution events.
+	// Gains v8 diamond and emit the same execution events.
 	gainsDiamond         = "0x6cd5ac19a07518a8092eeffda4f1174c72704eeb"
 	gainsArbitrumDiamond = "0xFF162c694eAA571f685030649814282eA457f169"
 	gainsTradingVarsURL  = "https://backend-base.gains.trade/trading-variables"
@@ -113,7 +113,7 @@ var (
 	gainsDecreaseTopic       = gainsTopic(gainsDecreaseSig)
 )
 
-// gainsPairIndex maps assets to gTrade pair indices (same on every
+// gainsPairIndex maps assets to Gains pair indices (same on every
 // deployment; confirmed from trading-variables: pairs[0]=BTC, pairs[1]=ETH).
 var gainsPairIndex = map[string]uint64{
 	"BTC": 0,
@@ -289,7 +289,7 @@ type Gains struct {
 	// constant per chain.
 	logRange uint64
 	// collateralIndex -> decimals, from trading-variables (the index sets
-	// differ per deployment: Arbitrum DAI/WETH/USDC/GNS, Base USDC/BtcUSD).
+	// differ per deployment: Arbitrum DAI/WETH/USDC/GAINS, Base USDC/BtcUSD).
 	decimals   map[uint64]int
 	decimalsAt time.Time
 }
@@ -514,13 +514,6 @@ func (g *Gains) scan() error {
 	return g.foldRange(from, latest, now, true)
 }
 
-// scanRange folds an explicit block range into the buffer without moving the
-// cursor or pruning, so a past window can be audited against the venue's own
-// figure for the same window. Used by the live audit test only.
-func (g *Gains) scanRange(from, to uint64) error {
-	return g.foldRange(from, to, time.Now(), false)
-}
-
 // foldRange reads the diamond's execution logs over [from, to] and folds them
 // into the buffer. commit moves the cursor, prunes the window and stamps the
 // scan; an audit of a past range does none of that.
@@ -719,29 +712,6 @@ func decodeGainsExecution(lg ethLog, decimals map[uint64]int) (gainsExecution, b
 		return decodeGainsResize(lg, gainsKindDecrease, decimals)
 	}
 	return gainsExecution{}, false, fmt.Errorf("unknown topic %s", lg.Topics[0])
-}
-
-// decodeGainsLimitExecuted decodes one LimitExecuted log and reports whether
-// it is a liquidation (orderType LIQ_CLOSE) of the wanted pair, with its
-// timestamp estimated from the block distance to latest at the nominal block
-// time. Kept as the entry point the decode tests pin the word offsets
-// through; the scan uses decodeGainsExecution and a header-anchored clock.
-func decodeGainsLimitExecuted(lg ethLog, wantPair uint64, latest uint64, nowMs int64, blockTimeMs int64, decimals map[uint64]int) (LiqEvent, bool, error) {
-	ex, ok, err := decodeGainsTradeLeg(lg, gainsKindLimit, decimals)
-	if err != nil || !ok {
-		return LiqEvent{}, false, err
-	}
-	if !ex.liquidation || ex.pair != wantPair {
-		return LiqEvent{}, false, nil
-	}
-	tsMs := nowMs
-	if ex.block < latest {
-		tsMs = nowMs - int64(latest-ex.block)*blockTimeMs
-	}
-	return LiqEvent{Key: ex.key, NotionalUSD: ex.notionalUSD, TimestampMs: tsMs,
-		CollateralUSD: ex.collateralUSD, Leverage: ex.leverage,
-		HasForfeitDetail: ex.hasForfeit, LossAtTriggerPct: ex.lossAtTriggerPct,
-		ReturnedUSD: ex.returnedUSD}, true, nil
 }
 
 // decodeGainsTradeLeg decodes a LimitExecuted or MarketExecuted log: a full
@@ -1041,7 +1011,7 @@ type gainsTV struct {
 
 // FetchOI returns the pair's open interest in USD from trading-variables:
 // long plus short, summed over every collateral of the deployment, each
-// converted with its decimals and its USD price (an OI in WETH or GNS
+// converted with its decimals and its USD price (an OI in WETH or GAINS
 // collateral counted at face value, or skipped, misstates the venue).
 func (g *Gains) FetchOI(asset string) (float64, error) {
 	var tv gainsTV

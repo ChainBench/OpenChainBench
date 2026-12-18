@@ -48,8 +48,8 @@ func TestLive_GainsVolumeAudit(t *testing.T) {
 		if err != nil {
 			t.Fatalf("GAINS_TO_BLOCK: %v", err)
 		}
-		if err := g.scanRange(f, tb); err != nil {
-			t.Fatalf("scanRange: %v", err)
+		if err := g.foldRange(f, tb, time.Now(), false); err != nil {
+			t.Fatalf("foldRange: %v", err)
 		}
 		// The range is only a complete day if its ends say so, and the
 		// nominal block time cannot be assumed: 267 ms was measured on one

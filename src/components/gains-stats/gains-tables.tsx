@@ -25,10 +25,10 @@ function share(part: number, whole: number): string {
 }
 
 export function FeesByChainTable({ summary }: { summary: WindowSummary }) {
-	const total = summary.byChain.reduce(
-		(a, r) => a + r.tradingFeesUsd + r.holdingFeesUsd,
-		0,
-	);
+	const fees = (r: WindowSummary["byChain"][number]) =>
+		r.tradingFeesUsd + r.holdingFeesUsd;
+	const rows = [...summary.byChain].sort((a, b) => fees(b) - fees(a));
+	const total = rows.reduce((a, r) => a + fees(r), 0);
 	return (
 		<table className="w-full border-collapse text-[13px]">
 			<thead>
@@ -40,7 +40,7 @@ export function FeesByChainTable({ summary }: { summary: WindowSummary }) {
 				</tr>
 			</thead>
 			<tbody>
-				{summary.byChain.map((r) => (
+				{rows.map((r) => (
 					<tr key={r.key} className="border-b border-rule">
 						<td className={TD}>
 							<ChainDot chain={r.chain} />
@@ -48,38 +48,7 @@ export function FeesByChainTable({ summary }: { summary: WindowSummary }) {
 						</td>
 						<td className={TD}>{formatGains(r.tradingFeesUsd, "usd")}</td>
 						<td className={TD}>{formatGains(r.holdingFeesUsd, "usd")}</td>
-						<td className={TD}>
-							{share(r.tradingFeesUsd + r.holdingFeesUsd, total)}
-						</td>
-					</tr>
-				))}
-			</tbody>
-		</table>
-	);
-}
-
-export function SupplyByChainTable({ summary }: { summary: WindowSummary }) {
-	return (
-		<table className="mt-3 w-full border-collapse text-[13px]">
-			<thead>
-				<tr className="border-b border-rule-strong">
-					<th className={TH}>Chain</th>
-					<th className={TH}>Supply, GAINS</th>
-					<th className={TH}>Change</th>
-				</tr>
-			</thead>
-			<tbody>
-				{summary.supplyByChain.map((r) => (
-					<tr key={r.chain} className="border-b border-rule">
-						<td className={TD}>
-							<ChainDot chain={r.chain} />
-							{r.label}
-						</td>
-						<td className={TD}>{fmtCountFull(r.supplyGns)}</td>
-						<td className={TD}>
-							{r.changeGns >= 0 ? "+" : "−"}
-							{fmtCountFull(Math.abs(r.changeGns))}
-						</td>
+						<td className={TD}>{share(fees(r), total)}</td>
 					</tr>
 				))}
 			</tbody>
