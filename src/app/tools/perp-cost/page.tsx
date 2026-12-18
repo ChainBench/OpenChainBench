@@ -170,9 +170,9 @@ export default function PerpCostToolPage() {
           500x where Gains&apos; degen runs 500x to 1000x, and the two rows can differ on a
           small position or over a long hold. Nova&apos;s borrowing is a flat rate per second,
           whatever the size: 15% a year on its standard pairs, none on its x500 pairs. Nova
-          also lists a BTC x1000 pair, index 458 in its own registry, where Gains lists a
-          stock at that index: its group bounds read 999.999x to
-          1000x, its fee group 0.0100% a leg, no spread, the same flat 80% threshold and 60% a
+          also lists x1000 pairs, BTC at index 458 and ETH at 462 in its own registry, where Gains
+          lists other markets at those indexes: their group bounds read 999.999x to
+          1000x, their fee group 0.0100% a leg, no spread, the same flat 80% threshold and 60% a
           year of borrowing. The three Nova rows were read on 18 December and carry that date
           beside their provenance tag.
         </p>
@@ -285,7 +285,7 @@ export default function PerpCostToolPage() {
           the heavier side and its rate grows with its size, up to 70% of the cap ($2.1M). Above
           700x the degen row trades on the x1000 pairs, which charge the same rate against a $250,000 cap, so it grows past $42,750 on BTC and
           $46,250 on ETH and stops at $175,000. The table does not check that cap, nor the
-          $100,000 one on Nova&apos;s BTC x1000 pair: a row above it is a position the venue would
+          $100,000 one on each of Nova&apos;s x1000 pairs: a row above it is a position the venue would
           refuse. Each pair also belongs to a group with its own rate, and
           Gains charges the larger of the two; the group&apos;s is the lower at every size. edgeX
           and GMX also tier their maintenance requirement by position size and open interest; the
