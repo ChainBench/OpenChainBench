@@ -1122,7 +1122,9 @@ const buildProvidersCached = unstable_cache(
   //      bench-unfiltered-v230.
   // v99: Willow gains its keyed rows on four RPC pages. Lockstep with
   //      bench-unfiltered-v231.
-  ["providers-v99"],
+  // v100: benches 268, 279 and 313 leave production. Lockstep with
+  //       bench-unfiltered-v232.
+  ["providers-v100"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).

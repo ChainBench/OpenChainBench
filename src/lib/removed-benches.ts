@@ -147,6 +147,14 @@ export const REMOVED_ANSWER_SLUGS = new Set([
  * Moving a bench to production = remove its slug here.
  */
 export const DEV_ONLY_BENCH_SLUGS = new Set([
+  // 268 terminal-fill-quality, 279 terminal-execution-quality and 313
+  // token-sellability gated on 2026-12-19: their harnesses read chain data
+  // through keyed Quicknode endpoints, and Quicknode is now kept for the RPC
+  // benches only. Both harness containers are stopped. Un-gate after the
+  // harnesses move to other nodes and run a full window.
+  "terminal-fill-quality",
+  "terminal-execution-quality",
+  "token-sellability",
   "perp-high-leverage-ev",
   "raw-trade-stream",
   "aggregator-head-lag-complete",
