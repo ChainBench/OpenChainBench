@@ -23,7 +23,7 @@ var Registry = []Venue{
 	{Slug: "lighter", Name: "Lighter", Type: "perp", Chain: "zksync"},
 	{Slug: "gmx-v2", Name: "GMX V2", Type: "perp", Chain: "arbitrum"},
 	{Slug: "gains", Name: "Gains", Type: "perp", Chain: "arbitrum"},
-	// Nova runs the same gTrade software as Gains on Arbitrum: same two
+	// Nova runs the same software as Gains on Arbitrum: same two
 	// backend endpoints, same payload shapes, same 493-pair registry. It is
 	// a separate venue with its own book, so it is read from its own hosts
 	// (source_gains.go, NewNovaNativeSource). It has no DefiLlama entry of

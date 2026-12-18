@@ -54,7 +54,7 @@ Permission-scanner **complété** pour gains, gmx-v2, ostium. Clé Etherscan v2 
 
 ## Détail par cible
 
-### gains (gTrade)
+### gains (Gains)
 
 **Mesuré :**
 - GNSMultiCollatDiamond proxy `0xFF162c...` + impl `0xff84c4...` (EIP-1967 + EIP-2535 Diamond)

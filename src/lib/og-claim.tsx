@@ -8,7 +8,7 @@ export const OG_CLAIM_MARKER = "#ffb257";
 
 /**
  * The headline sentence for OG / Twitter cards, with the leader claim
- * ("GNS posts the lowest p/f ratio at 1.559x") run through a highlighter
+ * ("GAINS posts the lowest p/f ratio at 1.559x") run through a highlighter
  * and the qualifier ("(p50, 24h) on <title>.") underneath in the muted
  * italic the cards already use. Satori lays each child span out as a
  * flex item, so the claim sits on its own line and wraps within itself

@@ -29,18 +29,18 @@ before v10); later runs fold only the days closed since. A day is folded once it
 |---|---|---|
 | Volume | `FeesProcessed.positionSizeCollateral` | opens, closes, liquidations, resizes |
 | Trading and liquidation fees | `FeesProcessed.totalFeesCollateral` | order type 6 is the liquidation fee |
-| Fee destinations | `Gov`, `GToken`, `GTokenOc`, `GnsOtc`, `Referral`, `TriggerFeeCharged` | `GToken` is the vault; `GTokenOc` and `GnsOtc` go to GNS stakers |
+| Fee destinations | `Gov`, `GToken`, `GTokenOc`, `GnsOtc`, `Referral`, `TriggerFeeCharged` | `GToken` is the vault; `GTokenOc` and `GnsOtc` go to GAINS stakers |
 | Holding fees | `HoldingFeesChargedOnTrade.amountSentToVaultCollateral` | funding plus borrowing to the vault |
 | Traders | `FeesProcessed.trader` | distinct per chain and day; 7 and 30 day windows across chains |
 | Open interest | `PairOiAfterV10Updated` post-state plus `BorrowingPairOiBeforeV10Updated` | last event of the day per collateral and pair; quiet pairs carry over; the pre-v10 book is seeded once from the diamond (see below) |
 | Collateral price | `collateralPriceUsd` of `MarketExecuted`, `LimitExecuted`, `PositionSizeIncreaseExecuted`, `PositionSizeDecreaseExecuted` | daily mean; DAI, USDC, USDm at 1.00; a quiet day keeps the last price |
-| GNS mint and burn | GNS `Transfer` from or to the zero address | cause from the same transaction, below |
-| GNS buyback | `OtcExecuted` | collateral spent in cents, GNS sent to treasury and staking |
-| GNS supply | `totalSupply()` two hours behind the head | minus the mints and burns after the last folded day, then walked back day by day |
+| GAINS mint and burn | GAINS `Transfer` from or to the zero address | cause from the same transaction, below |
+| GAINS buyback | `OtcExecuted` | collateral spent in cents, GAINS sent to treasury and staking |
+| GAINS supply | `totalSupply()` two hours behind the head | minus the mints and burns after the last folded day, then walked back day by day |
 
-A GNS mint or burn takes its cause from the other logs of its transaction, first match wins:
+A GAINS mint or burn takes its cause from the other logs of its transaction, first match wins:
 a gToken vault `Refilled` (mint) or `Depleted` (burn) is **vault**; a mint to the diamond is
-**rewards**; a burn from the diamond is **buyback**; any log of the chain's GNS bridge is **bridge**;
+**rewards**; a burn from the diamond is **buyback**; any log of the chain's GAINS bridge is **bridge**;
 anything else is **other**. Supply is per chain: a bridge burns on one chain and mints on another.
 
 Amounts are summed in collateral units and converted to cents once per collateral and day.

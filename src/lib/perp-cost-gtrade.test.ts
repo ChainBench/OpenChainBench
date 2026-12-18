@@ -9,7 +9,7 @@ import {
 } from "./perp-cost-model";
 
 /**
- * Nova runs the same gTrade contract as Gains at a different address, which
+ * Nova runs the same contract as Gains at a different address, which
  * makes it the one pair of rows in this file where copying a neighbour's value
  * would look right and be wrong.
  *
@@ -30,7 +30,7 @@ const byId = (id: string) => {
 
 const MARKETS: Market[] = ["BTC", "ETH"];
 
-describe("the two gTrade deployments are one contract priced twice", () => {
+describe("the two Gains deployments are one contract priced twice", () => {
   test("identical leverage bounds on the standard pair", () => {
     expect(byId("nova-std").minLeverage).toBe(byId("gains-std").minLeverage);
     for (const m of MARKETS) {
@@ -101,7 +101,7 @@ describe("the two gTrade deployments are one contract priced twice", () => {
 });
 
 describe("the model's provenance discipline", () => {
-  test("every gTrade row is marked as read from chain", () => {
+  test("every Gains row is marked as read from chain", () => {
     for (const id of ["gains-std", "gains-degen", "nova-std", "nova-degen"]) {
       expect(byId(id).src).toBe("chain");
     }

@@ -24,7 +24,7 @@ func NewMetrics(reg prometheus.Registerer, chains []snapshot.ChainSlug) *Metrics
 		}, []string{"chain"}),
 		supplyDrift: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "gains_stats_gns_supply_drift_total",
-			Help: "GNS totalSupply reads that the folded mints and burns did not explain.",
+			Help: "GAINS totalSupply reads that the folded mints and burns did not explain.",
 		}, []string{"chain"}),
 		sweepErrors: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "gains_stats_sweep_errors_total",
