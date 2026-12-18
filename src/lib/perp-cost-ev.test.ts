@@ -84,6 +84,19 @@ describe("computeEvModel", () => {
     }
   });
 
+  test("Nova borrowing is a flat rate whatever the size", () => {
+    const perDollar = (id: string, leverage: number, margin: number) => {
+      const { cost, rows } = evAt({ side: "long", margin, leverage, market: "BTC", move: 2e-3 });
+      const ev = rows.find((r) => r.row.venue.id === id);
+      return (ev?.parts.borrowing ?? Number.NaN) / cost.notional;
+    };
+    for (const [id, leverage] of [["nova-std", 100], ["nova-1000", 1000]] as const) {
+      expect(perDollar(id, leverage, 100)).toBeLessThan(0);
+      expect(perDollar(id, leverage, 100) / perDollar(id, leverage, 10_000)).toBeCloseTo(1, 9);
+    }
+    expect(perDollar("nova-degen", 500, 1000)).toBeCloseTo(0, 12);
+  });
+
   test("liquidation mints PAPER on the whole margin", () => {
     const { rows } = evAt({ side: "long", margin: 1000, leverage: 1000, market: "BTC", move: 2e-3 });
     const papertrade = rows.find((r) => r.row.venue.id === "papertrade");

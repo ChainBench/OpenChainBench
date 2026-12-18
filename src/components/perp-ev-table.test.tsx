@@ -55,10 +55,10 @@ describe("PerpEvTable", () => {
     const note = (model: EvModel) =>
       render(model).replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").match(/a year on BTC\.(.*?) Funding/)?.[1];
     expect(note(at(100))).toBe(
-      " Gains and Nova rates were read on the same day; GMX v2's and moon.com's rates are not read, so their rows leave it out.",
+      " Gains rates were read on the same day; Nova rates on 18 December; GMX v2's and moon.com's rates are not read, so their rows leave it out.",
     );
     expect(note(at(1000))).toBe(
-      " Nova rates were read on the same day; Gains rates on 16 December; moon.com's rate is not read, so its row leaves it out.",
+      " Gains rates on 16 December; Nova rates on 18 December; moon.com's rate is not read, so its row leaves it out.",
     );
     const papertrade = at(1000);
     expect(note({ ...papertrade, rows: papertrade.rows.filter((r) => r.row.venue.id === "papertrade") })).toBe("");
