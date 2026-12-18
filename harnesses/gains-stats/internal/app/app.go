@@ -106,7 +106,7 @@ func (a *App) Sweep(ctx context.Context) error {
 	h, gaps, ok := history.Project(a.chains, a.store.Snapshot(), a.now())
 	for _, gap := range gaps {
 		a.metrics.SweepError(gap.Chain)
-		a.log.Error("gns days left out", "chain", gap.Chain, "err", gap.Err)
+		a.log.Error("gains supply days left out", "chain", gap.Chain, "err", gap.Err)
 	}
 	if !ok {
 		return nil
@@ -200,7 +200,7 @@ func (a *App) anchorSupply(ctx context.Context, sw chainSweep, openFrom, head rp
 		return nil
 	}
 	a.metrics.SupplyDrift(slug)
-	a.log.Error("gns supply drift", "chain", slug, "folded", folded, "read", anchor)
+	a.log.Error("gains supply drift", "chain", slug, "folded", folded, "read", anchor)
 	return a.store.BookSupplyDrift(slug, drift, anchor)
 }
 
