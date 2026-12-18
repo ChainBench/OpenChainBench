@@ -125,15 +125,22 @@ function Lines({
 	);
 }
 
+function stackTotal(series: ChartSeries[], i: number): number {
+	return series.reduce((sum, s) => sum + s.values[i], 0);
+}
+
 function describe(
 	days: string[],
 	series: ChartSeries[],
+	kind: Props["kind"],
 	i: number,
 	unit: GainsUnit,
 ): string {
 	const values = series.map(
 		(s) => `${s.label} ${formatValue(Math.abs(s.values[i]), unit)}`,
 	);
+	if (kind === "stack")
+		values.push(`Total ${formatValue(stackTotal(series, i), unit)}`);
 	return `${formatDay(days[i], true)}: ${values.join(", ")}`;
 }
 
@@ -196,16 +203,21 @@ function Axes({
 	);
 }
 
+const TOTAL_ROW =
+	"mt-1 border-t border-rule pt-1 font-medium tabular-nums text-ink";
+
 function Tooltip({
 	days,
 	series,
 	unit,
 	focus,
+	showTotal,
 }: {
 	days: string[];
 	series: ChartSeries[];
 	unit: GainsUnit;
 	focus: number;
+	showTotal: boolean;
 }) {
 	return (
 		<div
@@ -227,6 +239,11 @@ function Tooltip({
 					{s.label}: {formatValue(Math.abs(s.values[focus]), unit)}
 				</p>
 			))}
+			{showTotal && (
+				<p className={TOTAL_ROW}>
+					Total: {formatValue(stackTotal(series, focus), unit)}
+				</p>
+			)}
 		</div>
 	);
 }
@@ -262,7 +279,7 @@ export function GainsChart({
 			aria-valuemin={0}
 			aria-valuemax={n - 1}
 			aria-valuenow={focus ?? n - 1}
-			aria-valuetext={describe(days, series, focus ?? n - 1, unit)}
+			aria-valuetext={describe(days, series, kind, focus ?? n - 1, unit)}
 			tabIndex={0}
 			onPointerMove={(e) =>
 				setFocus(indexAt(e.clientX, e.currentTarget.getBoundingClientRect()))
@@ -298,7 +315,13 @@ export function GainsChart({
 				)}
 			</svg>
 			{focus !== null && (
-				<Tooltip days={days} series={series} unit={unit} focus={focus} />
+				<Tooltip
+					days={days}
+					series={series}
+					unit={unit}
+					focus={focus}
+					showTotal={kind === "stack"}
+				/>
 			)}
 		</div>
 	);
