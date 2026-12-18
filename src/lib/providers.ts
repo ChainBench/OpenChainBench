@@ -1112,7 +1112,9 @@ const buildProvidersCached = unstable_cache(
   // v95: Carbium is new to the SITE: a product page plus a Solana RPC appearance.
   //      Lockstep with bench-unfiltered-v227.
   // v96: Carbium gains a bench 102 appearance.
-  ["providers-v96"],
+  // v97: bench 318 adds six issuer appearances (usdc, usdt, pyusd, usdg,
+  //      usdp, kraken-por). Lockstep with bench-unfiltered-v229.
+  ["providers-v97"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).

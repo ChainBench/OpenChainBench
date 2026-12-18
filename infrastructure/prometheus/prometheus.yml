@@ -278,6 +278,43 @@ scrape_configs:
           benchmark: price-api-accuracy
           host: openchainbench
 
+  # ─ Stablecoin reserve report freshness ───────────────────────────────
+  # Hosted by Aevum Protocol. Reads aevumprotocol.io/watch.json,
+  # which lists every reserve report Aevum Watch has seen on each issuer's
+  # public page and sealed on Ethereum. Harness: harnesses/reserve-report-freshness
+  # (bench 318). Source data refreshes daily, so a 5m scrape is plenty.
+  - job_name: reserve-report-freshness
+    metrics_path: /ocb/reserve-report-freshness/metrics
+    scheme: https
+    scrape_interval: 5m
+    # First target outside OpenChainBench's own infrastructure: hard limits,
+    # and only ocb_reserve_* series are kept, so a broken or compromised host
+    # can't write other benches' metric names or exhaust the shared Prometheus.
+    # The legitimate payload is about 50 samples; any limit breach fails the
+    # whole scrape.
+    sample_limit: 200
+    label_limit: 12
+    label_name_length_limit: 64
+    label_value_length_limit: 128
+    body_size_limit: 256KB
+    honor_timestamps: false
+    follow_redirects: false
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'ocb_reserve_(report_age_seconds|publication_lag_seconds|report_seen_age_seconds|reports_sealed|report_change_events|report_latest_found|report_latest_sealed|report_valid|report_valid_timestamp_seconds|watch_updated_timestamp_seconds|harness_last_success_timestamp_seconds|harness_poll_errors_total)'
+        action: keep
+      - source_labels: [provider, issuer, asset, region]
+        regex: ';;;|usdc;circle;USDC;global|usdt;tether;USDT;global|pyusd;paxos;PYUSD;global|usdg;paxos;USDG;global|usdp;paxos;USDP;global|kraken-por;kraken;reserves;global'
+        action: keep
+      - regex: '__name__|provider|issuer|asset|region|job|instance|benchmark|host'
+        action: labelkeep
+    static_configs:
+      - targets:
+          - app.aevumprotocol.io
+        labels:
+          benchmark: reserve-report-freshness
+          host: aevum
+
   # ─ Self-scrape ────────────────────────────────────────────────────────
   # Surfaces Prometheus's own health (scrape error rates, target up/down)
   # in the same UI used to debug harnesses.
