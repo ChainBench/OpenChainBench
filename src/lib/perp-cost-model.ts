@@ -578,8 +578,10 @@ export const HIGH_LEVERAGE_FLOOR = 500;
 
 export const VENUE_SETS = {
   all: VENUES,
-  highLeverage: VENUES.filter((venue) =>
-    Object.values(venue.maxLeverage).some((mx) => mx >= HIGH_LEVERAGE_FLOOR),
+  highLeverage: VENUES.filter(
+    (venue) =>
+      venue.logoKey !== "nova-markets" &&
+      Object.values(venue.maxLeverage).some((mx) => mx >= HIGH_LEVERAGE_FLOOR),
   ),
 } as const satisfies Record<string, readonly Venue[]>;
 
