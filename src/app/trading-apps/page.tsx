@@ -18,12 +18,19 @@ import { SITE } from "@/data/site";
 import { OutboundLink } from "@/components/outbound-link";
 import { hubDateModified, datedCollectionLd } from "@/lib/hub-dates";
 
-const DESCRIPTION =
-  "Daily volume, what each app charges on it, fill quality and store ratings for trading apps and Telegram bots, measured on closed UTC days.";
+// Bench 268 (fill quality) is gated on production, so the page only names
+// fill quality where this deployment serves it.
+const FILLS_SERVED = !isDevOnlyBench("terminal-fill-quality");
+
+const DESCRIPTION = FILLS_SERVED
+  ? "Daily volume, what each app charges on it, fill quality and store ratings for trading apps and Telegram bots, measured on closed UTC days."
+  : "Daily volume, what each app charges on it and store ratings for trading apps and Telegram bots, measured on closed UTC days.";
 
 export const metadata: import("next").Metadata = pageMetadata({
   path: "/trading-apps",
-  title: "Trading app benchmarks 2026: volume, fees, fill quality",
+  title: FILLS_SERVED
+    ? "Trading app benchmarks 2026: volume, fees, fill quality"
+    : "Trading app benchmarks 2026: volume, fees, app ratings",
   description: DESCRIPTION,
 });
 
@@ -241,6 +248,7 @@ export default async function TradingAppsHubPage() {
         <TradingAppVolumeSection />
       </section>
 
+      {FILLS_SERVED && (
       <section className="mb-14">
         <h2
           className="label-mono text-[10px] text-ink-faint mb-1 uppercase tracking-wide"
@@ -254,6 +262,7 @@ export default async function TradingAppsHubPage() {
         </p>
         <TerminalFillSection />
       </section>
+      )}
 
       <section className="mb-6">
         <h2
@@ -465,8 +474,9 @@ export default async function TradingAppsHubPage() {
           which is roughly twice as much once the venue underneath takes its
           share; the take rate divides the two over the same days. pump.fun here
           is the launchpad&apos;s mobile app, not its bonding curve. Terminal is
-          pump.fun&apos;s own app, formerly Padre. Fill quality from our own
-          on-chain swaps, app store ratings from the Apple iTunes lookup API.
+          pump.fun&apos;s own app, formerly Padre.{" "}
+          {FILLS_SERVED ? "Fill quality from our own on-chain swaps, app store" : "App store"}{" "}
+          ratings from the Apple iTunes lookup API.
           {pausedNote}All harnesses open source on{" "}
           <OutboundLink
             href={SITE.github}
