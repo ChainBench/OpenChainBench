@@ -15,6 +15,14 @@ import { HIGH_LEVERAGE_FLOOR, NOT_SHOWN } from "@/lib/perp-cost-model";
 
 const LEVERAGES = [HIGH_LEVERAGE_FLOOR, 1000] as const;
 
+const PAGE_NOT_SHOWN = [
+  ...NOT_SHOWN,
+  {
+    name: "Nova",
+    reason: "its x1000 pairs charge an hourly borrowing fee this page does not model yet",
+  },
+];
+
 export const metadata: Metadata = pageMetadata({
   path: PATH,
   title: TITLE,
@@ -103,7 +111,7 @@ export default function HighLeverageBenchPage() {
         </p>
         <p className="mb-3">
           <strong className="font-semibold text-ink">Not shown.</strong>{" "}
-          {NOT_SHOWN.map((v, i) => (
+          {PAGE_NOT_SHOWN.map((v, i) => (
             <span key={v.name}>
               {i > 0 ? " " : ""}
               {v.name}: {v.reason}.
