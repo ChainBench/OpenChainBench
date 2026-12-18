@@ -43,15 +43,35 @@ const summary: WindowSummary = {
 	supplyByChain: [],
 };
 
+function renderedLabels(s: WindowSummary): string[] {
+	const html = renderToStaticMarkup(<FeesByChainTable summary={s} />);
+	const at = (label: string) => html.indexOf(`${label}</td>`);
+	const labels = s.byChain.map((r) => r.label);
+	expect(labels.every((label) => at(label) > -1)).toBe(true);
+	return labels.sort((a, b) => at(a) - at(b));
+}
+
 describe("FeesByChainTable", () => {
 	test("ranks chains by total fees", () => {
-		const html = renderToStaticMarkup(
-			<FeesByChainTable summary={summary} />,
-		);
+		expect(renderedLabels(summary)).toEqual([
+			"Arbitrum",
+			"Base",
+			"Polygon",
+			"MegaETH",
+			"ApeChain",
+		]);
+	});
 
-		const ranked = ["Arbitrum", "Base", "Polygon", "MegaETH", "ApeChain"];
-		const order = ranked.map((label) => html.indexOf(`${label}</td>`));
-		expect(order.every((at) => at > -1)).toBe(true);
-		expect(order).toEqual([...order].sort((a, b) => a - b));
+	test("ranks by trading plus holding, not either alone", () => {
+		const split = {
+			...summary,
+			byChain: [
+				chain("arbitrum", "Arbitrum", 100, 0),
+				chain("base", "Base", 0, 90),
+				chain("polygon", "Polygon", 50, 60),
+			],
+		};
+
+		expect(renderedLabels(split)).toEqual(["Polygon", "Arbitrum", "Base"]);
 	});
 });
