@@ -49,6 +49,11 @@ func makeEthLog(data, blockNum string) ethLog {
 
 var testDecimals = map[uint64]int{1: 18, 3: 6}
 
+func decodeLiquidation(lg ethLog, pair uint64, decimals map[uint64]int) (gainsExecution, bool, error) {
+	ex, ok, err := decodeGainsTradeLeg(lg, gainsKindLimit, decimals)
+	return ex, err == nil && ok && ex.liquidation && ex.pair == pair, err
+}
+
 func TestGainsTopicIsLimitExecuted(t *testing.T) {
 	// keccak256 of the ABI signature; a wrong signature matched nothing on
 	// the diamond for a month, so the topic is pinned here.
@@ -58,67 +63,55 @@ func TestGainsTopicIsLimitExecuted(t *testing.T) {
 	t.Logf("LimitExecuted topic0 = %s", gainsLimitExecutedTopic)
 }
 
-func TestDecodeGainsLimitExecuted_USDCLiquidation(t *testing.T) {
+func TestGainsDecode_USDCLiquidation(t *testing.T) {
 	// 1,000 USDC collateral (6 dp) at 10x, collateral price $1.00 -> $10,000.
 	data := buildGainsLimitExecuted(1, 10_000, 3, 1_000_000_000, gainsOrderTypeLiqClose, 100_000_000)
-	ev, matched, err := decodeGainsLimitExecuted(makeEthLog(data, "0x64"), 1, 0x100, 0, gainsBlockTimeMs, testDecimals)
+	ev, matched, err := decodeLiquidation(makeEthLog(data, "0x64"), 1, testDecimals)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !matched {
 		t.Fatal("expected a match")
 	}
-	if ev.NotionalUSD < 9999 || ev.NotionalUSD > 10001 {
-		t.Errorf("notional = %v, want ~10000", ev.NotionalUSD)
+	if ev.notionalUSD < 9999 || ev.notionalUSD > 10001 {
+		t.Errorf("notional = %v, want ~10000", ev.notionalUSD)
 	}
-	if ev.Key != "0xtxhash:0x0" {
-		t.Errorf("key = %q", ev.Key)
+	if ev.key != "0xtxhash:0x0" {
+		t.Errorf("key = %q", ev.key)
 	}
 }
 
-func TestDecodeGainsLimitExecuted_DAICollateralUsesDecimalsAndPrice(t *testing.T) {
+func TestGainsDecode_DAICollateralUsesDecimalsAndPrice(t *testing.T) {
 	// 2 DAI (18 dp) at 50x, DAI at $0.999 -> 2 * 50 * 0.999 = $99.9.
 	data := buildGainsLimitExecuted(0, 50_000, 1, 2_000_000_000_000_000_000, gainsOrderTypeLiqClose, 99_900_000)
-	ev, matched, err := decodeGainsLimitExecuted(makeEthLog(data, "0x64"), 0, 0x100, 0, gainsBlockTimeMs, testDecimals)
+	ev, matched, err := decodeLiquidation(makeEthLog(data, "0x64"), 0, testDecimals)
 	if err != nil || !matched {
 		t.Fatalf("err=%v matched=%v", err, matched)
 	}
-	if ev.NotionalUSD < 99.8 || ev.NotionalUSD > 100 {
-		t.Errorf("notional = %v, want ~99.9", ev.NotionalUSD)
+	if ev.notionalUSD < 99.8 || ev.notionalUSD > 100 {
+		t.Errorf("notional = %v, want ~99.9", ev.notionalUSD)
 	}
 }
 
-func TestDecodeGainsLimitExecuted_SkipsOtherOrderTypesAndPairs(t *testing.T) {
+func TestGainsDecode_SkipsOtherOrderTypesAndPairs(t *testing.T) {
 	tpClose := buildGainsLimitExecuted(1, 10_000, 3, 1_000_000_000, 4, 100_000_000)
-	if _, matched, err := decodeGainsLimitExecuted(makeEthLog(tpClose, "0x64"), 1, 0x100, 0, gainsBlockTimeMs, testDecimals); err != nil || matched {
+	if _, matched, err := decodeLiquidation(makeEthLog(tpClose, "0x64"), 1, testDecimals); err != nil || matched {
 		t.Fatalf("TP_CLOSE must not match: err=%v matched=%v", err, matched)
 	}
 	otherPair := buildGainsLimitExecuted(7, 10_000, 3, 1_000_000_000, gainsOrderTypeLiqClose, 100_000_000)
-	if _, matched, err := decodeGainsLimitExecuted(makeEthLog(otherPair, "0x64"), 1, 0x100, 0, gainsBlockTimeMs, testDecimals); err != nil || matched {
+	if _, matched, err := decodeLiquidation(makeEthLog(otherPair, "0x64"), 1, testDecimals); err != nil || matched {
 		t.Fatalf("other pair must not match: err=%v matched=%v", err, matched)
 	}
 }
 
-func TestDecodeGainsLimitExecuted_RejectsWrongLengthAndUnknownCollateral(t *testing.T) {
+func TestGainsDecode_RejectsWrongLengthAndUnknownCollateral(t *testing.T) {
 	short := "0x" + hex.EncodeToString(make([]byte, 10*32))
-	if _, _, err := decodeGainsLimitExecuted(makeEthLog(short, "0x64"), 1, 0x100, 0, gainsBlockTimeMs, testDecimals); err == nil {
+	if _, _, err := decodeLiquidation(makeEthLog(short, "0x64"), 1, testDecimals); err == nil {
 		t.Fatal("expected an error for a 10-word log")
 	}
 	unknown := buildGainsLimitExecuted(1, 10_000, 9, 1_000_000_000, gainsOrderTypeLiqClose, 100_000_000)
-	if _, _, err := decodeGainsLimitExecuted(makeEthLog(unknown, "0x64"), 1, 0x100, 0, gainsBlockTimeMs, testDecimals); err == nil {
+	if _, _, err := decodeLiquidation(makeEthLog(unknown, "0x64"), 1, testDecimals); err == nil {
 		t.Fatal("expected an error for an unknown collateral index")
-	}
-}
-
-func TestDecodeGainsLimitExecuted_TimestampFromBlockDistance(t *testing.T) {
-	data := buildGainsLimitExecuted(1, 10_000, 3, 1_000_000_000, gainsOrderTypeLiqClose, 100_000_000)
-	now := int64(1_000_000_000_000)
-	ev, _, err := decodeGainsLimitExecuted(makeEthLog(data, "0x60"), 1, 0x64, now, 250, testDecimals)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ev.TimestampMs != now-4*250 {
-		t.Errorf("timestamp = %d, want %d", ev.TimestampMs, now-4*250)
 	}
 }
 
