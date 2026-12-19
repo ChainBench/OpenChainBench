@@ -23,12 +23,10 @@ import (
 // answers 402), L2Beat serves it on a public endpoint, decomposed, with a
 // 7-day change already computed.
 //
-// One request covers the whole cohort, unlike the DefiLlama loop which is
-// per chain, so this file fetches once per tick and fans the result out
-// over the registry rows that carry an L2Beat id.
+// One tick fetches the cohort once and the split once per mapped row, then
+// fans the result out over the registry rows that carry an L2Beat id.
 //
-// Source: https://l2beat.com/api/scaling/summary
-const l2beatSummaryURL = "https://l2beat.com/api/scaling/summary"
+// Source: ETHBEAT (formerly L2Beat), see fetchL2BeatSummary.
 
 var httpClientL2Beat = &http.Client{Timeout: 20 * time.Second}
 
@@ -295,34 +293,160 @@ func medianLabel(c cohort) string {
 	return fmt.Sprintf("%+.1f%%", c.Median)
 }
 
+// L2Beat (now ETHBEAT) shut its /api/scaling/* endpoints on 2026-12-15 and
+// answers them 410 Gone. The replacement API splits what the old summary
+// served in one response:
+//
+//   - /v1/projects carries, per project, the layer, archive and review
+//     flags, the TVS total with its timestamp and the 7-day change. It no
+//     longer carries the native / canonical / external split.
+//   - /v1/tvs/{id} carries the hourly series, and each point keeps the split
+//     under bySource. The last point is the current split.
+//
+// So one tick is one /v1/projects request for the cohort median plus one
+// /v1/tvs request per registry row with an id, and the two are folded back
+// into the l2beatSummary the rest of this file reads.
+//
+// Source: https://ethbeat.org/api-migration, https://api.ethbeat.org/openapi
+const (
+	ethbeatProjectsURL = "https://api.ethbeat.org/v1/projects"
+	ethbeatTvsURL      = "https://api.ethbeat.org/v1/tvs/%s?range=7d"
+	// The API is rate limited at the CDN with no published figure; spacing
+	// the per-project requests keeps a 40-row tick well clear of it.
+	ethbeatRequestGap = 300 * time.Millisecond
+)
+
+// ethbeatProject is the slice of one /v1/projects entry that we read. Tvs is
+// null when ETHBEAT has no value for the project.
+type ethbeatProject struct {
+	ID            string  `json:"id"`
+	Name          string  `json:"name"`
+	Layer         *string `json:"layer"`
+	IsArchived    bool    `json:"isArchived"`
+	IsUnderReview bool    `json:"isUnderReview"`
+	Tvs           *struct {
+		Timestamp int64 `json:"timestamp"`
+		Breakdown struct {
+			Total float64 `json:"total"`
+		} `json:"breakdown"`
+		Change7d *float64 `json:"change7d"`
+	} `json:"tvs"`
+}
+
+// ethbeatPoint is one hourly point of /v1/tvs/{id}. The origin fields are
+// pointers so a renamed key reads as missing, not as zero.
+type ethbeatPoint struct {
+	Timestamp int64   `json:"timestamp"`
+	TotalTvs  float64 `json:"totalTvs"`
+	BySource  struct {
+		Native    *float64 `json:"native"`
+		Canonical *float64 `json:"canonical"`
+		External  *float64 `json:"external"`
+	} `json:"bySource"`
+}
+
 func fetchL2BeatSummary() (*l2beatSummary, error) {
-	req, err := http.NewRequest(http.MethodGet, l2beatSummaryURL, nil)
-	if err != nil {
+	var projects []ethbeatProject
+	if err := getEthbeatJSON(ethbeatProjectsURL, &projects); err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "OCB-chain-kpis/1.0 (+https://openchainbench.com)")
-
-	resp, err := httpClientL2Beat.Do(req)
-	if err != nil {
-		return nil, err
+	points := map[string]ethbeatPoint{}
+	for _, c := range Registry {
+		if c.L2Beat == "" {
+			continue
+		}
+		time.Sleep(ethbeatRequestGap)
+		var series []ethbeatPoint
+		if err := getEthbeatJSON(fmt.Sprintf(ethbeatTvsURL, c.L2Beat), &series); err != nil {
+			// The row then fails its own checks in publishL2Beat and is
+			// dropped; the rest of the cohort still publishes.
+			log.Printf("[l2beat][%s] tvs series: %v", c.Slug, err)
+			continue
+		}
+		if len(series) > 0 {
+			points[c.L2Beat] = series[len(series)-1]
+		}
 	}
-	defer func() { _ = resp.Body.Close() }()
+	return buildL2BeatSummary(projects, points)
+}
 
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("l2beat: HTTP %d", resp.StatusCode)
-	}
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-
-	var out l2beatSummary
-	if err := json.Unmarshal(body, &out); err != nil {
-		return nil, err
+// buildL2BeatSummary folds the two ETHBEAT responses back into the summary
+// shape publishL2Beat reads. Split from the fetch so it is testable offline.
+//
+// A mapped project whose split is missing keeps a zero total, which
+// publishL2Beat already treats as "no data" and drops, rather than a total
+// with zero origins, which would read as a schema drift.
+func buildL2BeatSummary(projects []ethbeatProject, points map[string]ethbeatPoint) (*l2beatSummary, error) {
+	out := &l2beatSummary{Projects: map[string]l2beatProject{}}
+	for _, ep := range projects {
+		// The old summary listed layer 2s and 3s only; /v1/projects also
+		// lists other kinds of project, which carry no layer.
+		if ep.Layer == nil {
+			continue
+		}
+		p := l2beatProject{
+			Name:          ep.Name,
+			Type:          *ep.Layer,
+			IsArchived:    ep.IsArchived,
+			IsUnderReview: ep.IsUnderReview,
+		}
+		if ep.Tvs != nil {
+			p.Tvs.Breakdown.Total = ep.Tvs.Breakdown.Total
+			p.Tvs.Change7d = ep.Tvs.Change7d
+			if ep.Tvs.Timestamp > out.Chart.SyncedUntil {
+				out.Chart.SyncedUntil = ep.Tvs.Timestamp
+			}
+		}
+		if pt, ok := points[ep.ID]; ok {
+			src := pt.BySource
+			if src.Native != nil && src.Canonical != nil && src.External != nil && pt.TotalTvs > 0 {
+				// The split and its total come from the same point, so the
+				// reconstruction check compares like with like even when the
+				// series is an hour ahead of or behind the summary.
+				p.Tvs.Breakdown.Total = pt.TotalTvs
+				p.Tvs.Breakdown.Native = *src.Native
+				p.Tvs.Breakdown.Canonical = *src.Canonical
+				p.Tvs.Breakdown.External = *src.External
+			} else {
+				p.Tvs.Breakdown.Total = 0
+			}
+		} else if mapped(ep.ID) {
+			p.Tvs.Breakdown.Total = 0
+		}
+		out.Projects[ep.ID] = p
 	}
 	if len(out.Projects) == 0 {
 		return nil, fmt.Errorf("l2beat: empty_series (no projects in response)")
 	}
-	return &out, nil
+	return out, nil
+}
+
+func mapped(id string) bool {
+	for _, c := range Registry {
+		if c.L2Beat == id {
+			return true
+		}
+	}
+	return false
+}
+
+func getEthbeatJSON(url string, v any) error {
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", "OCB-chain-kpis/1.0 (+https://openchainbench.com)")
+	resp, err := httpClientL2Beat.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("l2beat: HTTP %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(body, v)
 }
