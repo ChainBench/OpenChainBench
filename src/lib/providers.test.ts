@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { getProviderRegistry } from "@/data/provider-registry";
 import { logoPath } from "@/lib/logo-manifest";
 import { canonicalize } from "./providers";
@@ -40,6 +42,7 @@ describe("reserve report issuers", () => {
   ])("%s has a product page entry and a logo", (row, slug, name, logo) => {
     expect(canonicalize(row)).toEqual({ slug, name });
     expect(logoPath(row)).toBe(logo);
+    expect(existsSync(join(process.cwd(), "public", logo))).toBe(true);
     const entry = getProviderRegistry(slug);
     expect(entry?.url).toStartWith("https://");
     expect(entry?.description).toBeTruthy();
