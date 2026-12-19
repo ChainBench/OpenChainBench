@@ -89,6 +89,7 @@ const NEEDS_LIGHT_CHIP = new Set([
   // Perp venues: aevo.svg is a black disc carrying a white glyph, so on a
   // dark page the disc disappears and the glyph floats (2026-10-28).
   "aevo",
+  "pyusd",
   // Ten-chain sweep 2026-10-07: these two ship only a monochrome mask,
   // which is invisible on a dark page without a chip behind it.
   "neox",
