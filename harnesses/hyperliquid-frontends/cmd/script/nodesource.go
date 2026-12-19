@@ -3,9 +3,11 @@ package main
 import (
 	"compress/gzip"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -97,6 +99,14 @@ type NodeSource struct {
 	mu    sync.Mutex
 	index map[string]nodeDayIndex // day -> listing entry, refreshed each sweep
 	days  map[string]*nodeDay     // day -> parsed, only whole days are kept
+	// down is set when the listing or a day fetch fails and cleared by the
+	// next listing that succeeds. While it is set, days not already cached
+	// are not requested: the publisher asks for every builder and every day
+	// in the window, and with the box unreachable each of those asks waited
+	// out the client timeout. On 2026-12-16 that stretched one publish from
+	// 9 s to 2 h 51 min (about 343 timeouts of 30 s), and with it the whole
+	// sync cycle, so the bench went stale behind a feed that was on time.
+	down bool
 }
 
 // newNodeSource returns nil when the endpoint is not configured, which is the
@@ -161,15 +171,18 @@ func (p readCloserPair) Close() error { _ = p.under.Close(); return nil }
 func (n *NodeSource) Refresh() error {
 	body, err := n.get(nodeDaysPath)
 	if err != nil {
+		n.setDown(true)
 		return err
 	}
 	defer body.Close()
 	var list []nodeDayIndex
 	if err := json.NewDecoder(body).Decode(&list); err != nil {
+		n.setDown(true)
 		return err
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
+	n.down = false
 	n.index = make(map[string]nodeDayIndex, len(list))
 	for _, e := range list {
 		n.index[e.Day] = e
@@ -272,6 +285,12 @@ func (n *NodeSource) Summary(addrs []string, day string) *daySummary {
 	return out
 }
 
+func (n *NodeSource) setDown(v bool) {
+	n.mu.Lock()
+	n.down = v
+	n.mu.Unlock()
+}
+
 // day returns a cached whole day, fetching it once.
 func (n *NodeSource) day(day string) *nodeDay {
 	n.mu.Lock()
@@ -280,13 +299,20 @@ func (n *NodeSource) day(day string) *nodeDay {
 		return d
 	}
 	e, known := n.index[day]
+	down := n.down
 	n.mu.Unlock()
-	if !known || !e.Complete {
+	if !known || !e.Complete || down {
 		return nil
 	}
 
 	body, err := n.get(nodeDailyPath + day)
 	if err != nil {
+		// Only a transport failure says the box is gone. A status error
+		// (one day missing behind a healthy listing) is about that day.
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			n.setDown(true)
+		}
 		return nil
 	}
 	defer body.Close()
