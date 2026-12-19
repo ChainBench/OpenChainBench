@@ -155,3 +155,79 @@ func TestNodeSourceAbsentWhenUnconfigured(t *testing.T) {
 		t.Fatal("a node source was built without an endpoint")
 	}
 }
+
+// With the box unreachable, the publisher still asks for every builder and
+// every day of the window. Each ask must not wait out the client timeout
+// again: the first failure marks the node down, the rest return at once,
+// a day already cached keeps serving, and the next good listing clears it.
+func TestNodeSourceStopsAskingOnceTheBoxIsDown(t *testing.T) {
+	const addr = "0xabc"
+	hits := 0
+	up := true
+	mux := http.NewServeMux()
+	mux.HandleFunc("/days", func(w http.ResponseWriter, _ *http.Request) {
+		if !up {
+			http.Error(w, "down", http.StatusBadGateway)
+			return
+		}
+		_ = json.NewEncoder(w).Encode([]nodeDayIndex{
+			{Day: "20261001", Hours: 24, Complete: true},
+			{Day: "20261002", Hours: 24, Complete: true},
+			{Day: "20261003", Hours: 24, Complete: true},
+		})
+	})
+	mux.HandleFunc("/daily/", func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		day := r.URL.Path[len("/daily/"):]
+		if !up || day != "20261001" {
+			http.Error(w, "down", http.StatusBadGateway)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(wholeDay(day, map[string]*nodeTotals{addr: {VolumeUSD: 1}}))
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	n := &NodeSource{BaseURL: srv.URL, Client: &http.Client{Timeout: 5 * time.Second},
+		index: map[string]nodeDayIndex{}, days: map[string]*nodeDay{}}
+	if err := n.Refresh(); err != nil {
+		t.Fatalf("refresh: %v", err)
+	}
+	if n.Summary([]string{addr}, "20261001") == nil {
+		t.Fatal("a whole day was not served while the box was up")
+	}
+
+	// A status error on one day, box up, must not take the node out.
+	_ = n.Summary([]string{addr}, "20261002")
+	if n.down {
+		t.Fatal("one missing day marked the whole node down")
+	}
+
+	// Now the box goes away: nothing listens at the address any more.
+	up = false
+	live := n.BaseURL
+	n.BaseURL = "http://127.0.0.1:1"
+	if err := n.Refresh(); err == nil {
+		t.Fatal("refresh against a down box returned no error")
+	}
+	before := hits
+	for i := 0; i < 50; i++ {
+		_ = n.Summary([]string{addr}, "20261002")
+		_ = n.Summary([]string{addr}, "20261003")
+	}
+	if hits != before {
+		t.Fatalf("%d day requests sent to a box marked down", hits-before)
+	}
+	if n.Summary([]string{addr}, "20261001") == nil {
+		t.Fatal("a day cached before the outage stopped serving")
+	}
+
+	up = true
+	n.BaseURL = live
+	if err := n.Refresh(); err != nil {
+		t.Fatalf("refresh after recovery: %v", err)
+	}
+	_ = n.Summary([]string{addr}, "20261002")
+	if hits == before {
+		t.Fatal("a good listing did not clear the down flag")
+	}
+}
