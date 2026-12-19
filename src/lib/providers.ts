@@ -163,6 +163,7 @@ const PRODUCT_ALIASES: Record<string, string> = {
   // Bench 268 measured the Binance Wallet swap as "binance-wallet" for a
   // day (2026-09-18); the row and the product page are "binance".
   "binance-wallet": "binance",
+  "kraken-por": "kraken",
   // Oracle pair → underlying chain / asset
   "eth-usd": "ethereum",
   "sol-usd": "solana",
@@ -247,6 +248,9 @@ const CANONICAL_NAMES: Record<string, string> = {
   meowrpc: "MeowRPC",
   usdc: "USDC",
   usdt: "USDT",
+  pyusd: "Paxos PYUSD",
+  usdg: "Paxos USDG",
+  usdp: "Paxos USDP",
   dai: "DAI",
   usde: "USDe",
   fdusd: "FDUSD",
@@ -1116,7 +1120,7 @@ const buildProvidersCached = unstable_cache(
   //      usdp, kraken-por). Lockstep with bench-unfiltered-v229.
   // v100: benches 268, 279 and 313 leave production. Lockstep with
   //       bench-unfiltered-v232.
-  ["providers-v100"],
+  ["providers-v101"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).
