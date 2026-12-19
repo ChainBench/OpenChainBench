@@ -232,6 +232,7 @@ export type BenchIndexEntry = Pick<
   | "status"
   | "higherIsBetter"
   | "lastRunAt"
+  | "expectedFreshnessSec"
 >;
 
 export type Benchmark = {
