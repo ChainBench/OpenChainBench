@@ -1,0 +1,250 @@
+# OpenChainBench. Bench № 319
+
+slug: pumpfun-launch-ws
+number: "319"
+title: Fastest pump.fun launch WebSocket feed, measured against the chain itself
+seo_title: "pump.fun launch WebSocket feeds: which reports a token launch first"
+seo_description: "Every pump.fun token launch that lands on Solana, raced across WebSocket feeds with ground truth read from the chain: signed lag from confirmation for pumpdata.fun at shred, confirmed and processed commitment, and PumpPortal at processed."
+subtitle: "Which pump.fun launch feed reports a token launch first, and how far from the chain's confirmation every feed's report lands. Ground truth is the chain, not the feeds: the harness reads pump.fun's CreateEvent from Solana and confirms each launch on chain. Rows are feed endpoints, grouped by the commitment class the harness requests."
+category: Trading
+status: draft
+
+metric: Lag versus chain confirmation
+unit: ms
+higher_is_better: false
+zero_is_a_value: true
+
+row_noun:
+  one: feed
+  many: feeds
+
+dimensions:
+  # Commitment class the harness requests from each feed. Rows are ranked
+  # only within one class: a shred row leads by construction because it
+  # reports before a block is confirmed. The first value is the headline
+  # cohort; the others are reachable through ?tier=<value>.
+  tier:
+    - { value: processed, label: Processed }
+    - { value: confirmed, label: Confirmed }
+    - { value: shred, label: Shred }
+    - { value: undocumented, label: Commitment not documented }
+
+seo_intro: |
+  For every pump.fun token launch that lands on Solana, this benchmark
+  asks one question: which WebSocket feed tells you first, and how far
+  from the chain's confirmation every feed's report lands. Ground truth
+  is read from the chain itself. The harness follows pump.fun's
+  CreateEvent transactions as they land and confirms each launch on
+  chain, so no feed helps define the race. Each arrival is stamped on
+  the harness wall clock, and provider timestamps never enter the
+  numbers. The headline is the signed median lag between a feed's
+  report and the harness's receipt of the confirmed transaction, in
+  milliseconds over a rolling 24-hour window: negative means the feed
+  reported before the chain confirmed. Up to seven ranked rows run:
+  pumpdata.fun at processed, confirmed and shred commitment,
+  PumpPortal's and PumpAPI's free keyless streams, and the Bitquery and
+  Solana Tracker streams, which need their paid keys. An eighth row,
+  the Helius LaserStream gRPC baseline, runs unranked when its endpoint
+  is configured.
+
+abstract: |
+  We race every pump.fun launch WebSocket feed against the chain. The
+  harness reads ground truth from Solana itself: it follows pump.fun's
+  CreateEvent transactions through a Yellowstone gRPC stream, or through
+  RPC logs when no gRPC endpoint is configured, polls the slot, backfills
+  missed slots with getBlock, and decodes the
+  CreateEvent instruction by its discriminator. A launch is confirmed
+  when its transaction lands, and every feed is scored against that
+  list, never against the union of the feeds.
+
+  Each feed runs the same code path and is stamped on one harness clock
+  at arrival. The headline figure is the median signed lag from the
+  harness's receipt of the launch's confirmed transaction to the feed's
+  report, in milliseconds, over launches it reported live inside a
+  rolling 24-hour window. A negative reading means the feed reported
+  before the chain confirmed, which is what the shred class does by
+  design. Lag behind the first report in the same commitment class is
+  exported alongside it as a reference.
+
+  Rows are feed endpoints, partitioned into commitment classes: shred
+  reads Solana's shred stream before confirmation, confirmed and
+  processed wait for the transaction to land. Rows are ranked within
+  one class, never across. The harness also exports the signed lag
+  versus the chain, coverage, first-report share, misses, exclusions,
+  recovery after gaps and per-feed uptime, so a reader can separate a
+  feed that is slow from a feed that is down.
+
+methodology:
+  - "Ground truth is the chain, not the feeds. The harness follows pump.fun's CreateEvent transactions on Solana mainnet, through a Yellowstone gRPC stream or, with no gRPC endpoint configured, through RPC logs, polls the slot, backfills missed slots with getBlock, and decodes the CreateEvent instruction by its discriminator. A launch counts once its transaction lands. Launches no feed saw still count against coverage."
+  - "One clock. Every feed runs the same code path and is stamped on the harness wall clock at arrival. Provider timestamps, server headers and slot times never enter the latency numbers."
+  - "The headline is signed lag versus the chain: a feed's report minus the harness's receipt of the launch's confirmed transaction. Negative means the feed reported before the chain confirmed. Lag behind the first report in the same commitment class is exported as pumpfun_launch_ws_lag_vs_first_milliseconds, a reference, and is never the headline."
+  - "Miss rule: a launch is scored for a feed 30 s after the ground truth confirmed it. The feeds do not move the chain's clock. A feed that has not reported by the deadline misses; an arrival after the deadline is a miss that still counts as coverage."
+  - "Coverage counts live reports only. A report delivered by a reconnect replay after a ground truth gap is credited in pumpfun_launch_ws_recovered_total, not as coverage: the feed did not report the launch live."
+  - "Downtime is measured, not forgiven. Latency counts only live arrivals while the feed is connected; a launch that became reportable while a feed was down is excluded from latency and counted in pumpfun_launch_ws_excluded_disconnect_total. For launches the ground truth could only backfill, miss attribution spans the whole gap window the launch could have landed in, not just the backfill's wall clock."
+  - "Commitment classes: every row is labelled with the commitment the harness requests from that feed, or undocumented when the docs name none; rows are ranked only within their class. PumpPortal's label is the provider's own: its FAQ states the websocket is at the 'processed' commitment level (pumpportal.fun/FAQ). What a provider delivered is sampled into pumpfun_launch_ws_commitment_at_receipt_total: a deterministic one-in-ten sample reading the RPC node's view one round trip after receipt."
+  - "The sample covers only reports carrying a transaction signature. PumpPortal, PumpAPI, Bitquery and Solana Tracker all send one; pumpdata.fun's carry one only when the socket asks sigs=1, which the harness never does: the pumpdata server holds sigs=1 clients up to 500 ms waiting for the signature, corrupting the arrival latency the rows measure. Reports without a signature are dropped and counted in pumpfun_launch_ws_commitment_sample_dropped_total."
+  - "Feeds are verified, not trusted: a pumpdata row refuses a connection whose hello announces a different commitment than requested (the server silently serves confirmed data when shred is not exposed), and the shred row counts the seconds the provider's own liveness announcements (hello shred_live, feed frames) say the upstream feed was not live, in pumpfun_launch_ws_shred_down_seconds_total."
+  - "Keys: pumpdata.fun keys are free with no daily cap (pumpdata.fun/keys) and its stream is free during the beta. The default deploy is keyless pumpdata confirmed, keyless PumpPortal and keyless PumpAPI. The processed and shred rows publish only with PUMPDATA_KEY_PROCESSED and PUMPDATA_KEY_SHRED set, because keyless shred sessions end after 15 minutes and wait an hour. The Bitquery and Solana Tracker rows publish only with BITQUERY_TOKEN and SOLANATRACKER_KEY set."
+  - "Helius LaserStream is an unranked baseline, not a race row: LaserStream is wire-compatible with the open Yellowstone gRPC protocol (www.helius.dev/docs/laserstream), the protocol the ground truth rides, so the row is a second Yellowstone subscription at processed commitment (www.helius.dev/docs/laserstream/grpc), measured but never ranked. It publishes only with LASERSTREAM_URL set; mainnet access needs a Helius Business plan (www.helius.dev/pricing)."
+  - "Unconfirmed reports: a mint a feed reported that the chain never confirmed within the grace window leaves the race book and is credited in pumpfun_launch_ws_unconfirmed_reports_total. Reports made while the ground truth could not read the slot, and never resolved, are credited as unverifiable in pumpfun_launch_ws_unverifiable_reports_total, not unconfirmed."
+
+faq:
+  - q: "What does this benchmark measure?"
+    a: "For every pump.fun token launch confirmed on Solana: how far from the chain's confirmation each WebSocket feed's report lands, and which feed reported the launch first. Ground truth comes from Solana itself, not from the feeds."
+  - q: "How do I read the lag versus the chain?"
+    a: "pumpfun_launch_ws_lag_vs_chain_milliseconds is the signed difference between a feed's report and the harness's receipt of the confirmed transaction. Negative means the feed reported before confirmation, which is what the shred class does by design."
+  - q: "Why are the commitment classes never ranked together?"
+    a: "Each row reads at the commitment class the harness requests: shred reports from Solana's shred layer before a block is confirmed, confirmed and processed wait for the transaction to land. Rows are ranked within one class. The signed lag versus the chain is exported for every row, so a reader can still compare classes on one axis."
+  - q: "Is the PumpPortal row really at processed commitment?"
+    a: >-
+      That is the provider's own label. PumpPortal's FAQ (pumpportal.fun/FAQ,
+      "How fast is the PumpPortal realtime data websocket?") states: "Data from
+      the PumpPortal websocket is at the 'processed' commitment level, and will
+      typically be less than 100 msec delayed behind gRPC data if you run a
+      server in New York." The harness additionally samples what the chain says
+      about each reported transaction.
+  - q: "What is the difference between the shred and confirmed rows?"
+    a: "Same provider, same stream, different commitment. Shred reports from Solana's shred layer before a block is confirmed, so some shred events later revert; confirmed waits for the block to land. A shred row leads on signed lag versus the chain by construction."
+  - q: "Do the feeds cost money?"
+    a: "PumpPortal's subscribeNewToken endpoint and PumpAPI's stream are free and keyless. pumpdata.fun issues a free API key with no daily cap, and its stream is free during the beta. The processed and shred rows need a pumpdata.fun key; the confirmed row runs keyless or keyed. Bitquery's stream needs a paid token (bitquery.io/pricing). Solana Tracker's Datastream needs a paid key (solanatracker.io/data-api). The Helius LaserStream baseline needs a Helius Business plan (www.helius.dev/pricing)."
+  - q: "Some feeds document no commitment level. How are they classified?"
+    a: "PumpAPI, Bitquery and Solana Tracker name no commitment level in their docs, so their rows sit in the undocumented tier. The harness samples what each actually delivered: every launch they report carries a transaction signature, and the sample reads the chain's confirmation status back for it one round trip after receipt. ChainBench can move a row into a commitment class once the samples show one."
+  - q: "Does the Solana Tracker row measure the chain?"
+    a: "No, it measures Solana Tracker's indexer. The latest-tokens room streams newly indexed tokens (docs.solanatracker.io/datastream/websockets/latesttokens), so the row's arrival timing is the provider's indexing delay, not the chain's. The docs name no commitment level, so the row sits in the undocumented tier and the harness samples what it delivered."
+  - q: "What happens when a feed disconnects?"
+    a: "Launches that became reportable while a feed was down are excluded from its latency, not scored against it, and are counted in pumpfun_launch_ws_excluded_disconnect_total. Downtime itself is published as pumpfun_launch_ws_feed_disconnected_seconds_total, and a launch missed entirely while down counts as a miss."
+  - q: "What does a zero reading mean?"
+    a: "Zero is a value, not a gap: the feed's report landed exactly at the reference time. It happens on lag versus the first report, where the feed that reports first reads 0 by construction."
+  - q: "Can I run the harness myself?"
+    a: "Yes. The Go harness is in harnesses/pumpfun-launch-ws with a README covering local runs, Docker and Railway. Set RPC_WS_URL and RPC_URL to your Solana RPC, and PUMPDATA_KEY_PROCESSED or PUMPDATA_KEY_SHRED if you want those rows."
+  - q: "What is the Helius LaserStream row?"
+    a: "An unranked baseline, not a race row. LaserStream is wire-compatible with the open Yellowstone gRPC protocol (www.helius.dev/docs/laserstream), the same protocol the ground truth rides, so the row is a second Yellowstone subscription at processed commitment (www.helius.dev/docs/laserstream/grpc). Ranking one protocol against itself would be a tautology, so the row is measured and published but never ranked. It publishes only with LASERSTREAM_URL set; mainnet access needs a Helius Business plan (www.helius.dev/pricing)."
+
+source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/pumpfun-launch-ws
+
+prometheus:
+  window: 24h
+  freshness_metric: pumpfun_launch_ws_launches_total
+  probe_ok: sum(changes(pumpfun_launch_ws_launches_total[15m]))
+
+providers:
+  - slug: pumpdata-processed
+    name: pumpdata.fun processed
+    tier: processed
+    tag: WebSocket, processed commitment, free key
+    formula: "Median signed lag from the harness's receipt of the launch's confirmed transaction to this feed's report, over launches it reported live in the rolling 24 h window. Negative means the feed reported before confirmation."
+    queries:
+      p50: histogram_quantile(0.5, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="pumpdata", commitment="processed"}[24h])))
+      p90: histogram_quantile(0.9, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="pumpdata", commitment="processed"}[24h])))
+      p99: histogram_quantile(0.99, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="pumpdata", commitment="processed"}[24h])))
+      mean: sum(rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_sum{provider="pumpdata", commitment="processed"}[24h])) / sum(rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_count{provider="pumpdata", commitment="processed"}[24h]))
+      success: clamp_max(avg(pumpfun_launch_ws_coverage_pct{provider="pumpdata", commitment="processed"}) / 100, 1)
+      sample_size: sum(increase(pumpfun_launch_ws_lag_vs_chain_milliseconds_count{provider="pumpdata", commitment="processed"}[24h]))
+      series: histogram_quantile(0.5, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="pumpdata", commitment="processed"}[1h])))
+      live_activity: max(pumpfun_launch_ws_feed_health{feed="pumpdata/processed"})
+
+  - slug: pumpportal
+    name: PumpPortal
+    tier: processed
+    tag: WebSocket subscribeNewToken, processed commitment, keyless
+    formula: "Median signed lag from the harness's receipt of the launch's confirmed transaction to PumpPortal's report, over launches it reported live in the rolling 24 h window. Negative means the feed reported before confirmation."
+    queries:
+      p50: histogram_quantile(0.5, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="pumpportal", commitment="processed"}[24h])))
+      p90: histogram_quantile(0.9, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="pumpportal", commitment="processed"}[24h])))
+      p99: histogram_quantile(0.99, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="pumpportal", commitment="processed"}[24h])))
+      mean: sum(rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_sum{provider="pumpportal", commitment="processed"}[24h])) / sum(rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_count{provider="pumpportal", commitment="processed"}[24h]))
+      success: clamp_max(avg(pumpfun_launch_ws_coverage_pct{provider="pumpportal", commitment="processed"}) / 100, 1)
+      sample_size: sum(increase(pumpfun_launch_ws_lag_vs_chain_milliseconds_count{provider="pumpportal", commitment="processed"}[24h]))
+      series: histogram_quantile(0.5, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="pumpportal", commitment="processed"}[1h])))
+      live_activity: max(pumpfun_launch_ws_feed_health{feed="pumpportal/processed"})
+
+  - slug: pumpapi
+    name: PumpAPI
+    tier: undocumented
+    tag: WebSocket firehose, commitment undocumented, keyless
+    formula: "Median signed lag from the harness's receipt of the launch's confirmed transaction to this feed's report, over launches it reported live in the rolling 24 h window. Negative means the feed reported before confirmation."
+    queries:
+      p50: histogram_quantile(0.5, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="pumpapi", commitment="undocumented"}[24h])))
+      p90: histogram_quantile(0.9, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="pumpapi", commitment="undocumented"}[24h])))
+      p99: histogram_quantile(0.99, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="pumpapi", commitment="undocumented"}[24h])))
+      mean: sum(rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_sum{provider="pumpapi", commitment="undocumented"}[24h])) / sum(rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_count{provider="pumpapi", commitment="undocumented"}[24h]))
+      success: clamp_max(avg(pumpfun_launch_ws_coverage_pct{provider="pumpapi", commitment="undocumented"}) / 100, 1)
+      sample_size: sum(increase(pumpfun_launch_ws_lag_vs_chain_milliseconds_count{provider="pumpapi", commitment="undocumented"}[24h]))
+      series: histogram_quantile(0.5, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="pumpapi", commitment="undocumented"}[1h])))
+      live_activity: max(pumpfun_launch_ws_feed_health{feed="pumpapi/undocumented"})
+
+  - slug: bitquery
+    name: Bitquery
+    tier: undocumented
+    tag: WebSocket, paid token, commitment undocumented
+    formula: "Median signed lag from the harness's receipt of the launch's confirmed transaction to this feed's report, over launches it reported live in the rolling 24 h window. Negative means the feed reported before confirmation."
+    queries:
+      p50: histogram_quantile(0.5, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="bitquery", commitment="undocumented"}[24h])))
+      p90: histogram_quantile(0.9, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="bitquery", commitment="undocumented"}[24h])))
+      p99: histogram_quantile(0.99, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="bitquery", commitment="undocumented"}[24h])))
+      mean: sum(rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_sum{provider="bitquery", commitment="undocumented"}[24h])) / sum(rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_count{provider="bitquery", commitment="undocumented"}[24h]))
+      success: clamp_max(avg(pumpfun_launch_ws_coverage_pct{provider="bitquery", commitment="undocumented"}) / 100, 1)
+      sample_size: sum(increase(pumpfun_launch_ws_lag_vs_chain_milliseconds_count{provider="bitquery", commitment="undocumented"}[24h]))
+      series: histogram_quantile(0.5, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="bitquery", commitment="undocumented"}[1h])))
+      live_activity: max(pumpfun_launch_ws_feed_health{feed="bitquery/undocumented"})
+
+  - slug: solanatracker
+    name: Solana Tracker
+    tier: undocumented
+    tag: WebSocket, paid key, commitment undocumented
+    formula: "Median signed lag from the harness's receipt of the launch's confirmed transaction to this feed's report, over launches it reported live in the rolling 24 h window. Negative means the feed reported before confirmation."
+    queries:
+      p50: histogram_quantile(0.5, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="solanatracker", commitment="undocumented"}[24h])))
+      p90: histogram_quantile(0.9, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="solanatracker", commitment="undocumented"}[24h])))
+      p99: histogram_quantile(0.99, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="solanatracker", commitment="undocumented"}[24h])))
+      mean: sum(rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_sum{provider="solanatracker", commitment="undocumented"}[24h])) / sum(rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_count{provider="solanatracker", commitment="undocumented"}[24h]))
+      success: clamp_max(avg(pumpfun_launch_ws_coverage_pct{provider="solanatracker", commitment="undocumented"}) / 100, 1)
+      sample_size: sum(increase(pumpfun_launch_ws_lag_vs_chain_milliseconds_count{provider="solanatracker", commitment="undocumented"}[24h]))
+      series: histogram_quantile(0.5, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="solanatracker", commitment="undocumented"}[1h])))
+      live_activity: max(pumpfun_launch_ws_feed_health{feed="solanatracker/undocumented"})
+
+  - slug: helius-laserstream
+    name: Helius LaserStream
+    tier: processed
+    unranked: raw gRPC baseline
+    tag: raw gRPC baseline, unranked
+    formula: "Median signed lag from the harness's receipt of the launch's confirmed transaction to this feed's report, over launches it reported live in the rolling 24 h window. Negative means the feed reported before confirmation."
+    queries:
+      p50: histogram_quantile(0.5, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="helius-laserstream", commitment="processed"}[24h])))
+      p90: histogram_quantile(0.9, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="helius-laserstream", commitment="processed"}[24h])))
+      p99: histogram_quantile(0.99, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="helius-laserstream", commitment="processed"}[24h])))
+      mean: sum(rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_sum{provider="helius-laserstream", commitment="processed"}[24h])) / sum(rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_count{provider="helius-laserstream", commitment="processed"}[24h]))
+      success: clamp_max(avg(pumpfun_launch_ws_coverage_pct{provider="helius-laserstream", commitment="processed"}) / 100, 1)
+      sample_size: sum(increase(pumpfun_launch_ws_lag_vs_chain_milliseconds_count{provider="helius-laserstream", commitment="processed"}[24h]))
+      series: histogram_quantile(0.5, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="helius-laserstream", commitment="processed"}[1h])))
+      live_activity: max(pumpfun_launch_ws_feed_health{feed="helius-laserstream/processed"})
+
+  - slug: pumpdata-confirmed
+    name: pumpdata.fun confirmed
+    tier: confirmed
+    tag: WebSocket, confirmed commitment, keyless default
+    formula: "Median signed lag from the harness's receipt of the launch's confirmed transaction to this feed's report, over launches it reported live in the rolling 24 h window. Negative means the feed reported before confirmation."
+    queries:
+      p50: histogram_quantile(0.5, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="pumpdata", commitment="confirmed"}[24h])))
+      p90: histogram_quantile(0.9, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="pumpdata", commitment="confirmed"}[24h])))
+      p99: histogram_quantile(0.99, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="pumpdata", commitment="confirmed"}[24h])))
+      mean: sum(rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_sum{provider="pumpdata", commitment="confirmed"}[24h])) / sum(rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_count{provider="pumpdata", commitment="confirmed"}[24h]))
+      success: clamp_max(avg(pumpfun_launch_ws_coverage_pct{provider="pumpdata", commitment="confirmed"}) / 100, 1)
+      sample_size: sum(increase(pumpfun_launch_ws_lag_vs_chain_milliseconds_count{provider="pumpdata", commitment="confirmed"}[24h]))
+      series: histogram_quantile(0.5, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="pumpdata", commitment="confirmed"}[1h])))
+      live_activity: max(pumpfun_launch_ws_feed_health{feed="pumpdata/confirmed"})
+
+  - slug: pumpdata-shred
+    name: pumpdata.fun shred
+    tier: shred
+    tag: WebSocket, shred commitment, free key
+    formula: "Median signed lag from the harness's receipt of the launch's confirmed transaction to this feed's report, over launches it reported live in the rolling 24 h window. Negative means the feed reported before confirmation."
+    queries:
+      p50: histogram_quantile(0.5, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="pumpdata", commitment="shred"}[24h])))
+      p90: histogram_quantile(0.9, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="pumpdata", commitment="shred"}[24h])))
+      p99: histogram_quantile(0.99, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="pumpdata", commitment="shred"}[24h])))
+      mean: sum(rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_sum{provider="pumpdata", commitment="shred"}[24h])) / sum(rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_count{provider="pumpdata", commitment="shred"}[24h]))
+      success: clamp_max(avg(pumpfun_launch_ws_coverage_pct{provider="pumpdata", commitment="shred"}) / 100, 1)
+      sample_size: sum(increase(pumpfun_launch_ws_lag_vs_chain_milliseconds_count{provider="pumpdata", commitment="shred"}[24h]))
+      series: histogram_quantile(0.5, sum by (le) (rate(pumpfun_launch_ws_lag_vs_chain_milliseconds_bucket{provider="pumpdata", commitment="shred"}[1h])))
+      live_activity: max(pumpfun_launch_ws_feed_health{feed="pumpdata/shred"})
