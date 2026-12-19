@@ -62,7 +62,10 @@ func loadEnv() (*Config, error) {
 		XmrListURL: envStr("XMR_LIST_URL", "https://api.unstoppableswap.net/api/list"),
 		// Not on basicswapdex.com: the book lives on a separate markets
 		// host, which is why probing the project domain found nothing.
-		BasicSwapURL: envStr("BASICSWAP_URL", "https://markets.basicswapdex.com/orderbook.json"),
+		// The book moved off markets.basicswapdex.com around 2026-12-17; the
+		// old host now 302s to the new site's root, an HTML page, so the
+		// JSON decode failed on every tick.
+		BasicSwapURL: envStr("BASICSWAP_URL", "https://orderbook.basicswapdex.com/orderbook.json"),
 
 		// Maya's own ZEC inbound address, handed over by its quote endpoint
 		// and base58check-verified. Using an address the rail itself uses
