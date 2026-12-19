@@ -23,7 +23,13 @@ const EXPIRED_AFTER_HOURS = 168;
 const indexSchema = z.object({
   builtAt: z.union([z.string(), z.number()]).optional(),
   benches: z.array(
-    z.object({ slug: z.string(), status: z.string().optional(), lastRunAt: z.string().nullable().optional(), category: z.string().optional() }),
+    z.object({
+      slug: z.string(),
+      status: z.string().optional(),
+      lastRunAt: z.string().nullable().optional(),
+      category: z.string().optional(),
+      expectedFreshnessSec: z.number().nullable().optional(),
+    }),
   ),
 });
 const sitemapSchema = z.object({ providerSlugs: z.array(z.string()).optional() });
@@ -58,7 +64,11 @@ export async function loadBenchHealth(now = Date.now()): Promise<BenchHealth> {
   const rows: BenchRow[] = blob.benches.filter((b) => b.status === "live").map((b) => {
     const t = Date.parse(b.lastRunAt ?? "");
     const ageHours = Number.isFinite(t) ? (now - t) / 3_600_000 : null;
-    const state = ageHours == null ? "unknown" : ageHours > EXPIRED_AFTER_HOURS ? "expired" : ageHours > STALE_AFTER_HOURS ? "stale" : "fresh";
+    // A bench's own expected freshness raises the bar when it is longer than
+    // a day: bench 030's source publishes day D on D+2, so it is 32 to 57 h
+    // old when everything works, and a flat 24 h flagged it permanently.
+    const staleAfter = Math.max(STALE_AFTER_HOURS, (b.expectedFreshnessSec ?? 0) / 3600);
+    const state = ageHours == null ? "unknown" : ageHours > EXPIRED_AFTER_HOURS ? "expired" : ageHours > staleAfter ? "stale" : "fresh";
     return { slug: b.slug, category: b.category ?? "Uncategorised", lastRunAt: b.lastRunAt ?? null, ageHours, state };
   });
   const cats = new Map<string, { total: number; stale: number; expired: number }>();

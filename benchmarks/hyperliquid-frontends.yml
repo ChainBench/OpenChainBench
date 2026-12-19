@@ -17,7 +17,7 @@ disclaimer: |
 
 
 seo_intro: |
-  This page answers one question. Which Hyperliquid frontend collected the most builder fee revenue in USD over the last 24 hours, 7 days and 30 days. Every Hyperliquid order can attach an optional on-chain builder field. Frontends like Phantom Perps, MetaMask, Rabby, Insilico, based.app, OneKey, Axiom and pvp.trade write their wallet address into this field on every fill they route, then collect a share of the taker fee as their own rebate (capped at 100 basis points on perps, 1000 on spot). The bench ranks {{count}} frontends by the dollar amount each one collected through this mechanism, surfacing the real revenue scale of the Hyperliquid frontend ecosystem rather than a percentage ratio that hides the actual numbers. Data comes from the per-builder fills CSV that Hyperliquid publishes for every UTC day on its public stats feed, and from our own Hyperliquid node where it holds a day end to end: that export stops around 12:10 UTC on most days, so a day the node carries in full replaces the export's copy of it. A Go harness on OCB infrastructure downloads each builder's file once the day is published, sums fees, notional and distinct wallets per builder, keeps 30 days of files for the 7 day and 30 day windows, and exposes Prometheus gauges that this page consumes, including a count of how many days of the window were measured by the node rather than read from the export. Day D lands on the feed early on D+1, so every number here describes the last complete UTC day and every builder is measured on the same day. Companion tabs surface volume routed, unique users and the trader perspective effective fee in basis points.
+  This page answers one question. Which Hyperliquid frontend collected the most builder fee revenue in USD over the last 24 hours, 7 days and 30 days. Every Hyperliquid order can attach an optional on-chain builder field. Frontends like Phantom Perps, MetaMask, Rabby, Insilico, based.app, OneKey, Axiom and pvp.trade write their wallet address into this field on every fill they route, then collect a share of the taker fee as their own rebate (capped at 100 basis points on perps, 1000 on spot). The bench ranks {{count}} frontends by the dollar amount each one collected through this mechanism, surfacing the real revenue scale of the Hyperliquid frontend ecosystem rather than a percentage ratio that hides the actual numbers. Data comes from the per-builder fills CSV that Hyperliquid publishes for every UTC day on its public stats feed, and from our own Hyperliquid node where it holds a day end to end: that export stops around 12:10 UTC on most days, so a day the node carries in full replaces the export's copy of it. A Go harness on OCB infrastructure downloads each builder's file once the day is published, sums fees, notional and distinct wallets per builder, keeps 30 days of files for the 7 day and 30 day windows, and exposes Prometheus gauges that this page consumes, including a count of how many days of the window were measured by the node rather than read from the export. Day D lands on the feed on D+2, so every number here describes the last complete UTC day and every builder is measured on the same day. Companion tabs surface volume routed, unique users and the trader perspective effective fee in basis points.
 
 
 abstract: |
@@ -55,7 +55,7 @@ abstract: |
 
 methodology:
   - "Data source. Hyperliquid publishes one CSV per builder address and UTC day at stats-data.hyperliquid.xyz/Mainnet/builder_fills/<address>/<YYYYMMDD>.csv.lz4, listing every fill that carried that builder code with time, wallet, coin, price, size, taker flag, closed PnL and builder fee in USDC. The feed is public and keyless; a missing file answers 403."
-  - "Cadence. Day D is published early on D+1 (observed 02:45 to 03:30 UTC). The harness re-checks the feed every 30 minutes, downloads new files into a local mirror, and switches the whole cohort to day D once at least five builders have a file and the batch has settled for 45 minutes. Prometheus scrapes the gauges every 30 seconds. End-to-end lag from a fill to this page is 3 to 27 hours."
+  - "Cadence. Day D is published on D+2 (observed about 07:40 UTC in December 2026; it was early on D+1 until the autumn). The harness re-checks the feed every 30 minutes, downloads new files into a local mirror, and switches the whole cohort to day D once at least five builders have a file and the batch has settled for 45 minutes. Prometheus scrapes the gauges every 30 seconds. End-to-end lag from a fill to this page is 32 to 57 hours."
   - "Headline calculation. For each builder, the sum of builder_fee over every fill in the day-D file. The 7 day and 30 day figures sum the same field over the files of the 7 and 30 UTC days ending on D, so the three ranges are consistent and every builder is compared on the same days."
   - "Volume companion. Notional is px times sz per fill, summed the same way for the day, 7 day and 30 day windows."
   - "Users. Distinct wallets in the day-D file. The 7 day and 30 day counts are unions of the daily wallet sets, never sums, so a wallet active every day counts once."
@@ -103,9 +103,11 @@ source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/hyperli
 
 prometheus:
   window: 24h
-  # The feed publishes day D early on D+1; the gauges describe that day and
-  # the timestamp below is its end. A day plus the publish lag is normal.
-  expected_freshness_seconds: 129600
+  # The feed publishes day D on D+2 around 07:40 UTC (since late 2026; it
+  # was early on D+1 before). The gauges describe that day and the timestamp
+  # below is its end, so the age runs from about 32 h at publish to about
+  # 57 h just before the next day lands. 60 h is the normal ceiling.
+  expected_freshness_seconds: 216000
   freshness_timestamp_metric: hl_frontend_data_day_end_unix_v2
 
 # Gauges from harnesses/hyperliquid-frontends (feed edition). All carry the
