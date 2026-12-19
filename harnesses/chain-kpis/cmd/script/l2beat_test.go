@@ -104,46 +104,82 @@ func TestMedianIsTheAverageOfTheTwoMiddlesWhenEven(t *testing.T) {
 	}
 }
 
-// The shape of the live payload, captured from l2beat.com/api/scaling/summary
-// on 2026-09-23. Guards the field names: change7d is a ratio, not a percent,
-// and the breakdown keys are the ones we read.
+// The shapes of the two live ETHBEAT payloads, captured on 2026-12-19 from
+// api.ethbeat.org/v1/projects and /v1/tvs/base?range=7d. Guards the field
+// names: change7d is a ratio, not a percent, the split lives under bySource
+// on the series and nowhere on the summary, and tvs.timestamp is the clock
+// that stops when ETHBEAT stalls while still answering 200.
 func TestParsesTheLivePayloadShape(t *testing.T) {
-	// syncedUntil 1790157600 is 2026-09-23 10:00:00 UTC, read live at
-	// 11:29 UTC: the series is hourly and was 89 minutes behind, which is
-	// why the bench reads this clock and not our own fetch time.
-	const body = `{"chart":{"syncedUntil":1790157600},
-	  "projects":{"base":{"id":"base","name":"Base Chain","isArchived":false,
-	  "tvs":{"breakdown":{"total":16441422848,"native":8222340259.25,
-	  "canonical":3121029128.129638,"external":5098059233.275391,
-	  "stablecoin":4792403636,"btc":4165800685},"change7d":0.1524300323433938}}}}`
+	const projects = `[{"id":"base","name":"Base Chain","layer":"layer2","isArchived":false,
+	  "isUnderReview":false,"tvs":{"timestamp":1797678000,"breakdown":{"total":12885051943.961273,
+	  "ether":1743634845.9036722,"stablecoin":4834872328.368282,"associated":0},
+	  "change7d":0.05926334840285796}},
+	  {"id":"some-dapp","name":"Not a chain","isArchived":false,"tvs":null}]`
+	const series = `[{"timestamp":1797674400,"totalTvs":1,"bySource":{"native":1,"canonical":0,"external":0}},
+	  {"timestamp":1797678000,"totalTvs":12885051943.961273,"bySource":{"native":5975849659.749023,
+	  "canonical":2139275617.3692808,"external":4769926666.842969},"byCategory":{"stablecoins":4834872328.368282},
+	  "ethPrice":1566.55}]`
 
-	var s l2beatSummary
-	if err := json.Unmarshal([]byte(body), &s); err != nil {
-		t.Fatalf("unmarshal: %v", err)
+	var ps []ethbeatProject
+	if err := json.Unmarshal([]byte(projects), &ps); err != nil {
+		t.Fatalf("unmarshal projects: %v", err)
+	}
+	var pts []ethbeatPoint
+	if err := json.Unmarshal([]byte(series), &pts); err != nil {
+		t.Fatalf("unmarshal series: %v", err)
+	}
+	s, err := buildL2BeatSummary(ps, map[string]ethbeatPoint{"base": pts[len(pts)-1]})
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	if _, ok := s.Projects["some-dapp"]; ok {
+		t.Fatalf("a project with no layer joined the cohort")
 	}
 	p := s.Projects["base"]
 	b := p.Tvs.Breakdown
 	if b.Total == 0 || b.Native == 0 || b.Canonical == 0 || b.External == 0 {
 		t.Fatalf("a breakdown field did not bind: %+v", b)
 	}
-	// The three origins must reconstruct the total, or "bridged" is not
-	// "everything that is not native" and the derived gauge is wrong.
 	sum := b.Native + b.Canonical + b.External
 	if math.Abs(sum-b.Total)/b.Total > 0.001 {
 		t.Fatalf("native+canonical+external = %.0f but total = %.0f", sum, b.Total)
 	}
 	bridged := b.Canonical + b.External
-	if math.Abs(bridged-8219088361)/bridged > 0.001 {
-		t.Fatalf("bridged TVL = %.0f, want ~8219088361", bridged)
+	if math.Abs(bridged-6909202284)/bridged > 0.001 {
+		t.Fatalf("bridged TVL = %.0f, want ~6909202284", bridged)
 	}
-	if p.Tvs.Change7d == nil {
-		t.Fatalf("change7d did not bind; the key was renamed upstream")
+	if p.Type != "layer2" {
+		t.Fatalf("layer did not bind: %q", p.Type)
 	}
-	if *p.Tvs.Change7d > 1 {
-		t.Fatalf("change7d = %v; it is a ratio, a value above 1 means the unit changed upstream", *p.Tvs.Change7d)
+	if p.Tvs.Change7d == nil || *p.Tvs.Change7d > 1 {
+		t.Fatalf("change7d did not bind as a ratio: %v", p.Tvs.Change7d)
 	}
-	if s.Chart.SyncedUntil == 0 {
-		t.Fatalf("chart.syncedUntil did not bind; it is the only clock that stops when L2Beat stalls while still answering 200")
+	if s.Chart.SyncedUntil != 1797678000 {
+		t.Fatalf("syncedUntil = %d, want the summary's tvs.timestamp", s.Chart.SyncedUntil)
+	}
+}
+
+// A mapped row whose split could not be read must not publish its total
+// with three zero origins: that would be a $0 bridged TVL at full health.
+func TestAMappedRowWithoutItsSplitPublishesNothing(t *testing.T) {
+	total := 1e9
+	ch := 0.01
+	layer := "layer2"
+	ep := ethbeatProject{ID: "base", Name: "Base", Layer: &layer}
+	ep.Tvs = &struct {
+		Timestamp int64 `json:"timestamp"`
+		Breakdown struct {
+			Total float64 `json:"total"`
+		} `json:"breakdown"`
+		Change7d *float64 `json:"change7d"`
+	}{Timestamp: 1, Change7d: &ch}
+	ep.Tvs.Breakdown.Total = total
+	s, err := buildL2BeatSummary([]ethbeatProject{ep}, map[string]ethbeatPoint{})
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	if got := s.Projects["base"].Tvs.Breakdown.Total; got != 0 {
+		t.Fatalf("total = %v, want 0 so publishL2Beat drops the row", got)
 	}
 }
 
