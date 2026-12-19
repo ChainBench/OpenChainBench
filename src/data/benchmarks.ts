@@ -167,6 +167,10 @@ export function toBenchIndexEntry(b: Benchmark): BenchIndexEntry {
     status: b.status,
     higherIsBetter: b.higherIsBetter,
     lastRunAt: b.lastRunAt,
+    // Read by the CRM health page, so a bench whose source publishes once a
+    // day with a lag (bench 030: day D lands on D+2) is judged against its
+    // own normal age rather than a flat 24 h.
+    expectedFreshnessSec: b.expectedFreshnessSec,
   };
 }
 
