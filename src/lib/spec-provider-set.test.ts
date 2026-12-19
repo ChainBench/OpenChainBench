@@ -53,6 +53,31 @@ describe("the provider set behind the cache keys", () => {
     const hash = createHash("sha256").update(sets.join("\n")).digest("hex").slice(0, 16);
     const count = sets.reduce((n, s) => n + s.split(":")[1].split(",").length, 0);
 
+    // An ARRIVAL on 2026-12-19: bench 319 pumpfun-launch-ws arrives as a
+    // DRAFT with four rows (pumpdata-shred, pumpdata-confirmed,
+    // pumpdata-processed, pumpportal) and a tier dimension. The hash moves
+    // because the spec declares the rows; the cache keys do NOT move yet.
+    // A draft bench publishes no rows at all (bench 313, v156), so the key
+    // move belongs to the commit that flips the spec to live, and the
+    // registry entries and product pages arrive with it too.
+    //
+    // An ADDITION on 2026-12-19: PumpAPI joins draft bench 319 as a fifth
+    // row (undocumented tier). Same rule: the hash moves, the cache keys
+    // stay until the bench flips live.
+    //
+    // An ADDITION on 2026-12-19: Bitquery joins draft bench 319 as a sixth
+    // row (undocumented tier, paid token). Same rule: the hash moves, the
+    // cache keys stay until the bench flips live.
+    //
+    // An ADDITION on 2026-12-19: Solana Tracker joins draft bench 319 as a
+    // seventh row (undocumented tier, paid key). Same rule: the hash
+    // moves, the cache keys stay until the bench flips live.
+    //
+    // An ADDITION on 2026-12-19: the Helius LaserStream unranked gRPC
+    // baseline joins draft bench 319 as an eighth row (processed tier,
+    // unranked, endpoint-gated). Same rule: the hash moves, the cache
+    // keys stay until the bench flips live.
+    //
     // A REMOVAL on 2026-12-18: bench 317 drops Nova x500 and Nova BTC
     // x1000 (kind and bucket dimensions): v230/v223/v139, providers-v98.
     //
@@ -297,6 +322,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("becf25a9b3035279");
+    ).toBe("db6f38e5796d1f97");
   });
 });
