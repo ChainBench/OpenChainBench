@@ -52,6 +52,8 @@ findings:
 
 source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/reserve-report-freshness
 
+data_credit: "Reserve report data provided by Aevum Protocol (https://aevumprotocol.io/watch)."
+
 prometheus:
   window: 24h
   # Per-issuer stamp: equal to watch.json's updatedAt, exported only while the
