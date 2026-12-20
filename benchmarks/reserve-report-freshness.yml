@@ -39,7 +39,7 @@ methodology:
   - "Source: aevumprotocol.io/watch.json, rebuilt daily after Aevum Watch checks every issuer page. The harness polls it hourly with a 10 second timeout and keeps the last good values on a failed poll."
   - "Report age: now minus the end of the period covered by the issuer's newest listed report (periodEnd, ISO 8601, end of day UTC). A monthly report for October counts from October 31, 23:59:59 UTC."
   - "Publication lag: the time Aevum first saw the newest report minus its period end. Exported only for reports Aevum saw go live; reports that were already online when monitoring of that issuer began (backfilled) have no lag, because their first-seen time is the start of monitoring, not the issuer's publication. Aevum checks once a day, so the lag is an upper bound by up to a day."
-  - "Reports sealed: report files from the issuer whose keccak-256 fingerprint is sealed on Ethereum. Each file is sealed in one daily batch transaction; the proof page for each fingerprint is linked from aevumprotocol.io/watch."
+  - "Reports sealed: report files from the issuer whose keccak-256 fingerprint is sealed on Ethereum. Each file is sealed in one daily batch transaction; the proof page for each fingerprint is linked from https://aevumprotocol.io/watch."
   - "Changed after sealing: confirmed events where a sealed file changed (new fingerprint at the same address) or disappeared from the issuer's page. Aevum confirms a change on two checks at least an hour apart. New reports are not counted here."
   - "Success: 100% when the issuer's row passed its latest validation in the last hour, 0% when it failed. A row passes when its newest listed report was found, and its period end and first-seen time are valid UTC timestamps with the period end in the past and the report seen after it. A row that fails leaves the ranking at once and is listed below the ranked issuers within the hour with 0% success, instead of disappearing."
   - "The age shown is the latest value in the last hour, not a 24-hour average: the age grows continuously, and an average would lag by about half a day and mix two reports for a day after a new one lands."
@@ -51,6 +51,8 @@ findings:
   - "{{name:kraken-por}} publishes periodic proof-of-reserves snapshots: the newest is {{p50:kraken-por}} past its snapshot date."
 
 source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/reserve-report-freshness
+
+data_credit: "Reserve report data provided by Aevum Protocol (https://aevumprotocol.io/watch)."
 
 prometheus:
   window: 24h
