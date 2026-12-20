@@ -1402,6 +1402,11 @@ export function BenchmarkBody({
               )}
             </div>
           </div>
+          {benchmark.dataCredit && (
+            <p className="mt-2 text-[11px] text-ink-muted">
+              <LinkifiedText text={benchmark.dataCredit} />
+            </p>
+          )}
 
           {benchmark.stackedShare && (
             <StackedShareChart slug={benchmark.slug} />
@@ -1459,11 +1464,6 @@ export function BenchmarkBody({
               </>
             )}
           </div>
-          {benchmark.dataCredit && (
-            <p className="mt-2 text-[11px] text-ink-muted">
-              <LinkifiedText text={benchmark.dataCredit} />
-            </p>
-          )}
 
           {viewBenchmark.unit !== "count" &&
             Object.keys(benchmark.extras.regions).length > 0 && (
