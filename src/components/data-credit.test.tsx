@@ -7,6 +7,7 @@ import {
 import { outboundHref } from "@/lib/outbound-click";
 import { overlayEditorial } from "@/lib/spec";
 import { LinkifiedText } from "./linkified-text";
+import { MethodologyBullets } from "./methodology-bullets";
 
 test.each([
   {
@@ -33,4 +34,19 @@ test.each([
   expect(html).toContain(lead);
   expect(html).toContain(`href="${outboundHref(href)}"`);
   expect(html).toContain(`>${label}</a>`);
+});
+
+test("reserve-report-freshness methodology links Aevum Watch", async () => {
+  const specs = await loadSpecsUncached();
+  const spec = specs.find((s) => s.slug === "reserve-report-freshness");
+  if (!spec) throw new Error("reserve-report-freshness spec missing");
+  const { methodology } = overlayEditorial(draftPlaceholderForSpec(spec), spec);
+
+  const html = renderToStaticMarkup(
+    <MethodologyBullets bullets={methodology} />,
+  );
+
+  expect(html).toContain(
+    `href="${outboundHref("https://aevumprotocol.io/watch")}"`,
+  );
 });
