@@ -52,7 +52,7 @@ findings:
 
 source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/reserve-report-freshness
 
-data_credit: "Reserve report data provided by Aevum Protocol (https://aevumprotocol.io/watch)."
+data_credit: "Data source: Aevum Protocol, https://aevumprotocol.io/watch"
 
 prometheus:
   window: 24h

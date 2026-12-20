@@ -42,7 +42,7 @@ import { defaultViewFor, viewsForBenchmark } from "@/lib/views";
 import { isSelectablePanelView, resolvePanelView } from "@/lib/panel-view";
 import { useViewPreference } from "@/hooks/use-view-preference";
 import type { ChainMeta } from "@/components/chain-tabs";
-import { FileText, Check } from "lucide-react";
+import { ArrowUpRight, Check, FileText } from "lucide-react";
 import { Hint } from "@/components/hint";
 import { StackedShareChart } from "@/components/stacked-share-chart";
 
@@ -1417,7 +1417,24 @@ export function BenchmarkBody({
 
           <ProviderFootnotes benchmark={viewBenchmark} className="mt-8" />
 
-          <div className={"mt-8 card-soft rounded-xl p-4 sm:p-6 lg:p-8" + pendingCls}>
+          {benchmark.dataCredit && (
+            <p className="mt-8 text-[11px] uppercase tracking-[0.16em] text-ink-muted">
+              <LinkifiedText
+                text={benchmark.dataCredit}
+                linkClassName="lnk"
+                linkIcon={
+                  <ArrowUpRight size={12} strokeWidth={2} className="inline ml-1" />
+                }
+              />
+            </p>
+          )}
+          <div
+            className={
+              (benchmark.dataCredit ? "mt-2" : "mt-8") +
+              " card-soft rounded-xl p-4 sm:p-6 lg:p-8" +
+              pendingCls
+            }
+          >
             {hasLongHistory && longRangeKey ? (
               <>
                 <p className="label-mono text-ink-faint mb-4">
@@ -1459,11 +1476,6 @@ export function BenchmarkBody({
               </>
             )}
           </div>
-          {benchmark.dataCredit && (
-            <p className="mt-2 text-[11px] text-ink-muted">
-              <LinkifiedText text={benchmark.dataCredit} />
-            </p>
-          )}
 
           {viewBenchmark.unit !== "count" &&
             Object.keys(benchmark.extras.regions).length > 0 && (

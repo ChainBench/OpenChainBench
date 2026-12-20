@@ -17,7 +17,7 @@ test.each([
   },
   {
     slug: "reserve-report-freshness",
-    lead: "Reserve report data provided by Aevum Protocol (",
+    lead: "Data source: Aevum Protocol, ",
     href: "https://aevumprotocol.io/watch",
     label: "aevumprotocol.io/watch",
   },
