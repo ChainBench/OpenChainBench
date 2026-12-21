@@ -395,6 +395,30 @@ providers:
           p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="willow", chain="base", region="sgp"})
           series: avg_over_time(rpc_latency_milliseconds{provider="willow", chain="base", region="sgp"}[1h])
 
+  - slug: blockvectra
+    name: BlockVectra
+    endpoint: https://api.blockvectra.com/v1/base_mainnet/public
+    tag: BlockVectra keyless public Base endpoint (3 req/s per IP, 1,000-block history window)
+    formula: "50th percentile over 24h of client-side round-trip latency (ms) for a single `eth_getBlockByNumber(\"latest\", false)` POST sent every 60s from 3 regions (us-east + eu-west + sgp) to BlockVectra's no-key Base endpoint."
+    queries:
+      p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="blockvectra", chain="base"})
+      p90: avg(ocb:rpc_latency_milliseconds:p90_24h{provider="blockvectra", chain="base"})
+      p99: avg(ocb:rpc_latency_milliseconds:p99_24h{provider="blockvectra", chain="base"})
+      mean: avg(ocb:rpc_latency_milliseconds:mean_24h{provider="blockvectra", chain="base"})
+      success: sum(ocb:rpc_call:ok_rate_24h{provider="blockvectra", chain="base"}) / sum(ocb:rpc_call:rate_24h{provider="blockvectra", chain="base"})
+      sample_size: sum(ocb:rpc_call:increase_24h{provider="blockvectra", chain="base"})
+      series: avg(avg_over_time(rpc_latency_milliseconds{provider="blockvectra", chain="base"}[1h]))
+      regions:
+        - region: us-east
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="blockvectra", chain="base", region="us-east"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="blockvectra", chain="base", region="us-east"}[1h])
+        - region: eu-west
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="blockvectra", chain="base", region="eu-west"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="blockvectra", chain="base", region="eu-west"}[1h])
+        - region: ap-southeast
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="blockvectra", chain="base", region="sgp"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="blockvectra", chain="base", region="sgp"}[1h])
+
   # API-key cohort (tier: keyed). Queries pin tier="keyed", the label the
   # rpc-keyed-latency harness emits; the public rows above carry no tier label.
   - slug: alchemy
