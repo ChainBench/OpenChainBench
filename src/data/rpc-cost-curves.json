@@ -291,6 +291,97 @@
      }
     },
     {
+     "slug": "blockvectra",
+     "name": "BlockVectra",
+     "cohort": "usage",
+     "unit": "cu",
+     "points": [
+      {
+       "r": 100000,
+       "usd": 0,
+       "plan": "payg"
+      },
+      {
+       "r": 3000000,
+       "usd": 0,
+       "plan": "payg"
+      },
+      {
+       "r": 518268403,
+       "usd": 515.27,
+       "plan": "payg"
+      },
+      {
+       "r": 518865007,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 2002 sustained"
+      },
+      {
+       "r": 519461611,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 2005 sustained"
+      },
+      {
+       "r": 521848027,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 2014 sustained"
+      },
+      {
+       "r": 526620859,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 2032 sustained"
+      },
+      {
+       "r": 536166522,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 2069 sustained"
+      },
+      {
+       "r": 574349177,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 2216 sustained"
+      },
+      {
+       "r": 782406211,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 3019 sustained"
+      },
+      {
+       "r": 1065831558,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 4113 sustained"
+      },
+      {
+       "r": 1451927266,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 5602 sustained"
+      },
+      {
+       "r": 1977885501,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 7631 sustained"
+      },
+      {
+       "r": 2694371231,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 10395 sustained"
+      },
+      {
+       "r": 3670402724,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 14161 sustained"
+      },
+      {
+       "r": 5000000000,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 19291 sustained"
+      }
+     ],
+     "planNames": {
+      "payg": "Pay As You Go"
+     }
+    },
+    {
      "slug": "chainstack",
      "name": "Chainstack",
      "cohort": "usage",
@@ -2335,6 +2426,102 @@
       "elementary": "Elementary",
       "payg": "Pay As You Go",
       "premium": "Premium"
+     }
+    },
+    {
+     "slug": "blockvectra",
+     "name": "BlockVectra",
+     "cohort": "usage",
+     "unit": "cu",
+     "points": [
+      {
+       "r": 100000,
+       "usd": 0,
+       "plan": "payg"
+      },
+      {
+       "r": 2281369,
+       "usd": 0,
+       "plan": "payg"
+      },
+      {
+       "r": 394027368,
+       "usd": 515.15,
+       "plan": "payg"
+      },
+      {
+       "r": 394465324,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 2002 sustained"
+      },
+      {
+       "r": 395341234,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 2006 sustained"
+      },
+      {
+       "r": 397093056,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 2015 sustained"
+      },
+      {
+       "r": 400596699,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 2033 sustained"
+      },
+      {
+       "r": 407603985,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 2068 sustained"
+      },
+      {
+       "r": 421618557,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 2139 sustained"
+      },
+      {
+       "r": 574349177,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 2914 sustained"
+      },
+      {
+       "r": 782406211,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 3970 sustained"
+      },
+      {
+       "r": 1065831558,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 5408 sustained"
+      },
+      {
+       "r": 1451927266,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 7367 sustained"
+      },
+      {
+       "r": 1977885501,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 10035 sustained"
+      },
+      {
+       "r": 2694371231,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 13670 sustained"
+      },
+      {
+       "r": 3670402724,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 18622 sustained"
+      },
+      {
+       "r": 5000000000,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 25367 sustained"
+      }
+     ],
+     "planNames": {
+      "payg": "Pay As You Go"
      }
     },
     {
@@ -4392,6 +4579,24 @@
      }
     },
     {
+     "slug": "blockvectra",
+     "name": "BlockVectra",
+     "cohort": "usage",
+     "unit": "cu",
+     "points": [
+      {
+       "r": 100000,
+       "usd": null,
+       "why": "plan has no archive access"
+      },
+      {
+       "r": 5000000000,
+       "usd": null,
+       "why": "plan has no archive access"
+      }
+     ]
+    },
+    {
      "slug": "chainstack",
      "name": "Chainstack",
      "cohort": "usage",
@@ -6142,6 +6347,24 @@
      }
     },
     {
+     "slug": "blockvectra",
+     "name": "BlockVectra",
+     "cohort": "usage",
+     "unit": "cu",
+     "points": [
+      {
+       "r": 100000,
+       "usd": null,
+       "why": "plan has no archive access"
+      },
+      {
+       "r": 5000000000,
+       "usd": null,
+       "why": "plan has no archive access"
+      }
+     ]
+    },
+    {
      "slug": "chainstack",
      "name": "Chainstack",
      "cohort": "usage",
@@ -7590,6 +7813,102 @@
       "elementary": "Elementary",
       "payg": "Pay As You Go",
       "premium": "Premium"
+     }
+    },
+    {
+     "slug": "blockvectra",
+     "name": "BlockVectra",
+     "cohort": "usage",
+     "unit": "cu",
+     "points": [
+      {
+       "r": 100000,
+       "usd": 0,
+       "plan": "payg"
+      },
+      {
+       "r": 1304348,
+       "usd": 0,
+       "plan": "payg"
+      },
+      {
+       "r": 225311359,
+       "usd": 515.22,
+       "plan": "payg"
+      },
+      {
+       "r": 225547362,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 2002 sustained"
+      },
+      {
+       "r": 225783365,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 2004 sustained"
+      },
+      {
+       "r": 226255371,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 2008 sustained"
+      },
+      {
+       "r": 227199382,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 2017 sustained"
+      },
+      {
+       "r": 309501980,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 2747 sustained"
+      },
+      {
+       "r": 421618557,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 3742 sustained"
+      },
+      {
+       "r": 574349177,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 5097 sustained"
+      },
+      {
+       "r": 782406211,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 6943 sustained"
+      },
+      {
+       "r": 1065831558,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 9458 sustained"
+      },
+      {
+       "r": 1451927266,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 12884 sustained"
+      },
+      {
+       "r": 1977885501,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 17551 sustained"
+      },
+      {
+       "r": 2694371231,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 23909 sustained"
+      },
+      {
+       "r": 3670402724,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 32570 sustained"
+      },
+      {
+       "r": 5000000000,
+       "usd": null,
+       "why": "published throughput is 2000 cu_per_s, workload needs 44368 sustained"
+      }
+     ],
+     "planNames": {
+      "payg": "Pay As You Go"
      }
     },
     {
@@ -9484,6 +9803,24 @@
       "payg": "Pay As You Go",
       "premium": "Premium"
      }
+    },
+    {
+     "slug": "blockvectra",
+     "name": "BlockVectra",
+     "cohort": "usage",
+     "unit": "cu",
+     "points": [
+      {
+       "r": 100000,
+       "usd": null,
+       "why": "plan has no archive access"
+      },
+      {
+       "r": 5000000000,
+       "usd": null,
+       "why": "plan has no archive access"
+      }
+     ]
     },
     {
      "slug": "chainstack",
