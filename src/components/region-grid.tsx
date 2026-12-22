@@ -29,6 +29,13 @@ const REGION_LABELS: Record<string, string> = {
  *   1. dimensions.region declared → those columns, in declared order.
  *   2. aggregate_filters.region pinned → that single column.
  *   3. neither → the legacy fixed three-column layout. */
+const SAME_REGION: Record<string, string> = { "ap-southeast": "sgp" };
+
+function sameRegion(pointRegion: string, columnKey: string): boolean {
+  const canonical = (k: string) => SAME_REGION[k] ?? k;
+  return canonical(pointRegion) === canonical(columnKey);
+}
+
 function regionColumns(b: Benchmark): { key: string; label: string }[] {
   const dims = (b.dimensions?.region ?? []).filter((r) => r.value !== "all");
   if (dims.length > 0) return dims.map((r) => ({ key: r.value, label: r.label }));
@@ -52,7 +59,9 @@ export function RegionGrid({ benchmark }: Props) {
     for (const region of REGIONS) {
       let m = 0;
       for (const r of results) {
-        const point = extras.regions[r.slug]?.find((p) => p.region === region.key);
+        const point = extras.regions[r.slug]?.find((p) =>
+          sameRegion(p.region, region.key)
+        );
         if (point && point.p50 > m) m = point.p50;
       }
       map.set(region.key, m);
@@ -91,7 +100,7 @@ export function RegionGrid({ benchmark }: Props) {
           {results.map((r) => {
             const points = extras.regions[r.slug] ?? [];
             const isMuted = !REGIONS.some((region) =>
-              points.some((p) => p.region === region.key)
+              points.some((p) => sameRegion(p.region, region.key))
             );
             const color = isMuted
               ? "var(--color-ink-faint)"
@@ -124,7 +133,9 @@ export function RegionGrid({ benchmark }: Props) {
                   </span>
                 </td>
                 {REGIONS.map((region) => {
-                  const point = points.find((p) => p.region === region.key);
+                  const point = points.find((p) =>
+                    sameRegion(p.region, region.key)
+                  );
                   const max = regionMax.get(region.key) ?? 1;
                   return (
                     <RegionCell
