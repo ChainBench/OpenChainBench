@@ -53,6 +53,9 @@ describe("the provider set behind the cache keys", () => {
     const hash = createHash("sha256").update(sets.join("\n")).digest("hex").slice(0, 16);
     const count = sets.reduce((n, s) => n + s.split(":")[1].split(",").length, 0);
 
+    // A REMOVAL on 2026-12-22: LCX Liberty DEX leaves benches 033 and 304 on
+    // main (its rows stay on dev): v237/v230/v146, providers-v106.
+    //
     // An ADDITION on 2026-12-22: LCX Liberty DEX joins benches 033 and 304
     // (chain and region dimensions): v236/v229/v145, providers-v105.
     //
@@ -297,6 +300,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("a1f5befc152c5629");
+    ).toBe("cae33b95b093d3b3");
   });
 });
