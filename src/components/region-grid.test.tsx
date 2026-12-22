@@ -60,7 +60,13 @@ test("bench 033 fills its Singapore column", async () => {
     extras: { ...placeholder.extras, regions },
   };
 
-  expect(gridRows(benchmark).map(({ muted, values, widths }) => ({ muted, values, widths }))).toEqual([
+  const rows = gridRows(benchmark).map(({ muted, values, widths }) => ({
+    muted,
+    values,
+    widths,
+  }));
+
+  expect(rows).toEqual([
     {
       muted: false,
       values: ["13 ms", "56 ms", "15 ms"],
