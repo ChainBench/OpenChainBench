@@ -360,6 +360,8 @@ const RAW: Record<string, string> = {
   paraswap: "/logos/paraswap.png",
   relay: "/logos/relay.svg",
   lifi: "/logos/lifi.png",
+  // LCX Liberty DEX, bench 033 and 304. Square mark supplied by LCX.
+  lcx: "/logos/lcx.svg",
   // Route, added with the Robinhood Chain pair (#3025). The mark Route
   // supplied is a black "r" sitting in a 400px square that is 91% white,
   // so it is cropped to the glyph and the white is dropped to alpha: left
@@ -637,6 +639,9 @@ const RAW: Record<string, string> = {
   dash: "/logos/dash.png",
   zcash: "/logos/zcash.svg",
   "tatum-zebra": "/logos/tatum.svg",
+  // ZecBlock: the 512 px app icon zecblock.com serves (/icon-512.png),
+  // the gold block on its dark tile, unaltered.
+  zecblock: "/logos/zecblock.png",
   "bitcoin-cash": "/logos/bitcoin-cash.svg",
   bitcore: "/logos/bitcore.svg",
   biggestfan: "/logos/biggestfan.svg",

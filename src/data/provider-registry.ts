@@ -490,6 +490,13 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
       "Route routes swaps across Robinhood Chain liquidity, which spans Uniswap v3 and v4 pools including hooked ones, Pons launchpad pools and oracle-priced prop AMMs. It serves one chain, so it has no cross-chain path selection to do and its quote endpoint answers from a single network. The partner API at partners.route.fun takes a Bearer key and returns a quote and a built transaction together, rather than quoting and building in two calls. Route publishes that swap fees and token creator fees fund ROUTE buybacks, ROUTE/USDG liquidity and its treasury; that is the project's own statement about its economics and nothing here measures it.",
     docs: "https://docs.route.fun",
   },
+  lcx: {
+    url: "https://dex.lcx.com",
+    description:
+      "Non-custodial DEX aggregator on 22 EVM chains. Its swap API returns a quote and the calldata for the user to sign; it holds no funds.",
+    twitter: "@lcx",
+    docs: "https://dex.lcx.com/docs/introduction",
+  },
 
   // ─── Prediction markets (bench 028) ───────────────────────────
   polymarket: {
@@ -3443,6 +3450,15 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
     description:
       "Blockchair is a multi-chain blockchain explorer and REST API supporting Bitcoin, Ethereum, Zcash and 40+ other chains. Provides public keyless access to chain stats, blocks and transactions.",
     twitter: "@Blockchair",
+  },
+  zecblock: {
+    url: "https://zecblock.com",
+    description:
+      "ZecBlock is a Zcash block explorer with a keyless public REST API for blocks, transactions, addresses, value pools and network stats, on mainnet and testnet.",
+    docs: "https://zecblock.com/docs",
+    github: "https://github.com/Kenbak/zecblock",
+    twitter: "@zecblock",
+    chains: ["zcash"],
   },
 
   // ─── Dogecoin providers (bench 235) ──────────────────────────

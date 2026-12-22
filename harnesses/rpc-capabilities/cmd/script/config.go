@@ -263,6 +263,7 @@ func chains() []Chain {
 				{Slug: "publicnode", Name: "PublicNode", URL: envDefault("RPC_URL_ROBINHOOD_PUBLICNODE", "https://robinhood-rpc.publicnode.com")},
 				{Slug: "bloxroute", Name: "bloXroute", URL: envDefault("RPC_URL_ROBINHOOD_BLOXROUTE", "https://robinhood.rpc.blxrbdn.com")},
 				{Slug: "willow", Name: "Willow", URL: envDefault("RPC_URL_ROBINHOOD_WILLOW", "https://api.willow.tech/v1/rpc/4663/public")},
+				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_ROBINHOOD_BLOCKVECTRA", "https://api.blockvectra.com/v1/robinhood_mainnet/public")},
 			},
 		},
 		// ─── Arc (chain 5042, Circle's USDC-gas L1, ~0.5 s blocks) added
@@ -335,6 +336,7 @@ func chains() []Chain {
 				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_POLYGON_DRPC", "https://polygon.drpc.org")},
 				{Slug: "tenderly", Name: "Tenderly Gateway", URL: envDefault("RPC_URL_POLYGON_TENDERLY", "https://gateway.tenderly.co/public/polygon")},
 				{Slug: "thyme", Name: "Thyme Gate", URL: envDefault("RPC_URL_POLYGON_THYME", "https://polygon-mainnet.rpc.thyme.sh/public")},
+				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_POLYGON_BLOCKVECTRA", "https://api.blockvectra.com/v1/polygon_mainnet/public")},
 			},
 		},
 		// ─── Arbitrum One (8 providers) ─────────────────────────────
@@ -379,6 +381,7 @@ func chains() []Chain {
 				{Slug: "base-official", Name: "Base Official", URL: envDefault("RPC_URL_BASE_OFFICIAL", "https://mainnet.base.org")},
 				{Slug: "bloxroute", Name: "bloXroute", URL: envDefault("RPC_URL_BASE_BLOXROUTE", "https://base.rpc.blxrbdn.com")},
 				{Slug: "willow", Name: "Willow", URL: envDefault("RPC_URL_BASE_WILLOW", "https://api.willow.tech/v1/rpc/8453/public")},
+				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_BASE_BLOCKVECTRA", "https://api.blockvectra.com/v1/base_mainnet/public")},
 			},
 		},
 		// ─── BNB Chain (5 providers) ────────────────────────────────
@@ -413,6 +416,7 @@ func chains() []Chain {
 				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_AVALANCHE_DRPC", "https://avalanche.drpc.org")},
 				{Slug: "tenderly", Name: "Tenderly Gateway", URL: envDefault("RPC_URL_AVALANCHE_TENDERLY", "https://gateway.tenderly.co/public/avalanche")},
 				{Slug: "avalanche-official", Name: "Avalanche Official", URL: envDefault("RPC_URL_AVALANCHE_OFFICIAL", "https://api.avax.network/ext/bc/C/rpc")},
+				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_AVALANCHE_BLOCKVECTRA", "https://api.blockvectra.com/v1/avax_mainnet/public")},
 			},
 		},
 		// ─── Linea (4 providers) ────────────────────────────────────
@@ -434,6 +438,7 @@ func chains() []Chain {
 				{Slug: "publicnode", Name: "PublicNode", URL: envDefault("RPC_URL_SCROLL_PUBLICNODE", "https://scroll-rpc.publicnode.com")},
 				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_SCROLL_DRPC", "https://scroll.drpc.org")},
 				{Slug: "tenderly", Name: "Tenderly Gateway", URL: envDefault("RPC_URL_SCROLL_TENDERLY", "https://gateway.tenderly.co/public/scroll-mainnet")},
+				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_SCROLL_BLOCKVECTRA", "https://api.blockvectra.com/v1/scroll_mainnet/public")},
 			},
 		},
 		// ─── Mantle (4 providers) ───────────────────────────────────
@@ -557,6 +562,7 @@ func chains() []Chain {
 				{Slug: "stakely", Name: "Stakely", URL: envDefault("RPC_URL_HYPERLIQUID_STAKELY", "https://hyperliquid-json-rpc.stakely.io")},
 				{Slug: "purroofgroup", Name: "Purroof Group", URL: envDefault("RPC_URL_HYPERLIQUID_PURROOF", "https://rpc.purroofgroup.com")},
 				{Slug: "hypurrscan", Name: "Hypurrscan", URL: envDefault("RPC_URL_HYPERLIQUID_HYPURRSCAN", "https://rpc.hypurrscan.io")},
+				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_HYPERLIQUID_BLOCKVECTRA", "https://api.blockvectra.com/v1/hyperevm_mainnet/public")},
 			},
 		},
 		// ─── TRON (JSON-RPC compat surface only) — added 2026-07-24.
@@ -1668,6 +1674,8 @@ func chains() []Chain {
 			},
 		},
 		// 2026-08-27 wave-10. Zcash — getblockcount JSON-RPC (Tatum zcashd + Tatum Zebra) + Blockchair REST GET. ~75 s/block.
+		// ZecBlock added 2026-12-21: keyless REST GET of api.zecblock.com/v1/network/info,
+		// height read from data.height (the explorer's indexed tip).
 		{
 			Slug: "zcash",
 			Name: "Zcash",
@@ -1676,6 +1684,7 @@ func chains() []Chain {
 				{Slug: "tatum", Name: "Tatum", URL: envDefault("RPC_URL_ZCASH_TATUM", "https://zcash-mainnet.gateway.tatum.io")},
 				{Slug: "tatum-zebra", Name: "Tatum (Zebra)", URL: envDefault("RPC_URL_ZCASH_TATUM_ZEBRA", "https://zcash-mainnet-zebrad.gateway.tatum.io")},
 				{Slug: "blockchair", Name: "Blockchair", URL: envDefault("RPC_URL_ZCASH_BLOCKCHAIR", "https://api.blockchair.com/zcash/stats")},
+				{Slug: "zecblock", Name: "ZecBlock", URL: envDefault("RPC_URL_ZCASH_ZECBLOCK", "https://api.zecblock.com/v1/network/info")},
 			},
 		},
 		// 2026-08-27 wave-10. Bitcoin Cash — Blockchair REST + Bitcore REST + BCHN node REST. ~600 s/block.

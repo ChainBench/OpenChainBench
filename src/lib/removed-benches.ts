@@ -297,6 +297,8 @@ export function isDevOnlyRoute(path: string): boolean {
 
 export const DEV_ONLY_PROVIDERS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["perp-fees", new Set(["variational"])],
+  ["evm-quote-latency", new Set(["lcx"])],
+  ["evm-quote-output", new Set(["lcx"])],
 ]);
 
 const STAGING_SIG = "staging";
