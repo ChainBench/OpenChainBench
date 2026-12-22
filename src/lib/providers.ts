@@ -1132,7 +1132,9 @@ const buildProvidersCached = unstable_cache(
   //       bench-unfiltered-v233.
   // v103: LCX Liberty DEX appears on benches 033 and 304. Lockstep with
   //       bench-unfiltered-v234.
-  ["providers-v103"],
+  // v104: ZecBlock joins the Zcash RPC bench (#3912). Lockstep with
+  //       bench-unfiltered-v235.
+  ["providers-v104"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).
