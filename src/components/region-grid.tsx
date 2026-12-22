@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import type { Benchmark } from "@/types/benchmark";
 import { fmtUnit } from "@/lib/format";
 import { buildProviderColors } from "@/lib/series-colors";
+import { ProviderLogo } from "@/components/provider-logo";
 
 type Props = { benchmark: Benchmark };
 
@@ -62,65 +63,76 @@ export function RegionGrid({ benchmark }: Props) {
   if (!results.length) return null;
 
   return (
-    <div className="border-y-2 border-ink py-2 overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
-      <table className="w-full min-w-full sm:min-w-[520px] border-collapse text-sm tabular">
+    <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
+      <table
+        className="ledger w-full min-w-full sm:min-w-[520px] border-collapse"
+      >
         <thead>
-          <tr className="font-sans text-[10px] uppercase tracking-[0.18em] text-ink-soft">
-            <th className="py-2 pr-3 text-left font-medium w-20 sm:w-44">Product</th>
+          <tr>
+            <th
+              colSpan={2}
+              scope="col"
+              className="border-y-2 border-ink py-2 pr-3 text-left w-24 sm:w-52"
+            >
+              Product
+            </th>
             {REGIONS.map((region) => (
-              <th key={region.key} className="py-2 px-2 text-left font-medium">
+              <th
+                key={region.key}
+                scope="col"
+                className="border-y-2 border-ink py-2 pl-3 text-right"
+              >
                 {region.label}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="font-mono">
+        <tbody>
           {results.map((r) => {
-            const color = colors.get(r.slug) ?? "var(--color-ink-soft)";
+            const points = extras.regions[r.slug] ?? [];
+            const isMuted = !REGIONS.some((region) =>
+              points.some((p) => p.region === region.key)
+            );
+            const color = isMuted
+              ? "var(--color-ink-faint)"
+              : colors.get(r.slug) ?? "var(--color-ink-soft)";
             return (
-              <tr key={r.slug} className="border-t border-rule transition-colors hover:bg-paper-soft/50">
-                <td className="py-3 pr-3 font-serif text-ink">
-                  <span className="font-semibold" style={{ color }}>
-                    {r.name}
+              <tr
+                key={r.slug}
+                className={
+                  `border-b border-rule ${isMuted ? "opacity-65" : ""}`
+                }
+              >
+                <td className="p-0 align-middle w-1">
+                  <span
+                    className="block w-[3px] h-7 rounded-sm"
+                    style={{ background: color }}
+                    aria-hidden
+                  />
+                </td>
+                <td className="py-2.5 pl-2 pr-3 text-[14px] min-w-0">
+                  <span className="flex items-center gap-2 min-w-0">
+                    <ProviderLogo slug={r.slug} name={r.name} size={20} />
+                    <span
+                      className="font-semibold truncate min-w-0"
+                      style={{
+                        color: isMuted ? "var(--color-ink-muted)" : color,
+                      }}
+                    >
+                      {r.name}
+                    </span>
                   </span>
                 </td>
                 {REGIONS.map((region) => {
-                  const point = extras.regions[r.slug]?.find(
-                    (p) => p.region === region.key
-                  );
-                  if (!point) {
-                    return (
-                      <td key={region.key} className="py-3 px-2 text-ink-faint">
-                        -
-                      </td>
-                    );
-                  }
+                  const point = points.find((p) => p.region === region.key);
                   const max = regionMax.get(region.key) ?? 1;
-                  const pct = Math.max(2, (point.p50 / max) * 100);
                   return (
-                    <td key={region.key} className="py-3 px-1 sm:px-2 min-w-0">
-                      <div className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_5rem] items-center gap-1.5 sm:gap-3 min-w-0">
-                        <div
-                          className="relative h-3 rounded-sm overflow-hidden min-w-0"
-                          style={{ background: `${color}14` /* 8% */ }}
-                        >
-                          <span
-                            className="absolute inset-y-0 left-0 rounded-sm"
-                            style={{
-                              width: `${pct}%`,
-                              background: color,
-                              opacity: 0.85,
-                            }}
-                          />
-                        </div>
-                        <span
-                          className="font-mono text-[11px] sm:text-[12px] tabular text-right whitespace-nowrap"
-                          style={{ color }}
-                        >
-                          {fmtUnit(point.p50, unit)}
-                        </span>
-                      </div>
-                    </td>
+                    <RegionCell
+                      key={region.key}
+                      value={point ? fmtUnit(point.p50, unit) : null}
+                      pct={point ? Math.max(4, (point.p50 / max) * 100) : 0}
+                      color={color}
+                    />
                   );
                 })}
               </tr>
@@ -129,5 +141,32 @@ export function RegionGrid({ benchmark }: Props) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+type RegionCellProps = { value: string | null; pct: number; color: string };
+
+function RegionCell({ value, pct, color }: RegionCellProps) {
+  if (value === null) {
+    return <td className="py-2.5 pl-3 text-right text-ink-faint">—</td>;
+  }
+  return (
+    <td className="py-2.5 pl-3 text-right whitespace-nowrap">
+      <span className="inline-flex items-center gap-3 justify-end">
+        <span
+          className={[
+            "relative hidden sm:inline-block w-20 h-1.5",
+            "rounded-full bg-rule overflow-hidden",
+          ].join(" ")}
+          aria-hidden
+        >
+          <span
+            className="absolute inset-y-0 left-0 rounded-full"
+            style={{ width: `${pct}%`, background: color }}
+          />
+        </span>
+        <span className="text-ink min-w-[4.5rem]">{value}</span>
+      </span>
+    </td>
   );
 }
