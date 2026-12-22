@@ -88,6 +88,9 @@ const PRODUCT_ALIASES: Record<string, string> = {
   "fluxrpc-cold": "fluxrpc",
   "blockmachine-cold": "blockmachine",
   "holosol-cold": "holosol",
+  // Willow's keyed rows (harnesses/rpc-keyed-latency config.go says why the slug differs).
+  willowkeyed: "willow",
+  "willowkeyed-cold": "willow",
   // The heavy-call arm, added 2026-11-03: the same endpoints measured on a
   // Multicall3 of fifty state reads. A measurement arm, not a product, and
   // the same rule as the cold tier above: without a line here each slug
@@ -99,6 +102,7 @@ const PRODUCT_ALIASES: Record<string, string> = {
   "dwellir-heavy": "dwellir",
   "blockmachine-heavy": "blockmachine",
   "holosol-heavy": "holosol",
+  "willowkeyed-heavy": "willow",
   "validationcloud-cold": "validationcloud",
   // The cost benches 282 and 283 priced Validation Cloud under its hyphenated
   // slug while the RPC cohort uses the one-word one, which built two product
@@ -1118,11 +1122,19 @@ const buildProvidersCached = unstable_cache(
   // v96: Carbium gains a bench 102 appearance.
   // v97: bench 318 adds six issuer appearances (usdc, usdt, pyusd, usdg,
   //      usdp, kraken-por). Lockstep with bench-unfiltered-v229.
+  // v98: bench 317 drops Nova x500 and Nova BTC x1000. Lockstep with
+  //      bench-unfiltered-v230.
+  // v99: Willow gains its keyed rows on four RPC pages. Lockstep with
+  //      bench-unfiltered-v231.
   // v100: benches 268, 279 and 313 leave production. Lockstep with
   //       bench-unfiltered-v232.
   // v102: BlockVectra joins six public RPC cohorts (#3872). Lockstep with
   //       bench-unfiltered-v233.
-  ["providers-v102"],
+  // v103: LCX Liberty DEX appears on benches 033 and 304. Lockstep with
+  //       bench-unfiltered-v234.
+  // v104: ZecBlock joins the Zcash RPC bench (#3912). Lockstep with
+  //       bench-unfiltered-v235.
+  ["providers-v104"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).

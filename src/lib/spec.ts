@@ -279,9 +279,9 @@ export function confineToPinnedRegion(b: Benchmark, spec: Spec): Benchmark {
 //   - extras.seriesByRegion7d, extras.seriesByRegion30d
 //   - metricPanels[].seriesByProvider7d, seriesByProvider30d
 //
-// /api/series serves these on demand, CDN-cached (60 s s-maxage + 300 s
+// /api/series serves these on demand, CDN-cached (300 s s-maxage + 900 s
 // SWR) so the cache miss only hits Prom once per (bench, range) per
-// minute regardless of concurrent visitor count.
+// five minutes regardless of concurrent visitor count.
 export function slimBenchmarkForCache(b: Benchmark): Benchmark {
   const slimPanels = b.metricPanels?.map((panel) => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -1113,9 +1113,13 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v227: Carbium joins the public Solana RPC cohort (bench 075), new to the site.
   // v228: Carbium joins bench 102 (token-quote-coverage), Solana only.
   // v229: bench 318 reserve-report-freshness arrives (six issuer rows).
+  // v230: bench 317 drops Nova x500 and Nova BTC x1000.
+  // v231: Willow joins the keyed RPC cohorts (Ethereum, Arbitrum, Base, Robinhood).
   // v232: benches 268, 279 and 313 leave production (Quicknode kept for RPC benches only).
   // v233: BlockVectra joins public RPC cohorts on Base, HyperEVM, Polygon, Robinhood Chain, Avalanche, Scroll (#3872).
-  ["bench-unfiltered-v233", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v234: LCX Liberty DEX joins the EVM swap quote benches (033, 304).
+  // v235: ZecBlock joins the Zcash RPC bench (#3912).
+  ["bench-unfiltered-v235", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1523,9 +1527,13 @@ const loadAllBenchmarksCached = unstable_cache(
   // v220: lockstep with bench-unfiltered-v227 (Carbium joins the public Solana RPC cohort).
   // v221: lockstep with bench-unfiltered-v228 (Carbium joins bench 102).
   // v222: lockstep with bench-unfiltered-v229 (bench 318 reserve-report-freshness arrives).
+  // v223: lockstep with bench-unfiltered-v230 (bench 317 drops Nova).
+  // v224: lockstep with bench-unfiltered-v231 (Willow joins the keyed RPC cohorts).
   // v225: lockstep with bench-unfiltered-v232 (benches 268, 279, 313 gated).
   // v226: lockstep with bench-unfiltered-v233 (BlockVectra joins six public RPC cohorts, #3872).
-  ["all-benchmarks-v226", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v227: lockstep with bench-unfiltered-v234 (LCX Liberty DEX joins 033 and 304).
+  // v228: lockstep with bench-unfiltered-v235 (ZecBlock joins Zcash RPC, #3912).
+  ["all-benchmarks-v228", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1842,9 +1850,13 @@ const loadBenchmarkFiltered = unstable_cache(
   // v136: lockstep with bench-unfiltered-v226 (bench 317 folds Gains x1000 into Gains degen).
   // v137: lockstep with bench-unfiltered-v227 (Carbium joins the public Solana RPC cohort).
   // v138: lockstep with bench-unfiltered-v228 (Carbium joins bench 102).
+  // v139: lockstep with bench-unfiltered-v230 (bench 317 drops Nova).
+  // v140: lockstep with bench-unfiltered-v231 (Willow joins the keyed RPC cohorts).
   // v141: lockstep with bench-unfiltered-v232 (benches 268, 279, 313 gated).
   // v142: lockstep with bench-unfiltered-v233 (BlockVectra joins six public RPC cohorts, #3872).
-  ["bench-filters-v142", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v143: lockstep with bench-unfiltered-v234 (LCX Liberty DEX joins 033 and 304).
+  // v144: lockstep with bench-unfiltered-v235 (ZecBlock joins Zcash RPC, #3912).
+  ["bench-filters-v144", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 

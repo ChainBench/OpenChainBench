@@ -1674,6 +1674,8 @@ func chains() []Chain {
 			},
 		},
 		// 2026-08-27 wave-10. Zcash — getblockcount JSON-RPC (Tatum zcashd + Tatum Zebra) + Blockchair REST GET. ~75 s/block.
+		// ZecBlock added 2026-12-21: keyless REST GET of api.zecblock.com/v1/network/info,
+		// height read from data.height (the explorer's indexed tip).
 		{
 			Slug: "zcash",
 			Name: "Zcash",
@@ -1682,6 +1684,7 @@ func chains() []Chain {
 				{Slug: "tatum", Name: "Tatum", URL: envDefault("RPC_URL_ZCASH_TATUM", "https://zcash-mainnet.gateway.tatum.io")},
 				{Slug: "tatum-zebra", Name: "Tatum (Zebra)", URL: envDefault("RPC_URL_ZCASH_TATUM_ZEBRA", "https://zcash-mainnet-zebrad.gateway.tatum.io")},
 				{Slug: "blockchair", Name: "Blockchair", URL: envDefault("RPC_URL_ZCASH_BLOCKCHAIR", "https://api.blockchair.com/zcash/stats")},
+				{Slug: "zecblock", Name: "ZecBlock", URL: envDefault("RPC_URL_ZCASH_ZECBLOCK", "https://api.zecblock.com/v1/network/info")},
 			},
 		},
 		// 2026-08-27 wave-10. Bitcoin Cash — Blockchair REST + Bitcore REST + BCHN node REST. ~600 s/block.

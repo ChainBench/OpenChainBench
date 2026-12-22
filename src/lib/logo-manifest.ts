@@ -636,6 +636,9 @@ const RAW: Record<string, string> = {
   dash: "/logos/dash.png",
   zcash: "/logos/zcash.svg",
   "tatum-zebra": "/logos/tatum.svg",
+  // ZecBlock: the 512 px app icon zecblock.com serves (/icon-512.png),
+  // the gold block on its dark tile, unaltered.
+  zecblock: "/logos/zecblock.png",
   "bitcoin-cash": "/logos/bitcoin-cash.svg",
   bitcore: "/logos/bitcore.svg",
   biggestfan: "/logos/biggestfan.svg",
