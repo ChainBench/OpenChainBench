@@ -279,6 +279,9 @@ describe("the provider set behind the cache keys", () => {
     // An ADDITION on 2026-12-17: Willow joins the keyed cohorts of four RPC
     // benches (Ethereum, Arbitrum, Base, Robinhood Chain): v231/v224/v140,
     // providers-v99.
+    // An ADDITION on 2026-12-22: LCX Liberty DEX joins benches 033 and 304
+    // (chain and region dimensions): v234/v227/v143, providers-v103.
+    //
     // An ADDITION on 2026-12-21: BlockVectra joins the public cohorts of six
     // RPC benches (Base, Hyperliquid/HyperEVM, Polygon, Robinhood Chain,
     // Avalanche, Scroll; #3872): v233/v226/v142, providers-v102.
@@ -300,6 +303,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("cce8d46037f4235f");
+    ).toBe("73fde0bbd041d4fa");
   });
 });
