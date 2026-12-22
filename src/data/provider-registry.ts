@@ -3438,6 +3438,15 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
       "Blockchair is a multi-chain blockchain explorer and REST API supporting Bitcoin, Ethereum, Zcash and 40+ other chains. Provides public keyless access to chain stats, blocks and transactions.",
     twitter: "@Blockchair",
   },
+  zecblock: {
+    url: "https://zecblock.com",
+    description:
+      "ZecBlock is a Zcash block explorer with a keyless public REST API for blocks, transactions, addresses, value pools and network stats, on mainnet and testnet.",
+    docs: "https://zecblock.com/docs",
+    github: "https://github.com/Kenbak/zecblock",
+    twitter: "@zecblock",
+    chains: ["zcash"],
+  },
 
   // ─── Dogecoin providers (bench 235) ──────────────────────────
   blockcypher: {
