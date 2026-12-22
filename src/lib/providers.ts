@@ -1130,7 +1130,9 @@ const buildProvidersCached = unstable_cache(
   //       bench-unfiltered-v232.
   // v102: BlockVectra joins six public RPC cohorts (#3872). Lockstep with
   //       bench-unfiltered-v233.
-  ["providers-v102"],
+  // v103: LCX Liberty DEX appears on benches 033 and 304. Lockstep with
+  //       bench-unfiltered-v234.
+  ["providers-v103"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).

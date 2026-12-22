@@ -1117,7 +1117,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v231: Willow joins the keyed RPC cohorts (Ethereum, Arbitrum, Base, Robinhood).
   // v232: benches 268, 279 and 313 leave production (Quicknode kept for RPC benches only).
   // v233: BlockVectra joins public RPC cohorts on Base, HyperEVM, Polygon, Robinhood Chain, Avalanche, Scroll (#3872).
-  ["bench-unfiltered-v233", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v234: LCX Liberty DEX joins the EVM swap quote benches (033, 304).
+  ["bench-unfiltered-v234", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1529,7 +1530,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v224: lockstep with bench-unfiltered-v231 (Willow joins the keyed RPC cohorts).
   // v225: lockstep with bench-unfiltered-v232 (benches 268, 279, 313 gated).
   // v226: lockstep with bench-unfiltered-v233 (BlockVectra joins six public RPC cohorts, #3872).
-  ["all-benchmarks-v226", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v227: lockstep with bench-unfiltered-v234 (LCX Liberty DEX joins 033 and 304).
+  ["all-benchmarks-v227", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1850,7 +1852,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v140: lockstep with bench-unfiltered-v231 (Willow joins the keyed RPC cohorts).
   // v141: lockstep with bench-unfiltered-v232 (benches 268, 279, 313 gated).
   // v142: lockstep with bench-unfiltered-v233 (BlockVectra joins six public RPC cohorts, #3872).
-  ["bench-filters-v142", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v143: lockstep with bench-unfiltered-v234 (LCX Liberty DEX joins 033 and 304).
+  ["bench-filters-v143", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
