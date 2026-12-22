@@ -5,6 +5,7 @@ import type { Benchmark } from "@/types/benchmark";
 import { fmtUnit } from "@/lib/format";
 import { buildProviderColors } from "@/lib/series-colors";
 import { ProviderLogo } from "@/components/provider-logo";
+import { sameRegion } from "@/lib/region-keys";
 
 type Props = { benchmark: Benchmark };
 
@@ -52,7 +53,9 @@ export function RegionGrid({ benchmark }: Props) {
     for (const region of REGIONS) {
       let m = 0;
       for (const r of results) {
-        const point = extras.regions[r.slug]?.find((p) => p.region === region.key);
+        const point = extras.regions[r.slug]?.find((p) =>
+          sameRegion(p.region, region.key)
+        );
         if (point && point.p50 > m) m = point.p50;
       }
       map.set(region.key, m);
@@ -91,7 +94,7 @@ export function RegionGrid({ benchmark }: Props) {
           {results.map((r) => {
             const points = extras.regions[r.slug] ?? [];
             const isMuted = !REGIONS.some((region) =>
-              points.some((p) => p.region === region.key)
+              points.some((p) => sameRegion(p.region, region.key))
             );
             const color = isMuted
               ? "var(--color-ink-faint)"
@@ -124,8 +127,10 @@ export function RegionGrid({ benchmark }: Props) {
                   </span>
                 </td>
                 {REGIONS.map((region) => {
-                  const point = points.find((p) => p.region === region.key);
-                  const max = regionMax.get(region.key) ?? 1;
+                  const point = points.find((p) =>
+                    sameRegion(p.region, region.key)
+                  );
+                  const max = regionMax.get(region.key) || 1;
                   return (
                     <RegionCell
                       key={region.key}

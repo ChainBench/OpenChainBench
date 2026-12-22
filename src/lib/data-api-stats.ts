@@ -20,6 +20,7 @@ import { loadBenchFromBlob } from "@/lib/bench-blob";
 import { fmtUnit } from "@/lib/format";
 import { isDevOnlyBench, REMOVED_BENCH_SLUGS } from "@/lib/removed-benches";
 import type { Benchmark, ProviderResult } from "@/types/benchmark";
+import { canonRegionKey } from "@/lib/region-keys";
 
 export type DataApiGroup =
   | "price-feeds"
@@ -266,8 +267,7 @@ function computeRegionLeaders(bench: Benchmark): RegionLeader[] {
     const pts = regions[provider.slug] ?? [];
     for (const pt of pts) {
       if (pt.region === "global") continue;
-      const normalized =
-        pt.region === "ap-southeast" ? "sgp" : pt.region;
+      const normalized = canonRegionKey(pt.region);
       const label =
         normalized === "sgp"
           ? "Singapore"
@@ -337,7 +337,7 @@ function computeProviderRegionScores(
     const pts = regions[provider.slug] ?? [];
     for (const pt of pts) {
       if (pt.region === "global") continue;
-      const norm = pt.region === "ap-southeast" ? "sgp" : pt.region;
+      const norm = canonRegionKey(pt.region);
       if (!byRegion.has(norm)) byRegion.set(norm, []);
       byRegion.get(norm)!.push({ slug: provider.slug, p50: pt.p50 });
     }
