@@ -5,6 +5,7 @@ import type { Benchmark } from "@/types/benchmark";
 import { fmtUnit } from "@/lib/format";
 import { buildProviderColors } from "@/lib/series-colors";
 import { ProviderLogo } from "@/components/provider-logo";
+import { sameRegion } from "@/lib/region-keys";
 
 type Props = { benchmark: Benchmark };
 
@@ -29,13 +30,6 @@ const REGION_LABELS: Record<string, string> = {
  *   1. dimensions.region declared → those columns, in declared order.
  *   2. aggregate_filters.region pinned → that single column.
  *   3. neither → the legacy fixed three-column layout. */
-const SAME_REGION: Record<string, string> = { "ap-southeast": "sgp" };
-
-function sameRegion(pointRegion: string, columnKey: string): boolean {
-  const canonical = (k: string) => SAME_REGION[k] ?? k;
-  return canonical(pointRegion) === canonical(columnKey);
-}
-
 function regionColumns(b: Benchmark): { key: string; label: string }[] {
   const dims = (b.dimensions?.region ?? []).filter((r) => r.value !== "all");
   if (dims.length > 0) return dims.map((r) => ({ key: r.value, label: r.label }));

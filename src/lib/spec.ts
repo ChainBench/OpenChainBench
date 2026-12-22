@@ -19,6 +19,7 @@ import type { Spec } from "@/lib/spec-schema";
 // cycle fails at module-eval time with "Cannot access 'X' before
 // initialization" because both ends touch each other during ESM load.
 import { canonicalChainSlug } from "@/lib/chain-aliases";
+import { sameRegion } from "@/lib/region-keys";
 import { renderBenchmarkText } from "@/lib/bench-template";
 import {
   chartFromSpec,
@@ -204,11 +205,6 @@ export function overlayEditorial(stored: Benchmark, spec: Spec): Benchmark {
   return renderBenchmarkText(confineToPinnedRegion(overlaid, spec));
 }
 
-// Region keys the harness emits vs the values specs declare: the Singapore
-// probe was historically labelled ap-southeast.
-const REGION_KEY_ALIASES: Record<string, string> = { "ap-southeast": "sgp" };
-const canonRegionKey = (r: string) => REGION_KEY_ALIASES[r] ?? r;
-
 /**
  * Single-origin surface guard. When THIS build declares no region
  * dimension but pins one region via `aggregate_filters`, the stored
@@ -225,7 +221,7 @@ export function confineToPinnedRegion(b: Benchmark, spec: Spec): Benchmark {
   const declared = spec.dimensions?.region ?? [];
   const pinned = (spec.aggregate_filters as { region?: string } | undefined)?.region;
   if (declared.length > 0 || typeof pinned !== "string") return b;
-  const keep = (r: string) => canonRegionKey(r) === canonRegionKey(pinned);
+  const keep = (r: string) => sameRegion(r, pinned);
   const byRegion = <T,>(m?: Record<string, Record<string, T>>) =>
     m
       ? Object.fromEntries(
