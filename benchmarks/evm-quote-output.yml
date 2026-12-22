@@ -275,3 +275,15 @@ providers:
       mean: avg(ocb:evm_swap_quote_shortfall_bps:mean_24h{provider="sushi"})
       sample_size: sum(ocb:evm_swap_quote_shortfall_bps:count_increase_24h{provider="sushi"})
       series: histogram_quantile(0.50, sum by (le) (rate(evm_swap_quote_shortfall_bps_bucket{provider="sushi"}[1h])))
+
+  - slug: lcx
+    name: LCX Liberty DEX
+    tag: API key required, 22 EVM chains
+    formula: "Median basis points of output given up against the best quote of the same tick, over 24h, averaged across the chains this provider covers."
+    queries:
+      p50: avg(ocb:evm_swap_quote_shortfall_bps:p50_24h{provider="lcx"})
+      p90: avg(ocb:evm_swap_quote_shortfall_bps:p90_24h{provider="lcx"})
+      p99: avg(ocb:evm_swap_quote_shortfall_bps:p99_24h{provider="lcx"})
+      mean: avg(ocb:evm_swap_quote_shortfall_bps:mean_24h{provider="lcx"})
+      sample_size: sum(ocb:evm_swap_quote_shortfall_bps:count_increase_24h{provider="lcx"})
+      series: histogram_quantile(0.50, sum by (le) (rate(evm_swap_quote_shortfall_bps_bucket{provider="lcx"}[1h])))

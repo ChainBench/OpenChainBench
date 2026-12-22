@@ -100,14 +100,17 @@ describe("planSweep", () => {
   test("staging covers every view staging reads", async () => {
     const { publicSpecs, stagingBoards, stagingSlices } = planSweep(await loadSpecsUncached());
     const staging = [...stagingBoards, ...stagingSlices];
-    const perpFees = publicSpecs.find((s) => s.slug === "perp-fees");
-    if (!perpFees) throw new Error("perp-fees spec not found");
-    const written = new Set(staging.map((job) => job.sig));
+    for (const [slug, hidden] of DEV_ONLY_PROVIDERS) {
+      const shown = publicSpecs.find((s) => s.slug === slug);
+      if (!shown) throw new Error(`${slug} spec not found`);
+      const jobs = staging.filter((job) => job.spec.slug === slug);
+      const written = new Set(jobs.map((job) => job.sig));
 
-    const read = [{}, ...variantCombos(perpFees)].map((f) => stagingBlobSig("perp-fees", filterSig(f)));
+      const read = [{}, ...variantCombos(shown)].map((f) => stagingBlobSig(slug, filterSig(f)));
 
-    expect(read.filter((sig) => !written.has(sig ?? ""))).toEqual([]);
-    expect(written.size).toBe(read.length);
-    expect(staging.every((job) => job.spec.providers.some((p) => p.slug === "variational"))).toBe(true);
+      expect(read.filter((sig) => !written.has(sig ?? ""))).toEqual([]);
+      expect(written.size).toBe(read.length);
+      expect(jobs.every((job) => job.spec.providers.some((p) => hidden.has(p.slug)))).toBe(true);
+    }
   });
 });

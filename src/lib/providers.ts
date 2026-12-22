@@ -1136,7 +1136,9 @@ const buildProvidersCached = unstable_cache(
   //       bench-unfiltered-v236.
   // v106: LCX Liberty DEX leaves benches 033 and 304. Lockstep with
   //       bench-unfiltered-v237.
-  ["providers-v106"],
+  // v107: LCX Liberty DEX on benches 033 and 304, staging only. Lockstep with
+  //       bench-unfiltered-v238.
+  ["providers-v107"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).
