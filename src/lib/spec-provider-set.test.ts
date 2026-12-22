@@ -273,6 +273,9 @@ describe("the provider set behind the cache keys", () => {
     // six bench 001 feeds: v219/v212/v131, providers-v87.
     // An ADDITION on 2026-12-09: EntropyIO joins bench 030 (no
     // dimensions): v221/v214, providers-v89.
+    // An ADDITION on 2026-12-21: BlockVectra joins the public cohorts of six
+    // RPC benches (Base, Hyperliquid/HyperEVM, Polygon, Robinhood Chain,
+    // Avalanche, Scroll; #3872): v233/v226/v142, providers-v102.
     expect(
       hash,
       [
@@ -291,6 +294,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("3909ba2447f5bcc6");
+    ).toBe("23e3d12fd1c631d4");
   });
 });
