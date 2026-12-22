@@ -1128,7 +1128,9 @@ const buildProvidersCached = unstable_cache(
   //      bench-unfiltered-v231.
   // v100: benches 268, 279 and 313 leave production. Lockstep with
   //       bench-unfiltered-v232.
-  ["providers-v101"],
+  // v102: Nano is new to the SITE, one bench 006 appearance. Lockstep with
+  //       bench-unfiltered-v233.
+  ["providers-v102"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).

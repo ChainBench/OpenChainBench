@@ -225,6 +225,7 @@ const RAW: Record<string, string> = {
   monero: "/logos/monero.png",
   xrp: "/logos/xrp.jpg",
   algorand: "/logos/algorand.svg",
+  nano: "/logos/nano.svg",
 
   // ─── EVM L2s & sidechains ───
   base: "/logos/base.jpeg",

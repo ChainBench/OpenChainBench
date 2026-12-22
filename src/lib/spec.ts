@@ -1116,7 +1116,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v230: bench 317 drops Nova x500 and Nova BTC x1000.
   // v231: Willow joins the keyed RPC cohorts (Ethereum, Arbitrum, Base, Robinhood).
   // v232: benches 268, 279 and 313 leave production (Quicknode kept for RPC benches only).
-  ["bench-unfiltered-v232", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v233: bench 006 l1-finality adds Nano.
+  ["bench-unfiltered-v233", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1527,7 +1528,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v223: lockstep with bench-unfiltered-v230 (bench 317 drops Nova).
   // v224: lockstep with bench-unfiltered-v231 (Willow joins the keyed RPC cohorts).
   // v225: lockstep with bench-unfiltered-v232 (benches 268, 279, 313 gated).
-  ["all-benchmarks-v225", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v226: lockstep with bench-unfiltered-v233 (bench 006 adds Nano).
+  ["all-benchmarks-v226", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);

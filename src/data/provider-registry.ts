@@ -968,6 +968,12 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
       "Gram (formerly Toncoin, ticker renamed to GRAM in June 2026). BFT Proof-of-Stake L1 with a sharded masterchain and workchain architecture. Deterministic finality within a few seconds. Block time near 5 seconds.",
     twitter: "@ton_blockchain",
   },
+  nano: {
+    url: "https://nano.org",
+    description:
+      "Feeless block-lattice L1 where each account has its own chain and each block is confirmed on its own once representatives holding 67% of online voting weight have voted for it.",
+    twitter: "@nano",
+  },
   algorand: {
     url: "https://algorand.co",
     description:
