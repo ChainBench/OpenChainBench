@@ -391,3 +391,26 @@ providers:
         - region: ap-southeast
           p50: avg(ocb:evm_swap_quote_latency_ms:p50_24h{provider="sushi", region="sgp"})
           series: histogram_quantile(0.50, sum(rate(evm_swap_quote_latency_ms_bucket{provider="sushi", region="sgp"}[1h])) by (le))
+
+  - slug: lcx
+    name: LCX Liberty DEX
+    tag: API key required, 22 EVM chains
+    formula: "Avg of per-(chain, region) 24h medians of evm_swap_quote_latency_ms{provider=lcx} over the last 24 hours, only successful 2xx responses with a non zero output amount."
+    queries:
+      p50: avg(ocb:evm_swap_quote_latency_ms:p50_24h{provider="lcx"})
+      p90: avg(ocb:evm_swap_quote_latency_ms:p90_24h{provider="lcx"})
+      p99: avg(ocb:evm_swap_quote_latency_ms:p99_24h{provider="lcx"})
+      mean: sum(ocb:evm_swap_quote_latency_ms:sum_rate_24h{provider="lcx"}) / sum(ocb:evm_swap_quote_latency_ms:count_rate_24h{provider="lcx"})
+      success: avg(ocb:evm_swap_quote_success:avg_24h{provider="lcx"})
+      sample_size: sum(ocb:evm_swap_quote_latency_ms:count_increase_24h{provider="lcx"})
+      series: histogram_quantile(0.50, sum(rate(evm_swap_quote_latency_ms_bucket{provider="lcx"}[1h])) by (le))
+      regions:
+        - region: us-east
+          p50: avg(ocb:evm_swap_quote_latency_ms:p50_24h{provider="lcx", region="us-east"})
+          series: histogram_quantile(0.50, sum(rate(evm_swap_quote_latency_ms_bucket{provider="lcx", region="us-east"}[1h])) by (le))
+        - region: eu-west
+          p50: avg(ocb:evm_swap_quote_latency_ms:p50_24h{provider="lcx", region="eu-west"})
+          series: histogram_quantile(0.50, sum(rate(evm_swap_quote_latency_ms_bucket{provider="lcx", region="eu-west"}[1h])) by (le))
+        - region: ap-southeast
+          p50: avg(ocb:evm_swap_quote_latency_ms:p50_24h{provider="lcx", region="sgp"})
+          series: histogram_quantile(0.50, sum(rate(evm_swap_quote_latency_ms_bucket{provider="lcx", region="sgp"}[1h])) by (le))
