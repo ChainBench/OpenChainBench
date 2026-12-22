@@ -130,7 +130,7 @@ export function RegionGrid({ benchmark }: Props) {
                   const point = points.find((p) =>
                     sameRegion(p.region, region.key)
                   );
-                  const max = regionMax.get(region.key) ?? 1;
+                  const max = regionMax.get(region.key) || 1;
                   return (
                     <RegionCell
                       key={region.key}
