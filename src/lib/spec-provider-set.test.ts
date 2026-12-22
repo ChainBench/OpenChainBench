@@ -53,6 +53,9 @@ describe("the provider set behind the cache keys", () => {
     const hash = createHash("sha256").update(sets.join("\n")).digest("hex").slice(0, 16);
     const count = sets.reduce((n, s) => n + s.split(":")[1].split(",").length, 0);
 
+    // An ADDITION on 2026-12-22: LCX Liberty DEX joins benches 033 and 304
+    // (chain and region dimensions): v236/v229/v145, providers-v105.
+    //
     // An ADDITION on 2026-12-16: Carbium joins bench 102 (venue and chain
     // dimensions): v228/v221/v138, providers-v96.
     // An ARRIVAL on 2026-12-16: bench 318 reserve-report-freshness adds
@@ -294,6 +297,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("cae33b95b093d3b3");
+    ).toBe("a1f5befc152c5629");
   });
 });
