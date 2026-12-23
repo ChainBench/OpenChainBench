@@ -33,7 +33,7 @@ faq:
   - q: "Why are Hedera, Aptos and Somnia not on the board?"
     a: "None of them exposes a public signal that separates a block's proposal from its finality. Hedera finalizes in a documented 3 to 5 seconds through Hashgraph aBFT, but its mirror nodes only publish already-final records, stamped with the consensus time, the moment of finality itself; Block Nodes (HIP-1056) would expose more once they leave private preview. On Aptos and Somnia every block an RPC serves is already final. Somnia timestamps are whole seconds on blocks about 100 ms apart, too coarse for sub-second finality. Aptos timestamps are microseconds, but on 3 November 2026 they read within one network round trip of arrival, often after our request had left, so they do not mark the proposal."
   - q: "How is L1 finality time measured on this page?"
-    a: "Four methods, picked per chain. Where a head and a final block coexist, T1 is when block N first appears and T2 when it is final: over WebSocket on BNB, Robinhood Chain and Solana, on block timestamps polled every 10 seconds on Ethereum, TRON and Monero, on NEAR's nanosecond timestamps, and on our own clock at the tip for Bitcoin and Litecoin. Where every block is final when it appears, the figure is the block's own timestamp to its arrival: Avalanche, Sei, Cronos, Kaia and the Internet Computer's certified time. Stellar, Gram, SUI and Algorand report the interval between two final blocks, ledgers, checkpoints or rounds."
+    a: "Four methods, picked per chain. Where a head and a final block coexist, T1 is when block N first appears and T2 when it is final: over WebSocket on BNB, Robinhood Chain and Solana, on one node's own clock per block for Nano, on block timestamps polled every 10 seconds on Ethereum, TRON and Monero, on NEAR's nanosecond timestamps, and on our own clock at the tip for Bitcoin and Litecoin. Where every block is final when it appears, the figure is the block's own timestamp to its arrival: Avalanche, Sei, Cronos, Kaia and the Internet Computer's certified time. Stellar, Gram, SUI and Algorand report the interval between two final blocks, ledgers, checkpoints or rounds."
 
 per_chain_explainer:
   - slug: ethereum
@@ -80,6 +80,10 @@ per_chain_explainer:
     h2: "NEAR finality time"
     body: |
       NEAR reaches BFT finality in {{p50:near}} (p50, 24h). Every NEAR header names `last_final_block`, the newest block with a finality certificate, normally two blocks behind it; RPC finality `final` returns that block. A block is final when the first block naming it is produced, so the figure is the timestamp of that block minus the final block's own timestamp, both in nanoseconds as set by the producers. Read every 2 s from dRPC's free NEAR endpoint: the optimistic head, plus its parent and its final block by hash, so the head is timed only when its parent named an older final block, which proves it is the first to name it.
+  - slug: nano
+    h2: "Nano finality time"
+    body: |
+      Nano confirms each block on its own: there is no chain-wide block, every account has its own chain, and a block is final once representatives holding 67 % of the online voting weight have voted for it (Open Representative Voting). The figure, {{p50:nano}} (p50, 24h), is the time from a node first processing a block received live from the network to that block's election reaching quorum, both read from the node's own millisecond timestamps on its WebSocket (`new_unconfirmed_block`, then `confirmation` with `confirmation_type: active_quorum`). Blocks confirmed only because a later block on the same chain was confirmed are not timed, and neither are blocks the node saw before the harness connected.
   - slug: sei
     h2: "Sei finality time"
     body: |
@@ -140,7 +144,7 @@ abstract: |
   blocks at a time, so its row reports the median lag of each batch.
   Hedera, XRP, Aptos and Somnia are not measured; the methodology says why.
 methodology:
-  - "Cadence: every 10 seconds for Ethereum, TRON and Monero; continuous WebSocket or SSE streams for BNB, Avalanche, Robinhood Chain, Solana, Sei, Cronos, Kaia, Stellar and Gram; a long poll for Algorand; 250 and 500 ms polls for the Internet Computer and SUI; 2 s for NEAR, whose figure comes from block timestamps; 30 s for Bitcoin and Litecoin."
+  - "Cadence: every 10 seconds for Ethereum, TRON and Monero; continuous WebSocket or SSE streams for BNB, Avalanche, Robinhood Chain, Solana, Nano, Sei, Cronos, Kaia, Stellar and Gram; a long poll for Algorand; 250 and 500 ms polls for the Internet Computer and SUI; 2 s for NEAR, whose figure comes from block timestamps; 30 s for Bitcoin and Litecoin."
   - "Ethereum: `eth_getBlockByNumber(\"latest\")` minus `eth_getBlockByNumber(\"finalized\")`."
   - "Avalanche (WS, from production): since Streaming Asynchronous Execution went live on 2026-09-22, `latest` is an accepted (Snowman-final) and executed block and `finalized` is the settled block, 5 s later by design. The figure is therefore arrival over `newHeads` minus the header's `timestampMilliseconds` (proposer clock); readings outside 0 to 60 s are dropped as skew. From 2026-09-22 to 2026-10-24 the row timed latest to finalized and published the settlement delay, about 6 s."
   - "BNB (WS wall-clock): persistent `eth_subscribe(\"newHeads\")` records T1 = first time block N is seen as latest. Periodic `eth_getBlockByNumber(\"finalized\")` over same WS records T2 when N becomes finalized. lag = T2 − T1, ms precision. Since 2026-11-03 a socket with no head for 20 s or no finalized advance for 30 s is reconnected: before that, the public node could stop sending heads for hours while still answering, and the row held its last value."
@@ -154,6 +158,7 @@ methodology:
   - "Litecoin (probabilistic, own-clock): Tatum public JSON-RPC `getblockcount` polled every 30 s. T1 = first poll where block N is the tip, T2 = first poll where tip − N ≥ 12 (the post-April-2026 MWEB reorg deposit floor). Same rules as Bitcoin: the startup tip is not timed, skipped heights are never timed. Until 2026-10-24 this row was the timestamp gap between the tip and the block 12 below it on litecoinspace.org, whose index had fallen about 30 minutes behind the chain."
   - "Monero (probabilistic): monero-rpc `get_info` minus 10 confirmations via `get_block_header_by_height`."
   - "NEAR (chain timestamps): every 2 s, the optimistic head from dRPC's free NEAR endpoint, plus its parent and its `last_final_block` F by hash. Sample = timestamp of the head minus timestamp of F, both nanoseconds, kept only when the parent named an older final block, so the head is the first block naming F."
+  - "Nano (one node's clock, per block): each account block is confirmed on its own at 67 % of online voting weight. On blocklattice.io's public node WebSocket, T1 = node `time` on `new_unconfirmed_block`, T2 = node `time` on its `confirmation` (`active_quorum`), matched on (account, previous) since the unconfirmed message has no hash. Dependent (`inactive`) confirmations, blocks first seen before connecting and readings outside 0 to 60 s are not timed."
   - "Sei and Cronos (CometBFT, from header time): `NewBlockHeader` subscription on the publicnode Tendermint WebSocket; sample = arrival minus header `time` (ns). A block is final when committed. On Sei the header time is this block's proposal; on Cronos it is BFT time, the previous height's commit, so the Cronos figure covers one whole height."
   - "Kaia (from block start): `newHeads` on the public Kaia endpoint WebSocket. The producer starts a block at its parent's timestamp plus one whole second (kaia work/worker.go), so for a block whose timestamp is its parent's plus one, sample = arrival minus that second. Late blocks, timestamped with a fraction newHeads does not carry, are skipped."
   - "Internet Computer (certified state): anonymous `read_state` for `/time` on the NNS subnet through icp-api.io, every 250 ms. When the certified time advances, sample = arrival (midpoint of the two answers' receive times) minus that time, the batch time of the block that produced the state."
@@ -422,6 +427,19 @@ providers:
       success: avg_over_time(l1_finality_wallclock_health{chain="near"}[24h])
       sample_size: increase(l1_finality_wallclock_samples_total{chain="near"}[24h])
       series: l1_finality_wallclock_lag_milliseconds{chain="near"}
+
+  - slug: nano
+    name: Nano
+    tag: Per-block vote quorum, node clock
+    formula: "Median time from a Nano node publishing a block as unconfirmed to publishing its active_quorum confirmation, both on the node's own millisecond clock, p50 over 24h."
+    queries:
+      p50: quantile_over_time(0.50, l1_finality_wallclock_lag_milliseconds{chain="nano"}[24h])
+      p90: quantile_over_time(0.90, l1_finality_wallclock_lag_milliseconds{chain="nano"}[24h])
+      p99: quantile_over_time(0.99, l1_finality_wallclock_lag_milliseconds{chain="nano"}[24h])
+      mean: avg_over_time(l1_finality_wallclock_lag_milliseconds{chain="nano"}[24h])
+      success: avg_over_time(l1_finality_wallclock_health{chain="nano"}[24h])
+      sample_size: increase(l1_finality_wallclock_samples_total{chain="nano"}[24h])
+      series: l1_finality_wallclock_lag_milliseconds{chain="nano"}
 
   - slug: algorand
     name: Algorand

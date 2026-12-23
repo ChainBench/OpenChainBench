@@ -136,6 +136,7 @@ const BRANDS: Record<string, Brand> = {
   // ─── Non-EVM L1s (benches 211-214) ───
   aptos: { color: "#00C4FF" },       // aptos cyan (brand kit)
   algorand: { color: "#000000" },    // algorand black (official brand)
+  nano: { color: "#209CE9" },        // nano blue (nano-node images/logo.svg)
 
   // ─── New RPC providers (benches 214-215) ───
   tatum: { color: "#4F37FD" },       // tatum purple
