@@ -91,4 +91,4 @@ l1_finality_wallclock_samples_total{chain}
 l1_finality_solana_stage_milliseconds{stage}         # Solana block / vote split
 ```
 
-Chain labels: `ethereum bnb robinhood avalanche solana tron monero cardano near sei cronos kaia icp algorand stellar gram sui bitcoin litecoin`.
+Chain labels: `ethereum bnb robinhood avalanche solana tron monero cardano near nano sei cronos kaia icp algorand stellar gram sui bitcoin litecoin`.

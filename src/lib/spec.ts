@@ -1115,7 +1115,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v233: BlockVectra joins public RPC cohorts on Base, HyperEVM, Polygon, Robinhood Chain, Avalanche, Scroll (#3872).
   // v234: LCX Liberty DEX joins the EVM swap quote benches (033, 304).
   // v235: ZecBlock joins the Zcash RPC bench (#3912).
-  ["bench-unfiltered-v235", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v236: bench 006 l1-finality adds Nano.
+  ["bench-unfiltered-v236", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1529,7 +1530,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v226: lockstep with bench-unfiltered-v233 (BlockVectra joins six public RPC cohorts, #3872).
   // v227: lockstep with bench-unfiltered-v234 (LCX Liberty DEX joins 033 and 304).
   // v228: lockstep with bench-unfiltered-v235 (ZecBlock joins Zcash RPC, #3912).
-  ["all-benchmarks-v228", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v229: lockstep with bench-unfiltered-v236 (bench 006 adds Nano).
+  ["all-benchmarks-v229", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);

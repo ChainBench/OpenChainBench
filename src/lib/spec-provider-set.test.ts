@@ -53,6 +53,9 @@ describe("the provider set behind the cache keys", () => {
     const hash = createHash("sha256").update(sets.join("\n")).digest("hex").slice(0, 16);
     const count = sets.reduce((n, s) => n + s.split(":")[1].split(",").length, 0);
 
+    // An ADDITION on 2026-12-22: Nano joins bench 006 l1-finality as a
+    // chain row, new to the site (no dimensions): v233/v226, providers-v102.
+    //
     // A REMOVAL on 2026-12-18: bench 317 drops Nova x500 and Nova BTC
     // x1000 (kind and bucket dimensions): v230/v223/v139, providers-v98.
     //
@@ -305,6 +308,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("345e57eab156801c");
+    ).toBe("c6b0838555c2ab43");
   });
 });
