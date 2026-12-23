@@ -19,7 +19,6 @@ import type { Spec } from "@/lib/spec-schema";
 // cycle fails at module-eval time with "Cannot access 'X' before
 // initialization" because both ends touch each other during ESM load.
 import { canonicalChainSlug } from "@/lib/chain-aliases";
-import { sameRegion } from "@/lib/region-keys";
 import { renderBenchmarkText } from "@/lib/bench-template";
 import {
   chartFromSpec,
@@ -205,6 +204,11 @@ export function overlayEditorial(stored: Benchmark, spec: Spec): Benchmark {
   return renderBenchmarkText(confineToPinnedRegion(overlaid, spec));
 }
 
+// Region keys the harness emits vs the values specs declare: the Singapore
+// probe was historically labelled ap-southeast.
+const REGION_KEY_ALIASES: Record<string, string> = { "ap-southeast": "sgp" };
+const canonRegionKey = (r: string) => REGION_KEY_ALIASES[r] ?? r;
+
 /**
  * Single-origin surface guard. When THIS build declares no region
  * dimension but pins one region via `aggregate_filters`, the stored
@@ -221,7 +225,7 @@ export function confineToPinnedRegion(b: Benchmark, spec: Spec): Benchmark {
   const declared = spec.dimensions?.region ?? [];
   const pinned = (spec.aggregate_filters as { region?: string } | undefined)?.region;
   if (declared.length > 0 || typeof pinned !== "string") return b;
-  const keep = (r: string) => sameRegion(r, pinned);
+  const keep = (r: string) => canonRegionKey(r) === canonRegionKey(pinned);
   const byRegion = <T,>(m?: Record<string, Record<string, T>>) =>
     m
       ? Object.fromEntries(
@@ -1113,10 +1117,12 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v231: Willow joins the keyed RPC cohorts (Ethereum, Arbitrum, Base, Robinhood).
   // v232: benches 268, 279 and 313 leave production (Quicknode kept for RPC benches only).
   // v233: BlockVectra joins public RPC cohorts on Base, HyperEVM, Polygon, Robinhood Chain, Avalanche, Scroll (#3872).
-  // v234: LCX Liberty DEX joins the EVM swap quote benches (033, 304).
   // v235: ZecBlock joins the Zcash RPC bench (#3912).
-  // v236: bench 006 l1-finality adds Nano.
-  ["bench-unfiltered-v236", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v236: LCX Liberty DEX joins the EVM swap quote benches (033, 304).
+  // v237: LCX Liberty DEX leaves benches 033 and 304 on main; its rows stay on dev.
+  // v238: LCX Liberty DEX back on 033 and 304, shown on staging only.
+  // v239: bench 006 l1-finality adds Nano (#3914).
+  ["bench-unfiltered-v239", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1528,10 +1534,12 @@ const loadAllBenchmarksCached = unstable_cache(
   // v224: lockstep with bench-unfiltered-v231 (Willow joins the keyed RPC cohorts).
   // v225: lockstep with bench-unfiltered-v232 (benches 268, 279, 313 gated).
   // v226: lockstep with bench-unfiltered-v233 (BlockVectra joins six public RPC cohorts, #3872).
-  // v227: lockstep with bench-unfiltered-v234 (LCX Liberty DEX joins 033 and 304).
   // v228: lockstep with bench-unfiltered-v235 (ZecBlock joins Zcash RPC, #3912).
-  // v229: lockstep with bench-unfiltered-v236 (bench 006 adds Nano).
-  ["all-benchmarks-v229", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v229: lockstep with bench-unfiltered-v236 (LCX Liberty DEX joins 033 and 304).
+  // v230: lockstep with bench-unfiltered-v237 (LCX Liberty DEX leaves 033 and 304).
+  // v231: lockstep with bench-unfiltered-v238 (LCX Liberty DEX on 033 and 304, staging only).
+  // v232: lockstep with bench-unfiltered-v239 (bench 006 adds Nano).
+  ["all-benchmarks-v232", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1852,9 +1860,11 @@ const loadBenchmarkFiltered = unstable_cache(
   // v140: lockstep with bench-unfiltered-v231 (Willow joins the keyed RPC cohorts).
   // v141: lockstep with bench-unfiltered-v232 (benches 268, 279, 313 gated).
   // v142: lockstep with bench-unfiltered-v233 (BlockVectra joins six public RPC cohorts, #3872).
-  // v143: lockstep with bench-unfiltered-v234 (LCX Liberty DEX joins 033 and 304).
   // v144: lockstep with bench-unfiltered-v235 (ZecBlock joins Zcash RPC, #3912).
-  ["bench-filters-v144", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v145: lockstep with bench-unfiltered-v236 (LCX Liberty DEX joins 033 and 304).
+  // v146: lockstep with bench-unfiltered-v237 (LCX Liberty DEX leaves 033 and 304).
+  // v147: lockstep with bench-unfiltered-v238 (LCX Liberty DEX on 033 and 304, staging only).
+  ["bench-filters-v147", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
