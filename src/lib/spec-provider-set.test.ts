@@ -285,6 +285,8 @@ describe("the provider set behind the cache keys", () => {
     // An ADDITION on 2026-12-21: BlockVectra joins the public cohorts of six
     // RPC benches (Base, Hyperliquid/HyperEVM, Polygon, Robinhood Chain,
     // Avalanche, Scroll; #3872): v233/v226/v142, providers-v102.
+    // An ADDITION on 2026-12-23: BlockVectra joins benches 282 (rpc-cost) and
+    // 283 (rpc-free-tier) (#3911): v240/v233/v148, providers-v109.
     expect(
       hash,
       [
@@ -303,6 +305,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("ec4f5a53d0ef1fda");
+    ).toBe("f9423f38d2424750");
   });
 });

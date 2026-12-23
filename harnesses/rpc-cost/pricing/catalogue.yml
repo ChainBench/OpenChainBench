@@ -2476,6 +2476,120 @@ providers:
       - "eth_getLogs accepts at most 10,000 blocks and trace_filter 100 blocks per call; a backfill pays for more, narrower calls."
       - "No Solana. Eleven chains: Bittensor, Ethereum, Arbitrum, Arc, Base, BNB Chain, Mantle, Optimism, Polygon, Robinhood Chain, Scroll; one RU budget shared across them."
 
+  - slug: blockvectra
+    name: BlockVectra
+    cohort: usage
+    status: live
+    unit: cu
+    pricing_model: per_method
+    currency: USD
+    plans:
+      - id: free
+        name: Free
+        tier: free
+        monthly_usd: 0
+        annual_monthly_usd: null
+        included_units: 30000000
+        allowance_period: month
+        overage_per_1m_units_usd: null
+        overage_allowed: hard_stop
+        throughput: {unit: rps, value: 25}
+        archive: false
+        trace: true
+        confidence: verified
+        note: >-
+          30,000,000 CU on sign-up, no credit card (SIWE wallet signup). After the first billed call,
+          each 30-day cycle ends with a top-up back to 30,000,000 CU if the balance is below it (no
+          rollover). Account-wide cap of 25 calls/s on average (100 CU/s free default per key).
+          Ethereum state history window is published as the most recent 250,000 blocks on
+          blockvectra.com/en/chains/ethereum/ rather than full genesis archive.
+      - id: payg
+        name: Pay As You Go
+        tier: entry
+        tier_note: "TIER: banded `entry` by COMMITMENT — no monthly subscription; minimum top-up $0.01 in USDC/USDT/USDG at $0.10 per 1M CU (1 USD = 10,000,000 CU), with the recurring 30M free CU cycle."
+        monthly_usd: 0
+        annual_monthly_usd: null
+        included_units: 30000000
+        allowance_period: month
+        overage_per_1m_units_usd: 0.10
+        overage_allowed: true
+        throughput: {unit: cu_per_s, value: 2000}
+        archive: false
+        trace: true
+        confidence: verified
+        note: >-
+          Flat $0.10 per 1M CU (1 USD = 10,000,000 CU), prepaid via USDC/USDT/USDG from $0.01 with
+          no subscription and no expiration on topped-up balance. First paid top-up lifts the
+          account-wide 25 calls/s cap and raises each key to a baseline minimum of 2,000 CU/s
+          (10,000 CU burst); higher custom limits (10,000+ or 50,000+ CU/s) are available on request.
+          Ethereum state history window is published as the most recent 250,000 blocks on
+          blockvectra.com/en/chains/ethereum/ rather than full genesis archive.
+      - id: enterprise
+        name: Dedicated / Custom
+        tier: enterprise
+        monthly_usd: null
+        annual_monthly_usd: null
+        included_units: null
+        allowance_period: month
+        overage_per_1m_units_usd: null
+        overage_allowed: true
+        throughput: {unit: cu_per_s, value: null}
+        archive: true
+        trace: true
+        confidence: unpublished
+        note: >-
+          SALES-GATED. Custom throughput limits (10,000+ or 50,000+ CU/s), dedicated clusters, and
+          bulk historical archive exports are quoted on request.
+    weights:
+      ethereum:
+        default: null
+        eth_call: 15
+        eth_getLogs: 30
+        eth_getBlockByNumber: 5
+        eth_getBlockReceipts: 10
+        eth_getBalance: 10
+        eth_blockNumber: 1
+        eth_getTransactionReceipt: 10
+        eth_estimateGas: 20
+        eth_sendRawTransaction: 30
+        debug_traceTransaction: 100
+        trace_block: 100
+      solana:
+        default: null
+        getAccountInfo: 20
+        getMultipleAccounts: 20
+        getLatestBlockhash: 10
+        sendTransaction: 50
+        simulateTransaction: 20
+        getProgramAccounts: 100
+        getTransaction: 15
+    archive_rule:
+      kind: none
+      value: 1
+      note: >-
+        No archive surcharge published. Ethereum state history window on standard plans is published
+        as the most recent 250,000 blocks (blockvectra.com/en/chains/ethereum/); bulk historical
+        archive exports are custom/enterprise.
+    source:
+      plans:
+        url: https://blockvectra.com/en/pricing/
+        verified_at: "2026-12-21"
+        kind: html
+        poll: manual
+        extraction: "Plans section ('Free' 30M CU / 30d, 25 calls/s; 'Pay as you go' 1 USD = 10M CU, $0.01 min top-up, 2,000 CU/s per key) cross-checked against docs.blockvectra.com/en/guides/free-plan/ and blockvectra.com/en/chains/ethereum/"
+      weights:
+        url: https://blockvectra.com/en/pricing/
+        verified_at: "2026-12-21"
+        kind: html
+        poll: manual
+        extraction: "'Full method weight table' ('Method | CU') covering EVM and Solana RPC methods, cross-checked against docs.blockvectra.com/en/guides/reading-cu-pricing/"
+    caveats:
+      - "A keyless public endpoint also exists across 30 EVM chains and Solana (3 req/s per IP, 1,000-block public history window). It is a public endpoint, not a plan with an allowance, so it is not ranked here."
+      - "Rejected requests, HTTP 401/402/404/429 responses, and pruned/out-of-window node errors are not billed (docs.blockvectra.com/en/guides/billing-rules/). A per-request model cannot show that, so on a workload with errors the real bill is at or below the figure here."
+      - "Paid keys start at a baseline minimum of 2,000 CU/s (10,000 CU burst) after the first top-up; higher custom limits (10,000+ or 50,000+ CU/s) are available on request, so volumes above 2,000 CU/s show as ineligible against the published baseline."
+      - "Ethereum standard state history window is published as the most recent 250,000 blocks, not full genesis archive, so archive workloads (indexer, trace, dapp-archive) are marked ineligible on Free and Pay As You Go."
+      - "eth_getLogs accepts up to 1,000 blocks per call on Ethereum."
+
   - slug: blockdaemon
     name: Blockdaemon
     cohort: usage

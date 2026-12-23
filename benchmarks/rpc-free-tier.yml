@@ -258,6 +258,15 @@ providers:
       p99: max(quantile_over_time(0.50, rpc_free_allowance_requests_ceiling{provider="blockmachine",kind="all"}[3h]))
       series: max by (provider) (rpc_free_allowance_requests{provider="blockmachine",kind="all"})
 
+  - slug: blockvectra
+    name: BlockVectra
+    tag: "Free, 30M Compute Units per 30-day cycle, weighted per method"
+    queries:
+      p50: max(quantile_over_time(0.50, rpc_free_allowance_requests{provider="blockvectra",kind="all"}[3h]))
+      p90: max(quantile_over_time(0.50, rpc_free_allowance_requests_floor{provider="blockvectra",kind="all"}[3h]))
+      p99: max(quantile_over_time(0.50, rpc_free_allowance_requests_ceiling{provider="blockvectra",kind="all"}[3h]))
+      series: max by (provider) (rpc_free_allowance_requests{provider="blockvectra",kind="all"})
+
   - slug: helius
     name: Helius
     tag: "Free, Solana only"
