@@ -85,9 +85,9 @@ describe("reading an account overview file", () => {
     ["a fraction", row("Mon, Mar 9, 2026", "1.5"), "Line 3", '"1.5"'],
     ["a negative", row("Mon, Mar 9, 2026", "-1"), "Line 3", '"-1"'],
     ["an empty cell", row("Mon, Mar 9, 2026", ""), "Line 3", "Impressions"],
-    ["a cut line", '"Mon, Mar 9, 2026",1,2', "Line 3", "3 values"],
+    ["a cut line", '"Mon, Mar 9, 2026",1,2', "Line 3", "found 3"],
     ["a thousands separator", row("Mon, Mar 9, 2026", "1,234"), "Line 3",
-      "15 values instead of 14"],
+      "expected 14 values, found 15"],
     ["text after a quote", `"Mon, Mar 9, 2026"x${",1".repeat(13)}`,
       "Line 3", "quotes"],
   ])("%s is refused with its line", (_, bad, line, detail) => {

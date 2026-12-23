@@ -118,15 +118,19 @@ export function createXDays(dir: string) {
         if (!stored) return { kind: "unreadable" };
         const { days, importedAt, previous } = stored;
         const { merged, changed } = merge(days, incoming);
-        if (!changed) {
-          return { kind: "unchanged", canUndo: previous !== null, ...merged };
-        }
-        const written = await save({
-          days: merged.days,
-          importedAt: incoming.importedAt,
-          previous: { days, importedAt },
-        });
-        return written ? { kind: "saved", ...merged } : { kind: "not_written" };
+        const sameFigures = merged.added + merged.updated === 0;
+        const next = sameFigures
+          ? { ...stored, days: merged.days }
+          : {
+              days: merged.days,
+              importedAt: incoming.importedAt,
+              previous: { days, importedAt },
+            };
+        const written = !changed || await save(next);
+        if (!written) return { kind: "not_written" };
+        return sameFigures
+          ? { kind: "unchanged", canUndo: previous !== null, ...merged }
+          : { kind: "saved", ...merged };
       }),
 
     undo: (): Promise<UndoResult> =>

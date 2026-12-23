@@ -135,7 +135,7 @@ export function readXExport(text: string, now: number): XExport {
     if (!cells) return refuse(`Line ${at}: the quotes are not closed right.`);
     if (cells.length !== header.length) {
       return refuse(
-        `Line ${at} has ${cells.length} values instead of ${header.length}.`,
+        `Line ${at}: expected ${header.length} values, found ${cells.length}.`,
       );
     }
     const read = readDay(cells, header, now);

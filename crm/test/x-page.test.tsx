@@ -7,7 +7,7 @@ import {
   spyOn,
   test,
 } from "bun:test";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -51,7 +51,7 @@ function send(...rows: string[]) {
   return runXImport(form);
 }
 
-const render = async (query: { m?: string } = {}) =>
+const render = async (query: { d?: string; m?: string } = {}) =>
   renderToStaticMarkup(await XPage({ searchParams: Promise.resolve(query) }));
 
 const withGap = [
@@ -59,15 +59,18 @@ const withGap = [
   row("Sun, Mar 8, 2026", 20, 1),
 ];
 
-test("the X actions refuse without a session and write nothing", async () => {
+test.each([
+  ["no session", undefined],
+  ["a session that is not valid", "forged"],
+])("with %s, the X actions refuse and write nothing", async (_, cookie) => {
   const refused = { kind: "failed", message: "Your session ended." };
   const valid = session;
-  session = undefined;
+  session = cookie;
   expect(await send(...withGap)).toMatchObject(refused);
   expect(existsSync(file)).toBe(false);
   session = valid;
   expect(await send(...withGap)).toMatchObject({ kind: "done" });
-  session = undefined;
+  session = cookie;
   expect(await runXUndo()).toMatchObject(refused);
   expect(await render()).toContain("Undo last import");
 });
@@ -83,6 +86,19 @@ describe("the X page", () => {
     expect(html).toMatch(
       /<td>Mon 9 Mar<\/td><td class="num"><span[^>]*> not imported</,
     );
+  });
+
+  test("the 30 day period is counted over 30 days", async () => {
+    await send(...withGap);
+    expect(await render({ d: "30" }))
+      .toContain("Totals cover the 2 imported days of 30.");
+  });
+
+  test("an unreadable store is announced and blocks imports", async () => {
+    writeFileSync(file, "{");
+    const html = await render();
+    expect(html).toContain("The stored X figures cannot be read.");
+    expect(html).not.toContain("Import file");
   });
 
   test("a single day is counted in the singular", async () => {

@@ -9,6 +9,7 @@ import {
 import {
   chmodSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -99,7 +100,7 @@ describe("importing an account overview file", () => {
     const before = readFileSync(file, "utf8");
     expect(await send(early, EARLY)).toMatchObject({
       kind: "unchanged",
-      message: "This file changed nothing: 2 days, 9 Mar to 10 Mar 2026, " +
+      message: "No figure changed: 2 days, 9 Mar to 10 Mar 2026, " +
         "0 new, 0 updated.",
       advice: expect.stringContaining(UNDO_NOTE),
     });
@@ -120,7 +121,8 @@ describe("importing an account overview file", () => {
 
   test("the same figures downloaded after the day complete it", async () => {
     await send(early, EARLY);
-    expect(await send(early, LATE)).toMatchObject({ advice: null });
+    expect(await send(early, LATE))
+      .toMatchObject({ kind: "unchanged", advice: UNDO_NOTE });
     expect((await stored()).days["2026-03-10"].downloadedAt).toBe(LATE);
     expect(await send(early, EARLY))
       .toMatchObject({ kind: "unchanged", advice: UNDO_NOTE });
@@ -204,6 +206,24 @@ describe("a refused import", () => {
     expect(await send(late, LATE)).toMatchObject({ kind: "failed" });
     expect(await undoXImport(setup())).toMatchObject({ kind: "failed" });
     expect(readFileSync(file, "utf8")).toBe(broken);
+  });
+});
+
+describe("a store that fails", () => {
+  test("a file that cannot be opened is not a missing one", async () => {
+    mkdirSync(file);
+    expect(await createXDays(dir).read()).toEqual({ kind: "unreadable" });
+  });
+
+  test.each([
+    ["an undo", () => undoXImport(setup())],
+    ["a new download of the same figures", () => send(early, LATE)],
+  ])("%s that cannot be written is reported", async (_, change) => {
+    await send(early, EARLY);
+    const before = readFileSync(file, "utf8");
+    chmodSync(dir, 0o500);
+    expect(await change()).toMatchObject({ kind: "failed" });
+    expect(readFileSync(file, "utf8")).toBe(before);
   });
 });
 
@@ -291,6 +311,26 @@ describe("undoing the last import", () => {
       "2026-03-09": 300,
       "2026-03-10": 40,
     });
+  });
+
+  test("the wrong file downloaded again does not use it up", async () => {
+    const wrong = exportOf(
+      row("Tue, Mar 10, 2026", 7),
+      row("Sat, Mar 7, 2026", 8),
+    );
+    await send(early, EARLY);
+    const { days, importedAt } = await stored();
+    await send(wrong, LATE, { now: LATE });
+    expect(await send(wrong, NOW)).toMatchObject({
+      kind: "unchanged",
+      message: "No figure changed: 2 days, 7 Mar to 10 Mar 2026, " +
+        "0 new, 0 updated.",
+      advice: UNDO_NOTE,
+    });
+    expect(await stored()).toMatchObject({ importedAt: LATE, canUndo: true });
+    await undoXImport(setup());
+    expect(await stored())
+      .toEqual({ kind: "ready", days, importedAt, canUndo: false });
   });
 
   test("without a session, nothing changes", async () => {

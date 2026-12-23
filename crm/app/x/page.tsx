@@ -183,7 +183,8 @@ function periodNotes(report: XReport, length: number): string[] {
 function DayTable({ report, shown }: { report: XReport; shown: XFigureKey }) {
   return (
     <details className="mt-3 text-xs">
-      <summary className="cursor-pointer py-1" style={MUTED}>
+      <summary className="cursor-pointer py-1 pointer-coarse:py-3.5"
+        style={MUTED}>
         {LABELS[shown]} by day
       </summary>
       <table className="data mt-1 max-w-md">
