@@ -11,6 +11,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { href: "/", label: "Overview" },
       { href: "/pages", label: "Pages" },
       { href: "/audience", label: "Audience" },
+      { href: "/x", label: "X" },
     ],
   },
   { group: "Conversion", items: [{ href: "/actions", label: "Actions" }] },
@@ -52,12 +53,18 @@ function RefreshNotice({ flag }: { flag: string | string[] | undefined }) {
   );
 }
 
+export type PagePeriod = {
+  caption: string;
+  options: { label: string; href: string; current: boolean }[];
+};
+
 export function Shell({
   current,
   view,
   snapshot,
   refreshFlag,
   window: w,
+  period,
   children,
 }: {
   current: string;
@@ -65,12 +72,23 @@ export function Shell({
   snapshot: Snapshot;
   refreshFlag?: string | string[];
   window: ReportWindow;
+  period?: PagePeriod;
   children: React.ReactNode;
 }) {
   const age = snapshotAgeMinutes(snapshot);
   const errors = Object.entries(snapshot.status).filter(([, s]) => s.error);
   const canRefresh = age == null || age >= MANUAL_COOLDOWN_MINUTES;
   const title = NAV.flatMap((g) => g.items).find((i) => i.href === current)?.label ?? "";
+  const { caption, options } = period ?? {
+    caption: w.key === "24h"
+      ? "Last 24 h vs the 24 h before"
+      : "Last 7 days vs the 7 before",
+    options: WINDOW_KEYS.map((k) => ({
+      label: WINDOWS[k].label,
+      href: withWindow(view ? `${current}?${view}` : current, WINDOWS[k]),
+      current: w.key === k,
+    })),
+  };
   return (
     <div className="md:grid md:grid-cols-[208px_minmax(0,1fr)]">
       <aside className="side flex flex-col gap-5 border-b px-3 py-4 text-sm md:sticky md:top-0 md:h-screen md:border-r md:border-b-0" style={{ borderColor: "var(--line)" }}>
@@ -118,12 +136,13 @@ export function Shell({
         <header className="mb-4 flex flex-wrap items-center gap-3">
           <h1 className="text-lg font-semibold">{title}</h1>
           <span className="text-sm" style={{ color: "var(--muted)" }}>
-            {w.key === "24h" ? "Last 24 h vs the 24 h before" : "Last 7 days vs the 7 before"}
+            {caption}
           </span>
           <nav className="seg ml-auto" aria-label="Reporting window">
-            {WINDOW_KEYS.map((k) => (
-              <Link key={k} href={withWindow(view ? `${current}?${view}` : current, WINDOWS[k])} aria-current={w.key === k ? "true" : undefined}>
-                {WINDOWS[k].label}
+            {options.map((o) => (
+              <Link key={o.label} href={o.href}
+                aria-current={o.current ? "true" : undefined}>
+                {o.label}
               </Link>
             ))}
           </nav>
