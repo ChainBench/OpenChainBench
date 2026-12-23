@@ -2462,6 +2462,12 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
       "Prow is a non-custodial web app for trading perps on Hyperliquid, Aster and Lighter from one account, with trading bots and prediction markets; the Hyperliquid orders it places carry its builder code.",
     twitter: "@prowdexcom",
   },
+  hyperpodium: {
+    url: "https://hyperpodium.xyz",
+    description:
+      "HyperPodium is a non-custodial web app for Hyperliquid with a risk-ranked trader leaderboard, bot analysis, copy trading and a trading terminal; the orders it places carry its builder code.",
+    docs: "https://hyperpodium.xyz/docs",
+  },
 
   // ─── Perp funding venues (bench № 036) ─────────────────────────────
   bybit: {
