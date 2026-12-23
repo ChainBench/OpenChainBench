@@ -67,6 +67,8 @@ export function TrendChart({ points, unit, recentDays }: { points: TrendPoint[];
   });
   const recentFrom = Math.max(0, n - recentDays);
   const tickEvery = Math.max(1, Math.round(n / 7));
+  const hasLabel = (i: number) =>
+    i === n - 1 || (i % tickEvery === 0 && n - 1 - i >= tickEvery / 2);
   const middleTick = Math.round(n / 2 / tickEvery) * tickEvery;
   const h = hover == null ? null : points[hover];
 
@@ -112,7 +114,7 @@ export function TrendChart({ points, unit, recentDays }: { points: TrendPoint[];
           </span>
         ))}
         {points.map((p, i) =>
-          i % tickEvery === 0 || i === n - 1 ? (
+          hasLabel(i) ? (
             <span
               key={p.day}
               className={`absolute bottom-0 whitespace-nowrap ${i === n - 1 ? "-translate-x-full" : "-translate-x-1/2"} ${i === 0 || i === n - 1 || i === middleTick ? "" : "max-sm:hidden"}`}

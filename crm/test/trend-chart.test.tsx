@@ -42,6 +42,18 @@ describe("TrendChart", () => {
     expect(pointsPerLine(draw([4, 6, null, 8, null]))).toEqual([2, 2]);
   });
 
+  test("the label before the last day leaves it room", () => {
+    const points = Array.from({ length: 30 }, (_, i) => ({
+      day: `2026-04-${String(i + 1).padStart(2, "0")}`,
+      value: i,
+    }));
+    const html = renderToStaticMarkup(
+      <TrendChart points={points} unit="likes" recentDays={0} />,
+    );
+    const labels = [...html.matchAll(/>(\d+) Apr</g)].map(([, n]) => n);
+    expect(labels).toEqual(["1", "5", "9", "13", "17", "21", "25", "30"]);
+  });
+
   test("a period without any value draws no line", () => {
     const html = draw([null, null, null]);
     expect(pointsPerLine(html)).toEqual([]);
