@@ -339,6 +339,19 @@ providers:
       series: rpc_cost_monthly_usd{provider="blockmachine",kind="all",bucket="all",venue="all"}
       sample_size: count_over_time(rpc_cost_monthly_usd{provider="blockmachine",kind="all",bucket="all",venue="all"}[20m])
 
+  - slug: blockvectra
+    name: BlockVectra
+    tier: usage
+    tag: Compute Unit, weighted per method
+    queries:
+      p50: min(last_over_time(rpc_cost_monthly_usd{provider="blockvectra",kind="all",bucket="all",venue="all"}[20m]))
+      p90: min(last_over_time(rpc_cost_monthly_usd{provider="blockvectra",kind="all",bucket="all",venue="all"}[20m]))
+      p99: min(last_over_time(rpc_cost_monthly_usd{provider="blockvectra",kind="all",bucket="all",venue="all"}[20m]))
+      ranked: rpc_cost_eligible{provider="blockvectra",kind="all",bucket="all"}
+      mean: min(last_over_time(rpc_cost_monthly_usd{provider="blockvectra",kind="all",bucket="all",venue="all"}[20m]))
+      series: rpc_cost_monthly_usd{provider="blockvectra",kind="all",bucket="all",venue="all"}
+      sample_size: count_over_time(rpc_cost_monthly_usd{provider="blockvectra",kind="all",bucket="all",venue="all"}[20m])
+
   - slug: drpc
     name: dRPC
     tier: usage

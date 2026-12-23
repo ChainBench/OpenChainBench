@@ -290,6 +290,8 @@ describe("the provider set behind the cache keys", () => {
     // Avalanche, Scroll; #3872): v233/v226/v142, providers-v102.
     // An ADDITION on 2026-12-22: ZecBlock joins the Zcash RPC bench (#3912):
     // v235/v228/v144, providers-v104.
+    // An ADDITION on 2026-12-23: BlockVectra joins benches 282 (rpc-cost) and
+    // 283 (rpc-free-tier) (#3871): v237/v230/v145, providers-v106.
     expect(
       hash,
       [
@@ -308,6 +310,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("c6b0838555c2ab43");
+    ).toBe("3c148be6477c0868");
   });
 });
