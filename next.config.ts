@@ -116,6 +116,7 @@ const nextConfig: NextConfig = {
       // (regenerated every build) so it must be traced in explicitly to
       // ship in the serverless bundle.
       "./data/page-mtimes.json",
+      "./public/share/*.png",
     ],
   },
   async headers() {
