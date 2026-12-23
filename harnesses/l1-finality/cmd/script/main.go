@@ -52,6 +52,7 @@ func main() {
 	StartNearWallClock()
 	StartICPWallClock()
 	StartBFTWallClock() // Sei, Cronos, Kaia
+	StartNanoWallClock()
 
 	<-sigChan
 	fmt.Println("\nShutting down...")

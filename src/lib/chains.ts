@@ -213,6 +213,15 @@ export const CHAINS: ChainEntry[] = [
     website: "https://xrpl.org",
   },
   {
+    slug: "nano",
+    label: "Nano",
+    category: "L1",
+    nativeSymbol: "XNO",
+    description:
+      "Feeless block-lattice L1: every account has its own chain, and each block is confirmed on its own by Open Representative Voting once representatives holding 67% of online voting weight agree, typically in under a second.",
+    website: "https://nano.org",
+  },
+  {
     slug: "algorand",
     label: "Algorand",
     category: "L1",
