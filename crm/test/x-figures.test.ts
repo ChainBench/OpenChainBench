@@ -22,7 +22,8 @@ function stored(
       .map((i) => [
         new Date(START + i * DAY_MS).toISOString().slice(0, 10),
         { counts: countsOf(countsAt(i)), downloadedAt },
-      ]),
+      ])
+      .reverse(),
   );
 }
 

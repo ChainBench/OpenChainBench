@@ -132,7 +132,8 @@ the file. Import it on the X page, unedited. No X API and no token is involved.
   as partial until a later file completes it. X does not document when it
   closes a day; UTC is an assumption.
 - A file with any problem is refused whole. "Undo last import" goes back one
-  import, for instance after a file from another account.
+  import, for instance after a file from another account. A file that changes
+  nothing does not count as an import: undo still applies to the one before.
 - When `x-days.json` is unreadable, the page says so and blocks imports. The
   Railway logs name the problem; repair the file or move it away.
 

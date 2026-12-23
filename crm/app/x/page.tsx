@@ -134,7 +134,7 @@ function FigureTabs({ figures, shown, href }: {
           <Link key={figure.key} href={href(figure.key)} scroll={false}
             aria-current={current ? "true" : undefined}
             className={"tab block bg-[var(--panel)] px-4 pb-3 pt-3.5 " +
-              "-outline-offset-2 hover:bg-[var(--panel-2)]"}>
+              "-outline-offset-2! hover:bg-[var(--panel-2)]"}>
             <span className="block text-xs"
               style={{ color: current ? "var(--ink)" : "var(--muted)" }}>
               {LABELS[figure.key]}
@@ -155,14 +155,17 @@ function periodNotes(report: XReport, length: number): string[] {
   const { missing, missingBefore, partial, compared } = report;
   const notes: string[] = [];
   if (missing > 0) {
-    notes.push(
-      `Totals cover the ${length - missing} imported days of ${length}.`,
-    );
+    const imported = length - missing;
+    const covered = imported === 1
+      ? "only imported day"
+      : `${imported} imported days`;
+    notes.push(`Totals cover the ${covered} of ${length}.`);
   }
   if (!compared) {
+    const absent = missing + missingBefore;
     notes.push(
-      `No comparison yet: ${missing + missingBefore} of the ${length * 2} ` +
-        "days it needs are not imported.",
+      `No comparison yet: ${absent} of the ${length * 2} days it needs ` +
+        `${absent === 1 ? "is" : "are"} not imported.`,
     );
   }
   if (partial.length > 0) {

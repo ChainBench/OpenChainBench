@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readXExport } from "@/lib/x-export";
-import { HEADER, NOW, exportOf, row } from "./x-file";
+import { DAY_MS, HEADER, NOW, dateOf, exportOf, row } from "./x-file";
 
 const refusal = (text: string) => {
   const read = readXExport(text, NOW);
@@ -42,6 +42,14 @@ describe("reading an account overview file", () => {
     });
   });
 
+  test("a year of days up to today is accepted", () => {
+    const rows = Array.from({ length: 365 }, (_, i) =>
+      row(dateOf(NOW - i * DAY_MS), i));
+    const read = readXExport(exportOf(...rows), NOW);
+    expect(read).toHaveProperty("days.length", 365);
+    expect(read).toHaveProperty("days.0.day", "2026-03-11");
+  });
+
   test("columns are found by name, and an extra one is named", () => {
     const moved = exportOf(row("Tue, Mar 10, 2026", 120))
       .split("\n")
@@ -78,6 +86,8 @@ describe("reading an account overview file", () => {
     ["a negative", row("Mon, Mar 9, 2026", "-1"), "Line 3", '"-1"'],
     ["an empty cell", row("Mon, Mar 9, 2026", ""), "Line 3", "Impressions"],
     ["a cut line", '"Mon, Mar 9, 2026",1,2', "Line 3", "3 values"],
+    ["a thousands separator", row("Mon, Mar 9, 2026", "1,234"), "Line 3",
+      "15 values instead of 14"],
     ["text after a quote", `"Mon, Mar 9, 2026"x${",1".repeat(13)}`,
       "Line 3", "quotes"],
   ])("%s is refused with its line", (_, bad, line, detail) => {
