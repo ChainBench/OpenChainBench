@@ -88,7 +88,7 @@ export async function importXFile(
   const tally = `${saved.added} new, ${saved.updated} updated.`;
   const advice = importAdvice(read.days, saved, read.ignored);
   if (saved.kind === "unchanged") {
-    const message = `This file changed nothing: ${covered}, ${tally}`;
+    const message = `No figure changed: ${covered}, ${tally}`;
     return { kind: "unchanged", message, advice };
   }
   return { kind: "done", message: `Imported ${covered}: ${tally}`, advice };

@@ -76,7 +76,8 @@ export function ImportForm({ canUndo, children }: {
               onSubmit={handleSubmit}>
               <SubmitButton label="Undo last import" busy={busy}
                 className={"py-1 text-xs text-[var(--muted)] underline " +
-                  "underline-offset-2"} />
+                  "underline-offset-2 aria-disabled:opacity-40 " +
+                  "pointer-coarse:min-h-11"} />
             </form>
           ) : null}
         </div>
@@ -90,7 +91,7 @@ export function ImportForm({ canUndo, children }: {
               className={"max-w-full text-sm text-[var(--ink)] " +
                 "file:mr-3 file:rounded-md file:border file:px-2.5 " +
                 "file:py-1 file:text-[13px] file:border-[var(--line)] " +
-                "file:bg-[var(--panel-2)]"} />
+                "file:bg-[var(--panel-2)] pointer-coarse:file:min-h-11"} />
           </label>
           <SubmitButton label="Import file" busy={busy}
             className="btn pointer-coarse:min-h-11" />
