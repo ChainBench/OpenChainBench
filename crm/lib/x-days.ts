@@ -24,9 +24,15 @@ export type XImport = {
   downloadedAt: number;
   importedAt: number;
 };
-export type Saved = { added: number; updated: number; kept: string[] };
+type Merged = {
+  days: XDays;
+  added: number;
+  updated: number;
+  kept: string[];
+};
 export type SaveResult =
-  | ({ kind: "saved" } & Saved)
+  | ({ kind: "saved" } & Merged)
+  | ({ kind: "unchanged"; canUndo: boolean } & Merged)
   | { kind: "unreadable" }
   | { kind: "not_written" };
 export type UndoResult =
@@ -41,23 +47,27 @@ const isMissing = (error: unknown) =>
   error instanceof Error && "code" in error && error.code === "ENOENT";
 
 function merge(stored: XDays, { days, downloadedAt }: XImport) {
-  const merged = { ...stored };
-  const saved: Saved = { added: 0, updated: 0, kept: [] };
+  const merged: Merged = {
+    days: { ...stored },
+    added: 0,
+    updated: 0,
+    kept: [],
+  };
   let changed = false;
   for (const { day, counts } of days) {
     const known = stored[day];
     const differs = known &&
       X_COUNTS.some((key) => known.counts[key] !== counts[key]);
     if (known && known.downloadedAt >= downloadedAt) {
-      if (differs) saved.kept.push(day);
+      if (differs) merged.kept.push(day);
       continue;
     }
-    if (!known) saved.added += 1;
-    else if (differs) saved.updated += 1;
-    merged[day] = { counts, downloadedAt };
+    if (!known) merged.added += 1;
+    else if (differs) merged.updated += 1;
+    merged.days[day] = { counts, downloadedAt };
     changed = true;
   }
-  return { merged, saved, changed };
+  return { merged, changed };
 }
 
 export function createXDays(dir: string) {
@@ -106,14 +116,17 @@ export function createXDays(dir: string) {
       oneAtATime(async () => {
         const stored = await load();
         if (!stored) return { kind: "unreadable" };
-        const { days, importedAt } = stored;
-        const { merged, saved, changed } = merge(days, incoming);
-        const written = !changed || await save({
-          days: merged,
+        const { days, importedAt, previous } = stored;
+        const { merged, changed } = merge(days, incoming);
+        if (!changed) {
+          return { kind: "unchanged", canUndo: previous !== null, ...merged };
+        }
+        const written = await save({
+          days: merged.days,
           importedAt: incoming.importedAt,
           previous: { days, importedAt },
         });
-        return written ? { kind: "saved", ...saved } : { kind: "not_written" };
+        return written ? { kind: "saved", ...merged } : { kind: "not_written" };
       }),
 
     undo: (): Promise<UndoResult> =>

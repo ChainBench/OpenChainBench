@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  test,
+} from "bun:test";
 import {
   chmodSync,
   existsSync,
@@ -11,9 +18,13 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { importXFile, undoXImport } from "@/app/x/import-action";
+import { requestImport } from "@/app/x/import-request";
 import { createXDays } from "@/lib/x-days";
-import { MAX_FILE_BYTES } from "@/lib/x-export";
+import { MAX_FILE_BYTES, X_COUNTS } from "@/lib/x-export";
 import { NOW, exportOf, row } from "./x-file";
+
+const UNDO_NOTE =
+  '"Undo last import" still applies to the import before this file.';
 
 const HOUR = 3_600_000;
 const EARLY = Date.parse("2026-03-10T10:00:00Z");
@@ -86,12 +97,33 @@ describe("importing an account overview file", () => {
   test("the same file again changes nothing", async () => {
     await send(early, EARLY);
     const before = readFileSync(file, "utf8");
-    const outcome = await send(early, EARLY);
-    expect(outcome).toHaveProperty(
-      "message",
-      expect.stringContaining("0 new, 0 updated"),
-    );
+    expect(await send(early, EARLY)).toMatchObject({
+      kind: "unchanged",
+      message: "This file changed nothing: 2 days, 9 Mar to 10 Mar 2026, " +
+        "0 new, 0 updated.",
+      advice: expect.stringContaining(UNDO_NOTE),
+    });
     expect(readFileSync(file, "utf8")).toBe(before);
+  });
+
+  test("a later file corrects all 13 figures of a day", async () => {
+    const dayOf = (first: number) => exportOf(
+      `"Tue, Mar 10, 2026",${X_COUNTS.map((_, i) => first + i).join(",")}`,
+    );
+    await send(dayOf(1), EARLY);
+    expect(await send(dayOf(101), LATE))
+      .toHaveProperty("message", expect.stringContaining("0 new, 1 updated"));
+    const { counts } = (await stored()).days["2026-03-10"];
+    expect(Object.values(counts).toSorted((a, b) => a - b))
+      .toEqual(X_COUNTS.map((_, i) => 101 + i));
+  });
+
+  test("the same figures downloaded after the day complete it", async () => {
+    await send(early, EARLY);
+    expect(await send(early, LATE)).toMatchObject({ advice: null });
+    expect((await stored()).days["2026-03-10"].downloadedAt).toBe(LATE);
+    expect(await send(early, EARLY))
+      .toMatchObject({ kind: "unchanged", advice: UNDO_NOTE });
   });
 
   test.each([
@@ -108,11 +140,11 @@ describe("importing an account overview file", () => {
 
   test("an older file says how many days it did not change", async () => {
     await send(late, LATE);
-    expect(await send(early, EARLY)).toHaveProperty(
-      "advice",
-      "1 day kept as already imported: those figures come from a file " +
-        "downloaded later than this one.",
-    );
+    expect(await send(early, EARLY)).toMatchObject({
+      kind: "unchanged",
+      advice: `${UNDO_NOTE} 1 day kept as already imported: those figures ` +
+        "come from a file downloaded later than this one.",
+    });
   });
 
   test.each([
@@ -140,7 +172,7 @@ describe("importing an account overview file", () => {
 describe("a refused import", () => {
   test.each([
     ["a broken file", early.replace("300", "3.5"), {}],
-    ["a file over the size limit", "z".repeat(MAX_FILE_BYTES + 1), {}],
+    ["a file over the size limit", late + "\n".repeat(MAX_FILE_BYTES), {}],
     ["an import without a session", late, { signedIn: false }],
   ])("%s leaves the stored file as it was", async (_, text, over) => {
     await send(early, EARLY);
@@ -155,7 +187,7 @@ describe("a refused import", () => {
     expect(existsSync(file)).toBe(false);
   });
 
-  test("a failed write keeps the figures and leaves no other file", async () => {
+  test("a failed write keeps the figures and leaves no draft", async () => {
     await send(early, EARLY);
     chmodSync(dir, 0o500);
     expect(await send(late, LATE)).toMatchObject({ kind: "failed" });
@@ -175,7 +207,71 @@ describe("a refused import", () => {
   });
 });
 
+describe("the request of the import form", () => {
+  const actions = (now = NOW) => ({
+    importFile: (form: FormData) => importXFile(form, setup({ now })),
+    undo: () => undoXImport(setup()),
+  });
+  const chosen = (text: string, lastModified: number) => {
+    const form = new FormData();
+    form.set("file", new File([text], "x.csv", { lastModified }));
+    return { kind: "import", form } as const;
+  };
+
+  test("the date of the file decides which one is the latest", async () => {
+    await requestImport(chosen(late, LATE), actions());
+    await requestImport(chosen(early, EARLY), actions(NOW + HOUR));
+    expect((await impressions())["2026-03-10"]).toBe(95);
+  });
+
+  test("a file over the size limit is refused before it is sent", async () => {
+    const importFile = mock(actions().importFile);
+    const big = chosen(late + "\n".repeat(MAX_FILE_BYTES), LATE);
+    expect(await requestImport(big, { ...actions(), importFile }))
+      .toMatchObject({ kind: "failed" });
+    expect(importFile).not.toHaveBeenCalled();
+  });
+
+  test("an import without a file does not undo the last one", async () => {
+    await send(early, EARLY);
+    const empty = { kind: "import", form: new FormData() } as const;
+    expect(await requestImport(empty, actions()))
+      .toMatchObject({ kind: "failed" });
+    expect(await stored()).toMatchObject({ canUndo: true });
+  });
+
+  test("a lost answer asks to reload before trying again", async () => {
+    const undo = () => Promise.reject(new Error("offline"));
+    expect(await requestImport({ kind: "undo" }, { ...actions(), undo }))
+      .toMatchObject({
+        kind: "failed",
+        advice: expect.stringContaining("Reload this page"),
+      });
+  });
+});
+
 describe("undoing the last import", () => {
+  test("undoing the first import leaves no figures", async () => {
+    await send(early, EARLY);
+    await undoXImport(setup());
+    expect(await stored()).toEqual({
+      kind: "ready",
+      days: {},
+      importedAt: null,
+      canUndo: false,
+    });
+  });
+
+  test("with no undo left, a repeated file does not mention it", async () => {
+    await send(early, EARLY);
+    await send(late, LATE);
+    await undoXImport(setup());
+    expect(await send(early, EARLY)).toMatchObject({
+      kind: "unchanged",
+      advice: expect.not.stringContaining("Undo last import"),
+    });
+  });
+
   test("it restores the figures and import time from before", async () => {
     await send(early, EARLY);
     const { days, importedAt } = await stored();

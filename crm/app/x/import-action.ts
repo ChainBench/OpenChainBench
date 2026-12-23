@@ -1,12 +1,15 @@
 import { z } from "zod";
 import { fmtDay, fmtDays, plural } from "@/components/ui";
-import type { Saved, XDaysStore } from "@/lib/x-days";
+import type { SaveResult, XDaysStore } from "@/lib/x-days";
 import { readXExport, sizeRefusal, type XDay } from "@/lib/x-export";
 import { isOver } from "@/lib/x-figures";
 
-export type ImportOutcome =
-  | { kind: "idle" }
-  | { kind: "done" | "failed"; message: string; advice: string | null };
+export type ImportOutcome = {
+  kind: "done" | "unchanged" | "failed";
+  message: string;
+  advice: string | null;
+};
+type Accepted = Extract<SaveResult, { kind: "saved" | "unchanged" }>;
 
 export type ImportSetup = {
   signedIn: () => Promise<boolean>;
@@ -34,14 +37,16 @@ const FAILURES = {
 
 function importAdvice(
   days: XDay[],
-  { kept }: Saved,
+  saved: Accepted,
   ignored: string[],
-  downloadedAt: number,
 ): string | null {
+  const { kept } = saved;
   const open = days
-    .filter(({ day }) => !isOver(day, downloadedAt) && !kept.includes(day))
+    .filter(({ day }) => !isOver(day, saved.days[day].downloadedAt))
     .map(({ day }) => fmtDay(day));
   const notes = [
+    saved.kind === "unchanged" && saved.canUndo &&
+      '"Undo last import" still applies to the import before this file.',
     kept.length > 0 &&
       `${plural(kept.length, "day")} kept as already imported: those ` +
         "figures come from a file downloaded later than this one.",
@@ -74,15 +79,19 @@ export async function importXFile(
     : importedAt;
   const saved = await days.add({ days: read.days, downloadedAt, importedAt });
   refresh();
-  if (saved.kind !== "saved") return FAILURES[saved.kind];
+  if (saved.kind !== "saved" && saved.kind !== "unchanged") {
+    return FAILURES[saved.kind];
+  }
   const known = read.days.map(({ day }) => day).sort();
-  return {
-    kind: "done",
-    message: `Imported ${plural(known.length, "day")}, ` +
-      `${fmtDays(known[0], known[known.length - 1])}: ` +
-      `${saved.added} new, ${saved.updated} updated.`,
-    advice: importAdvice(read.days, saved, read.ignored, downloadedAt),
-  };
+  const covered = `${plural(known.length, "day")}, ` +
+    fmtDays(known[0], known[known.length - 1]);
+  const tally = `${saved.added} new, ${saved.updated} updated.`;
+  const advice = importAdvice(read.days, saved, read.ignored);
+  if (saved.kind === "unchanged") {
+    const message = `This file changed nothing: ${covered}, ${tally}`;
+    return { kind: "unchanged", message, advice };
+  }
+  return { kind: "done", message: `Imported ${covered}: ${tally}`, advice };
 }
 
 export async function undoXImport(
