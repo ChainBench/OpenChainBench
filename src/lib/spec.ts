@@ -1122,7 +1122,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v237: LCX Liberty DEX leaves benches 033 and 304 on main; its rows stay on dev.
   // v238: LCX Liberty DEX back on 033 and 304, shown on staging only.
   // v239: bench 006 l1-finality adds Nano (#3914).
-  ["bench-unfiltered-v239", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v240: BlockVectra joins benches 282 (rpc-cost) and 283 (rpc-free-tier) (#3911).
+  ["bench-unfiltered-v240", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1539,7 +1540,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v230: lockstep with bench-unfiltered-v237 (LCX Liberty DEX leaves 033 and 304).
   // v231: lockstep with bench-unfiltered-v238 (LCX Liberty DEX on 033 and 304, staging only).
   // v232: lockstep with bench-unfiltered-v239 (bench 006 adds Nano).
-  ["all-benchmarks-v232", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v233: lockstep with bench-unfiltered-v240 (BlockVectra joins rpc-cost and rpc-free-tier, #3911).
+  ["all-benchmarks-v233", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1864,7 +1866,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v145: lockstep with bench-unfiltered-v236 (LCX Liberty DEX joins 033 and 304).
   // v146: lockstep with bench-unfiltered-v237 (LCX Liberty DEX leaves 033 and 304).
   // v147: lockstep with bench-unfiltered-v238 (LCX Liberty DEX on 033 and 304, staging only).
-  ["bench-filters-v147", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v148: lockstep with bench-unfiltered-v240 (BlockVectra joins rpc-cost and rpc-free-tier, #3911).
+  ["bench-filters-v148", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
