@@ -44,6 +44,7 @@ export function KpiGrid({ items }: { items: (KpiItem | null)[] }) {
 const GROUP_LABEL: Record<PrivacyBench["group"], string> = {
   cost: "Cost",
   reliability: "Uptime",
+  speed: "Speed",
   liquidity: "Liquidity",
   shielded: "Shielded delivery",
   wrapped: "Wrapped tokens",

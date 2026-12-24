@@ -1129,7 +1129,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   //       largest trade under 1%), all dev-only.
   // v242: the privacy benches' access tier reads "Exchange account (KYC)"
   //       and their methodology explains the two tiers. All dev-only.
-  ["bench-unfiltered-v242", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v243: benches 333 and 334 (XMR and ZEC swap quote API latency), dev-only.
+  ["bench-unfiltered-v243", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1550,7 +1551,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v233: lockstep with bench-unfiltered-v240 (privacy benches split into 320-328).
   // v234: lockstep with bench-unfiltered-v241 (privacy benches 329 to 332).
   // v235: lockstep with bench-unfiltered-v242 (privacy tier label).
-  ["all-benchmarks-v235", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v236: lockstep with bench-unfiltered-v243 (benches 333 and 334).
+  ["all-benchmarks-v236", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1879,7 +1881,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v148: lockstep with bench-unfiltered-v240 (320-328 declare bucket, tier and kind).
   // v149: lockstep with bench-unfiltered-v241 (privacy benches 329 to 332, kind and tier tabs).
   // v150: lockstep with bench-unfiltered-v242 (privacy tier label).
-  ["bench-filters-v150", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v151: lockstep with bench-unfiltered-v243 (benches 333 and 334).
+  ["bench-filters-v151", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 

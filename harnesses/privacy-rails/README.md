@@ -46,6 +46,7 @@ Labels are bounded: route slugs come from the compiled list, `asset` from
 | `privacy_route_fees_complete` | 0 when a fee could not be sourced: published, not comparable |
 | `privacy_route_destination_ok` | 1 when the cell delivers to the bench's destination class (for a ZEC buy: the Orchard-only address); absent when unknown |
 | `privacy_route_announced_seconds` | the route's own estimate; absent when it announces none, never 0 |
+| `privacy_route_quote_seconds` | histogram of answered quote requests (ok or refused) on API routes, send to parsed answer; listings, rate feeds and order books are not timed (benches 333, 334) |
 | `privacy_route_indicative` | 1 when the cost is a displayed rate, not a quote for this size |
 | `privacy_route_probe_total{outcome}` | ok, refused, outage, not_listed, rate_limited, ref_stale. Availability = ok / (ok + refused + outage) |
 | `privacy_route_reason_total{outcome,reason}` | why a probe was not ok |

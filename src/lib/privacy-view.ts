@@ -71,6 +71,16 @@ export function largestUnder1Pct(hub: PrivacyHubData | null, asset: string, kind
   return rows[0] ?? null;
 }
 
+/** Fastest quote API at the median, per asset and side (bench 333 / 334). */
+export function fastestApi(hub: PrivacyHubData | null, asset: string, kind: Kind = "buy") {
+  const top = Object.entries(hub?.latencyMs ?? {})
+    .filter(([k]) => k.endsWith(`|${asset}|${kind}`))
+    .sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]))[0];
+  return top ? { route: top[0].split("|")[0], ms: top[1] } : null;
+}
+
+export const ms = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)} s` : `${Math.round(v)} ms`);
+
 export function deepestBook(hub: PrivacyHubData | null, asset: string) {
   const top = Object.entries(hub?.depth ?? {})
     .filter(([k, v]) => k.endsWith(`|${asset}`) && v > 0)

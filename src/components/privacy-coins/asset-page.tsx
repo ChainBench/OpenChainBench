@@ -18,6 +18,8 @@ import {
   bestOf,
   cellRows,
   deepestBook,
+  fastestApi,
+  ms,
   largestUnder1Pct,
   mostAvailable,
   offersFor,
@@ -214,6 +216,7 @@ export function PrivacyAssetPage({ hub, asset, initial }: { hub: PrivacyHubData 
     .filter((r) => r.announcedS != null)
     .sort((x, y) => x.announcedS! - y.announcedS! || x.route.localeCompare(y.route))[0];
   const small = b100(hub, asset);
+  const api = fastestApi(hub, asset);
 
   const kpis: (KpiItem | null)[] = [
     best.buyNo && { label: `Best rate, buy $1,000${dest} · no account`, value: routeName(best.buyNo.route), logo: best.buyNo.route, sub: `${pct(best.buyNo.costBps)} all-in${asset === "ZEC" && routeFacts(best.buyNo.route)?.visibility?.amountPublic === "yes" ? " · payout amount public" : ""}`, href: `/benchmarks/${c.buyBench}` },
@@ -222,6 +225,7 @@ export function PrivacyAssetPage({ hub, asset, initial }: { hub: PrivacyHubData 
     best.sellAcc && { label: "Best rate, sell $1,000 · KYC exchange", value: routeName(best.sellAcc.route), logo: best.sellAcc.route, sub: `${pct(best.sellAcc.costBps)} all-in`, href: `/benchmarks/${c.sellBench}` },
     small && { label: `Best rate, buy $100${dest} · no account`, value: routeName(small.route), logo: small.route, sub: `${pct(small.costBps)} all-in, fixed fees weigh most here`, href: `/benchmarks/${c.buyBench}?bucket=100` },
     fastest && { label: `Fastest, buy $1,000${dest}`, value: routeName(fastest.route), logo: fastest.route, sub: `${fastest.announcedS! < 90 ? `${Math.round(fastest.announcedS!)} s` : `${Math.round(fastest.announcedS! / 60)} min`} announced, ${pct(fastest.costBps)} all-in`, href: `/benchmarks/${c.buyBench}` },
+    api && { label: "Fastest swap API, median", value: routeName(api.route), logo: api.route, sub: `${ms(api.ms)} to answer a quote, 24h`, href: `/benchmarks/${asset === "XMR" ? "monero" : "zcash"}-swap-api-latency` },
     upNo && { label: "Most available · no account", value: routeName(upNo.route), logo: upNo.route, sub: `${share(upNo.share)} of probes priced, 24h${upTies > 1 ? `, tied with ${upTies - 1} more` : ""}`, href: `/benchmarks/${asset === "XMR" ? "monero" : "zcash"}-route-availability` },
     big && { label: `Largest${dest} buy under 1% · no account`, value: `${big.method === "ladder" ? "≥ " : ""}${usd(big.usd)}`, logo: big.route, sub: `${routeName(big.route)}, now`, href: `/benchmarks/${asset === "XMR" ? "monero" : "zcash"}-max-trade-size` },
     bigAcc && { label: `Largest${dest} buy under 1% · KYC exchange`, value: `${bigAcc.method === "ladder" ? "≥ " : ""}${usd(bigAcc.usd)}`, logo: bigAcc.route, sub: `${routeName(bigAcc.route)}, now`, href: `/benchmarks/${asset === "XMR" ? "monero" : "zcash"}-max-trade-size` },
@@ -240,6 +244,7 @@ export function PrivacyAssetPage({ hub, asset, initial }: { hub: PrivacyHubData 
     [`${asset === "XMR" ? "monero" : "zcash"}-order-book-depth`]: deep ? `${routeName(deep.route)} · ${usd(deep.usd)}` : undefined,
     [`${asset === "XMR" ? "monero" : "zcash"}-route-availability`]: upNo ? `${routeName(upNo.route)} · ${share(upNo.share)}` : undefined,
     [`${asset === "XMR" ? "monero" : "zcash"}-max-trade-size`]: bigAny ? `${routeName(bigAny.route)} · ${bigAny.method === "ladder" ? "≥ " : ""}${usd(bigAny.usd)}` : undefined,
+    [`${asset === "XMR" ? "monero" : "zcash"}-swap-api-latency`]: api ? `${routeName(api.route)} · ${ms(api.ms)}` : undefined,
     "wrapped-privacy-coin-premium": closest ? `${closest.token} ${closest.gapBps >= 0 ? "+" : ""}${pct(closest.gapBps)}` : undefined,
     "monero-swap-liquidity": offerTotal ? `${offerTotal} live offers to buy` : undefined,
   };
@@ -315,6 +320,7 @@ export function PrivacyAssetPage({ hub, asset, initial }: { hub: PrivacyHubData 
         facts={PRIVACY_ROUTES}
         maxSize={hub?.maxSize ?? {}}
         refUSD={hub?.refUSD ?? {}}
+        latencyMs={hub?.latencyMs ?? {}}
       />
 
       <AccessExplainer assets={[asset]} live={live} />

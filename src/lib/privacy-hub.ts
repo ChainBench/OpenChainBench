@@ -54,6 +54,9 @@ export type PrivacyHubData = {
    *  refusals left out, by route|asset|kind, with the route's cohort.
    *  Benches 329 and 330. */
   availability: Record<string, { cohort: "no_account" | "account"; share: number }>;
+  /** Median quote API latency, ms, 24h, by route|asset|kind. API routes
+   *  only (benches 333 and 334); absent for listings and order books. */
+  latencyMs: Record<string, number>;
   asOf: string | null;
 };
 
@@ -92,7 +95,7 @@ export async function fetchPrivacyHubFresh(): Promise<PrivacyHubData | null> {
   } catch {
     return null;
   }
-  const [cost, ok, decisive, fees, dest, ind, ann, reasons, addr, verdict, steps, gaps, maxSize, refAge, last, recent, refPx, offers, depthV, okRoute, decRoute, sizeRoute] =
+  const [cost, ok, decisive, fees, dest, ind, ann, reasons, addr, verdict, steps, gaps, maxSize, refAge, last, recent, refPx, offers, depthV, okRoute, decRoute, sizeRoute, latV] =
     await Promise.all([
       vec(prom, `avg by (${BY}) (quantile_over_time(0.50, privacy_route_cost_bps[24h]))`),
       vec(prom, `sum by (${BY}) (increase(privacy_route_probe_total{outcome="ok"}[24h]))`),
@@ -116,6 +119,7 @@ export async function fetchPrivacyHubFresh(): Promise<PrivacyHubData | null> {
       vec(prom, `sum by (route,cohort,asset,kind) (increase(privacy_route_probe_total{outcome="ok"}[24h]))`),
       vec(prom, `sum by (route,cohort,asset,kind) (increase(privacy_route_probe_total{outcome=~"ok|refused|outage"}[24h]))`),
       vec(prom, `sum by (route,cohort,asset,kind) (increase(privacy_route_reason_total{outcome="refused",reason=~"below_minimum|above_maximum"}[24h]))`),
+      vec(prom, `1000 * histogram_quantile(0.50, sum by (route,asset,kind,le) (rate(privacy_route_quote_seconds_bucket[24h])))`),
     ]);
 
   const rowKey = (l: Record<string, string>) => `${l.asset}|${l.kind}|${l.bucket}|${l.route}`;
@@ -226,6 +230,9 @@ export async function fetchPrivacyHubFresh(): Promise<PrivacyHubData | null> {
     };
   }
 
+  const latencyMs: Record<string, number> = {};
+  for (const v of latV) if (v.value > 0) latencyMs[rk(v.labels)] = v.value;
+
   return {
     cells,
     zecAddresses: [...byRoute.values()].sort((a, b) => a.route.localeCompare(b.route)),
@@ -239,11 +246,12 @@ export async function fetchPrivacyHubFresh(): Promise<PrivacyHubData | null> {
     p2pOffers,
     depth,
     availability,
+    latencyMs,
     asOf: ts ? new Date(ts * 1000).toISOString() : null,
   };
 }
 
-export const fetchPrivacyHub = unstable_cache(fetchPrivacyHubFresh, ["privacy-hub-v4"], {
+export const fetchPrivacyHub = unstable_cache(fetchPrivacyHubFresh, ["privacy-hub-v5"], {
   revalidate: 300,
   tags: ["privacy-hub"],
 });
