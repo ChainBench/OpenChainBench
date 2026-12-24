@@ -128,7 +128,28 @@ export function VisibilityTable() {
     <section aria-labelledby="vis-h" className="mb-14">
       <h2 id="vis-h" className="display text-2xl sm:text-3xl text-ink mb-2">What stays visible on a Zcash route</h2>
       <p className="text-ink-soft text-[15px] max-w-3xl mb-4">From each route&apos;s own code or documentation, dated. &ldquo;Unverified&rdquo; means no source we could read states it.</p>
-      <div className="overflow-x-auto rounded-2xl border border-ink/10">
+      <ul className="md:hidden space-y-2">
+        {rows.map((r) => {
+          const v = r.visibility!;
+          return (
+            <li key={r.slug} className="rounded-xl border border-ink/10 p-3">
+              <Link href={`/products/${r.slug}`} className="flex items-center gap-2 text-ink">
+                <ProviderLogo slug={r.slug} name={r.name} size={20} /> {r.name}
+              </Link>
+              <dl className="mt-2 space-y-1 text-[13px]">
+                {([["Amount public on chain", v.amountPublic], ["Refund transparent", v.refundTransparent], ["Sale deposit transparent", v.saleDepositTransparent]] as const).map(([k, x]) => (
+                  <div key={k} className="flex justify-between gap-3">
+                    <dt className="text-ink-faint">{k}</dt>
+                    <dd>{cell(x)}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-1.5 text-[12px] text-ink-faint">{v.note}</p>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="hidden md:block overflow-x-auto rounded-2xl border border-ink/10">
         <table className="w-full min-w-[720px] text-[14px]">
           <thead className="bg-paper-soft text-left text-[12px] text-ink-faint">
             <tr>
@@ -281,7 +302,7 @@ export function RefChips({ hub, assets }: { hub: PrivacyHubData | null; assets: 
         ))}
       {hub?.asOf && (
         <span className="label-mono text-ink-faint">
-          as of <time dateTime={hub.asOf}>{hub.asOf.slice(11, 16)} UTC</time>, trailing 24h
+          as of <time dateTime={hub.asOf}>{hub.asOf.slice(0, 10)} {hub.asOf.slice(11, 16)} UTC</time>, trailing 24h
         </span>
       )}
     </div>

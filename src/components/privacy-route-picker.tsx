@@ -74,6 +74,34 @@ function Tabs<T extends string>({ label, value, options, onChange }: {
   );
 }
 
+/** Dated facts next to a route: EEA terms, a recent incident and, on a
+ *  Zcash buy, a payout whose amount is public. Factual, never a rank. */
+function Badges({ f, asset, kind }: { f: RouteFacts | undefined; asset: AssetKey; kind: Kind }) {
+  if (!f) return null;
+  const payoutPublic = asset === "ZEC" && kind === "buy" && f.visibility?.amountPublic === "yes";
+  const eea = f.eea && (f.eea.state === "kyc" || f.eea.state === "no");
+  if (!eea && !f.incident && !payoutPublic) return null;
+  return (
+    <span className="flex flex-wrap gap-1.5">
+      {eea && (
+        <span className="rounded-full bg-ink/[0.05] px-2 py-0.5 text-[11px] text-ink-soft" title={f.eea.note}>
+          EEA: {f.eea.state === "kyc" ? "KYC" : "not offered"}
+        </span>
+      )}
+      {payoutPublic && (
+        <span className="rounded-full bg-ink/[0.05] px-2 py-0.5 text-[11px] text-ink-soft" title={f.visibility?.note}>
+          Payout amount public
+        </span>
+      )}
+      {f.incident && (
+        <OutboundLink href={f.incident.source} rel="nofollow" target="_blank" className="rounded-full bg-bad/10 px-2 py-0.5 text-[11px] text-bad hover:underline" title={f.incident.text}>
+          Incident {f.incident.date}
+        </OutboundLink>
+      )}
+    </span>
+  );
+}
+
 export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, assets = ["XMR", "ZEC"], title }: Props) {
   const [asset, setAsset] = useState<AssetKey>(assets.includes(initial.asset) ? initial.asset : assets[0]);
   const [kind, setKind] = useState<Kind>(initial.kind);
@@ -160,6 +188,9 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, ass
                     <ProviderLogo slug={r.route} name={name(r.route)} size={40} />
                     <span className="text-2xl text-ink group-hover:underline">{name(r.route)}</span>
                   </Link>
+                  <div className="mt-2">
+                    <Badges f={factsBy.get(r.route)} asset={asset} kind={kind} />
+                  </div>
                   <div className="mt-4 grid grid-cols-3 gap-3">
                     <div>
                       <p className="label-mono text-ink-faint">All-in cost</p>
@@ -227,15 +258,8 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, ass
                         <ProviderLogo slug={r.route} name={name(r.route)} size={24} />
                         <span className="text-ink group-hover:underline">{name(r.route)}</span>
                       </Link>
-                      <div className="ml-[3.25rem] flex flex-wrap gap-1.5">
-                        {f?.eea && (f.eea.state === "kyc" || f.eea.state === "no") && (
-                          <span className="rounded-full bg-ink/[0.05] px-2 py-0.5 text-[11px] text-ink-soft">EEA: {f.eea.state === "kyc" ? "KYC" : "not offered"}</span>
-                        )}
-                        {f?.incident && (
-                          <OutboundLink href={f.incident.source} rel="nofollow" target="_blank" className="rounded-full bg-bad/10 px-2 py-0.5 text-[11px] text-bad hover:underline" title={f.incident.text}>
-                            Incident {f.incident.date}
-                          </OutboundLink>
-                        )}
+                      <div className="ml-[3.25rem]">
+                        <Badges f={f} asset={asset} kind={kind} />
                       </div>
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-ink">{pct(r.costBps)}</td>
@@ -275,24 +299,34 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, ass
         {(["no_account", "account"] as const).flatMap((c) =>
           ordered(c).map((r, i) => {
             return (
-              <Link key={`${c}-${r.route}`} href={`/products/${r.route}`} className="block rounded-xl border border-ink/10 p-3">
-                <div className="flex items-center justify-between gap-3">
+              <div key={`${c}-${r.route}`} className="rounded-xl border border-ink/10 p-3">
+                <Link href={`/products/${r.route}`} className="flex items-center justify-between gap-3">
                   <span className="flex items-center gap-2">
+                    <span className="text-[12px] tabular-nums text-ink-faint">{i + 1}</span>
                     <ProviderLogo slug={r.route} name={name(r.route)} size={22} />
                     <span className="text-ink">{name(r.route)}</span>
                     <span className="text-[11px] text-ink-faint">{c === "no_account" ? "No account" : "Account"}</span>
                   </span>
                   <span className="tabular-nums text-ink">{pct(r.costBps)}</span>
+                </Link>
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[12px] text-ink-faint">
+                  <span>You {kind === "buy" ? "get" : "receive"} {receives(r.costBps)}</span>
+                  {r.costBps != null && r.costBps - bestCost(c) >= 0.5 && <span>+{pct(r.costBps - bestCost(c))} vs best</span>}
+                  {r.announcedS != null && <span>{dur(r.announcedS)} announced</span>}
                 </div>
-                <div className="mt-1.5 flex items-center justify-between text-[12px] text-ink-faint">
-                  <span>Ranked {i + 1}</span>
-                  <span>{receives(r.costBps)}</span>
+                <div className="mt-1.5">
+                  <Badges f={factsBy.get(r.route)} asset={asset} kind={kind} />
                 </div>
-              </Link>
+              </div>
             );
           }),
         )}
       </div>
+      {[...ranked.no_account, ...ranked.account].some((r) => (r.costBps ?? 0) < 0) && (
+        <p className="mt-3 text-[12px] text-ink-faint">
+          A cost below zero is a real reading: that route paid more than the reference price at the time of the quote.
+        </p>
+      )}
       <p className="mt-3 text-[13px] text-ink-soft">
         <Link href={`/benchmarks/${bench}`} className="underline underline-offset-4 hover:text-ink">
           {measured > shown ? `All ${measured} measured routes` : "Every route"}, charts and history on the bench →

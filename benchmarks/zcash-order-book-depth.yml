@@ -34,6 +34,7 @@ abstract: |
   comparable across quote currencies.
 
 methodology:
+  - "Part of the [privacy coins hub](/privacy-coins), with the [Monero](/privacy-coins/monero) and [shielded Zcash](/privacy-coins/zcash-shielded) pages: every route, KPI and bench in one place."
   - "A book capped below 1 percent of its mid would understate depth; every book here reached it on 2026-12-24."
   - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
   - "States. An outage, a refusal with its reason, a pair the route does not carry and a cost of zero are four different things and are recorded apart."
@@ -76,7 +77,7 @@ providers:
 
   - slug: kraken
     name: "Kraken"
-    tag: "Order book, XMR not offered in the EEA"
+    tag: "Order book, transparent ZEC withdrawals only"
     formula: "Dollars resting within 1 percent of Kraken's own ZEC mid, bids and asks together, 24h median of ten-minute readings."
     queries:
       p50: quantile_over_time(0.50, (sum(privacy_book_depth_1pct_usd{route="kraken",asset="ZEC"}))[24h:5m])

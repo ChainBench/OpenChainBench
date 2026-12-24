@@ -38,6 +38,7 @@ abstract: |
   shielded deposits.
 
 methodology:
+  - "Part of the [privacy coins hub](/privacy-coins), with the [Monero](/privacy-coins/monero) and [shielded Zcash](/privacy-coins/zcash-shielded) pages: every route, KPI and bench in one place."
   - "Routes. No account: BitcoinVN, NEAR Intents, THORChain, ChangeNOW, Godex, FixedFloat (indicative rate), Maya (halted). With an account: Gemini, Binance, Kraken, Bitget, WhiteBIT, Bitfinex, HitBTC, HTX, MEXC, Gate, Coinbase, OKX, KuCoin, Poloniex."
   - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
   - "Cost. (value sent minus value received) over value sent, in basis points, both legs at one reference mid: the median of Kraken, Coinbase, Bitfinex and CoinGecko, read once per cycle and never used when older than three minutes. A negative cost is a real reading and is published as read."
@@ -152,7 +153,7 @@ providers:
   - slug: changenow
     name: "ChangeNOW"
     tier: no-account
-    tag: "Instant exchange, KYC mandatory for EU residents"
+    tag: "Instant exchange, refuses shielded ZEC addresses"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="changenow",asset="ZEC",kind="sell"}[24h]))
       p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="changenow",asset="ZEC",kind="sell"}[24h]))
@@ -236,7 +237,7 @@ providers:
   - slug: kraken
     name: "Kraken"
     tier: account
-    tag: "Order book, XMR not offered in the EEA"
+    tag: "Order book, transparent ZEC withdrawals only"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="kraken",asset="ZEC",kind="sell"}[24h]))
       p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="kraken",asset="ZEC",kind="sell"}[24h]))

@@ -6,7 +6,7 @@ import { pageMetadata } from "@/lib/page-metadata";
 import { safeJsonLd, buildBreadcrumbJsonLd } from "@/lib/jsonld";
 import { datedCollectionLd } from "@/lib/hub-dates";
 import { SITE } from "@/data/site";
-import { PRIVACY_BENCHES, PRIVACY_ROUTES, type PrivacyAsset } from "@/data/privacy-routes";
+import { PRIVACY_BENCHES, PRIVACY_ROUTES, routeFacts, type PrivacyAsset } from "@/data/privacy-routes";
 import { fetchPrivacyHub, THOR_XMR_STEPS, type PrivacyHubData } from "@/lib/privacy-hub";
 import {
   ASSET_PAGE,
@@ -34,10 +34,13 @@ function describe(hub: PrivacyHubData | null) {
   const routes = quotingRoutes(hub).size;
   const xmr = bestOf(hub, "XMR", "buy", "1000", "no_account");
   const zec = bestOf(hub, "ZEC", "buy", "1000", "no_account");
-  const parts = [`What it costs to buy or sell Monero and shielded Zcash on ${routes ? `${routes} live routes` : "every route with an API"}, with and without an account, $25 to $10,000, every fee included.`];
-  if (xmr) parts.push(`$1,000 of XMR, no account: ${routeName(xmr.route)}, ${pct(xmr.costBps)}.`);
-  if (zec) parts.push(`$1,000 of shielded ZEC: ${routeName(zec.route)}, ${pct(zec.costBps)}.`);
-  return { title: "Privacy coins: buy Monero or shielded Zcash, every route priced live", description: parts.join(" ").slice(0, 300) };
+  const parts: string[] = [];
+  if (xmr) parts.push(`$1,000 of XMR without an account: ${routeName(xmr.route)}, ${pct(xmr.costBps)} all-in.`);
+  if (zec) parts.push(`Shielded ZEC: ${routeName(zec.route)}, ${pct(zec.costBps)}.`);
+  parts.push(`${routes ? `${routes} routes` : "Every route"}, every fee, $25 to $10,000, live.`);
+  let description = parts.join(" ");
+  if (description.length > 158) description = `${description.slice(0, 157).replace(/\s+\S*$/, "")}…`;
+  return { title: "Privacy coins: buy Monero or shielded Zcash, priced live", description };
 }
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -53,7 +56,9 @@ function AssetCard({ hub, asset }: { hub: PrivacyHubData | null; asset: PrivacyA
     ["Sell, no account", bestOf(hub, asset, "sell", "1000", "no_account")],
     ["Sell, account", bestOf(hub, asset, "sell", "1000", "account")],
   ] as const;
-  const live = quotingRoutes(hub, asset).size;
+  const liveSet = quotingRoutes(hub, asset);
+  const live = liveSet.size;
+  const liveNo = [...liveSet].filter((r) => routeFacts(r)?.cohort === "no_account").length;
   return (
     <Link
       href={p.path}
@@ -63,11 +68,11 @@ function AssetCard({ hub, asset }: { hub: PrivacyHubData | null; asset: PrivacyA
       <div className="flex items-center gap-3">
         <ProviderLogo slug={asset.toLowerCase()} name={p.short} size={44} />
         <div>
-          <p className="display text-2xl sm:text-3xl text-ink group-hover:underline">{asset === "XMR" ? "Monero" : "Shielded Zcash"}</p>
+          <h2 className="display text-2xl sm:text-3xl text-ink group-hover:underline">{asset === "XMR" ? "Monero" : "Shielded Zcash"}</h2>
           <p className="text-[13px] text-ink-soft">
             {asset}
             {hub?.refUSD[asset] ? ` · $${hub.refUSD[asset].toFixed(2)}` : ""}
-            {live ? ` · ${live} routes live` : ""}
+            {live ? ` · ${live} routes live, ${liveNo} without an account` : ""}
           </p>
         </div>
       </div>
@@ -125,8 +130,9 @@ export default async function PrivacyCoinsPage({ searchParams }: { searchParams:
     if (u) headline[`${s}-route-availability`] = `${routeName(u.route)} · ${share(u.share)}`;
     if (m) headline[`${s}-max-trade-size`] = `${routeName(m.route)} · ${m.method === "ladder" ? "≥ " : ""}${usd(m.usd)}`;
   }
-  const hxmr = hub?.wrapped.find((w) => w.token === "HXMR");
-  if (hxmr) headline["wrapped-privacy-coin-premium"] = `HXMR ${hxmr.gapBps >= 0 ? "+" : ""}${pct(hxmr.gapBps)}`;
+  // The bench ranks the absolute gap: its headline is the closest token.
+  const closest = (hub?.wrapped ?? []).slice().sort((x, y) => Math.abs(x.gapBps) - Math.abs(y.gapBps))[0];
+  if (closest) headline["wrapped-privacy-coin-premium"] = `${closest.token} ${closest.gapBps >= 0 ? "+" : ""}${pct(closest.gapBps)}, now`;
 
   const kpis: (KpiItem | null)[] = [
     live ? { label: "Routes live", value: String(live), sub: "Monero and Zcash, returned a price in the last 24h", href: "#routes" } : null,
