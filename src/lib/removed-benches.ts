@@ -158,44 +158,11 @@ export const DEV_ONLY_BENCH_SLUGS = new Set([
   "perp-high-leverage-ev",
   "raw-trade-stream",
   "aggregator-head-lag-complete",
-  // 308 privacy coin books: same gate, and one extra reason. Four of its
-  // seven rows had exactly ONE maker when it was written (dash, firo, pivx,
-  // part-blind), so the board is one person's decision away from changing
-  // shape. That is the finding, but it needs more than a few hours of
-  // samples before a 24h figure means anything.
-  //
-  // Un-gate condition: a day of data, and the maker counts holding their
-  // order of magnitude across it. Measured 2026-10-26: Monero 51 makers
-  // across two venues, everything else 1 to 6.
-  "privacy-coin-books",
-  // 307 shielded payout coverage and 301 privacy exit cost: same gate and
-  // the same reason as 306 below. Both read series the probe only started
-  // publishing today, so a 24h window is a window over a few hours.
-  //
-  // Un-gate condition for 307: at least two source chains with the
-  // transparent control passing on each rail, so the share has a
-  // denominator worth printing. Measured today, Maya is 0 of 2 with
-  // memo_too_long on both and NEAR Intents is 1 of 1, which is the finding,
-  // but one chain is a thin denominator for a percentage.
-  //
-  // Un-gate condition for 301: both assets quoting at both published sizes
-  // for a full day. Measured today, ZEC 223 bps and DASH 105 bps at ~$1k,
-  // and 2,057 against 1,206 at ~$10k.
-  "shielded-payout-coverage",
-  "privacy-exit-cost",
-  // 306 privacy round trip: the spec exists and the harness exists, but the
-  // harness is not deployed, so Prometheus holds no privacy_round_trip_bps
-  // series yet. A metric_panel with no value DELETES its row rather than
-  // marking it, so shipping this to production today would publish an empty
-  // table under a confident title. Staging still renders it, which is the
-  // point of this set: the copy, the JSON-LD and the size selector can be
-  // reviewed there before any reader sees the board.
-  //
-  // Un-gate condition: the harness running in at least one region with 24h
-  // of data, both rails answering, and the bucket selector returning rows on
-  // all three rungs. Verified on 2026-10-26 by hand at 325.0 bps and 759 s
-  // for ZEC at 0.1 BTC, so the numbers are known, just not collected.
-  "privacy-round-trip",
+  // 301, 306, 307 and 308 (privacy-exit-cost, privacy-round-trip,
+  // shielded-payout-coverage, privacy-coin-books) were removed on
+  // 2026-12-24 without ever being served on production (each was gated
+  // here in the commit that added it), so they need no 410. Their numbers
+  // are retired and must not be reused.
   // Bench 284 trading-agent-alpha was gated here on 2026-10-06 and released on
   // 2026-10-07 with /trading-agents. The condition was a clean bench audit, a
   // clean SEO audit and a second weekly round observed; all three were met,

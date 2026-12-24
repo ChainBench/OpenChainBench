@@ -1138,7 +1138,9 @@ const buildProvidersCached = unstable_cache(
   //       bench-unfiltered-v236.
   // v106: BlockVectra joins rpc-cost and rpc-free-tier (#3871). Lockstep with
   //       bench-unfiltered-v237.
-  ["providers-v106"],
+  // v107: privacy reset. Maya leaves the site with benches 306 and 307.
+  //       Lockstep with bench-unfiltered-v238.
+  ["providers-v107"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).
