@@ -72,6 +72,9 @@ func NewRefBook() *RefBook {
 			{"kraken", krakenRef},
 			{"coinbase", coinbaseRef},
 			{"coingecko", coingeckoRef},
+			// A third order-book source, so XMR (absent from Coinbase) still
+			// has a median of three rather than the mean of two.
+			{"bitfinex", bitfinexRef},
 		},
 	}
 }
@@ -221,6 +224,39 @@ func coingeckoRef(ctx context.Context) (map[string]float64, error) {
 		if v := body[id]["usd"]; v > 0 {
 			out[asset] = v
 		}
+	}
+	return out, nil
+}
+
+// Bitfinex public tickers: [SYMBOL, BID, BID_SIZE, ASK, ...], mid of bid/ask.
+func bitfinexRef(ctx context.Context) (map[string]float64, error) {
+	r := doJSON(ctx, "GET", "https://api-pub.bitfinex.com/v2/tickers?symbols=tXMRUSD,tZECUSD,tBTCUSD,tETHUSD,tSOLUSD", nil, nil)
+	return parseBitfinexTickers(r)
+}
+
+func parseBitfinexTickers(r HTTPResult) (map[string]float64, error) {
+	if r.Outcome != "" {
+		return nil, fmt.Errorf("%s", r.Reason)
+	}
+	var rows [][]any
+	if err := decode(r, &rows); err != nil {
+		return nil, err
+	}
+	sym := map[string]string{"tXMRUSD": "XMR", "tZECUSD": "ZEC", "tBTCUSD": "BTC", "tETHUSD": "ETH", "tSOLUSD": "SOL"}
+	out := map[string]float64{}
+	for _, row := range rows {
+		if len(row) < 4 {
+			continue
+		}
+		name, _ := row[0].(string)
+		bid, ok1 := row[1].(float64)
+		ask, ok2 := row[3].(float64)
+		if a, ok := sym[name]; ok && ok1 && ok2 && bid > 0 && ask > 0 {
+			out[a] = (bid + ask) / 2
+		}
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("bitfinex: no tickers")
 	}
 	return out, nil
 }

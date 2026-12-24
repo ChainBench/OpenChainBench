@@ -365,3 +365,14 @@ func TestTHORChainZECCostByHand(t *testing.T) {
 		t.Fatalf("cost %.4f bps, %v; want 4.654", c.Bps, err)
 	}
 }
+
+func TestBitfinexReference(t *testing.T) {
+	m, err := parseBitfinexTickers(fixture(t, "reference_bitfinex-tickers"))
+	if err != nil || m["XMR"] <= 0 || m["ZEC"] <= 0 || m["BTC"] <= 0 {
+		t.Fatalf("%v %v", m, err)
+	}
+	// A body that is not the ticker array is an error, never a price.
+	if _, err := parseBitfinexTickers(fixture(t, "tradeogre_orders-xmrusdt")); err == nil {
+		t.Fatal("cloudflare page parsed as tickers")
+	}
+}

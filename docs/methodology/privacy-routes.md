@@ -194,7 +194,7 @@ key makes the amount and the recipient readable by anyone.
   both at the reference mid of the same snapshot. The fee of the user's own
   send transaction is excluded on every route alike (it is the same send).
   Fees a quote leaves out are added and published per component.
-- **Reference.** Median of Kraken, Coinbase Exchange and CoinGecko, read once
+- **Reference.** Median of Kraken, Coinbase Exchange, Bitfinex and CoinGecko (Coinbase lists no XMR, so XMR is a median of three), read once
   per cycle; a value older than 3 minutes computes nothing (`ref_stale`).
 - **Ranges.** An announced range ("1-15 min") is published at its upper end.
 - **Tie rule.** "Within 0.10 point" is read as 0.10 percentage point, i.e.

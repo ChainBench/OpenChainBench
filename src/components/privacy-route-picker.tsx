@@ -209,7 +209,7 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize }: Props) {
                     </td>
                     <td className="px-3 py-2 text-ink-soft">{duration(r.announcedS)}</td>
                     <td className="px-3 py-2 text-right tabular-nums text-ink-soft">
-                      {ms ? `${ms.method === "ladder" ? "≥ " : ""}${usd(ms.usd)}` : "–"}
+                      {!ms ? "–" : ms.usd <= 0 ? "None" : `${ms.method === "ladder" ? "≥ " : ""}${usd(ms.usd)}`}
                     </td>
                     <td className="px-3 py-2">
                       {e.eligible ? (
