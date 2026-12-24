@@ -70,6 +70,11 @@ export function bps(value: number): string {
   return value.toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
 
+export function marginPct(value: number): string {
+  const rounded = Number(value.toFixed(1));
+  return pct(rounded, Number.isInteger(rounded) ? 0 : 1);
+}
+
 export function movePct(move: number): string {
   const percent = move * 100;
   return pct(percent, percent >= 0.001 ? 3 : 4);

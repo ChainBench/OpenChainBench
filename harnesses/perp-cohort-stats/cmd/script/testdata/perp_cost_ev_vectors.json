@@ -36,32 +36,32 @@
     "market": "BTC",
     "leverage": 1000,
     "move": 0.0002,
-    "roomPct": 0.060000000000000005,
-    "evPct": -32.51903246394211
+    "roomPct": 0.05,
+    "evPct": -35.729822419544575
   },
   {
     "product": "gains-x500",
     "market": "BTC",
     "leverage": 1000,
     "move": 0.001,
-    "roomPct": 0.060000000000000005,
-    "evPct": -36.32477039405828
+    "roomPct": 0.05,
+    "evPct": -43.393753853784474
   },
   {
     "product": "gains-x500",
     "market": "BTC",
     "leverage": 1000,
     "move": 0.002,
-    "roomPct": 0.060000000000000005,
-    "evPct": -37.82616238376866
+    "roomPct": 0.05,
+    "evPct": -46.10875693681204
   },
   {
     "product": "gains-x500",
     "market": "BTC",
     "leverage": 1000,
     "move": 0.005,
-    "roomPct": 0.060000000000000005,
-    "evPct": -39.229595092961894
+    "roomPct": 0.05,
+    "evPct": -48.42899303820917
   },
   {
     "product": "gains-x500",
@@ -100,32 +100,32 @@
     "market": "ETH",
     "leverage": 1000,
     "move": 0.0002,
-    "roomPct": 0.060000000000000005,
-    "evPct": -32.51803682489127
+    "roomPct": 0.05,
+    "evPct": -35.72900965297246
   },
   {
     "product": "gains-x500",
     "market": "ETH",
     "leverage": 1000,
     "move": 0.001,
-    "roomPct": 0.060000000000000005,
-    "evPct": -36.320858954929975
+    "roomPct": 0.05,
+    "evPct": -43.39059309489291
   },
   {
     "product": "gains-x500",
     "market": "ETH",
     "leverage": 1000,
     "move": 0.002,
-    "roomPct": 0.060000000000000005,
-    "evPct": -37.81916008714737
+    "roomPct": 0.05,
+    "evPct": -46.103067570807234
   },
   {
     "product": "gains-x500",
     "market": "ETH",
     "leverage": 1000,
     "move": 0.005,
-    "roomPct": 0.060000000000000005,
-    "evPct": -39.213847740627166
+    "roomPct": 0.05,
+    "evPct": -48.416062660925526
   },
   {
     "product": "nova-x500",
