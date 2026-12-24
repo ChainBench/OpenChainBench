@@ -82,7 +82,7 @@ export async function fetchPrivacyHubFresh(): Promise<PrivacyHubData | null> {
   } catch {
     return null;
   }
-  const [cost, ok, decisive, fees, dest, ind, ann, reasons, addr, verdict, steps, gaps, maxSize, refAge, last] =
+  const [cost, ok, decisive, fees, dest, ind, ann, reasons, addr, verdict, steps, gaps, maxSize, refAge, last, recent] =
     await Promise.all([
       vec(prom, `avg by (${BY}) (quantile_over_time(0.50, privacy_route_cost_bps[24h]))`),
       vec(prom, `sum by (${BY}) (increase(privacy_route_probe_total{outcome="ok"}[24h]))`),
@@ -99,6 +99,7 @@ export async function fetchPrivacyHubFresh(): Promise<PrivacyHubData | null> {
       vec(prom, `max by (route,asset,kind,method) (privacy_route_max_size_under_1pct_usd)`),
       vec(prom, `max by (asset) (privacy_ref_age_seconds)`),
       vec(prom, `max(privacy_last_cycle_timestamp_seconds)`),
+      vec(prom, `max by (${BY}) (max_over_time(privacy_route_last_outcome{outcome="ok"}[1h]))`),
     ]);
 
   const rowKey = (l: Record<string, string>) => `${l.asset}|${l.kind}|${l.bucket}|${l.route}`;
@@ -119,6 +120,7 @@ export async function fetchPrivacyHubFresh(): Promise<PrivacyHubData | null> {
         destinationOk: null,
         indicative: false,
         announcedS: null,
+        recentOk: false,
         topReason: null,
       };
       rows.set(k, r);
@@ -135,6 +137,7 @@ export async function fetchPrivacyHubFresh(): Promise<PrivacyHubData | null> {
   for (const v of dest) ensure(v.labels).destinationOk = v.value >= 1;
   for (const v of ind) ensure(v.labels).indicative = v.value >= 1;
   for (const v of ann) ensure(v.labels).announcedS = v.value;
+  for (const v of recent) ensure(v.labels).recentOk = v.value >= 1;
   const best = new Map<string, number>();
   for (const v of reasons) {
     if (v.value <= 0) continue;

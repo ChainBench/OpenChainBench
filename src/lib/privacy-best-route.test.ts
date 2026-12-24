@@ -10,6 +10,7 @@ const base: CellRow = {
   destinationOk: true,
   indicative: false,
   announcedS: null,
+  recentOk: true,
   topReason: null,
 };
 
@@ -25,6 +26,8 @@ describe("privacy best-route rule", () => {
     // Unknown is not yes: an unverified shielded payout is not ranked.
     expect(eligibility({ ...base, destinationOk: null }).eligible).toBe(false);
     expect(eligibility({ ...base, indicative: true }).eligible).toBe(false);
+    // Down right now: not ranked on its 24h median.
+    expect(eligibility({ ...base, recentOk: false }).eligible).toBe(false);
   });
 
   test("a negative cost is a real reading and ranks first", () => {

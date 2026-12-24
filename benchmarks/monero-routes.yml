@@ -49,8 +49,8 @@ abstract: |
   and it is published as read.
 
   A route is ranked only when it quoted that exact amount, delivers native
-  XMR, answered at least 95 percent of its probes over 24 hours, and every
-  one of its fees is known. The cheapest 24-hour median then leads. Routes
+  XMR, answered at least 95 percent of its probes over 24 hours, quoted at
+  least once in the last hour, and every one of its fees is known. The cheapest 24-hour median then leads. Routes
   that do not meet a condition stay on the board, unranked, with their
   figures. Wrapped XMR tokens are tracked on the privacy hub as a premium or
   discount to native XMR and are never a route here.
@@ -158,7 +158,7 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="eigenwallet",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="eigenwallet",asset="XMR",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="eigenwallet",asset="XMR"}[24h]))
       series: avg(privacy_route_cost_bps{route="eigenwallet",asset="XMR"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="eigenwallet",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="eigenwallet",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="eigenwallet",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="eigenwallet",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="eigenwallet",asset="XMR"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="eigenwallet",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="eigenwallet",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="eigenwallet",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="eigenwallet",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="eigenwallet",asset="XMR"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="eigenwallet",asset="XMR",outcome="ok"}[1h])) or vector(0))
 
   - slug: basicswap
     name: "BasicSwap"
@@ -173,7 +173,7 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="basicswap",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="basicswap",asset="XMR",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="basicswap",asset="XMR"}[24h]))
       series: avg(privacy_route_cost_bps{route="basicswap",asset="XMR"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="basicswap",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="basicswap",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="basicswap",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="basicswap",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="basicswap",asset="XMR"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="basicswap",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="basicswap",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="basicswap",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="basicswap",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="basicswap",asset="XMR"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="basicswap",asset="XMR",outcome="ok"}[1h])) or vector(0))
 
   - slug: retoswap
     name: "RetoSwap"
@@ -188,7 +188,7 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="retoswap",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="retoswap",asset="XMR",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="retoswap",asset="XMR"}[24h]))
       series: avg(privacy_route_cost_bps{route="retoswap",asset="XMR"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="retoswap",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="retoswap",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="retoswap",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="retoswap",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="retoswap",asset="XMR"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="retoswap",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="retoswap",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="retoswap",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="retoswap",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="retoswap",asset="XMR"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="retoswap",asset="XMR",outcome="ok"}[1h])) or vector(0))
 
   - slug: bitcoinvn
     name: "BitcoinVN"
@@ -203,7 +203,7 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="XMR",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="bitcoinvn",asset="XMR"}[24h]))
       series: avg(privacy_route_cost_bps{route="bitcoinvn",asset="XMR"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="bitcoinvn",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="bitcoinvn",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="bitcoinvn",asset="XMR"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="bitcoinvn",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="bitcoinvn",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="bitcoinvn",asset="XMR"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="bitcoinvn",asset="XMR",outcome="ok"}[1h])) or vector(0))
 
   - slug: changenow
     name: "ChangeNOW"
@@ -218,7 +218,7 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="changenow",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="changenow",asset="XMR",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="changenow",asset="XMR"}[24h]))
       series: avg(privacy_route_cost_bps{route="changenow",asset="XMR"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="changenow",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="changenow",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="changenow",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="changenow",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="changenow",asset="XMR"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="changenow",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="changenow",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="changenow",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="changenow",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="changenow",asset="XMR"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="changenow",asset="XMR",outcome="ok"}[1h])) or vector(0))
 
   - slug: exolix
     name: "Exolix"
@@ -233,7 +233,7 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="exolix",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="exolix",asset="XMR",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="exolix",asset="XMR"}[24h]))
       series: avg(privacy_route_cost_bps{route="exolix",asset="XMR"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="exolix",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="exolix",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="exolix",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="exolix",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="exolix",asset="XMR"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="exolix",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="exolix",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="exolix",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="exolix",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="exolix",asset="XMR"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="exolix",asset="XMR",outcome="ok"}[1h])) or vector(0))
 
   - slug: wagyu
     name: "Wagyu"
@@ -248,7 +248,7 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="wagyu",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="wagyu",asset="XMR",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="wagyu",asset="XMR"}[24h]))
       series: avg(privacy_route_cost_bps{route="wagyu",asset="XMR"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="wagyu",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="wagyu",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="wagyu",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="wagyu",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="wagyu",asset="XMR"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="wagyu",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="wagyu",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="wagyu",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="wagyu",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="wagyu",asset="XMR"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="wagyu",asset="XMR",outcome="ok"}[1h])) or vector(0))
 
   - slug: kraken
     name: "Kraken"
@@ -263,7 +263,7 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="kraken",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="kraken",asset="XMR",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="kraken",asset="XMR"}[24h]))
       series: avg(privacy_route_cost_bps{route="kraken",asset="XMR"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="kraken",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="kraken",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="kraken",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="kraken",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="kraken",asset="XMR"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="kraken",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="kraken",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="kraken",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="kraken",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="kraken",asset="XMR"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="kraken",asset="XMR",outcome="ok"}[1h])) or vector(0))
 
   - slug: bitfinex
     name: "Bitfinex"
@@ -278,13 +278,13 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="bitfinex",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitfinex",asset="XMR",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="bitfinex",asset="XMR"}[24h]))
       series: avg(privacy_route_cost_bps{route="bitfinex",asset="XMR"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="bitfinex",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitfinex",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="bitfinex",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="bitfinex",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="bitfinex",asset="XMR"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="bitfinex",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitfinex",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="bitfinex",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="bitfinex",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="bitfinex",asset="XMR"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="bitfinex",asset="XMR",outcome="ok"}[1h])) or vector(0))
 
   - slug: whitebit
     name: "WhiteBIT"
     tier: account
     tag: "Order book against USDT"
-    formula: "24h median of the cost of walking the XMR/USDT book, plus the 0.1 percent taker fee and, on a buy, the 0.0014 XMR fixed withdrawal fee."
+    formula: "24h median of the cost of walking the XMR/USDT book, plus the 0.1 percent taker fee and, on a buy, the 0.0014 XMR withdrawal fee plus its 0.1 percent variable part."
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="whitebit",asset="XMR"}[24h]))
       p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="whitebit",asset="XMR"}[24h]))
@@ -293,7 +293,7 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="whitebit",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="whitebit",asset="XMR",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="whitebit",asset="XMR"}[24h]))
       series: avg(privacy_route_cost_bps{route="whitebit",asset="XMR"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="whitebit",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="whitebit",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="whitebit",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="whitebit",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="whitebit",asset="XMR"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="whitebit",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="whitebit",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="whitebit",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="whitebit",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="whitebit",asset="XMR"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="whitebit",asset="XMR",outcome="ok"}[1h])) or vector(0))
 
   - slug: hitbtc
     name: "HitBTC"
@@ -308,4 +308,4 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="hitbtc",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="hitbtc",asset="XMR",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="hitbtc",asset="XMR"}[24h]))
       series: avg(privacy_route_cost_bps{route="hitbtc",asset="XMR"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="hitbtc",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="hitbtc",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="hitbtc",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="hitbtc",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="hitbtc",asset="XMR"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="hitbtc",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="hitbtc",asset="XMR",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="hitbtc",asset="XMR"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="hitbtc",asset="XMR"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="hitbtc",asset="XMR"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="hitbtc",asset="XMR",outcome="ok"}[1h])) or vector(0))

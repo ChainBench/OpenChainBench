@@ -11,8 +11,8 @@ import (
 // docs/methodology/privacy-routes.md.
 func newWhitebit() *BookVenue {
 	return &BookVenue{slug: "whitebit", budget: 2 * time.Second, markets: []Market{
-		{Asset: "XMR", Counter: "USDT", TakerFee: 0.001, WithdrawFee: 0.0014, NoBuy: false,
-			FeeSource: "WhiteBIT API /api/v4/public/markets takerFee 0.1%; /api/v4/public/fee XMR 0.0014 fixed + 0.1% flex, read 2026-12-24",
+		{Asset: "XMR", Counter: "USDT", TakerFee: 0.001, WithdrawFee: 0.0014, WithdrawPct: 0.001, NoBuy: false,
+			FeeSource: "WhiteBIT API /api/v4/public/markets takerFee 0.1%; /api/v4/public/fee XMR 0.0014 fixed + 0.1% flex (read as 0.1% of the amount withdrawn), read 2026-12-24",
 			Fetch: func(ctx context.Context) ([]level, []level, Outcome, string) {
 				return parseWhitebit(doJSON(ctx, "GET", "https://whitebit.com/api/v4/public/orderbook/XMR_USDT?limit=100", nil, nil))
 			}},

@@ -42,7 +42,7 @@ func (m *Maya) Quote(ctx context.Context, req QuoteRequest) Quote {
 }
 
 func (m *Maya) AcceptsZecAddress(ctx context.Context, address string, ref *RefSnapshot) (bool, Outcome, string) {
-	q := thorLikeQuote(ctx, mayaBase, "mayachain", "BTC.BTC", "BTC",
+	q := thorLikeQuoteRaw(ctx, mayaBase, "mayachain", "BTC.BTC", "BTC",
 		QuoteRequest{Asset: "ZEC", Direction: Buy, AmountUSD: 100, Ref: ref}, address)
 	switch {
 	case q.Outcome == OutcomeOK:

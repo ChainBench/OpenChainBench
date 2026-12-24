@@ -87,7 +87,7 @@ func (r *RetoSwap) Quote(ctx context.Context, req QuoteRequest) Quote {
 	if req.Asset != "XMR" {
 		return Quote{Outcome: OutcomeNotListed, Reason: ReasonNotListed}
 	}
-	if time.Since(r.cachedAt) >= 2*time.Minute {
+	if !fresh(r.cachedAt, req.Ref) {
 		r.cacheB, r.cacheA, r.cacheOut, r.cacheWhy = parseReto(doJSON(ctx, "GET", retoDepth, nil, nil))
 		r.cachedAt = time.Now()
 	}

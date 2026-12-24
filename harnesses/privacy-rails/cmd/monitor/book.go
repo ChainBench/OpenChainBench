@@ -32,6 +32,7 @@ type Market struct {
 	Counter     string  // USD, USDT, USDC
 	TakerFee    float64 // fraction, base tier
 	WithdrawFee float64 // in units of Asset
+	WithdrawPct float64 // a percentage part of the withdrawal fee, fraction of the amount withdrawn
 	FeeSource   string
 	Fetch       func(ctx context.Context) ([]level, []level, Outcome, string) // bids desc, asks asc
 	NoBuy       bool                                                          // e.g. book exists but the venue disables market orders
@@ -81,15 +82,28 @@ type bookSnap struct {
 
 var (
 	bookCache   = map[string]*bookSnap{}
+	bookKeyMu   = map[string]*sync.Mutex{}
 	bookCacheMu sync.Mutex
 )
 
-func (v *BookVenue) book(ctx context.Context, m *Market) *bookSnap {
+// book fetches once per (venue, asset) per reference snapshot. The lock is
+// per key, so a hanging venue never holds up another venue's fetch.
+func (v *BookVenue) book(ctx context.Context, m *Market, ref *RefSnapshot) *bookSnap {
 	key := v.slug + "/" + m.Asset
 	bookCacheMu.Lock()
-	defer bookCacheMu.Unlock()
-	if b, ok := bookCache[key]; ok && time.Since(b.at) < 2*time.Minute {
-		return b
+	km, ok := bookKeyMu[key]
+	if !ok {
+		km = &sync.Mutex{}
+		bookKeyMu[key] = km
+	}
+	bookCacheMu.Unlock()
+	km.Lock()
+	defer km.Unlock()
+	bookCacheMu.Lock()
+	cached, hit := bookCache[key]
+	bookCacheMu.Unlock()
+	if hit && fresh(cached.at, ref) {
+		return cached
 	}
 	bids, asks, out, reason := m.Fetch(ctx)
 	b := &bookSnap{at: time.Now(), bids: bids, asks: asks, out: out, reason: reason}
@@ -97,8 +111,19 @@ func (v *BookVenue) book(ctx context.Context, m *Market) *bookSnap {
 		// An empty book is not a zero and not an outage: no offers.
 		b.out, b.reason = OutcomeRefused, ReasonNoOffers
 	}
+	bookCacheMu.Lock()
 	bookCache[key] = b
+	bookCacheMu.Unlock()
 	return b
+}
+
+// fresh: a cached read is reused only within the cycle of the reference it
+// is priced against, so a book never meets a newer reference.
+func fresh(at time.Time, ref *RefSnapshot) bool {
+	if ref == nil {
+		return time.Since(at) < 2*time.Minute
+	}
+	return !at.Before(ref.At) && time.Since(at) < 2*time.Minute
 }
 
 func (v *BookVenue) Quote(ctx context.Context, req QuoteRequest) Quote {
@@ -109,7 +134,7 @@ func (v *BookVenue) Quote(ctx context.Context, req QuoteRequest) Quote {
 	if req.Direction == Buy && m.NoBuy {
 		return Quote{Outcome: OutcomeRefused, Reason: ReasonPairDisabled}
 	}
-	b := v.book(ctx, m)
+	b := v.book(ctx, m, req.Ref)
 	if b.out != OutcomeOK {
 		return Quote{Outcome: b.out, Reason: b.reason}
 	}
@@ -135,7 +160,8 @@ func priceOnBook(req QuoteRequest, m *Market, bids, asks []level) Quote {
 			// Unknown is not zero: no withdrawal component is published.
 			q.FeesIncomplete = true
 		} else {
-			q.AddedFees = append(q.AddedFees, Fee{Component: "withdrawal", USD: m.WithdrawFee * assetUSD, Source: m.FeeSource})
+			// Fixed part plus any percentage part, on the coins bought.
+			q.AddedFees = append(q.AddedFees, Fee{Component: "withdrawal", USD: (m.WithdrawFee + got*m.WithdrawPct) * assetUSD, Source: m.FeeSource})
 		}
 	} else {
 		units := req.AmountUSD / assetUSD
@@ -183,8 +209,9 @@ func (v *BookVenue) Depth(ctx context.Context, asset string, ref *RefSnapshot) (
 	if m == nil {
 		return 0, 0, OutcomeNotListed, ReasonNotListed
 	}
-	b := v.book(ctx, m)
+	b := v.book(ctx, m, ref)
 	if b.out != OutcomeOK {
+		v.clearMaxBook(asset)
 		return 0, 0, b.out, b.reason
 	}
 	counterUSD, ok := ref.Price(m.Counter)
@@ -193,7 +220,9 @@ func (v *BookVenue) Depth(ctx context.Context, asset string, ref *RefSnapshot) (
 	}
 	bidD, askD := depthWithin(b.bids, b.asks, 0.01)
 	for _, dir := range []Direction{Buy, Sell} {
-		if dir == Buy && m.NoBuy {
+		if dir == Buy && (m.NoBuy || m.WithdrawUnknown) {
+			// No all-in figure exists without the withdrawal fee.
+			routeMaxUnder1Pct.DeleteLabelValues(v.slug, string(CohortAccount), asset, string(dir), "book")
 			continue
 		}
 		maxUSD := maxUnder(func(usd float64) (float64, bool) {
@@ -312,4 +341,10 @@ func (v *BookVenue) ShieldedPayout(asset string) (bool, bool) {
 		return false, false
 	}
 	return m.ShieldedWithdraw == "yes", true
+}
+
+func (v *BookVenue) clearMaxBook(asset string) {
+	for _, d := range []Direction{Buy, Sell} {
+		routeMaxUnder1Pct.DeleteLabelValues(v.slug, string(CohortAccount), asset, string(d), "book")
+	}
 }

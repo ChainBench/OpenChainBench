@@ -48,7 +48,7 @@ abstract: |
 
   A buy is ranked only when the route accepts the Orchard-only address,
   answered 95 percent of its probes over 24 hours, quoted that exact amount
-  and has every fee known. What stays visible is published next to the cost:
+  within the last hour and has every fee known. What stays visible is published next to the cost:
   whether the amount is readable on chain, whether the refund address is
   transparent, and whether a sale needs a transparent deposit.
 
@@ -164,7 +164,7 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="bitcoinvn",asset="ZEC"}[24h]))
       series: avg(privacy_route_cost_bps{route="bitcoinvn",asset="ZEC"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="bitcoinvn",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="bitcoinvn",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="bitcoinvn",asset="ZEC"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="bitcoinvn",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="bitcoinvn",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="bitcoinvn",asset="ZEC"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="bitcoinvn",asset="ZEC",outcome="ok"}[1h])) or vector(0))
 
   - slug: thorchain
     name: "THORChain"
@@ -179,7 +179,7 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="thorchain",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="thorchain",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="thorchain",asset="ZEC"}[24h]))
       series: avg(privacy_route_cost_bps{route="thorchain",asset="ZEC"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="thorchain",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="thorchain",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="thorchain",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="thorchain",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="thorchain",asset="ZEC"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="thorchain",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="thorchain",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="thorchain",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="thorchain",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="thorchain",asset="ZEC"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="thorchain",asset="ZEC",outcome="ok"}[1h])) or vector(0))
 
   - slug: changenow
     name: "ChangeNOW"
@@ -194,7 +194,7 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="changenow",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="changenow",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="changenow",asset="ZEC"}[24h]))
       series: avg(privacy_route_cost_bps{route="changenow",asset="ZEC"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="changenow",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="changenow",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="changenow",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="changenow",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="changenow",asset="ZEC"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="changenow",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="changenow",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="changenow",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="changenow",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="changenow",asset="ZEC"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="changenow",asset="ZEC",outcome="ok"}[1h])) or vector(0))
 
   - slug: maya
     name: "Maya Protocol"
@@ -209,7 +209,7 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="maya",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="maya",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="maya",asset="ZEC"}[24h]))
       series: avg(privacy_route_cost_bps{route="maya",asset="ZEC"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="maya",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="maya",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="maya",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="maya",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="maya",asset="ZEC"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="maya",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="maya",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="maya",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="maya",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="maya",asset="ZEC"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="maya",asset="ZEC",outcome="ok"}[1h])) or vector(0))
 
   - slug: near-intents
     name: "NEAR Intents"
@@ -224,7 +224,7 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="near-intents",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="near-intents",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="near-intents",asset="ZEC"}[24h]))
       series: avg(privacy_route_cost_bps{route="near-intents",asset="ZEC"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="near-intents",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="near-intents",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="near-intents",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="near-intents",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="near-intents",asset="ZEC"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="near-intents",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="near-intents",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="near-intents",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="near-intents",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="near-intents",asset="ZEC"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="near-intents",asset="ZEC",outcome="ok"}[1h])) or vector(0))
 
   - slug: gemini
     name: "Gemini"
@@ -239,7 +239,7 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="gemini",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="gemini",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="gemini",asset="ZEC"}[24h]))
       series: avg(privacy_route_cost_bps{route="gemini",asset="ZEC"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="gemini",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="gemini",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="gemini",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="gemini",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="gemini",asset="ZEC"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="gemini",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="gemini",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="gemini",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="gemini",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="gemini",asset="ZEC"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="gemini",asset="ZEC",outcome="ok"}[1h])) or vector(0))
 
   - slug: kraken
     name: "Kraken"
@@ -254,7 +254,7 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="kraken",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="kraken",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="kraken",asset="ZEC"}[24h]))
       series: avg(privacy_route_cost_bps{route="kraken",asset="ZEC"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="kraken",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="kraken",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="kraken",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="kraken",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="kraken",asset="ZEC"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="kraken",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="kraken",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="kraken",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="kraken",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="kraken",asset="ZEC"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="kraken",asset="ZEC",outcome="ok"}[1h])) or vector(0))
 
   - slug: binance
     name: "Binance"
@@ -269,7 +269,7 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="binance",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="binance",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="binance",asset="ZEC"}[24h]))
       series: avg(privacy_route_cost_bps{route="binance",asset="ZEC"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="binance",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="binance",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="binance",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="binance",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="binance",asset="ZEC"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="binance",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="binance",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="binance",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="binance",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="binance",asset="ZEC"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="binance",asset="ZEC",outcome="ok"}[1h])) or vector(0))
 
   - slug: bitget
     name: "Bitget"
@@ -284,7 +284,7 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="bitget",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitget",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="bitget",asset="ZEC"}[24h]))
       series: avg(privacy_route_cost_bps{route="bitget",asset="ZEC"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="bitget",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitget",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="bitget",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="bitget",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="bitget",asset="ZEC"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="bitget",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitget",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="bitget",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="bitget",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="bitget",asset="ZEC"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="bitget",asset="ZEC",outcome="ok"}[1h])) or vector(0))
 
   - slug: whitebit
     name: "WhiteBIT"
@@ -299,7 +299,7 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="whitebit",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="whitebit",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="whitebit",asset="ZEC"}[24h]))
       series: avg(privacy_route_cost_bps{route="whitebit",asset="ZEC"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="whitebit",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="whitebit",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="whitebit",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="whitebit",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="whitebit",asset="ZEC"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="whitebit",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="whitebit",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="whitebit",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="whitebit",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="whitebit",asset="ZEC"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="whitebit",asset="ZEC",outcome="ok"}[1h])) or vector(0))
 
   - slug: bitfinex
     name: "Bitfinex"
@@ -314,7 +314,7 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="bitfinex",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitfinex",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="bitfinex",asset="ZEC"}[24h]))
       series: avg(privacy_route_cost_bps{route="bitfinex",asset="ZEC"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="bitfinex",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitfinex",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="bitfinex",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="bitfinex",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="bitfinex",asset="ZEC"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="bitfinex",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitfinex",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="bitfinex",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="bitfinex",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="bitfinex",asset="ZEC"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="bitfinex",asset="ZEC",outcome="ok"}[1h])) or vector(0))
 
   - slug: hitbtc
     name: "HitBTC"
@@ -329,4 +329,4 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="hitbtc",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="hitbtc",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))
       sample_size: sum(count_over_time(privacy_route_cost_bps{route="hitbtc",asset="ZEC"}[24h]))
       series: avg(privacy_route_cost_bps{route="hitbtc",asset="ZEC"})
-      ranked: ((sum(increase(privacy_route_probe_total{route="hitbtc",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="hitbtc",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="hitbtc",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="hitbtc",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="hitbtc",asset="ZEC"}[24h]))) or vector(0))
+      ranked: ((sum(increase(privacy_route_probe_total{route="hitbtc",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="hitbtc",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="hitbtc",asset="ZEC"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="hitbtc",asset="ZEC"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="hitbtc",asset="ZEC"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="hitbtc",asset="ZEC",outcome="ok"}[1h])) or vector(0))

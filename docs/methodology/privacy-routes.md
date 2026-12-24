@@ -90,7 +90,7 @@ whole cohort. Depth within 1 % of mid is from that day's snapshot.
 | Kraken | XMR | **no**: delisted for EEA clients since 2024-10-31 (support page updated 2026-12-11); also Canada | `Depth?pair=XMRUSD&count=500` | 0.80 % (kraken.com/pro/fees) | 0.0027 XMR (support article, updated 2026-12-02) | | 151k / 291k | live | **probed** |
 | Kraken | ZEC | EUR pair listed | `Depth?pair=ZECUSD&count=500` (the "too short" book of 2026-12-21 came from the default count=100) | 0.80 % | 0.001 ZEC | **no** ("zs ou zc: non pris en charge", support 360001474826, 2026-12-15) | 1.25M / 1.16M | live | **probed** |
 | Bitfinex | XMR, ZEC | unverified | `/v2/book/t{XMR,ZEC}USD/P0?len=250` | 0 % (bitfinex.com/fees; a real zero) | 0.0001 XMR, 0.003 ZEC (`pub:map:currency:tx:fee`) | unverified | XMR 73k / 109k; ZEC 23k / 12k | live | **probed** |
-| WhiteBIT | XMR, ZEC | unverified | `/api/v4/public/orderbook/{XMR,ZEC}_USDT?limit=100` | 0.1 % (markets API) | 0.0014 XMR (+0.1 % flex, not added: its basis is unverified), 0.00066 ZEC | unverified | XMR 29k / 90k; ZEC 2.5M / 0.77M | live | **probed** |
+| WhiteBIT | XMR, ZEC | unverified | `/api/v4/public/orderbook/{XMR,ZEC}_USDT?limit=100` | 0.1 % (markets API) | 0.0014 XMR + 0.1 % flex (added as 0.1 % of the amount withdrawn, the reading of its fee API; basis not confirmed elsewhere), 0.00066 ZEC | unverified | XMR 29k / 90k; ZEC 2.5M / 0.77M | live | **probed** |
 | HitBTC | XMR, ZEC | unverified | `/api/3/public/orderbook/{XMR,ZEC}USDT?depth=0` | 0.25 % (`take_rate`) | 0.02652 XMR, 0.01411 ZEC (`payout_fee`) | **no** (address regex `^t[13]`) | XMR 98k / 52k | live, thin volume | **probed** |
 | Binance | ZEC | unverified | `/api/v3/depth?symbol=ZECUSDT&limit=5000` | 0.10 % (fee schedule, VIP 0) | 0.0005 ZEC (public bapi) | unverified; **shielded deposits not credited** | 2.8M / 2.2M | live; XMR pairs `BREAK`, network disabled | **probed** (ZEC) |
 | Bitget | ZEC | unverified | `/api/v2/spot/market/orderbook?limit=150` | 0.2 % (API) | 0.0005 ZEC (API) | unverified | 2.3M / 1.3M | live; no XMR | **probed** (ZEC) |
@@ -199,5 +199,6 @@ key makes the amount and the recipient readable by anyone.
 - **Ranges.** An announced range ("1-15 min") is published at its upper end.
 - **Tie rule.** "Within 0.10 point" is read as 0.10 percentage point, i.e.
   10 bps: below that gap, the faster route goes first (hub only; see below).
+- **Down right now.** A route also needs one quote in the last hour to be ranked, so an outage in progress cannot ride on a 24h median.
 - **Cohorts.** "No account" and "account" are ranked separately. ChangeNOW
   stays in "no account" with its EU KYC rule shown as a column.

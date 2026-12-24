@@ -114,3 +114,7 @@ func parseValidate(r HTTPResult, field string) (bool, Outcome, string) {
 func round8(v float64) float64 {
 	return float64(int64(v*1e8+0.5)) / 1e8
 }
+
+// SeparateShieldedValidator: the control runs on `zec`, shielded kinds on
+// `zecshielded`.
+func (*BitcoinVN) SeparateShieldedValidator() bool { return true }

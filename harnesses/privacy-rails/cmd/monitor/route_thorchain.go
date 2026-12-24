@@ -94,6 +94,13 @@ func thorLikeQuote(ctx context.Context, base, prefix, counterAsset, counterSym s
 	if out, why, ok := poolState(ctx, base, prefix, thorAssets(req.Asset)); !ok {
 		return Quote{Outcome: out, Reason: why}
 	}
+	return thorLikeQuoteRaw(ctx, base, prefix, counterAsset, counterSym, req, destination)
+}
+
+// thorLikeQuoteRaw sends the quote without the pool pre-check. The address
+// probes use it: their evidence must come from the node's answer to THIS
+// address, never from a cached pool status.
+func thorLikeQuoteRaw(ctx context.Context, base, prefix, counterAsset, counterSym string, req QuoteRequest, destination string) Quote {
 	from, to := counterAsset, thorAssets(req.Asset)
 	units, ok := sizeIn(req, counterSym)
 	if req.Direction == Sell {
@@ -147,7 +154,7 @@ func (t *THORChain) Quote(ctx context.Context, req QuoteRequest) Quote {
 
 // AcceptsZecAddress asks for a small USDC -> ZEC quote paying the address.
 func (t *THORChain) AcceptsZecAddress(ctx context.Context, address string, ref *RefSnapshot) (bool, Outcome, string) {
-	q := thorLikeQuote(ctx, thorBase, "thorchain", thorUSDC, "USDC",
+	q := thorLikeQuoteRaw(ctx, thorBase, "thorchain", thorUSDC, "USDC",
 		QuoteRequest{Asset: "ZEC", Direction: Buy, AmountUSD: 100, Ref: ref}, address)
 	switch {
 	case q.Outcome == OutcomeOK:

@@ -73,7 +73,14 @@ func (s *Scheduler) RunCycle(ctx context.Context) {
 }
 
 func (s *Scheduler) runRoute(ctx context.Context, r Route, snap *RefSnapshot) {
+	_, isBook := r.(*BookVenue)
 	for _, cell := range r.Cells() {
+		// A destination that failed its startup check must not reach a
+		// route: its refusal would be about our config, not the route.
+		// Order books need no destination and keep running.
+		if !isBook && ((cell.Asset == "ZEC" && !s.cfg.zecChecksOK) || (cell.Asset == "XMR" && !s.cfg.xmrChecksOK)) {
+			continue
+		}
 		under := 0.0 // largest rung under 100 bps, for the ladder lower bound
 		seenOK := false
 		for _, amt := range s.cfg.Amounts {
@@ -106,6 +113,8 @@ func (s *Scheduler) runRoute(ctx context.Context, r Route, snap *RefSnapshot) {
 		}
 		if seenOK {
 			routeMaxUnder1Pct.WithLabelValues(r.Slug(), string(r.Cohort()), cell.Asset, string(cell.Direction), "ladder").Set(under)
+		} else {
+			routeMaxUnder1Pct.DeleteLabelValues(r.Slug(), string(r.Cohort()), cell.Asset, string(cell.Direction), "ladder")
 		}
 	}
 }
@@ -176,6 +185,7 @@ func (s *Scheduler) runBook(ctx context.Context, b BookRoute, snap *RefSnapshot)
 			bookDepth1Pct.WithLabelValues(b.Slug(), cell.Asset, "ask").Set(ask)
 		} else {
 			bookDepth1Pct.DeletePartialMatch(map[string]string{"route": b.Slug(), "asset": cell.Asset})
+			routeMaxUnder1Pct.DeletePartialMatch(map[string]string{"route": b.Slug(), "asset": cell.Asset, "method": "book"})
 		}
 		sleepCtx(ctx, b.Budget())
 	}
@@ -193,7 +203,7 @@ func (s *Scheduler) runZecAddresses(ctx context.Context, z ZecAddressProber, sna
 		{"sapling_only", s.cfg.ZecSaplingOnly},
 	}
 	control := false
-	orchard, orchardKnown := false, false
+	orchard, orchardKnown, uaAccepted := false, false, false
 	for i, k := range kinds {
 		if k.addr == "" {
 			continue
@@ -210,8 +220,10 @@ func (s *Scheduler) runZecAddresses(ctx context.Context, z ZecAddressProber, sna
 		if i == 0 {
 			control = out == OutcomeOK && acc
 			if !control {
-				// Without a working control nothing below is evidence.
+				// Without a working control nothing below is evidence, and
+				// nothing from an earlier pass may stand in for it either.
 				zecShieldedVerdict.DeleteLabelValues(z.Slug())
+				zecAddrAccepted.DeletePartialMatch(map[string]string{"route": z.Slug()})
 				setVerdict(z.Slug(), false, false)
 				return
 			}
@@ -219,7 +231,17 @@ func (s *Scheduler) runZecAddresses(ctx context.Context, z ZecAddressProber, sna
 		if k.kind == "orchard_only_ua" && out == OutcomeOK {
 			orchard, orchardKnown = acc, true
 		}
+		if k.kind == "ua_with_transparent" && out == OutcomeOK && acc {
+			uaAccepted = true
+		}
 		sleepCtx(ctx, z.Budget())
+	}
+	// A route whose shielded addresses go through their own validator
+	// (BitcoinVN's zecshielded method) needs a positive control on THAT
+	// validator before an Orchard refusal means anything: the UA with a
+	// transparent receiver accepted there shows the validator answers.
+	if sv, ok := z.(SeparateShieldedValidator); ok && sv.SeparateShieldedValidator() && orchardKnown && !orchard && !uaAccepted {
+		orchardKnown = false
 	}
 	if control && orchardKnown {
 		zecShieldedVerdict.WithLabelValues(z.Slug()).Set(boolGauge(orchard))
@@ -281,4 +303,11 @@ func destinationOK(r Route, req QuoteRequest) (bool, bool) {
 		return d.ShieldedPayout(req.Asset)
 	}
 	return false, false
+}
+
+// SeparateShieldedValidator is implemented by routes whose shielded
+// destinations are validated by a different method than the transparent
+// control.
+type SeparateShieldedValidator interface {
+	SeparateShieldedValidator() bool
 }

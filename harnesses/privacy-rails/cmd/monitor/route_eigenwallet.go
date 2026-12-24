@@ -40,8 +40,8 @@ func (*Eigenwallet) Cohort() Cohort        { return CohortNoAccount }
 func (*Eigenwallet) Budget() time.Duration { return 0 } // one list per cycle, cached
 func (*Eigenwallet) Cells() []Cell         { return []Cell{{"XMR", Buy}} }
 
-func (e *Eigenwallet) makers(ctx context.Context) ([]eigenMaker, Outcome, string) {
-	if time.Since(e.cachedAt) < 2*time.Minute {
+func (e *Eigenwallet) makers(ctx context.Context, ref *RefSnapshot) ([]eigenMaker, Outcome, string) {
+	if fresh(e.cachedAt, ref) {
 		return e.cache, e.cacheOut, e.cacheWhy
 	}
 	r := doJSON(ctx, "GET", eigenwalletList, nil, nil)
@@ -77,7 +77,7 @@ func (e *Eigenwallet) Quote(ctx context.Context, req QuoteRequest) Quote {
 	if req.Asset != "XMR" || req.Direction != Buy {
 		return Quote{Outcome: OutcomeNotListed, Reason: ReasonNotListed}
 	}
-	ms, out, why := e.makers(ctx)
+	ms, out, why := e.makers(ctx, req.Ref)
 	if out != OutcomeOK {
 		return Quote{Outcome: out, Reason: why}
 	}

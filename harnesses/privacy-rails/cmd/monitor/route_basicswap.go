@@ -49,8 +49,8 @@ func (*BasicSwap) Cells() []Cell {
 	return []Cell{{"XMR", Buy}, {"XMR", Sell}, {"ZEC", Buy}, {"ZEC", Sell}}
 }
 
-func (b *BasicSwap) offers(ctx context.Context) ([]bsOffer, Outcome, string) {
-	if time.Since(b.cachedAt) < 2*time.Minute {
+func (b *BasicSwap) offers(ctx context.Context, ref *RefSnapshot) ([]bsOffer, Outcome, string) {
+	if fresh(b.cachedAt, ref) {
 		return b.cache, b.cacheOut, b.cacheWhy
 	}
 	r := doJSON(ctx, "GET", basicswapBook, nil, nil)
@@ -73,7 +73,7 @@ func parseBasicSwap(r HTTPResult) ([]bsOffer, Outcome, string) {
 }
 
 func (b *BasicSwap) Quote(ctx context.Context, req QuoteRequest) Quote {
-	os, out, why := b.offers(ctx)
+	os, out, why := b.offers(ctx, req.Ref)
 	if out != OutcomeOK {
 		return Quote{Outcome: out, Reason: why}
 	}

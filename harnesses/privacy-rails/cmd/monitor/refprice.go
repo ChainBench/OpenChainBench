@@ -43,7 +43,14 @@ func (r *RefSnapshot) Price(asset string) (float64, bool) {
 	if !ok || p <= 0 {
 		return 0, false
 	}
-	if r.AgeS[asset] > MaxRefAge.Seconds() {
+	// Age when the price is USED, not when the snapshot was taken: a route
+	// walking its cells late in a cycle must not price against a mid that
+	// has gone stale meanwhile.
+	age := r.AgeS[asset]
+	if !r.At.IsZero() {
+		age += time.Since(r.At).Seconds()
+	}
+	if age > MaxRefAge.Seconds() {
 		return 0, false
 	}
 	return p, true

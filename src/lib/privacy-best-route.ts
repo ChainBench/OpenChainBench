@@ -9,7 +9,8 @@
  *      shielded address,
  *   3. it answered at least 95% of its probes over 24h,
  *   4. every fee is known (a route with an unpublished fee is published
- *      but not comparable).
+ *      but not comparable),
+ *   5. it quoted at least once in the last hour (not down right now).
  * Among eligible routes the cheapest 24h median wins; within 10 bps (0.10
  * percentage point) the faster announced route goes first. Cohorts with and
  * without an account are ranked apart. A recent security incident is shown
@@ -27,6 +28,9 @@ export type CellRow = {
   destinationOk: boolean | null;
   indicative: boolean;
   announcedS: number | null;
+  /** A quote came back within the last hour. A route down right now is
+   *  not ranked on the strength of its 24h median. */
+  recentOk: boolean;
   /** Most frequent reason for a non-quote in 24h, when there is one. */
   topReason: string | null;
 };
@@ -43,6 +47,7 @@ export function eligibility(r: CellRow): Eligibility {
   if (r.availability == null || r.availability < MIN_AVAILABILITY) return { eligible: false, why: "Under 95% availability" };
   if (r.feesComplete !== true) return { eligible: false, why: "A fee is unpublished" };
   if (r.indicative) return { eligible: false, why: "Displayed rate, not a quote" };
+  if (!r.recentOk) return { eligible: false, why: "No quote in the last hour" };
   return { eligible: true };
 }
 
