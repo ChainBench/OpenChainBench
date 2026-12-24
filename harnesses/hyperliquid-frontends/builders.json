@@ -800,5 +800,12 @@
     "address": "0xcd254d2a328f7f67c7c6fef930a4757516f7b601",
     "valid_from": "2026-08-11",
     "notes": "EntropyIO (https://entropy.io, trading app at https://pro.entropy.io), a Hyperliquid frontend that also deploys the io HIP-3 dex. Builder address found in the pro.entropy.io bundle (entropy.builder-terms). valid_from is the first day the public builder_fills bucket returns a file (2026-08-10 answers 403); a file exists for every day from 2026-08-11 to 2026-12-07. Checked 2026-12-09: on 2026-12-07, 43,271 fills, 1,550 wallets, $23.5M notional, 2.72 bps builder fee on average (2.41 bps on io:, 2.80 on xyz:, 3.41 on native markets)."
+  },
+  {
+    "slug": "hyperpodium",
+    "name": "HyperPodium",
+    "address": "0x3cc215ae88e6f1ddf89fab3337af5a091fce4596",
+    "valid_from": "2026-12-15",
+    "notes": "HyperPodium (https://hyperpodium.xyz), a non-custodial web app for Hyperliquid: risk-ranked trader leaderboard, bot analysis, copy trading and a trading terminal. Builder fee 0.05% on perps and HIP-3 orders, 0.05% on spot sells and 0.056% on outcome orders; users who joined by referral pay 10% less (https://hyperpodium.xyz/docs/fees). The builder address is published at https://hyperpodium.xyz/your-money. valid_from is the first day the public builder_fills bucket returns a file (2026-12-14 answers 403); files exist for 2026-12-15 to 2026-12-19 when checked 2026-12-21. Volume is very small: as of 2026-12-21 every fill carrying this builder code was from accounts of the HyperPodium team itself, no outside trader yet."
   }
 ]

@@ -714,6 +714,8 @@ const RAW: Record<string, string> = {
   perpslap: "/logos/perpslap.png",
   // Prow's site icon (prowdex.com/icon.svg).
   prow: "/logos/prow.svg",
+  // HyperPodium's own mark (hyperpodium.xyz/icons/mark.svg, bench № 030, PR #3913).
+  hyperpodium: "/logos/hyperpodium.svg",
   "nova-markets": "/logos/nova-markets.jpeg",
   "phantom-perps": "/logos/phantom-perps.svg",
   // ─── Terminal fill quality (bench № 268): the wallets' in-app swap ───

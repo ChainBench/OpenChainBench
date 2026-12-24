@@ -1117,7 +1117,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v235: ZecBlock joins the Zcash RPC bench (#3912).
   // v236: bench 006 l1-finality adds Nano.
   // v237: BlockVectra joins benches 282 (rpc-cost) and 283 (rpc-free-tier) (#3871).
-  ["bench-unfiltered-v237", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v238: HyperPodium joins bench 030 (#3913).
+  ["bench-unfiltered-v238", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1533,7 +1534,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v228: lockstep with bench-unfiltered-v235 (ZecBlock joins Zcash RPC, #3912).
   // v229: lockstep with bench-unfiltered-v236 (bench 006 adds Nano).
   // v230: lockstep with bench-unfiltered-v237 (BlockVectra joins rpc-cost and rpc-free-tier, #3871).
-  ["all-benchmarks-v230", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v231: lockstep with bench-unfiltered-v238 (HyperPodium joins bench 030, #3913).
+  ["all-benchmarks-v231", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
