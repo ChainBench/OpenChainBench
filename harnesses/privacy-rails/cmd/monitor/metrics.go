@@ -56,6 +56,10 @@ var (
 		Name: "privacy_route_max_size_under_1pct_usd",
 		Help: "Largest trade under 100 bps of cost. method=book: walked on the order book, exact. method=ladder: the largest probed rung under 100 bps, a lower bound.",
 	}, []string{"route", "cohort", "asset", "kind", "method"})
+	p2pOffers = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "privacy_p2p_offers",
+		Help: "Live offers (eigenwallet: makers) on the no-account swap and P2P venues, by the side a reader takes: kind=buy counts offers that sell the asset.",
+	}, []string{"route", "asset", "kind"})
 	bookDepth1Pct = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "privacy_book_depth_1pct_usd",
 		Help: "Order book depth within 1% of the book's own mid, USD, by side.",
@@ -120,7 +124,7 @@ func registerMetrics(region string) *prometheus.Registry {
 	reg := prometheus.NewRegistry()
 	wrapped := prometheus.WrapRegistererWith(prometheus.Labels{"region": region}, reg)
 	wrapped.MustRegister(routeCostBps, routeAddedFeeBps, routeAnnouncedSeconds, routeIndicative,
-		routeDestinationOK, routeFeesComplete, routeProbeTotal, routeReasonTotal, routeLastOutcome, routeMaxUnder1Pct, bookDepth1Pct,
+		routeDestinationOK, routeFeesComplete, routeProbeTotal, routeReasonTotal, routeLastOutcome, routeMaxUnder1Pct, p2pOffers, bookDepth1Pct,
 		bookProbeTotal, zecAddrAccepted, zecAddrProbeTotal, zecShieldedVerdict, thorXmrStep,
 		wrappedGapBps, deliveryStat, refPriceUSD, refAgeSeconds, refSourceCount, refSourceUp,
 		addressCheck, cycleSeconds, lastCycleTS)

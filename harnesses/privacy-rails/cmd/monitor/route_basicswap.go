@@ -56,6 +56,27 @@ func (b *BasicSwap) offers(ctx context.Context, ref *RefSnapshot) ([]bsOffer, Ou
 	r := doJSON(ctx, "GET", basicswapBook, nil, nil)
 	b.cachedAt = time.Now()
 	b.cache, b.cacheOut, b.cacheWhy = parseBasicSwap(r)
+	if b.cacheOut == OutcomeOK {
+		now := time.Now().Unix()
+		for _, a := range []string{"XMR", "ZEC"} {
+			buy, sell := 0, 0
+			for _, o := range b.cache {
+				if o.Timestamp+o.TimeValid <= now {
+					continue
+				}
+				if o.CoinFrom == a && o.CoinTo == "BTC" {
+					buy++
+				}
+				if o.CoinFrom == "BTC" && o.CoinTo == a {
+					sell++
+				}
+			}
+			p2pOffers.WithLabelValues("basicswap", a, "buy").Set(float64(buy))
+			p2pOffers.WithLabelValues("basicswap", a, "sell").Set(float64(sell))
+		}
+	} else {
+		p2pOffers.DeletePartialMatch(map[string]string{"route": "basicswap"})
+	}
 	return b.cache, b.cacheOut, b.cacheWhy
 }
 

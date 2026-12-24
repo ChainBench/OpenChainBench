@@ -164,9 +164,9 @@ export const DEV_ONLY_BENCH_SLUGS = new Set([
   //
   // Un-gate condition for both: the privacy-rails harness deployed and
   // scraped, 24h of data, at least three routes per cohort at 95% or more
-  // availability on the $1,000 buy, and a clean bench audit. For 321 also a
-  // decision on NEAR Intents (its terms exclude benchmarking), which decides
-  // whether that row is probed or removed.
+  // availability on the $1,000 buy, and a clean bench audit. NEAR Intents is
+  // probed with the maintainer's confirmation (2026-12-24) that OpenChainBench
+  // is authorized to benchmark it.
   "monero-routes",
   "zcash-shielded-routes",
   // 301, 306, 307 and 308 (privacy-exit-cost, privacy-round-trip,

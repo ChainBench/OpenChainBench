@@ -39,6 +39,9 @@ type Market struct {
 	// WithdrawUnknown: no public source states the withdrawal fee, so a buy
 	// cannot be priced all-in and is flagged rather than guessed.
 	WithdrawUnknown bool
+	// TakerUnknown: no public source states the base-tier taker fee, so no
+	// cost of this market is all-in in either direction.
+	TakerUnknown bool
 	// ShieldedWithdraw is what the venue's own help pages say about ZEC
 	// withdrawals to a shielded (Orchard / unified) address: "yes", "no",
 	// or "" when no page we could read states it.
@@ -155,7 +158,11 @@ func priceOnBook(req QuoteRequest, m *Market, bids, asks []level) Quote {
 			return Quote{Outcome: OutcomeRefused, Reason: ReasonNoLiquidity}
 		}
 		q.InAmount, q.OutAmount = spend, got
-		q.AddedFees = []Fee{{Component: "trading", USD: spend * m.TakerFee * counterUSD, Source: m.FeeSource}}
+		q.AddedFees = nil
+		if !m.TakerUnknown {
+			q.AddedFees = append(q.AddedFees, Fee{Component: "trading", USD: spend * m.TakerFee * counterUSD, Source: m.FeeSource})
+		}
+		q.FeesIncomplete = m.TakerUnknown
 		if m.WithdrawUnknown {
 			// Unknown is not zero: no withdrawal component is published.
 			q.FeesIncomplete = true
@@ -170,7 +177,11 @@ func priceOnBook(req QuoteRequest, m *Market, bids, asks []level) Quote {
 			return Quote{Outcome: OutcomeRefused, Reason: ReasonNoLiquidity}
 		}
 		q.InAmount, q.OutAmount = units, got
-		q.AddedFees = []Fee{{Component: "trading", USD: got * m.TakerFee * counterUSD, Source: m.FeeSource}}
+		if m.TakerUnknown {
+			q.FeesIncomplete = true
+		} else {
+			q.AddedFees = []Fee{{Component: "trading", USD: got * m.TakerFee * counterUSD, Source: m.FeeSource}}
+		}
 	}
 	return q
 }
@@ -220,7 +231,7 @@ func (v *BookVenue) Depth(ctx context.Context, asset string, ref *RefSnapshot) (
 	}
 	bidD, askD := depthWithin(b.bids, b.asks, 0.01)
 	for _, dir := range []Direction{Buy, Sell} {
-		if dir == Buy && (m.NoBuy || m.WithdrawUnknown) {
+		if m.TakerUnknown || (dir == Buy && (m.NoBuy || m.WithdrawUnknown)) {
 			// No all-in figure exists without the withdrawal fee.
 			routeMaxUnder1Pct.DeleteLabelValues(v.slug, string(CohortAccount), asset, string(dir), "book")
 			continue

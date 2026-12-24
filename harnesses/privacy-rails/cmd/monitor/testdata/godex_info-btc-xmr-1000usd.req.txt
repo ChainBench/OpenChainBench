@@ -1,0 +1,7 @@
+method: POST
+url: https://api.godex.io/api/v1/info
+body: {"from":"BTC","to":"XMR","amount":0.02129}
+timestamp_utc: 2026-12-24T00:57:28Z
+http_status: 200
+curl_exit: 0
+curl_err: 

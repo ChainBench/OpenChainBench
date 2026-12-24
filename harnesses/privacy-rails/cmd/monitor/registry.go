@@ -31,14 +31,19 @@ func buildRoutes(cfg *Config) ([]Route, []BookRoute, []ZecAddressProber, []func(
 	add(&ChangeNOW{})
 	add(&Exolix{})
 	add(&Wagyu{})
+	add(&Godex{})
+	add(&FixedFloat{})
 	// No account: cross-chain protocols.
 	add(&THORChain{})
 	add(&Maya{})
-	if env("ENABLE_ONECLICK", "") == "1" {
+	// NEAR Intents confirmed on 2026-12-24 that OpenChainBench may benchmark
+	// 1Click; ENABLE_ONECLICK=0 turns it off.
+	if env("ENABLE_ONECLICK", "1") != "0" {
 		add(&OneClick{jwt: cfg.OneClickJWT, evm: cfg.EvmDestination})
 	}
 	// Account: order books.
-	for _, v := range []*BookVenue{newKraken(), newBitfinex(), newWhitebit(), newHitbtc(), newBinance(), newBitget(), newGemini()} {
+	for _, v := range []*BookVenue{newKraken(), newBitfinex(), newWhitebit(), newHitbtc(), newBinance(), newBitget(), newGemini(),
+		newHtx(), newMexc(), newGate(), newCoinbase(), newOkx(), newKucoin(), newPoloniex()} {
 		add(v)
 	}
 	extras = append(extras, thorXmrSteps, wrappedGaps)

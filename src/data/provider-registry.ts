@@ -3505,6 +3505,44 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
       "Centralized exchange listing Zcash against USD and USDC. It withdraws Zcash to shielded addresses and has accepted shielded deposits since November 2026.",
   },
 
+  godex: {
+    url: "https://godex.io",
+    description:
+      "Instant exchange with fixed-rate quotes and no account, covering Monero and transparent Zcash among several hundred assets.",
+  },
+  fixedfloat: {
+    url: "https://ff.io",
+    description:
+      "Instant exchange (ff.io) with fixed and floating rates and no account. Publishes a public rate feed per pair; amount quotes need an API key.",
+  },
+  htx: {
+    url: "https://www.htx.com",
+    description:
+      "Centralized exchange, formerly Huobi, with spot Monero and Zcash order books against USDT. Account and identity verification required.",
+  },
+  poloniex: {
+    url: "https://poloniex.com",
+    description:
+      "Centralized exchange with spot Monero and Zcash order books against USDT. Account required.",
+  },
+  hxmr: {
+    url: "https://wagyu.xyz",
+    description:
+      "Wagyu's Monero bridge token on Hyperliquid, launched 2026-11-22 after XMR1, backed by XMR in a 2-of-3 multisig vault with unnamed signers.",
+  },
+  xmr2: {
+    description: "A Monero token on Hyperliquid deployed by Beluga. Issuer and backing not verified.",
+  },
+  xmrn: {
+    url: "https://noiho.xyz",
+    description: "A Monero token on Hyperliquid from noiho.xyz, with a thin book. Issuer and backing not verified.",
+  },
+  uzec: {
+    url: "https://hyperunit.xyz",
+    description:
+      "Unit's Zcash token on Hyperliquid, minted against transparent ZEC held by Unit's guardians.",
+  },
+
   zecblock: {
     url: "https://zecblock.com",
     description:

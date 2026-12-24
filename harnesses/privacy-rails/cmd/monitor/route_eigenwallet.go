@@ -47,6 +47,11 @@ func (e *Eigenwallet) makers(ctx context.Context, ref *RefSnapshot) ([]eigenMake
 	r := doJSON(ctx, "GET", eigenwalletList, nil, nil)
 	e.cachedAt = time.Now()
 	e.cache, e.cacheOut, e.cacheWhy = parseEigenwallet(r)
+	if e.cacheOut == OutcomeOK || e.cacheWhy == ReasonNoOffers {
+		p2pOffers.WithLabelValues("eigenwallet", "XMR", "buy").Set(float64(len(e.cache)))
+	} else {
+		p2pOffers.DeleteLabelValues("eigenwallet", "XMR", "buy")
+	}
 	return e.cache, e.cacheOut, e.cacheWhy
 }
 

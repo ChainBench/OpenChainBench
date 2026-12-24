@@ -300,28 +300,70 @@ export const PRIVACY_ROUTES: RouteFacts[] = [
     source: "https://www.gemini.com/blog/shielded-zcash-deposits-are-now-available-on-gemini",
     readOn: READ,
   },
-];
-
-export type ClosedRoute = { name: string; assets: string; reason: string; date: string };
-
-/** Routes that exist and are not on the benches, with the reason, dated. */
-export const CLOSED_ROUTES: ClosedRoute[] = [
-  { name: "Trocador", assets: "XMR, ZEC", reason: "Terms exclude the EEA and ban bots, API needs a key; it aggregates exchanges already measured here", date: READ },
-  { name: "Changelly", assets: "XMR, ZEC", reason: "Quote API needs a key and signature, no keyless rate found", date: READ },
-  { name: "FixedFloat", assets: "ZEC", reason: "Terms forbid parsers and commercial use of the feed; XMR inactive", date: READ },
-  { name: "Godex", assets: "XMR, ZEC", reason: "Terms ban robots and trading bots", date: READ },
-  { name: "SideShift", assets: "XMR, ZEC", reason: "Neither asset is listed", date: READ },
-  { name: "StealthEX, SimpleSwap, LetsExchange", assets: "XMR, ZEC", reason: "Terms exclude the EEA or the EU", date: READ },
-  { name: "Swapzone, Houdini Swap", assets: "XMR, ZEC", reason: "Key required; personal-use or anti-bot terms", date: READ },
-  { name: "Bisq", assets: "XMR", reason: "Public offer API down (bisq.markets DNS broken); trading itself is live", date: READ },
-  { name: "Maya Protocol", assets: "ZEC", reason: "ZEC trading halted (HALTZECTRADING=1); probed so the reopening shows", date: READ },
-  { name: "Chainflip", assets: "XMR, ZEC", reason: "Lists neither asset", date: READ },
-  { name: "Serai", assets: "XMR", reason: "Not on mainnet", date: READ },
-  { name: "HTX, Poloniex, Coinbase, OKX, Gate, MEXC, KuCoin (ZEC), Bitvavo, Bitstamp", assets: "XMR, ZEC", reason: "At least one fee not published where we could read it, so not comparable yet", date: READ },
-  { name: "KuCoin, MEXC (XMR)", assets: "XMR", reason: "Delisted in November 2026; KuCoin withdrawals close 2026-12-31", date: READ },
-  { name: "CoinEx, TradeOgre, Xeggex", assets: "XMR, ZEC", reason: "Defunct, seized or empty books", date: READ },
+  {
+    slug: "godex",
+    name: "Godex",
+    cohort: "no_account",
+    type: "Instant exchange",
+    custody: "Custodial during the swap",
+    assets: ["XMR", "ZEC"],
+    eea: { state: "unverified", note: "Not stated in its terms" },
+    visibility: { amountPublic: "yes", refundTransparent: "yes", saleDepositTransparent: "yes", note: "ZEC address check accepts transparent addresses only" },
+    source: "https://api.godex.io/api",
+    readOn: READ,
+  },
+  {
+    slug: "fixedfloat",
+    name: "FixedFloat",
+    cohort: "no_account",
+    type: "Instant exchange (displayed rate)",
+    custody: "Custodial during the swap",
+    assets: ["ZEC"],
+    eea: { state: "unverified", note: "Not stated for ZEC" },
+    visibility: { amountPublic: "unverified", refundTransparent: "unverified", saleDepositTransparent: "unverified", note: "Shielded payouts not documented" },
+    source: "https://ff.io/api",
+    readOn: READ,
+  },
+  ...(["htx", "poloniex", "mexc", "gate", "coinbase", "okx", "kucoin"] as const).map((slug) => ({
+    slug,
+    name: { htx: "HTX", poloniex: "Poloniex", mexc: "MEXC", gate: "Gate", coinbase: "Coinbase", okx: "OKX", kucoin: "KuCoin" }[slug],
+    cohort: "account" as const,
+    type: "Centralized exchange",
+    custody: "Custodial",
+    assets: (slug === "htx" || slug === "poloniex" ? ["XMR", "ZEC"] : ["ZEC"]) as PrivacyAsset[],
+    eea: { state: "unverified" as const, note: "Not stated for these assets" },
+    visibility: {
+      amountPublic: (slug === "coinbase" || slug === "kucoin" ? "yes" : "unverified") as TriState,
+      refundTransparent: (slug === "coinbase" || slug === "kucoin" ? "yes" : "unverified") as TriState,
+      saleDepositTransparent: "unverified" as TriState,
+      note: slug === "coinbase" || slug === "kucoin" ? "Withdraws ZEC to transparent addresses only" : "Shielded withdrawals not documented",
+    },
+    source: {
+      htx: "https://www.htx.com",
+      poloniex: "https://poloniex.com",
+      mexc: "https://www.mexc.com",
+      gate: "https://www.gate.com",
+      coinbase: "https://www.coinbase.com/price/zcash",
+      okx: "https://www.okx.com",
+      kucoin: "https://www.kucoin.com",
+    }[slug],
+    readOn: READ,
+  })),
 ];
 
 export function routeFacts(slug: string): RouteFacts | undefined {
   return PRIVACY_ROUTES.find((r) => r.slug === slug);
 }
+
+/** The benches behind the hub, in reading order. */
+export const PRIVACY_BENCHES = [
+  { slug: "buy-monero", number: "320", title: "Buy Monero", question: "Cheapest route to buy XMR, with and without an account", asset: "XMR" },
+  { slug: "sell-monero", number: "321", title: "Sell Monero", question: "Cheapest route to sell XMR for BTC or stablecoins", asset: "XMR" },
+  { slug: "buy-zcash-shielded", number: "322", title: "Buy shielded Zcash", question: "Cheapest route that pays ZEC to an Orchard address", asset: "ZEC" },
+  { slug: "sell-zcash", number: "323", title: "Sell Zcash", question: "Cheapest route to sell ZEC", asset: "ZEC" },
+  { slug: "zcash-shielded-address-support", number: "324", title: "Shielded address support", question: "Which routes accept an Orchard-only address", asset: "ZEC" },
+  { slug: "monero-order-book-depth", number: "325", title: "Monero book depth", question: "XMR resting within 1% of mid, by exchange", asset: "XMR" },
+  { slug: "zcash-order-book-depth", number: "326", title: "Zcash book depth", question: "ZEC resting within 1% of mid, by exchange", asset: "ZEC" },
+  { slug: "wrapped-privacy-coin-premium", number: "327", title: "Wrapped token premium", question: "How far HXMR, XMR2, XMRN, UZEC trade from the real coin", asset: "XMR" },
+  { slug: "monero-swap-liquidity", number: "328", title: "Monero swap liquidity", question: "Live atomic swap and P2P offers for XMR", asset: "XMR" },
+] as const;

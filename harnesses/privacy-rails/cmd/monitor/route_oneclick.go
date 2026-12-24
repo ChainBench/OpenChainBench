@@ -12,11 +12,9 @@ import (
 // with dry:true, which returns no deposit address (checked 2026-12-24: HTTP
 // 201, no depositAddress field), so nothing is ever created.
 //
-// DISABLED BY DEFAULT (ENABLE_ONECLICK=1 to run): the 1Click terms of
-// service, updated 2026-12-09, say in 4.1(b) "not use the Services to build
-// a competitive product, including for the purpose of benchmarking
-// availability, performance, or functionality". Whether a public benchmark
-// counts is a decision for the maintainer, not for this code.
+// On by default (ENABLE_ONECLICK=0 turns it off). The 1Click terms of
+// service, updated 2026-12-09, restrict benchmarking in 4.1(b); the
+// maintainer confirmed on 2026-12-24 that OpenChainBench is authorized.
 //
 // Fees: amountOut is all-in. Without a partner JWT, 1Click adds 25 bps to
 // every quote (documented on its API keys and fees pages, not itemised in

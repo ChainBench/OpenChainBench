@@ -90,6 +90,13 @@ func (r *RetoSwap) Quote(ctx context.Context, req QuoteRequest) Quote {
 	if !fresh(r.cachedAt, req.Ref) {
 		r.cacheB, r.cacheA, r.cacheOut, r.cacheWhy = parseReto(doJSON(ctx, "GET", retoDepth, nil, nil))
 		r.cachedAt = time.Now()
+		if r.cacheOut == OutcomeOK || r.cacheWhy == ReasonNoOffers {
+			// Buying XMR takes a bid (see the side mapping above).
+			p2pOffers.WithLabelValues("retoswap", "XMR", "buy").Set(float64(len(r.cacheB)))
+			p2pOffers.WithLabelValues("retoswap", "XMR", "sell").Set(float64(len(r.cacheA)))
+		} else {
+			p2pOffers.DeletePartialMatch(map[string]string{"route": "retoswap"})
+		}
 	}
 	if r.cacheOut != OutcomeOK {
 		return Quote{Outcome: r.cacheOut, Reason: r.cacheWhy}
