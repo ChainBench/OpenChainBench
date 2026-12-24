@@ -1,0 +1,3 @@
+GET https://api.kraken.com/0/public/Depth?pair=XMRUSD&count=500
+timestamp_utc: 2026-12-24T00:52:08Z
+http_status: 200

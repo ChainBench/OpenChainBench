@@ -3451,6 +3451,60 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
       "Blockchair is a multi-chain blockchain explorer and REST API supporting Bitcoin, Ethereum, Zcash and 40+ other chains. Provides public keyless access to chain stats, blocks and transactions.",
     twitter: "@Blockchair",
   },
+  // ─── Privacy-coin routes (benches 320 and 321) ───────────────
+  eigenwallet: {
+    url: "https://eigenwallet.org",
+    description:
+      "Desktop wallet for Bitcoin to Monero atomic swaps, formerly UnstoppableSwap. Swaps run against independent makers listed in a public directory, with no account and no custodian.",
+    github: "https://github.com/eigenwallet/core",
+  },
+  basicswap: {
+    url: "https://basicswapdex.com",
+    description:
+      "Decentralized exchange for adaptor-signature atomic swaps between Bitcoin, Monero, Litecoin and other coins. Offers are broadcast peer to peer; there is no account and no protocol fee.",
+    github: "https://github.com/basicswap/basicswap",
+  },
+  retoswap: {
+    url: "https://retoswap.com",
+    description:
+      "A network of Haveno, the peer-to-peer Monero exchange. Trades are held in 2-of-3 multisig escrow with an arbitrator, against crypto or fiat, with no account.",
+  },
+  bitcoinvn: {
+    url: "https://bitcoinvn.io",
+    description:
+      "Instant exchange with guest orders and a public quote API. Offers Zcash with a separate shielded method for deposits and payouts, next to transparent Zcash and Monero.",
+  },
+  changenow: {
+    url: "https://changenow.io",
+    description:
+      "Instant exchange that swaps between hundreds of assets without an account outside the EU. Its terms make KYC mandatory for EU residents.",
+  },
+  wagyu: {
+    url: "https://wagyu.xyz",
+    description:
+      "Swap router for Monero from Bitcoin, stablecoins and other chains, with an XMR bridge to Hyperliquid (HXMR). Anonymous quotes, no account.",
+  },
+  bitfinex: {
+    url: "https://www.bitfinex.com",
+    description:
+      "Centralized exchange with spot order books for Monero and Zcash against USD and USDT. Account and identity verification required.",
+  },
+  whitebit: {
+    url: "https://whitebit.com",
+    description:
+      "Centralized exchange with spot Monero and Zcash order books against USDT and USDC. Account and identity verification required.",
+  },
+  hitbtc: {
+    url: "https://hitbtc.com",
+    description:
+      "Centralized exchange with spot Monero and Zcash order books against USDT and BTC. Zcash withdrawals go to transparent addresses only.",
+  },
+  gemini: {
+    url: "https://www.gemini.com",
+    description:
+      "Centralized exchange listing Zcash against USD and USDC. It withdraws Zcash to shielded addresses and has accepted shielded deposits since November 2026.",
+  },
+
   zecblock: {
     url: "https://zecblock.com",
     description:

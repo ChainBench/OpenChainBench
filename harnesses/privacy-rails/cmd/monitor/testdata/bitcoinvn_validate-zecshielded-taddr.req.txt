@@ -1,0 +1,7 @@
+method: GET
+url: https://bitcoinvn.io/api/addresses/validate?transferMethod=zecshielded&address=t1Wwxrv2GQ1wpWR672AZDe6zHyutA4oUeZV
+body: <none>
+timestamp_utc: 2026-12-24T01:13:26Z
+http_status: 200
+curl_exit: 0
+curl_err: 

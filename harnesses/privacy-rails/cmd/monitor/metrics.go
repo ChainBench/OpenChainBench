@@ -1,186 +1,135 @@
 package main
 
 import (
-	"net/http"
-
 	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/promauto"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
-// ─── what this harness publishes, and why in this shape ───────────────
-//
-// Four questions, four metric families. Every one is derived from a quote
-// or a public list; this harness never signs or sends anything, holds no
-// key and has no wallet, so nothing it does can spend money.
-//
-// Costs are gauges, not histograms, and the choice is not cosmetic: a
-// Histogram exposes _bucket, _sum and _count and never a series under its
-// own name, so a quantile_over_time on the metric name matches nothing and
-// every row renders empty. That is how the first version of this file would
-// have published a board with a title and no numbers.
-//
-// A gauge sampled each tick and quantiled over 24h is the pattern the
-// sibling cost bench already uses (rwa_depth_cost_100k_bps), and it keeps
-// the published percentile a property of the samples instead of a property
-// of a bucket grid chosen by hand. Each (rail, asset, bucket, region) tuple
-// is its own series, so one gauge per tuple loses nothing.
+// Label cardinality is bounded by construction: route slugs come from the
+// compiled route list, assets from {XMR, ZEC}, directions from {buy, sell},
+// amounts from the configured ladder (4 to 6 rungs), outcomes and reasons
+// from closed vocabularies, address kinds from addr.Kind. Nothing a route
+// returns is ever used as a label value verbatim.
+
+// `kind` is buy or sell and `bucket` is the trade size in USD ("25",
+// "100", "1000", "10000"): the site injects its kind and bucket tabs into
+// every selector, so the label names are the site's dimension names.
+var cellLabels = []string{"route", "cohort", "asset", "kind", "bucket"}
+
 var (
-	roundTripBps *prometheus.GaugeVec
-	roundTripSec *prometheus.GaugeVec
-	exitCostBps  *prometheus.GaugeVec
+	routeCostBps = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "privacy_route_cost_bps",
+		Help: "Value lost between what leaves and what arrives, in basis points of what leaves, at the reference mid of the same snapshot. All-in: fees the route's quote leaves out are added (see privacy_route_added_fee_bps). Can be negative. Only set on an ok probe.",
+	}, cellLabels)
+	routeAddedFeeBps = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "privacy_route_added_fee_bps",
+		Help: "Part of privacy_route_cost_bps the harness added because the route's own quote did not include it, by component.",
+	}, append(append([]string{}, cellLabels...), "component"))
+	routeAnnouncedSeconds = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "privacy_route_announced_seconds",
+		Help: "The route's own announced time for this cell. Absent when the route announces none: never zero for 'not announced'.",
+	}, cellLabels)
+	routeIndicative = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "privacy_route_indicative",
+		Help: "1 when the cost comes from a displayed rate rather than a quote for this size.",
+	}, cellLabels)
+	routeDestinationOK = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "privacy_route_destination_ok",
+		Help: "1 when the route delivers the native asset to the bench's destination class: for a ZEC buy, the Orchard-only unified address (measured by the address probe, or documented by the route where it has no probe); 1 for every other cell. 0 when it does not; absent when unknown, which keeps the route out of the ranking.",
+	}, cellLabels)
+	routeFeesComplete = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "privacy_route_fees_complete",
+		Help: "1 when every fee of the route is inside privacy_route_cost_bps; 0 when a fee could not be sourced, which makes the route not comparable.",
+	}, cellLabels)
+	routeProbeTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "privacy_route_probe_total",
+		Help: "Probes by outcome: ok, refused, outage, not_listed, rate_limited, ref_stale. Availability = ok / (ok + refused + outage).",
+	}, append(append([]string{}, cellLabels...), "outcome"))
+	routeReasonTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "privacy_route_reason_total",
+		Help: "Non-ok probes by the bounded reason the route gave.",
+	}, append(append([]string{}, cellLabels...), "outcome", "reason"))
+	routeLastOutcome = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "privacy_route_last_outcome",
+		Help: "1 on the outcome of the most recent probe of the cell, 0 on the others.",
+	}, append(append([]string{}, cellLabels...), "outcome"))
+	routeMaxUnder1Pct = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "privacy_route_max_size_under_1pct_usd",
+		Help: "Largest trade under 100 bps of cost. method=book: walked on the order book, exact. method=ladder: the largest probed rung under 100 bps, a lower bound.",
+	}, []string{"route", "cohort", "asset", "kind", "method"})
+	bookDepth1Pct = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "privacy_book_depth_1pct_usd",
+		Help: "Order book depth within 1% of the book's own mid, USD, by side.",
+	}, []string{"route", "asset", "side"})
+	bookProbeTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "privacy_book_probe_total",
+		Help: "Order book reads by outcome.",
+	}, []string{"route", "asset", "outcome"})
 
-	// Delivery capability is not a cost, it is a yes or no with a reason.
-	// 1 means a valid shielded destination was accepted for that rail and
-	// source chain; 0 means refused. The refusal REASON is the finding, so
-	// it is carried as its own counter: "generated memo too long for source
-	// chain" is a mechanism, while a bare 0 is an opinion.
-	shieldedAccepted *prometheus.GaugeVec
-	shieldedRefusals *prometheus.CounterVec
-	transparentOK    *prometheus.GaugeVec
+	zecAddrAccepted = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "privacy_zec_address_accepted",
+		Help: "1 if the route accepted this kind of Zcash destination on the last probe, 0 if it refused it. kind: transparent, orchard_only_ua, ua_with_transparent, sapling_only.",
+	}, []string{"route", "kind"})
+	zecAddrProbeTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "privacy_zec_address_probe_total",
+		Help: "Zcash destination probes by kind and outcome.",
+	}, []string{"route", "kind", "outcome", "reason"})
+	zecShieldedVerdict = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "privacy_zec_shielded_verdict",
+		Help: "1 if the route accepts the Orchard-only destination, 0 if it refuses it. Set only when the transparent control was accepted in the same cycle; absent otherwise, because a refusal of both proves nothing.",
+	}, []string{"route"})
 
-	// The Monero maker book is an over-the-counter order book, not a quote
-	// rail, so it gets its own family and must never share a ranking with
-	// the three above.
-	// One family for every peer-to-peer book, keyed by venue and coin.
-	// These were unlabelled singletons, which is exactly why a board could
-	// not be built on them: a bench needs rows keyed by a label, and an
-	// unlabelled gauge is one row at best.
-	bookMakers     *prometheus.GaugeVec
-	bookOffers     *prometheus.GaugeVec
-	bookPairs      *prometheus.GaugeVec
-	bookSize       *prometheus.GaugeVec
-	bookDispersion *prometheus.GaugeVec
-	bookBestPrice  *prometheus.GaugeVec
-	bookMinSize    *prometheus.GaugeVec
-	bookMaxSize    *prometheus.GaugeVec
+	thorXmrStep = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "privacy_thorchain_xmr_step",
+		Help: "Monero opening on THORChain, one gauge per step, 1 when the step is observed done.",
+	}, []string{"step"})
+	wrappedGapBps = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "privacy_wrapped_gap_bps",
+		Help: "Wrapped token mid against the native asset's reference mid, bps. Never ranked.",
+	}, []string{"token", "venue", "asset"})
+	deliveryStat = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "privacy_zec_delivery_observed",
+		Help: "From public explorers: swaps settled to ZEC, by stat (count, delivered, refunded, median_delay_s) over the explorer window, and by destination kind.",
+	}, []string{"route", "stat", "dest_kind"})
 
-	// Health. A board that cannot tell "the rail is slow" from "our prober
-	// failed" publishes the prober's health as the provider's, which this
-	// repo has also shipped before.
-	probeTotal    *prometheus.CounterVec
-	lastSuccess   *prometheus.GaugeVec
-	poolDepth     *prometheus.GaugeVec
-	quoteOut      *prometheus.GaugeVec
-	streamSeconds *prometheus.GaugeVec
-	quoteEta      *prometheus.GaugeVec
-	registerOnce  bool
+	refPriceUSD = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "privacy_ref_price_usd", Help: "Reference mid, median of the sources that answered.",
+	}, []string{"asset"})
+	refAgeSeconds = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "privacy_ref_age_seconds", Help: "Age of the reference mid when the cycle used it.",
+	}, []string{"asset"})
+	refSourceCount = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "privacy_ref_sources", Help: "Sources in the reference median this cycle.",
+	}, []string{"asset"})
+	refSourceUp = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "privacy_ref_source_up", Help: "1 if the reference source answered this cycle.",
+	}, []string{"source"})
+
+	addressCheck = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "privacy_address_check_ok",
+		Help: "1 if the configured test destination passed its checksum and receiver check at startup. A 0 disables every probe that uses it.",
+	}, []string{"kind"})
+	cycleSeconds = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "privacy_cycle_seconds", Help: "Duration of the last full cycle.",
+	})
+	lastCycleTS = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "privacy_last_cycle_timestamp_seconds", Help: "Unix time the last cycle finished.",
+	})
 )
 
-func initMetrics() {
-	if registerOnce {
-		return
-	}
-	registerOnce = true
-
-	roundTripBps = promauto.NewGaugeVec(prometheus.GaugeOpts{
-		Name: "privacy_round_trip_bps",
-		Help: "Basis points lost going from a liquid asset into a privacy asset and back, from two chained quotes.",
-	}, []string{"rail", "asset", "bucket", "region"})
-
-	roundTripSec = promauto.NewGaugeVec(prometheus.GaugeOpts{
-		Name: "privacy_round_trip_seconds",
-		Help: "Seconds the two legs of the round trip are quoted to take, in plus out.",
-	}, []string{"rail", "asset", "bucket", "region"})
-
-	exitCostBps = promauto.NewGaugeVec(prometheus.GaugeOpts{
-		Name: "privacy_exit_cost_bps",
-		Help: "Basis points lost selling a fixed notional of a privacy asset back into a liquid one.",
-	}, []string{"rail", "asset", "bucket", "region"})
-
-	shieldedAccepted = promauto.NewGaugeVec(prometheus.GaugeOpts{
-		Name: "privacy_shielded_payout_accepted",
-		Help: "1 if the rail accepted a checksum-valid shielded destination for this source chain, 0 if it refused.",
-	}, []string{"rail", "source_chain", "asset"})
-
-	transparentOK = promauto.NewGaugeVec(prometheus.GaugeOpts{
-		Name: "privacy_transparent_payout_accepted",
-		Help: "The control. 1 if a checksum-valid transparent destination was accepted. A shielded refusal means nothing while this is 0.",
-	}, []string{"rail", "source_chain", "asset"})
-
-	shieldedRefusals = promauto.NewCounterVec(prometheus.CounterOpts{
-		Name: "privacy_shielded_refusal_total",
-		Help: "Refusals of a shielded destination, by the reason the rail gave.",
-	}, []string{"rail", "source_chain", "reason"})
-
-	lbl := []string{"venue", "coin"}
-	bookMakers = promauto.NewGaugeVec(prometheus.GaugeOpts{
-		Name: "privacy_book_maker_count",
-		Help: "Distinct makers with a live offer for this coin. The column that separates a market from one person's standing order.",
-	}, lbl)
-	bookOffers = promauto.NewGaugeVec(prometheus.GaugeOpts{
-		Name: "privacy_book_live_offers",
-		Help: "Live, unexpired offers touching this coin.",
-	}, lbl)
-	bookPairs = promauto.NewGaugeVec(prometheus.GaugeOpts{
-		Name: "privacy_book_pairs",
-		Help: "Distinct trading pairs this coin appears in.",
-	}, lbl)
-	bookSize = promauto.NewGaugeVec(prometheus.GaugeOpts{
-		Name: "privacy_book_size_offered",
-		Help: "Whole coins on offer, summed from the feed's own formatted amounts rather than from raw units, because these coins do not share a decimal count.",
-	}, lbl)
-	bookDispersion = promauto.NewGaugeVec(prometheus.GaugeOpts{
-		Name: "privacy_book_price_dispersion_pct",
-		Help: "Spread between the best and worst maker price, as a percent of the median. Needs at least two makers.",
-	}, lbl)
-	bookBestPrice = promauto.NewGaugeVec(prometheus.GaugeOpts{
-		Name: "privacy_book_best_price",
-		Help: "Best maker price, in the venue's own unit.",
-	}, lbl)
-	bookMinSize = promauto.NewGaugeVec(prometheus.GaugeOpts{
-		Name: "privacy_book_min_swap",
-		Help: "Smallest swap any maker will take, in the venue's own unit.",
-	}, lbl)
-	bookMaxSize = promauto.NewGaugeVec(prometheus.GaugeOpts{
-		Name: "privacy_book_max_swap",
-		Help: "Largest swap any maker will take, in the venue's own unit.",
-	}, lbl)
-
-	probeTotal = promauto.NewCounterVec(prometheus.CounterOpts{
-		Name: "privacy_probe_total",
-		Help: "Probes by rail and outcome, so a prober failure is never published as a rail failure.",
-	}, []string{"rail", "probe", "outcome"})
-
-	lastSuccess = promauto.NewGaugeVec(prometheus.GaugeOpts{
-		Name: "privacy_last_success_timestamp_seconds",
-		Help: "Unix time of the last successful probe per rail and probe kind. A board reading a 24h median with a stale stamp here is reading a frozen feed.",
-	}, []string{"rail", "probe"})
-
-	// A rail can buy a cheap price with time, and the board must say so or
-	// it compares two different trades. THORChain quoted a size worth about
-	// a third of its ZEC pool at 61.7 bps round trip, which no AMM does at
-	// that fraction: the response carries streaming_swap_blocks 96 and
-	// max_streaming_quantity 286, so the swap is split into hundreds of
-	// sub-swaps. The slippage is real and it was paid in seconds.
-	streamSeconds = promauto.NewGaugeVec(prometheus.GaugeOpts{
-		Name: "privacy_streaming_swap_seconds",
-		Help: "Seconds the rail will spend streaming the swap in sub-swaps to cut slippage. 0 means the swap is not streamed.",
-	}, []string{"rail", "asset", "bucket", "region"})
-
-	quoteOut = promauto.NewGaugeVec(prometheus.GaugeOpts{
-		Name: "privacy_quote_out_asset",
-		Help: "Whole destination-asset units a rail quotes for a fixed input, per destination kind (transparent or shielded).",
-	}, []string{"rail", "asset", "destination", "region"})
-
-	quoteEta = promauto.NewGaugeVec(prometheus.GaugeOpts{
-		Name: "privacy_quote_eta_seconds",
-		Help: "Seconds the rail estimates for the swap, per destination kind.",
-	}, []string{"rail", "asset", "destination", "region"})
-
-	poolDepth = promauto.NewGaugeVec(prometheus.GaugeOpts{
-		Name: "privacy_pool_depth_asset",
-		Help: "Depth of the rail's privacy-asset pool, in whole asset units, so a cost can be read against the liquidity that produced it.",
-	}, []string{"rail", "asset"})
+func registerMetrics(region string) *prometheus.Registry {
+	reg := prometheus.NewRegistry()
+	wrapped := prometheus.WrapRegistererWith(prometheus.Labels{"region": region}, reg)
+	wrapped.MustRegister(routeCostBps, routeAddedFeeBps, routeAnnouncedSeconds, routeIndicative,
+		routeDestinationOK, routeFeesComplete, routeProbeTotal, routeReasonTotal, routeLastOutcome, routeMaxUnder1Pct, bookDepth1Pct,
+		bookProbeTotal, zecAddrAccepted, zecAddrProbeTotal, zecShieldedVerdict, thorXmrStep,
+		wrappedGapBps, deliveryStat, refPriceUSD, refAgeSeconds, refSourceCount, refSourceUp,
+		addressCheck, cycleSeconds, lastCycleTS)
+	return reg
 }
 
-func StartMetricsServer(addr string) error {
-	mux := http.NewServeMux()
-	mux.Handle("/metrics", promhttp.Handler())
-	setupLogsEndpoint(mux)
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("ok"))
-	})
-	return http.ListenAndServe(addr, mux)
+func boolGauge(b bool) float64 {
+	if b {
+		return 1
+	}
+	return 0
 }

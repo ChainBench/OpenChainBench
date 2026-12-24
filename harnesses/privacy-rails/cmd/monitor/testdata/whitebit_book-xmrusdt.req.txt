@@ -1,0 +1,3 @@
+GET https://whitebit.com/api/v4/public/orderbook/XMR_USDT?limit=100&level=0
+timestamp_utc: 2026-12-24T00:53:38Z
+http_status: 200

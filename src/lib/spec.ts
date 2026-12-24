@@ -1117,7 +1117,11 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v235: ZecBlock joins the Zcash RPC bench (#3912).
   // v236: bench 006 l1-finality adds Nano.
   // v237: BlockVectra joins benches 282 (rpc-cost) and 283 (rpc-free-tier) (#3871).
-  ["bench-unfiltered-v237", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v238: privacy reset. Benches 301, 306, 307 and 308 leave the repo
+  //       (never served on production); their dev-only entries go with them.
+  // v239: benches 320 monero-routes and 321 zcash-shielded-routes arrive
+  //       (dev-only), 17 routes between them, kind, bucket and tier tabs.
+  ["bench-unfiltered-v239", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1533,7 +1537,9 @@ const loadAllBenchmarksCached = unstable_cache(
   // v228: lockstep with bench-unfiltered-v235 (ZecBlock joins Zcash RPC, #3912).
   // v229: lockstep with bench-unfiltered-v236 (bench 006 adds Nano).
   // v230: lockstep with bench-unfiltered-v237 (BlockVectra joins rpc-cost and rpc-free-tier, #3871).
-  ["all-benchmarks-v230", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v231: lockstep with bench-unfiltered-v238 (privacy reset removes 301, 306, 307, 308).
+  // v232: lockstep with bench-unfiltered-v239 (benches 320 and 321 arrive).
+  ["all-benchmarks-v232", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1857,7 +1863,9 @@ const loadBenchmarkFiltered = unstable_cache(
   // v143: lockstep with bench-unfiltered-v234 (LCX Liberty DEX joins 033 and 304).
   // v144: lockstep with bench-unfiltered-v235 (ZecBlock joins Zcash RPC, #3912).
   // v145: lockstep with bench-unfiltered-v237 (BlockVectra joins rpc-cost and rpc-free-tier, #3871).
-  ["bench-filters-v145", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v146: lockstep with bench-unfiltered-v238 (301 and 306 declared a bucket dimension).
+  // v147: lockstep with bench-unfiltered-v239 (320 and 321 declare kind, bucket and tier).
+  ["bench-filters-v147", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
