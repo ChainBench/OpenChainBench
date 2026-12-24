@@ -69,18 +69,32 @@ describe("PerpCostClient high-leverage set", () => {
 });
 
 describe("PerpCostClient liquidation threshold", () => {
-  test.each([
-    [500, { degen: 80, "flat fee": 70, "charges on the gain": 76, "1% to open": 100 }],
-    [1000, { degen: 80, "flat fee": 65, "charges on the gain": 52, "1% to open": 100 }],
-  ])("at %ix is the share of the margin lost", (leverage, expected) => {
+  const rowsAt = (leverage: number, venueSet?: "highLeverage") => {
     const html = renderToStaticMarkup(
-      <PerpCostClient venueSet="highLeverage" leverages={[leverage]} />,
+      <PerpCostClient venueSet={venueSet} leverages={[leverage]} />,
     );
-    const rows = (html.match(/<table[\s\S]*?<\/table>/)?.[0] ?? "").split("<tr");
+    return [...html.matchAll(/<table[\s\S]*?<\/table>/g)].map((table) =>
+      table[0].split("<tr").map((row) => row.replace(/<[^>]+>/g, " ")),
+    );
+  };
+
+  test.each([
+    [500, { degen: 80, "flat fee": 70, "charges on the gain": 76.2, "1% to open": 100 }],
+    [1000, { degen: 80, "flat fee": 65, "charges on the gain": 52.4, "1% to open": 100 }],
+  ])("at %ix is the share of the margin lost", (leverage, expected) => {
+    const [costs] = rowsAt(leverage, "highLeverage");
     for (const [product, share] of Object.entries(expected)) {
-      const row = rows.find((r) => r.includes(product))?.replace(/<[^>]+>/g, " ");
+      const row = costs.find((r) => r.includes(product));
       expect(row).toMatch(new RegExp(`of price\\s+at\\s+${share}%\\s+margin loss`));
+      expect(row?.includes("fees included")).toBe(product === "degen");
     }
+  });
+
+  test("adds up to the whole margin with the share left", () => {
+    const [costs, outcomes] = rowsAt(10);
+    const hyperliquid = (rows: string[]) => rows.find((r) => r.includes("Hyperliquid"));
+    expect(hyperliquid(costs)).toMatch(/at\s+87\.5%\s+margin loss/);
+    expect(hyperliquid(outcomes)).toMatch(/12\.5%\s+of your margin/);
   });
 });
 

@@ -5,6 +5,7 @@ import {
   bps,
   costBreakdown,
   Figure,
+  marginPct,
   movePct,
   pct,
   RankCell,
@@ -480,7 +481,7 @@ export function PerpCostClient({
                             {pct(row.roomPct, row.roomPct < 1 ? 3 : 2)} of price
                           </span>
                           <span className="block whitespace-nowrap text-ink">
-                            at {pct(row.marginLostAtLiquidationPct, 0)} margin loss
+                            at {marginPct(row.marginLostAtLiquidationPct)} margin loss
                           </span>
                           {row.venue.feeInTrigger && (
                             <span className="block text-[10px] text-ink-faint">fees included</span>
