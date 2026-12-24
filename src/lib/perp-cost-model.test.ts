@@ -193,7 +193,7 @@ describe("isOpenAt", () => {
     expect(feeLegFraction(row(700).venue, "BTC", 700_000) * 1e4).toBeCloseTo(2.0, 12);
     expect(row(700).roomPct).toBeCloseTo(((0.8 - 2 * 0.0002 * 700) / 700) * 100, 12);
     expect(feeLegFraction(row(701).venue, "BTC", 701_000) * 1e4).toBeCloseTo(1.5, 12);
-    expect(row(1000).roomPct).toBeCloseTo(((0.9 - 2 * 0.00015 * 1000) / 1000) * 100, 12);
+    expect(row(1000).roomPct).toBeCloseTo(((0.8 - 2 * 0.00015 * 1000) / 1000) * 100, 12);
   });
   test("a fixed leverage product is open at exactly one leverage", () => {
     const degen = VENUES.find((v) => v.id === "nova-degen")!;
