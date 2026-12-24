@@ -43,7 +43,7 @@ const pct = (bps: number | null) => {
   return `${p.toFixed(Math.abs(p) < 1 ? 2 : 1)}%`;
 };
 const usd = (v: number) =>
-  v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e4 ? `$${Math.round(v / 1e3)}k` : v >= 100 ? `$${Math.round(v)}` : `$${v.toFixed(2)}`;
+  v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : v >= 100 ? `$${Math.round(v)}` : `$${v.toFixed(2)}`;
 const dur = (s: number | null) =>
   s == null ? "–" : s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`;
 
@@ -148,6 +148,11 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, ass
   const measured = rows.filter((r) => r.costBps != null).length;
   const shown = ranked.no_account.length + ranked.account.length;
 
+  const sizeOf = (route: string) => {
+    const ms = maxSize[`${route}|${asset}|${kind}`];
+    return !ms || ms.usd <= 0 ? null : `${ms.method === "ladder" ? "≥ " : ""}${usd(ms.usd)}`;
+  };
+
   // Cost of the same route at each amount: the shape of fixed fees vs depth.
   const curve = (route: string) =>
     AMOUNTS.map((a) => cells[`${asset}|${kind}|${a.value}`]?.find((r) => r.route === route)?.costBps ?? null);
@@ -155,7 +160,7 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, ass
   return (
     <section id="routes" aria-labelledby="picker-h" className="mb-14 scroll-mt-20">
       <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
-        <h2 id="picker-h" className="display text-2xl sm:text-3xl text-ink">{title ?? "Find the cheapest route for your trade"}</h2>
+        <h2 id="picker-h" className="display text-2xl sm:text-3xl text-ink">{title ?? "Best route for a private swap: rate, fees, speed, uptime, liquidity"}</h2>
         <Link href={`/benchmarks/${bench}`} className="text-[13px] text-ink-soft hover:text-ink underline underline-offset-4">
           Full bench, charts and methodology →
         </Link>
@@ -182,7 +187,7 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, ass
                   style={{ background: `linear-gradient(135deg, ${ACCENT[asset]}14, transparent 60%)` }}
                 >
                   <p className="label-mono text-ink-faint">
-                    {c === "no_account" ? "No account" : "Exchange account (KYC)"} · cheapest of {ranked[c].length} ranked
+                    {c === "no_account" ? "No account" : "Exchange account (KYC)"} · best rate of {ranked[c].length} ranked
                   </p>
                   <Link href={`/products/${r.route}`} className="mt-2 flex items-center gap-3 group">
                     <ProviderLogo slug={r.route} name={name(r.route)} size={40} />
@@ -205,10 +210,32 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, ass
                       <p className="text-xl text-ink tabular-nums">{lost(r.costBps)}</p>
                     </div>
                   </div>
-                  <p className="mt-2 text-[13px] text-ink-soft">
-                    {r.announcedS != null ? `${dur(r.announcedS)} announced · ` : ""}
-                    {r.availability == null ? "" : `${Math.round(r.availability * 1000) / 10}% available, 24h`}
-                  </p>
+                  <dl className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-ink/10 pt-3 text-[13px]">
+                    {r.announcedS != null && (
+                      <div>
+                        <dt className="label-mono text-ink-faint">Speed</dt>
+                        <dd className="text-ink tabular-nums">{dur(r.announcedS)} announced</dd>
+                      </div>
+                    )}
+                    {r.availability != null && (
+                      <div>
+                        <dt className="label-mono text-ink-faint">Uptime 24h</dt>
+                        <dd className="text-ink tabular-nums">{Math.round(r.availability * 1000) / 10}%</dd>
+                      </div>
+                    )}
+                    {sizeOf(r.route) && (
+                      <div>
+                        <dt className="label-mono text-ink-faint">Max size &lt;1%</dt>
+                        <dd className="text-ink tabular-nums">{sizeOf(r.route)}</dd>
+                      </div>
+                    )}
+                    {factsBy.get(r.route) && (
+                      <div>
+                        <dt className="label-mono text-ink-faint">Funds</dt>
+                        <dd className="text-ink">{factsBy.get(r.route)!.custody}</dd>
+                      </div>
+                    )}
+                  </dl>
                 </div>
               );
             })}
@@ -216,8 +243,10 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, ass
       )}
 
       <p className="mb-1 text-[12px] text-ink-soft">
-        Ranked: routes that quoted this amount, deliver to this destination, answered 95% of probes over 24h, publish
-        every fee and quoted in the last hour. Cheapest 24h median first; within 0.10 point the faster announced route.
+        Best rate: what you receive for your amount, every fee included (spread, trading and network fees, withdrawal),
+        against one reference price. Ranked: routes that quoted this amount, deliver to this destination, answered 95% of
+        probes over 24h, publish every fee and quoted in the last hour; within 0.10 point the faster announced route
+        goes first.
       </p>
       <p className="mb-3 text-[13px] text-ink-faint">
         {kind === "buy" ? "Buying" : "Selling"} {AMOUNTS.find((a) => a.value === amount)?.label} of {asset}
@@ -230,24 +259,24 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, ass
           <thead className="bg-paper-soft text-left text-[12px] text-ink-faint">
             <tr>
               <th className="px-4 py-2.5 font-medium">Route</th>
-              <th className="px-3 py-2.5 font-medium text-right">Cost</th>
               <th className="px-3 py-2.5 font-medium text-right">You {kind === "buy" ? "get" : "receive"}</th>
+              <th className="px-3 py-2.5 font-medium text-right" title="Everything lost against the reference price: spread, fees, withdrawal">All-in cost</th>
               <th className="px-3 py-2.5 font-medium text-right">vs best</th>
+              <th className="px-3 py-2.5 font-medium text-right" title="The route's own time estimate">Speed</th>
+              <th className="px-3 py-2.5 font-medium text-right" title="Probes answered with a price, 24h">Uptime</th>
+              <th className="px-3 py-2.5 font-medium text-right" title="Largest trade under 1% all-in">Max size &lt;1%</th>
               <th className="px-3 py-2.5 font-medium">Cost by amount</th>
-              <th className="px-3 py-2.5 font-medium text-right">Under 1%</th>
-              <th className="px-3 py-2.5 font-medium">Time</th>
             </tr>
           </thead>
           {(["no_account", "account"] as const).filter((c) => ranked[c].length > 0).map((c) => (
             <tbody key={c}>
               <tr>
-                <td colSpan={7} className="bg-ink/[0.02] px-4 py-1.5 label-mono text-ink-faint border-t border-ink/10">
+                <td colSpan={8} className="bg-ink/[0.02] px-4 py-1.5 label-mono text-ink-faint border-t border-ink/10">
                   {c === "no_account" ? "No account" : "Exchange account (KYC)"}
                 </td>
               </tr>
               {ordered(c).map((r, i) => {
                 const f = factsBy.get(r.route);
-                const ms = maxSize[`${r.route}|${asset}|${kind}`];
                 const cv = curve(r.route);
                 const maxCv = Math.max(...cv.map((v) => (v == null ? 0 : Math.abs(v))), 1);
                 return (
@@ -259,14 +288,18 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, ass
                         <span className="text-ink group-hover:underline">{name(r.route)}</span>
                       </Link>
                       <div className="ml-[3.25rem]">
+                        {f && <p className="text-[12px] text-ink-faint">{f.type} · {f.custody}</p>}
                         <Badges f={f} asset={asset} kind={kind} />
                       </div>
                     </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-ink">{pct(r.costBps)}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-ink-soft">{receives(r.costBps) ?? ""}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-ink">{receives(r.costBps) ?? ""}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-ink-soft">{pct(r.costBps)}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-ink-faint">
                       {r.costBps == null ? "" : r.costBps - bestCost(c) < 0.5 ? "best" : `+${pct(r.costBps - bestCost(c))}`}
                     </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-ink-soft text-[13px]">{r.announcedS == null ? "" : dur(r.announcedS)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-ink-soft">{r.availability == null ? "" : `${Math.round(r.availability * 1000) / 10}%`}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-ink-soft">{sizeOf(r.route) ?? ""}</td>
                     <td className="px-3 py-2.5">
                       <span className="flex items-end gap-1 h-6" title={AMOUNTS.map((a, k) => `${a.label}: ${pct(cv[k])}`).join(" · ")}>
                         {cv.map((v, k) => (
@@ -281,10 +314,6 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, ass
                         ))}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-ink-soft">
-                      {!ms || ms.usd <= 0 ? "" : `${ms.method === "ladder" ? "≥ " : ""}${usd(ms.usd)}`}
-                    </td>
-                    <td className="px-3 py-2.5 text-ink-soft text-[13px]">{r.announcedS == null ? "" : dur(r.announcedS)}</td>
                   </tr>
                 );
               })}
@@ -313,6 +342,8 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, ass
                   <span>You {kind === "buy" ? "get" : "receive"} {receives(r.costBps)}</span>
                   {r.costBps != null && r.costBps - bestCost(c) >= 0.5 && <span>+{pct(r.costBps - bestCost(c))} vs best</span>}
                   {r.announcedS != null && <span>{dur(r.announcedS)} announced</span>}
+                  {r.availability != null && <span>{Math.round(r.availability * 1000) / 10}% uptime</span>}
+                  {sizeOf(r.route) && <span>{sizeOf(r.route)} under 1%</span>}
                 </div>
                 <div className="mt-1.5">
                   <Badges f={factsBy.get(r.route)} asset={asset} kind={kind} />

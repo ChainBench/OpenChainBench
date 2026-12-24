@@ -11,13 +11,21 @@ import { PRIVACY_ROUTES, type PrivacyAsset, type RouteFacts } from "@/data/priva
 import { ProviderLogo } from "@/components/provider-logo";
 
 function RouteChip({ r }: { r: RouteFacts }) {
+  const sub =
+    r.cohort === "account"
+      ? r.eea.state === "no"
+        ? r.eea.note
+        : r.visibility?.amountPublic === "no"
+          ? "Order book · withdraws ZEC to shielded addresses"
+          : "Order book · custodial"
+      : `${r.type} · ${r.custody}`;
   return (
     <li>
       <Link href={`/products/${r.slug}`} className="group flex items-start gap-2.5 rounded-xl border border-ink/10 bg-paper px-3 py-2 hover:border-ink/25">
         <ProviderLogo slug={r.slug} name={r.name} size={22} />
         <span className="min-w-0">
           <span className="block text-[14px] text-ink group-hover:underline">{r.name}</span>
-          <span className="block text-[12px] text-ink-faint">{r.type} · {r.custody}</span>
+          <span className="block text-[12px] text-ink-faint">{sub}</span>
         </span>
       </Link>
     </li>
@@ -32,6 +40,7 @@ export function AccessExplainer({ assets, live }: { assets: PrivacyAsset[]; live
   const noAcc = of("no_account");
   const acc = of("account");
   const kycOnTerms = noAcc.filter((r) => r.eea.state === "kyc");
+  const shieldedOut = acc.filter((r) => r.visibility?.amountPublic === "no");
   const has = (re: RegExp) => noAcc.some((r) => re.test(r.type));
   return (
     <section aria-labelledby="access-h" className="mb-14">
@@ -60,6 +69,12 @@ export function AccessExplainer({ assets, live }: { assets: PrivacyAsset[]; live
             <li>The exchange holds the coins while they sit on the account. The cost here is the order book walked at the amount, plus the taker fee and the withdrawal fee to your own wallet.</li>
             <li>Order books carry the largest sizes: the largest trade under 1% is measured exactly, by bisection on the live book.</li>
             <li>Listings depend on where you live: an exchange that does not offer the coin in your region is flagged on its row.</li>
+            {assets.includes("ZEC") && (
+              <li>
+                For Zcash, most exchanges withdraw to transparent addresses only
+                {shieldedOut.length > 0 && <>; {shieldedOut.map((r) => r.name).join(", ")} documents shielded withdrawals</>}.
+              </li>
+            )}
           </ul>
           <ul className="mt-4 grid gap-2 sm:grid-cols-2">{acc.map((r) => <RouteChip key={r.slug} r={r} />)}</ul>
         </div>
