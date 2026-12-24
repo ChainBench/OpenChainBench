@@ -26,7 +26,7 @@ import {
 import { AccessExplainer, OnChainExplainer } from "@/components/privacy-coins/access-explainer";
 import { PrivacyRoutePicker } from "@/components/privacy-route-picker";
 import { ProviderLogo } from "@/components/provider-logo";
-import { BenchGrid, Faq, KpiGrid, MethodNote, RefChips, type KpiItem } from "@/components/privacy-coins/sections";
+import { AssetSwitch, BenchGrid, Faq, KpiGrid, MethodNote, RefChips, type KpiItem } from "@/components/privacy-coins/sections";
 import { initialCase } from "@/components/privacy-coins/asset-page";
 
 const PATH = "/privacy-coins";
@@ -218,6 +218,8 @@ export default async function PrivacyCoinsPage({ searchParams }: { searchParams:
         // biome-ignore lint/security/noDangerouslySetInnerHtml: serialized via safeJsonLd
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(faqLd) }} />
       )}
+
+      <AssetSwitch current="hub" />
 
       <header className="mb-10">
         <div className="flex items-center gap-2">

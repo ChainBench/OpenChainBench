@@ -34,6 +34,7 @@ import { AccessExplainer, OnChainExplainer } from "@/components/privacy-coins/ac
 import { PrivacyRoutePicker } from "@/components/privacy-route-picker";
 import { ProviderLogo } from "@/components/provider-logo";
 import {
+  AssetSwitch,
   BenchGrid,
   Faq,
   KpiGrid,
@@ -299,6 +300,8 @@ export function PrivacyAssetPage({ hub, asset, initial }: { hub: PrivacyHubData 
         <span className="mx-1.5">/</span>
         <span className="text-ink-soft">{page.name}</span>
       </nav>
+
+      <AssetSwitch current={asset} />
 
       <header className="mb-10">
         <div className="flex items-center gap-2">
