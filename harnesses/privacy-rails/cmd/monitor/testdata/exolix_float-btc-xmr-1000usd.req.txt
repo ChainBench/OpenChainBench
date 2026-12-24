@@ -1,0 +1,7 @@
+method: GET
+url: https://exolix.com/api/v2/rate?coinFrom=BTC&networkFrom=BTC&coinTo=XMR&networkTo=XMR&amount=0.02129&rateType=float
+body: <none>
+timestamp_utc: 2026-12-24T00:55:41Z
+http_status: 200
+curl_exit: 0
+curl_err: 

@@ -1,0 +1,1 @@
+{"error":"failed to simulate swap: failed validate: swap Destination cannot be empty: unknown request [/app/common/cosmos/cosmos.go:125]"}
