@@ -11,9 +11,9 @@ import { pct, routeName } from "@/lib/privacy-view";
 import { ProviderLogo } from "@/components/provider-logo";
 import { OutboundLink } from "@/components/outbound-link";
 
-export function Kpi({ label, value, sub, href, logo }: { label: string; value: string; sub?: string; href: string; logo?: string }) {
+export function Kpi({ label, value, sub, href, logo, className = "" }: { label: string; value: string; sub?: string; href: string; logo?: string; className?: string }) {
   return (
-    <Link href={href} className="group block rounded-2xl border border-ink/10 bg-paper p-4 transition-colors hover:border-ink/25">
+    <Link href={href} className={`${className || "block"} group rounded-2xl border border-ink/10 bg-paper p-4 transition-colors hover:border-ink/25`}>
       <p className="label-mono text-ink-faint">{label}</p>
       <p className="mt-1.5 flex items-center gap-2 text-lg sm:text-xl text-ink">
         {logo && <ProviderLogo slug={logo} name={value} size={22} />}
@@ -32,8 +32,10 @@ export function KpiGrid({ items }: { items: (KpiItem | null)[] }) {
   if (shown.length === 0) return null;
   return (
     <section aria-label="Key figures" className="mb-12 grid grid-cols-2 lg:grid-cols-4 gap-3">
-      {shown.map((k) => (
-        <Kpi key={k.label} {...k} />
+      {/* Phones get the first six, so the route table stays in reach; the
+          rest are one tap away on the benches below. */}
+      {shown.map((k, i) => (
+        <Kpi key={k.label} {...k} className={i >= 6 ? "hidden sm:block" : ""} />
       ))}
     </section>
   );

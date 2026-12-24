@@ -368,10 +368,10 @@ export type PrivacyBench = {
 };
 
 export const PRIVACY_BENCHES: readonly PrivacyBench[] = [
-  { slug: "buy-monero", number: "320", title: "Buy Monero", question: "Cheapest route to buy XMR, with and without an account", assets: ["XMR"], group: "cost" },
-  { slug: "sell-monero", number: "321", title: "Sell Monero", question: "Cheapest route to sell XMR for BTC or stablecoins", assets: ["XMR"], group: "cost" },
-  { slug: "buy-zcash-shielded", number: "322", title: "Buy shielded Zcash", question: "Cheapest route that pays ZEC to an Orchard address", assets: ["ZEC"], group: "cost" },
-  { slug: "sell-zcash", number: "323", title: "Sell Zcash", question: "Cheapest route to sell ZEC", assets: ["ZEC"], group: "cost" },
+  { slug: "buy-monero", number: "320", title: "Buy Monero", question: "Best rate to buy XMR, with and without an account", assets: ["XMR"], group: "cost" },
+  { slug: "sell-monero", number: "321", title: "Sell Monero", question: "Best rate to sell XMR for BTC or stablecoins", assets: ["XMR"], group: "cost" },
+  { slug: "buy-zcash-shielded", number: "322", title: "Buy shielded Zcash", question: "Best rate for ZEC paid to an Orchard address", assets: ["ZEC"], group: "cost" },
+  { slug: "sell-zcash", number: "323", title: "Sell Zcash", question: "Best rate to sell ZEC", assets: ["ZEC"], group: "cost" },
   { slug: "zcash-shielded-address-support", number: "324", title: "Shielded address support", question: "Which routes accept an Orchard-only address", assets: ["ZEC"], group: "shielded" },
   { slug: "monero-order-book-depth", number: "325", title: "Monero book depth", question: "XMR resting within 1% of mid, by exchange", assets: ["XMR"], group: "liquidity" },
   { slug: "zcash-order-book-depth", number: "326", title: "Zcash book depth", question: "ZEC resting within 1% of mid, by exchange", assets: ["ZEC"], group: "liquidity" },

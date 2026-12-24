@@ -12,9 +12,11 @@ import { datedCollectionLd } from "@/lib/hub-dates";
 import { SITE } from "@/data/site";
 import { PRIVACY_BENCHES, PRIVACY_ROUTES, routeFacts, type PrivacyAsset } from "@/data/privacy-routes";
 import { THOR_XMR_STEPS, type PrivacyHubData } from "@/lib/privacy-hub";
+import { rankCohort } from "@/lib/privacy-best-route";
 import {
   ASSET_PAGE,
   bestOf,
+  cellRows,
   deepestBook,
   largestUnder1Pct,
   mostAvailable,
@@ -59,22 +61,22 @@ export function initialCase(sp: SP, asset: PrivacyAsset) {
 
 const COPY: Record<PrivacyAsset, { title: string; h1: string; lede: string; buyBench: string; sellBench: string; pickerTitle: string }> = {
   XMR: {
-    title: "Buy or sell Monero (XMR): cheapest route, live",
-    h1: "Buy or sell Monero. Every route, priced live.",
+    title: "Swap Monero (XMR): best rate, fees and speed by route, live",
+    h1: "Swap Monero at the best rate. Every route, measured live.",
     lede:
       "Atomic swaps, peer-to-peer escrow, instant exchanges and order books, asked the same question every ten minutes at $25, $100, $1,000 and $10,000, every fee included, against one reference price.",
     buyBench: "buy-monero",
     sellBench: "sell-monero",
-    pickerTitle: "Cheapest Monero route for your trade",
+    pickerTitle: "Best Monero swap route: rate, fees, speed, uptime, liquidity",
   },
   ZEC: {
     title: "Buy shielded Zcash (ZEC): routes that pay an Orchard address",
-    h1: "Buy Zcash to a shielded address. Every route, priced live.",
+    h1: "Buy shielded Zcash at the best rate. Every route, measured live.",
     lede:
       "A buy counts only where the route pays a unified address with one Orchard receiver and nothing transparent, tested every hour against a transparent control. Sales are priced on every route that takes ZEC.",
     buyBench: "buy-zcash-shielded",
     sellBench: "sell-zcash",
-    pickerTitle: "Cheapest shielded Zcash route for your trade",
+    pickerTitle: "Best shielded Zcash route: rate, fees, speed, uptime, liquidity",
   },
 };
 
@@ -91,11 +93,11 @@ function describe(hub: PrivacyHubData | null, asset: PrivacyAsset) {
   const acc = bestOf(hub, asset, "buy", "1000", "account");
   const parts: string[] = [];
   if (asset === "XMR") {
-    if (noAcc) parts.push(`Cheapest way to buy $1,000 of XMR without an account: ${routeName(noAcc.route)}, ${pct(noAcc.costBps)} all-in.`);
+    if (noAcc) parts.push(`Best rate to buy $1,000 of XMR without an account: ${routeName(noAcc.route)}, ${pct(noAcc.costBps)} all-in.`);
     if (acc) parts.push(`On an exchange: ${routeName(acc.route)}, ${pct(acc.costBps)}.`);
     parts.push("Every route and fee, $25 to $10,000, live.");
   } else {
-    if (noAcc) parts.push(`Cheapest way to buy $1,000 of ZEC to a shielded Orchard address: ${routeName(noAcc.route)}, ${pct(noAcc.costBps)} all-in.`);
+    if (noAcc) parts.push(`Best rate for $1,000 of ZEC to a shielded Orchard address: ${routeName(noAcc.route)}, ${pct(noAcc.costBps)} all-in.`);
     parts.push("Which routes pay shielded, what selling costs, every fee, live.");
   }
   return { title: c.title, description: clip(parts.join(" ")) };
@@ -107,6 +109,10 @@ export function assetMetadata(hub: PrivacyHubData | null, asset: PrivacyAsset): 
 
 /** Questions answered from the live data; a question whose answer is not
  *  measured right now is left out rather than answered vaguely. */
+function b100(hub: PrivacyHubData | null, asset: PrivacyAsset) {
+  return bestOf(hub, asset, "buy", "100", "no_account");
+}
+
 function faqs(hub: PrivacyHubData | null, asset: PrivacyAsset) {
   const out: { q: string; a: string }[] = [];
   const b = (k: "buy" | "sell", c: "no_account" | "account") => bestOf(hub, asset, k, "1000", c);
@@ -131,6 +137,26 @@ function faqs(hub: PrivacyHubData | null, asset: PrivacyAsset) {
       q: `Where can I buy a large amount of ${asset === "ZEC" ? "shielded ZEC" : "XMR"}?`,
       a: `On an exchange order book, ${routeName(big.route)} takes ${usd(big.usd)} for under 1 percent all-in, the largest exact figure measured${routeFacts(big.route)?.eea.state === "no" ? ` (${routeName(big.route)} does not offer ${asset} in the EEA)` : ""}. Routes without an account are asked up to $10,000 only, so their sizes are lower bounds.`,
     });
+  const cohortNames = (co: "no_account" | "account") =>
+    PRIVACY_ROUTES.filter((r) => r.cohort === co && r.assets.includes(asset) && quotingRoutes(hub, asset).has(r.slug)).map((r) => r.name);
+  const na = cohortNames("no_account");
+  const ac = cohortNames("account");
+  if (na.length || ac.length)
+    out.push({
+      q: `Which ${asset === "XMR" ? "Monero" : "Zcash"} routes need an account (KYC)?`,
+      a: `${ac.length ? `Exchanges need an account and, under their terms, identity verification: ${ac.join(", ")}. ` : ""}${na.length ? `These routes quote and swap without an account: ${na.join(", ")}. Instant exchanges among them hold the funds during the swap and their terms can reserve the right to ask for documents on a given swap; ChangeNOW's terms make KYC mandatory for EU residents.` : ""}`,
+    });
+  out.push(
+    asset === "XMR"
+      ? {
+          q: "Is a Monero swap private?",
+          a: "On the Monero chain, sender, receiver and amount are hidden by default. The other leg (BTC, ETH or a stablecoin) stays public on its own chain, and the route sees the addresses and amounts you give it; an exchange also knows the account holder.",
+        }
+      : {
+          q: "Is a shielded Zcash swap private?",
+          a: "A payment to a shielded Orchard address hides sender, receiver and amount; a transparent address is public like Bitcoin. The other leg stays public on its own chain, the route sees what you give it, and some routes make the payout amount readable even on a shielded payment (flagged on their row).",
+        },
+  );
   if (asset === "XMR")
     out.push({
       q: "Where can I buy Monero in Europe?",
@@ -182,11 +208,20 @@ export function PrivacyAssetPage({ hub, asset, initial }: { hub: PrivacyHubData 
   const closest = wrapped.slice().sort((x, y) => Math.abs(x.gapBps) - Math.abs(y.gapBps))[0];
   const dest = asset === "ZEC" ? " shielded" : "";
 
+  // Fastest ranked route that announces a time, buy $1,000, either cohort.
+  const fastest = (["no_account", "account"] as const)
+    .flatMap((co) => rankCohort(cellRows(hub, asset, "buy", "1000", co)))
+    .filter((r) => r.announcedS != null)
+    .sort((x, y) => x.announcedS! - y.announcedS! || x.route.localeCompare(y.route))[0];
+  const small = b100(hub, asset);
+
   const kpis: (KpiItem | null)[] = [
-    best.buyNo && { label: `Buy $1,000${dest} · no account`, value: routeName(best.buyNo.route), logo: best.buyNo.route, sub: `${pct(best.buyNo.costBps)} all-in${asset === "ZEC" && routeFacts(best.buyNo.route)?.visibility?.amountPublic === "yes" ? " · payout amount public" : ""}`, href: `/benchmarks/${c.buyBench}` },
-    best.buyAcc && { label: `Buy $1,000${dest} · KYC exchange`, value: routeName(best.buyAcc.route), logo: best.buyAcc.route, sub: `${pct(best.buyAcc.costBps)} all-in`, href: `/benchmarks/${c.buyBench}` },
-    best.sellNo && { label: "Sell $1,000 · no account", value: routeName(best.sellNo.route), logo: best.sellNo.route, sub: `${pct(best.sellNo.costBps)} all-in`, href: `/benchmarks/${c.sellBench}` },
-    best.sellAcc && { label: "Sell $1,000 · KYC exchange", value: routeName(best.sellAcc.route), logo: best.sellAcc.route, sub: `${pct(best.sellAcc.costBps)} all-in`, href: `/benchmarks/${c.sellBench}` },
+    best.buyNo && { label: `Best rate, buy $1,000${dest} · no account`, value: routeName(best.buyNo.route), logo: best.buyNo.route, sub: `${pct(best.buyNo.costBps)} all-in${asset === "ZEC" && routeFacts(best.buyNo.route)?.visibility?.amountPublic === "yes" ? " · payout amount public" : ""}`, href: `/benchmarks/${c.buyBench}` },
+    best.buyAcc && { label: `Best rate, buy $1,000${dest} · KYC exchange`, value: routeName(best.buyAcc.route), logo: best.buyAcc.route, sub: `${pct(best.buyAcc.costBps)} all-in`, href: `/benchmarks/${c.buyBench}` },
+    best.sellNo && { label: "Best rate, sell $1,000 · no account", value: routeName(best.sellNo.route), logo: best.sellNo.route, sub: `${pct(best.sellNo.costBps)} all-in`, href: `/benchmarks/${c.sellBench}` },
+    best.sellAcc && { label: "Best rate, sell $1,000 · KYC exchange", value: routeName(best.sellAcc.route), logo: best.sellAcc.route, sub: `${pct(best.sellAcc.costBps)} all-in`, href: `/benchmarks/${c.sellBench}` },
+    small && { label: `Best rate, buy $100${dest} · no account`, value: routeName(small.route), logo: small.route, sub: `${pct(small.costBps)} all-in, fixed fees weigh most here`, href: `/benchmarks/${c.buyBench}?bucket=100` },
+    fastest && { label: `Fastest, buy $1,000${dest}`, value: routeName(fastest.route), logo: fastest.route, sub: `${fastest.announcedS! < 90 ? `${Math.round(fastest.announcedS!)} s` : `${Math.round(fastest.announcedS! / 60)} min`} announced, ${pct(fastest.costBps)} all-in`, href: `/benchmarks/${c.buyBench}` },
     upNo && { label: "Most available · no account", value: routeName(upNo.route), logo: upNo.route, sub: `${share(upNo.share)} of probes priced, 24h${upTies > 1 ? `, tied with ${upTies - 1} more` : ""}`, href: `/benchmarks/${asset === "XMR" ? "monero" : "zcash"}-route-availability` },
     big && { label: `Largest${dest} buy under 1% · no account`, value: `${big.method === "ladder" ? "≥ " : ""}${usd(big.usd)}`, logo: big.route, sub: `${routeName(big.route)}, now`, href: `/benchmarks/${asset === "XMR" ? "monero" : "zcash"}-max-trade-size` },
     bigAcc && { label: `Largest${dest} buy under 1% · KYC exchange`, value: `${bigAcc.method === "ladder" ? "≥ " : ""}${usd(bigAcc.usd)}`, logo: bigAcc.route, sub: `${routeName(bigAcc.route)}, now`, href: `/benchmarks/${asset === "XMR" ? "monero" : "zcash"}-max-trade-size` },
@@ -291,11 +326,19 @@ export function PrivacyAssetPage({ hub, asset, initial }: { hub: PrivacyHubData 
       {asset === "ZEC" && <OrchardCards hub={hub} />}
       {asset === "ZEC" && <VisibilityTable />}
 
-      <section className="mb-14 grid gap-8 lg:grid-cols-2">
-        {asset === "XMR" && <SwapVenues rows={venues} />}
-        {asset === "XMR" && <ThorSteps hub={hub} />}
-        <WrappedList hub={hub} asset={asset} />
-      </section>
+      {asset === "XMR" ? (
+        <section className="mb-14 grid gap-8 lg:grid-cols-2">
+          <div className="space-y-10">
+            <SwapVenues rows={venues} />
+            <WrappedList hub={hub} asset={asset} />
+          </div>
+          <ThorSteps hub={hub} />
+        </section>
+      ) : (
+        <div className="mb-14 max-w-3xl">
+          <WrappedList hub={hub} asset={asset} />
+        </div>
+      )}
 
       <Faq items={faq} />
 
