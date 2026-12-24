@@ -323,3 +323,30 @@ export function MethodNote() {
     </p>
   );
 }
+
+/** Overview / Monero / shielded Zcash tabs, on the hub and both asset
+ *  pages, so a reader moves between the three without the breadcrumb. */
+export function AssetSwitch({ current }: { current: "hub" | PrivacyAsset }) {
+  const tabs = [
+    { key: "hub", href: "/privacy-coins", label: "Overview", logo: null },
+    { key: "XMR", href: "/privacy-coins/monero", label: "Monero", logo: "xmr" },
+    { key: "ZEC", href: "/privacy-coins/zcash-shielded", label: "Zcash, shielded", logo: "zec" },
+  ] as const;
+  return (
+    <nav aria-label="Privacy coin pages" className="mb-6 inline-flex flex-wrap gap-1 rounded-xl bg-ink/[0.04] p-1">
+      {tabs.map((t) => (
+        <Link
+          key={t.key}
+          href={t.href}
+          aria-current={t.key === current ? "page" : undefined}
+          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-all ${
+            t.key === current ? "bg-paper text-ink shadow-sm ring-1 ring-ink/10" : "text-ink-soft hover:text-ink"
+          }`}
+        >
+          {t.logo && <ProviderLogo slug={t.logo} name={t.label} size={16} />}
+          {t.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
