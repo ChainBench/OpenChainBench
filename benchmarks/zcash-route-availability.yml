@@ -18,7 +18,7 @@ ledger_reliability: false
 dimensions:
   tier:
     - { value: no-account, label: No account }
-    - { value: account, label: With an account }
+    - { value: account, label: Exchange account (KYC) }
   kind:
     - { value: buy, label: Buy ZEC }
     - { value: sell, label: Sell ZEC }
@@ -53,6 +53,7 @@ abstract: |
 
 methodology:
   - "Part of the [privacy coins hub](/privacy-coins), with the [Monero](/privacy-coins/monero) and [shielded Zcash](/privacy-coins/zcash-shielded) pages: every route, KPI and bench in one place."
+  - "Access, the selector at the top. No account: routes that quote and swap without a sign-up (atomic swaps, peer-to-peer escrow, instant exchanges and cross-chain protocols); an instant exchange holds the funds during the swap and its terms let it ask for identity documents on a given swap. Exchange account (KYC): centralized exchanges that verify identity under their own terms before trading or withdrawing. The two are ranked apart, never against each other."
   - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
   - "States. An outage, a refusal with its reason, a pair the route does not carry and a cost of zero are four different things and are recorded apart."
 

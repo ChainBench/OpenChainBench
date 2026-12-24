@@ -126,7 +126,9 @@ export function BenchInfobox({ benchmark }: { benchmark: Benchmark }) {
           <InfoPair label="Metric">
             <span itemProp="variableMeasured">{benchmark.metric}</span>
             {benchmark.unit ? (
-              <span className="text-ink-faint"> ({benchmark.unit})</span>
+              // bps and pct values both display as a percent (fmtUnit), so the
+              // label says so: "(bps)" next to "0.54%" read as a mismatch.
+              <span className="text-ink-faint"> ({benchmark.unit === "bps" || benchmark.unit === "pct" ? "%" : benchmark.unit})</span>
             ) : null}
           </InfoPair>
           {top && (
