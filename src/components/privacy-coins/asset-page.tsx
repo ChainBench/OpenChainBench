@@ -26,6 +26,7 @@ import {
   share,
   usd,
 } from "@/lib/privacy-view";
+import { AccessExplainer, OnChainExplainer } from "@/components/privacy-coins/access-explainer";
 import { PrivacyRoutePicker } from "@/components/privacy-route-picker";
 import { ProviderLogo } from "@/components/provider-logo";
 import {
@@ -183,12 +184,12 @@ export function PrivacyAssetPage({ hub, asset, initial }: { hub: PrivacyHubData 
 
   const kpis: (KpiItem | null)[] = [
     best.buyNo && { label: `Buy $1,000${dest} · no account`, value: routeName(best.buyNo.route), logo: best.buyNo.route, sub: `${pct(best.buyNo.costBps)} all-in${asset === "ZEC" && routeFacts(best.buyNo.route)?.visibility?.amountPublic === "yes" ? " · payout amount public" : ""}`, href: `/benchmarks/${c.buyBench}` },
-    best.buyAcc && { label: `Buy $1,000${dest} · account`, value: routeName(best.buyAcc.route), logo: best.buyAcc.route, sub: `${pct(best.buyAcc.costBps)} all-in`, href: `/benchmarks/${c.buyBench}` },
+    best.buyAcc && { label: `Buy $1,000${dest} · KYC exchange`, value: routeName(best.buyAcc.route), logo: best.buyAcc.route, sub: `${pct(best.buyAcc.costBps)} all-in`, href: `/benchmarks/${c.buyBench}` },
     best.sellNo && { label: "Sell $1,000 · no account", value: routeName(best.sellNo.route), logo: best.sellNo.route, sub: `${pct(best.sellNo.costBps)} all-in`, href: `/benchmarks/${c.sellBench}` },
-    best.sellAcc && { label: "Sell $1,000 · account", value: routeName(best.sellAcc.route), logo: best.sellAcc.route, sub: `${pct(best.sellAcc.costBps)} all-in`, href: `/benchmarks/${c.sellBench}` },
+    best.sellAcc && { label: "Sell $1,000 · KYC exchange", value: routeName(best.sellAcc.route), logo: best.sellAcc.route, sub: `${pct(best.sellAcc.costBps)} all-in`, href: `/benchmarks/${c.sellBench}` },
     upNo && { label: "Most available · no account", value: routeName(upNo.route), logo: upNo.route, sub: `${share(upNo.share)} of probes priced, 24h${upTies > 1 ? `, tied with ${upTies - 1} more` : ""}`, href: `/benchmarks/${asset === "XMR" ? "monero" : "zcash"}-route-availability` },
     big && { label: `Largest${dest} buy under 1% · no account`, value: `${big.method === "ladder" ? "≥ " : ""}${usd(big.usd)}`, logo: big.route, sub: `${routeName(big.route)}, now`, href: `/benchmarks/${asset === "XMR" ? "monero" : "zcash"}-max-trade-size` },
-    bigAcc && { label: `Largest${dest} buy under 1% · account`, value: `${bigAcc.method === "ladder" ? "≥ " : ""}${usd(bigAcc.usd)}`, logo: bigAcc.route, sub: `${routeName(bigAcc.route)}, now`, href: `/benchmarks/${asset === "XMR" ? "monero" : "zcash"}-max-trade-size` },
+    bigAcc && { label: `Largest${dest} buy under 1% · KYC exchange`, value: `${bigAcc.method === "ladder" ? "≥ " : ""}${usd(bigAcc.usd)}`, logo: bigAcc.route, sub: `${routeName(bigAcc.route)}, now`, href: `/benchmarks/${asset === "XMR" ? "monero" : "zcash"}-max-trade-size` },
     deep && { label: "Deepest order book, ±1%", value: usd(deep.usd), logo: deep.route, sub: `${routeName(deep.route)}, both sides, now`, href: `/benchmarks/${asset === "XMR" ? "monero" : "zcash"}-order-book-depth` },
     routesLive ? { label: "Routes live", value: String(routesLive), sub: `${liveNo} without an account, ${routesLive - liveNo} with one, 24h`, href: `/benchmarks/${asset === "XMR" ? "monero" : "zcash"}-route-availability` } : null,
     asset === "XMR" && offerTotal ? { label: "Live swap and P2P offers", value: String(offerTotal), sub: "to buy XMR, on the no-account venues", href: "/benchmarks/monero-swap-liquidity" } : null,
@@ -281,7 +282,11 @@ export function PrivacyAssetPage({ hub, asset, initial }: { hub: PrivacyHubData 
         refUSD={hub?.refUSD ?? {}}
       />
 
+      <AccessExplainer assets={[asset]} live={live} />
+
       <BenchGrid asset={asset} headline={headline} title={`The ${benches.length} ${page.short} benchmarks`} />
+
+      <OnChainExplainer assets={[asset]} />
 
       {asset === "ZEC" && <OrchardCards hub={hub} />}
       {asset === "ZEC" && <VisibilityTable />}

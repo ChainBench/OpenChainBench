@@ -182,7 +182,7 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, ass
                   style={{ background: `linear-gradient(135deg, ${ACCENT[asset]}14, transparent 60%)` }}
                 >
                   <p className="label-mono text-ink-faint">
-                    {c === "no_account" ? "Without an account" : "With an account"} · cheapest of {ranked[c].length} ranked
+                    {c === "no_account" ? "No account" : "Exchange account (KYC)"} · cheapest of {ranked[c].length} ranked
                   </p>
                   <Link href={`/products/${r.route}`} className="mt-2 flex items-center gap-3 group">
                     <ProviderLogo slug={r.route} name={name(r.route)} size={40} />
@@ -242,7 +242,7 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, ass
             <tbody key={c}>
               <tr>
                 <td colSpan={7} className="bg-ink/[0.02] px-4 py-1.5 label-mono text-ink-faint border-t border-ink/10">
-                  {c === "no_account" ? "Without an account" : "With an account"}
+                  {c === "no_account" ? "No account" : "Exchange account (KYC)"}
                 </td>
               </tr>
               {ordered(c).map((r, i) => {
@@ -305,7 +305,7 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, ass
                     <span className="text-[12px] tabular-nums text-ink-faint">{i + 1}</span>
                     <ProviderLogo slug={r.route} name={name(r.route)} size={22} />
                     <span className="text-ink">{name(r.route)}</span>
-                    <span className="text-[11px] text-ink-faint">{c === "no_account" ? "No account" : "Account"}</span>
+                    <span className="text-[11px] text-ink-faint">{c === "no_account" ? "No account" : "Account (KYC)"}</span>
                   </span>
                   <span className="tabular-nums text-ink">{pct(r.costBps)}</span>
                 </Link>

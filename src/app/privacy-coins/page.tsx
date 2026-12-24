@@ -21,6 +21,7 @@ import {
   share,
   usd,
 } from "@/lib/privacy-view";
+import { AccessExplainer, OnChainExplainer } from "@/components/privacy-coins/access-explainer";
 import { PrivacyRoutePicker } from "@/components/privacy-route-picker";
 import { ProviderLogo } from "@/components/provider-logo";
 import { BenchGrid, KpiGrid, MethodNote, RefChips, type KpiItem } from "@/components/privacy-coins/sections";
@@ -202,7 +203,11 @@ export default async function PrivacyCoinsPage({ searchParams }: { searchParams:
 
       <PrivacyRoutePicker initial={initial} cells={hub?.cells ?? {}} facts={PRIVACY_ROUTES} maxSize={hub?.maxSize ?? {}} refUSD={hub?.refUSD ?? {}} />
 
+      <AccessExplainer assets={["XMR", "ZEC"]} live={quotingRoutes(hub)} />
+
       <BenchGrid headline={headline} title={`The ${PRIVACY_BENCHES.length} benchmarks`} />
+
+      <OnChainExplainer assets={["XMR", "ZEC"]} />
 
       <MethodNote />
     </article>
