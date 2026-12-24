@@ -115,6 +115,17 @@ var (
 	cycleSeconds = prometheus.NewGauge(prometheus.GaugeOpts{
 		Name: "privacy_cycle_seconds", Help: "Duration of the last full cycle.",
 	})
+	// Wall time of one quote request, from the request to the parsed answer,
+	// on the routes that quote over an API (order books are read once per
+	// cycle and priced locally, so they have no per-quote latency). Only
+	// answered requests are observed: ok and refused. A timeout or a 5xx is
+	// an outage, counted in privacy_route_probe_total, never a latency.
+	routeQuoteSeconds = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "privacy_route_quote_seconds",
+		Help:    "Wall time of one answered quote request (ok or refused) on API routes, seconds.",
+		Buckets: []float64{0.025, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.5, 0.75, 1, 1.5, 2, 3, 5, 8, 12, 20},
+	}, []string{"route", "cohort", "asset", "kind"})
+
 	lastCycleTS = prometheus.NewGauge(prometheus.GaugeOpts{
 		Name: "privacy_last_cycle_timestamp_seconds", Help: "Unix time the last cycle finished.",
 	})
@@ -127,7 +138,7 @@ func registerMetrics(region string) *prometheus.Registry {
 		routeDestinationOK, routeFeesComplete, routeProbeTotal, routeReasonTotal, routeLastOutcome, routeMaxUnder1Pct, p2pOffers, bookDepth1Pct,
 		bookProbeTotal, zecAddrAccepted, zecAddrProbeTotal, zecShieldedVerdict, thorXmrStep,
 		wrappedGapBps, deliveryStat, refPriceUSD, refAgeSeconds, refSourceCount, refSourceUp,
-		addressCheck, cycleSeconds, lastCycleTS)
+		addressCheck, cycleSeconds, lastCycleTS, routeQuoteSeconds)
 	return reg
 }
 

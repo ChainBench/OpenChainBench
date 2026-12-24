@@ -182,6 +182,8 @@ export const DEV_ONLY_BENCH_SLUGS = new Set([
   "zcash-route-availability",
   "monero-max-trade-size",
   "zcash-max-trade-size",
+  "monero-swap-api-latency",
+  "zcash-swap-api-latency",
   // 301, 306, 307 and 308 (privacy-exit-cost, privacy-round-trip,
   // shielded-payout-coverage, privacy-coin-books) were removed on
   // 2026-12-24 without ever being served on production (each was gated

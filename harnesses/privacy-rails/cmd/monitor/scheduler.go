@@ -72,6 +72,11 @@ func (s *Scheduler) RunCycle(ctx context.Context) {
 	lastCycleTS.Set(float64(time.Now().Unix()))
 }
 
+// listingRoutes price from a public offer list or rate feed read once per
+// cycle and cached, not from a quote request: their Quote returns from memory,
+// so a latency for them would be a measure of this process, not of the route.
+var listingRoutes = map[string]bool{"basicswap": true, "eigenwallet": true, "retoswap": true, "fixedfloat": true}
+
 func (s *Scheduler) runRoute(ctx context.Context, r Route, snap *RefSnapshot) {
 	_, isBook := r.(*BookVenue)
 	for _, cell := range r.Cells() {
@@ -100,8 +105,13 @@ func (s *Scheduler) runRoute(ctx context.Context, r Route, snap *RefSnapshot) {
 				}
 			}
 			c, cancel := context.WithTimeout(ctx, 25*time.Second)
+			start := time.Now()
 			q := r.Quote(c, req)
+			took := time.Since(start).Seconds()
 			cancel()
+			if !isBook && !listingRoutes[r.Slug()] && (q.Outcome == OutcomeOK || q.Outcome == OutcomeRefused) {
+				routeQuoteSeconds.WithLabelValues(r.Slug(), string(r.Cohort()), cell.Asset, string(cell.Direction)).Observe(took)
+			}
 			cost, ok := record(r, req, q)
 			if ok {
 				seenOK = true

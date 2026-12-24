@@ -364,7 +364,7 @@ export type PrivacyBench = {
   /** The asset pages that list the bench; the wrapped-token bench covers both. */
   assets: readonly PrivacyAsset[];
   /** What the bench measures, for grouping on the pages. */
-  group: "cost" | "reliability" | "liquidity" | "shielded" | "wrapped";
+  group: "cost" | "reliability" | "speed" | "liquidity" | "shielded" | "wrapped";
 };
 
 export const PRIVACY_BENCHES: readonly PrivacyBench[] = [
@@ -381,4 +381,6 @@ export const PRIVACY_BENCHES: readonly PrivacyBench[] = [
   { slug: "zcash-route-availability", number: "330", title: "Zcash route uptime", question: "Which ZEC routes answer with a price, 24h", assets: ["ZEC"], group: "reliability" },
   { slug: "monero-max-trade-size", number: "331", title: "Largest Monero trade under 1%", question: "How much XMR each route takes for under 1% all-in", assets: ["XMR"], group: "liquidity" },
   { slug: "zcash-max-trade-size", number: "332", title: "Largest Zcash trade under 1%", question: "How much ZEC each route takes for under 1% all-in", assets: ["ZEC"], group: "liquidity" },
+  { slug: "monero-swap-api-latency", number: "333", title: "Monero swap API speed", question: "How fast each XMR swap API answers a quote", assets: ["XMR"], group: "speed" },
+  { slug: "zcash-swap-api-latency", number: "334", title: "Zcash swap API speed", question: "How fast each ZEC swap API answers a quote", assets: ["ZEC"], group: "speed" },
 ];

@@ -1,0 +1,128 @@
+# OpenChainBench. Bench 333
+
+slug: monero-swap-api-latency
+number: "333"
+title: "Monero swap quote API latency, by route"
+seo_title: "Monero (XMR) swap API speed: quote latency by route, live"
+seo_description: "How fast each of {{count}} XMR swap APIs answers a quote request, p50 and p99 over 24 hours, read every ten minutes."
+subtitle: "The time each XMR swap service takes to answer a quote request with a price or a refusal, measured on every probe at $25, $100, $1,000 and $10,000. A timeout is an outage, not a latency."
+category: Trading
+status: live
+metric: "Quote latency"
+unit: ms
+higher_is_better: false
+row_noun: { one: route, many: routes }
+zero_is_a_value: true
+ledger_reliability: false
+
+dimensions:
+  kind:
+    - { value: buy, label: Buy XMR }
+    - { value: sell, label: Sell XMR }
+
+dimension_labels:
+  kind: Side
+
+aggregate_filters:
+  kind: buy
+
+disclaimer: |
+  Measured from one region; a route's latency from elsewhere differs.
+  Latency of a quote, not of the swap itself.
+
+seo_intro: |
+  A swap that takes eight seconds to quote is a swap a wallet or an
+  aggregator will time out on. Every ten minutes this bench times each XMR
+  swap API from the request to its parsed answer. {{best_name}} answers
+  fastest, {{best_p50}} at the median.
+
+abstract: |
+  Each quote request is timed from send to parsed answer, in one process,
+  from one region. Only answered requests are timed: a price or a refusal
+  with its reason. A timeout, a network error or a 5xx is an outage, counted
+  on the uptime bench, never a latency. Routes that price from a public
+  offer list read once per cycle (BasicSwap, eigenwallet, RetoSwap) or a
+  displayed rate feed (FixedFloat) make no quote request and are not on this
+  bench; order books are on the depth bench.
+
+methodology:
+  - "Part of the [privacy coins hub](/privacy-coins), with the [Monero](/privacy-coins/monero) and [shielded Zcash](/privacy-coins/zcash-shielded) pages: every route, KPI and bench in one place."
+  - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
+  - "States. An outage, a refusal with its reason, a pair the route does not carry and a cost of zero are four different things and are recorded apart."
+
+faq:
+  - q: "Which Monero swap API is the fastest?"
+    a: "{{best_name}} answered quote requests in {{best_p50}} at the median over the last 24 hours."
+
+source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/privacy-rails
+
+prometheus:
+  window: 24h
+  expected_freshness_seconds: 1800
+  freshness_timestamp_metric: privacy_last_cycle_timestamp_seconds
+
+providers:
+  - slug: bitcoinvn
+    name: "BitcoinVN"
+    tag: "Instant exchange, no account"
+    formula: "Wall time of each answered XMR quote request to BitcoinVN (a price or a refusal), from the request to the parsed answer, all four amounts, 24h percentiles."
+    queries:
+      p50: 1000 * histogram_quantile(0.50, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="bitcoinvn",asset="XMR"}[24h])))
+      p90: 1000 * histogram_quantile(0.90, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="bitcoinvn",asset="XMR"}[24h])))
+      p99: 1000 * histogram_quantile(0.99, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="bitcoinvn",asset="XMR"}[24h])))
+      mean: 1000 * sum(rate(privacy_route_quote_seconds_sum{route="bitcoinvn",asset="XMR"}[24h])) / clamp_min(sum(rate(privacy_route_quote_seconds_count{route="bitcoinvn",asset="XMR"}[24h])), 1e-9)
+      success: sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="XMR",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: round(sum(increase(privacy_route_quote_seconds_count{route="bitcoinvn",asset="XMR"}[24h])))
+      series: 1000 * histogram_quantile(0.50, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="bitcoinvn",asset="XMR"}[1h])))
+
+  - slug: changenow
+    name: "ChangeNOW"
+    tag: "Instant exchange, KYC mandatory for EU residents"
+    formula: "Wall time of each answered XMR quote request to ChangeNOW (a price or a refusal), from the request to the parsed answer, all four amounts, 24h percentiles."
+    queries:
+      p50: 1000 * histogram_quantile(0.50, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="changenow",asset="XMR"}[24h])))
+      p90: 1000 * histogram_quantile(0.90, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="changenow",asset="XMR"}[24h])))
+      p99: 1000 * histogram_quantile(0.99, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="changenow",asset="XMR"}[24h])))
+      mean: 1000 * sum(rate(privacy_route_quote_seconds_sum{route="changenow",asset="XMR"}[24h])) / clamp_min(sum(rate(privacy_route_quote_seconds_count{route="changenow",asset="XMR"}[24h])), 1e-9)
+      success: sum(increase(privacy_route_probe_total{route="changenow",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="changenow",asset="XMR",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: round(sum(increase(privacy_route_quote_seconds_count{route="changenow",asset="XMR"}[24h])))
+      series: 1000 * histogram_quantile(0.50, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="changenow",asset="XMR"}[1h])))
+
+  - slug: exolix
+    name: "Exolix"
+    tag: "Instant exchange, floating rate"
+    formula: "Wall time of each answered XMR quote request to Exolix (a price or a refusal), from the request to the parsed answer, all four amounts, 24h percentiles."
+    queries:
+      p50: 1000 * histogram_quantile(0.50, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="exolix",asset="XMR"}[24h])))
+      p90: 1000 * histogram_quantile(0.90, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="exolix",asset="XMR"}[24h])))
+      p99: 1000 * histogram_quantile(0.99, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="exolix",asset="XMR"}[24h])))
+      mean: 1000 * sum(rate(privacy_route_quote_seconds_sum{route="exolix",asset="XMR"}[24h])) / clamp_min(sum(rate(privacy_route_quote_seconds_count{route="exolix",asset="XMR"}[24h])), 1e-9)
+      success: sum(increase(privacy_route_probe_total{route="exolix",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="exolix",asset="XMR",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: round(sum(increase(privacy_route_quote_seconds_count{route="exolix",asset="XMR"}[24h])))
+      series: 1000 * histogram_quantile(0.50, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="exolix",asset="XMR"}[1h])))
+
+  - slug: wagyu
+    name: "Wagyu"
+    tag: "Swap router with an XMR bridge to Hyperliquid"
+    formula: "Wall time of each answered XMR quote request to Wagyu (a price or a refusal), from the request to the parsed answer, all four amounts, 24h percentiles."
+    queries:
+      p50: 1000 * histogram_quantile(0.50, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="wagyu",asset="XMR"}[24h])))
+      p90: 1000 * histogram_quantile(0.90, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="wagyu",asset="XMR"}[24h])))
+      p99: 1000 * histogram_quantile(0.99, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="wagyu",asset="XMR"}[24h])))
+      mean: 1000 * sum(rate(privacy_route_quote_seconds_sum{route="wagyu",asset="XMR"}[24h])) / clamp_min(sum(rate(privacy_route_quote_seconds_count{route="wagyu",asset="XMR"}[24h])), 1e-9)
+      success: sum(increase(privacy_route_probe_total{route="wagyu",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="wagyu",asset="XMR",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: round(sum(increase(privacy_route_quote_seconds_count{route="wagyu",asset="XMR"}[24h])))
+      series: 1000 * histogram_quantile(0.50, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="wagyu",asset="XMR"}[1h])))
+
+  - slug: godex
+    name: "Godex"
+    tag: "Instant exchange, fixed rate, withdrawal fee to confirm"
+    formula: "Wall time of each answered XMR quote request to Godex (a price or a refusal), from the request to the parsed answer, all four amounts, 24h percentiles."
+    queries:
+      p50: 1000 * histogram_quantile(0.50, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="godex",asset="XMR"}[24h])))
+      p90: 1000 * histogram_quantile(0.90, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="godex",asset="XMR"}[24h])))
+      p99: 1000 * histogram_quantile(0.99, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="godex",asset="XMR"}[24h])))
+      mean: 1000 * sum(rate(privacy_route_quote_seconds_sum{route="godex",asset="XMR"}[24h])) / clamp_min(sum(rate(privacy_route_quote_seconds_count{route="godex",asset="XMR"}[24h])), 1e-9)
+      success: sum(increase(privacy_route_probe_total{route="godex",asset="XMR",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="godex",asset="XMR",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: round(sum(increase(privacy_route_quote_seconds_count{route="godex",asset="XMR"}[24h])))
+      series: 1000 * histogram_quantile(0.50, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="godex",asset="XMR"}[1h])))

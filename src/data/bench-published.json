@@ -275,6 +275,8 @@
   "xrplevm-rpc": "2026-10-07T17:30:00.000Z",
   "xstocks-peg": "2026-07-14T16:34:18.000Z",
   "zcash-max-trade-size": "2026-12-24T13:00:00.000Z",
+  "monero-swap-api-latency": "2026-12-24T19:00:00.000Z",
+  "zcash-swap-api-latency": "2026-12-24T19:00:00.000Z",
   "zcash-order-book-depth": "2026-12-24T10:06:55.323Z",
   "zcash-route-availability": "2026-12-24T13:00:00.000Z",
   "zcash-rpc": "2026-08-27T09:39:59.000Z",

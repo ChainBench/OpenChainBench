@@ -12,6 +12,8 @@ import {
   ASSET_PAGE,
   bestOf,
   deepestBook,
+  fastestApi,
+  ms,
   largestUnder1Pct,
   mostAvailable,
   offersFor,
@@ -129,6 +131,8 @@ export default async function PrivacyCoinsPage({ searchParams }: { searchParams:
     const m = largestUnder1Pct(hub, a, "buy", "no_account", true);
     if (d) headline[`${s}-order-book-depth`] = `${routeName(d.route)} · ${usd(d.usd)}`;
     if (u) headline[`${s}-route-availability`] = `${routeName(u.route)} · ${share(u.share)}`;
+    const f = fastestApi(hub, a);
+    if (f) headline[`${s}-swap-api-latency`] = `${routeName(f.route)} · ${ms(f.ms)}`;
     if (m) headline[`${s}-max-trade-size`] = `${routeName(m.route)} · ${m.method === "ladder" ? "≥ " : ""}${usd(m.usd)}`;
   }
   // The bench ranks the absolute gap: its headline is the closest token.
@@ -240,7 +244,7 @@ export default async function PrivacyCoinsPage({ searchParams }: { searchParams:
 
       <KpiGrid items={kpis} />
 
-      <PrivacyRoutePicker initial={initial} cells={hub?.cells ?? {}} facts={PRIVACY_ROUTES} maxSize={hub?.maxSize ?? {}} refUSD={hub?.refUSD ?? {}} />
+      <PrivacyRoutePicker initial={initial} cells={hub?.cells ?? {}} facts={PRIVACY_ROUTES} maxSize={hub?.maxSize ?? {}} refUSD={hub?.refUSD ?? {}} latencyMs={hub?.latencyMs ?? {}} />
 
       <AccessExplainer assets={["XMR", "ZEC"]} live={quotingRoutes(hub)} />
 

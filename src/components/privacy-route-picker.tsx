@@ -17,6 +17,8 @@ type Props = {
   facts: RouteFacts[];
   maxSize: Record<string, { usd: number; method: "book" | "ladder" }>;
   refUSD: Record<string, number>;
+  /** Median quote API latency, ms, by route|asset|kind (API routes only). */
+  latencyMs?: Record<string, number>;
   /** The assets the picker offers; one asset hides the asset tabs (asset pages). */
   assets?: AssetKey[];
   /** Heading level text, so each page carries its own. */
@@ -102,7 +104,7 @@ function Badges({ f, asset, kind }: { f: RouteFacts | undefined; asset: AssetKey
   );
 }
 
-export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, assets = ["XMR", "ZEC"], title }: Props) {
+export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, latencyMs = {}, assets = ["XMR", "ZEC"], title }: Props) {
   const [asset, setAsset] = useState<AssetKey>(assets.includes(initial.asset) ? initial.asset : assets[0]);
   const [kind, setKind] = useState<Kind>(initial.kind);
   const [amount, setAmount] = useState<Amount>(initial.amount);
@@ -148,6 +150,10 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, ass
   const measured = rows.filter((r) => r.costBps != null).length;
   const shown = ranked.no_account.length + ranked.account.length;
 
+  const apiOf = (route: string) => {
+    const v = latencyMs[`${route}|${asset}|${kind}`];
+    return v == null ? null : v >= 1000 ? `${(v / 1000).toFixed(1)} s` : `${Math.round(v)} ms`;
+  };
   const sizeOf = (route: string) => {
     const ms = maxSize[`${route}|${asset}|${kind}`];
     return !ms || ms.usd <= 0 ? null : `${ms.method === "ladder" ? "≥ " : ""}${usd(ms.usd)}`;
@@ -217,6 +223,12 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, ass
                         <dd className="text-ink tabular-nums">{dur(r.announcedS)} announced</dd>
                       </div>
                     )}
+                    {apiOf(r.route) && (
+                      <div>
+                        <dt className="label-mono text-ink-faint">Quote API</dt>
+                        <dd className="text-ink tabular-nums">{apiOf(r.route)}</dd>
+                      </div>
+                    )}
                     {r.availability != null && (
                       <div>
                         <dt className="label-mono text-ink-faint">Uptime 24h</dt>
@@ -263,6 +275,7 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, ass
               <th className="px-3 py-2.5 font-medium text-right" title="Everything lost against the reference price: spread, fees, withdrawal">All-in cost</th>
               <th className="px-3 py-2.5 font-medium text-right">vs best</th>
               <th className="px-3 py-2.5 font-medium text-right" title="The route's own time estimate">Speed</th>
+              <th className="px-3 py-2.5 font-medium text-right" title="Median time the route's API takes to answer a quote, 24h">Quote API</th>
               <th className="px-3 py-2.5 font-medium text-right" title="Probes answered with a price, 24h">Uptime</th>
               <th className="px-3 py-2.5 font-medium text-right" title="Largest trade under 1% all-in">Max size &lt;1%</th>
               <th className="px-3 py-2.5 font-medium">Cost by amount</th>
@@ -271,7 +284,7 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, ass
           {(["no_account", "account"] as const).filter((c) => ranked[c].length > 0).map((c) => (
             <tbody key={c}>
               <tr>
-                <td colSpan={8} className="bg-ink/[0.02] px-4 py-1.5 label-mono text-ink-faint border-t border-ink/10">
+                <td colSpan={9} className="bg-ink/[0.02] px-4 py-1.5 label-mono text-ink-faint border-t border-ink/10">
                   {c === "no_account" ? "No account" : "Exchange account (KYC)"}
                 </td>
               </tr>
@@ -298,6 +311,7 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, ass
                       {r.costBps == null ? "" : r.costBps - bestCost(c) < 0.5 ? "best" : `+${pct(r.costBps - bestCost(c))}`}
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-ink-soft text-[13px]">{r.announcedS == null ? "" : dur(r.announcedS)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-ink-soft text-[13px]">{apiOf(r.route) ?? ""}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-ink-soft">{r.availability == null ? "" : `${Math.round(r.availability * 1000) / 10}%`}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-ink-soft">{sizeOf(r.route) ?? ""}</td>
                     <td className="px-3 py-2.5">
@@ -342,6 +356,7 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, ass
                   <span>You {kind === "buy" ? "get" : "receive"} {receives(r.costBps)}</span>
                   {r.costBps != null && r.costBps - bestCost(c) >= 0.5 && <span>+{pct(r.costBps - bestCost(c))} vs best</span>}
                   {r.announcedS != null && <span>{dur(r.announcedS)} announced</span>}
+                  {apiOf(r.route) && <span>{apiOf(r.route)} quote</span>}
                   {r.availability != null && <span>{Math.round(r.availability * 1000) / 10}% uptime</span>}
                   {sizeOf(r.route) && <span>{sizeOf(r.route)} under 1%</span>}
                 </div>
