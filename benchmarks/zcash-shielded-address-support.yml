@@ -37,6 +37,7 @@ abstract: |
   made shielded.
 
 methodology:
+  - "Part of the [privacy coins hub](/privacy-coins), with the [Monero](/privacy-coins/monero) and [shielded Zcash](/privacy-coins/zcash-shielded) pages: every route, KPI and bench in one place."
   - "Routes asked: BitcoinVN, NEAR Intents, THORChain, Maya, ChangeNOW. Exchanges have no public address check; their documented position is on the buy-zcash-shielded bench and the privacy hub."
   - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
   - "States. An outage, a refusal with its reason, a pair the route does not carry and a cost of zero are four different things and are recorded apart."
@@ -105,7 +106,7 @@ providers:
 
   - slug: changenow
     name: "ChangeNOW"
-    tag: "Instant exchange, KYC mandatory for EU residents"
+    tag: "Instant exchange, refuses shielded ZEC addresses"
     formula: "Share of hourly tests over 24h in which the route accepted the Orchard-only address, with the transparent control accepted in the same pass."
     queries:
       p50: quantile_over_time(0.50, (max(privacy_zec_shielded_verdict{route="changenow"}) * 100)[24h:5m])

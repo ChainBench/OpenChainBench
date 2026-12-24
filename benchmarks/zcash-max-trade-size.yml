@@ -50,6 +50,7 @@ abstract: |
   displayed rate only gets no size.
 
 methodology:
+  - "Part of the [privacy coins hub](/privacy-coins), with the [Monero](/privacy-coins/monero) and [shielded Zcash](/privacy-coins/zcash-shielded) pages: every route, KPI and bench in one place."
   - "Destination. A buy here is sized whatever address the route pays; most pay transparent ZEC only. Which routes pay a shielded address is on benches 322 and 324, and the shielded Zcash page sizes only those."
   - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
   - "Cost. (value sent minus value received) over value sent, in basis points, both legs at one reference mid: the median of Kraken, Coinbase, Bitfinex and CoinGecko, read once per cycle and never used when older than three minutes. A negative cost is a real reading and is published as read."
@@ -110,7 +111,7 @@ providers:
   - slug: changenow
     name: "ChangeNOW"
     tier: no-account
-    tag: "Instant exchange, KYC mandatory for EU residents"
+    tag: "Instant exchange, refuses shielded ZEC addresses"
     formula: "Largest ZEC trade on ChangeNOW costing under 1 percent all-in, 24h median of ten-minute readings. Order books: exact on the live book. Quote routes: the largest of the four probed amounts under 1 percent, a lower bound."
     queries:
       p50: quantile_over_time(0.50, ((max(privacy_route_max_size_under_1pct_usd{route="changenow",asset="ZEC",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="changenow",asset="ZEC"})) * (min(privacy_route_fees_complete{route="changenow",asset="ZEC"}) > 0) * ((1 - max(privacy_route_indicative{route="changenow",asset="ZEC"})) > 0))[24h:5m])
@@ -162,7 +163,7 @@ providers:
   - slug: kraken
     name: "Kraken"
     tier: account
-    tag: "Order book, XMR not offered in the EEA"
+    tag: "Order book, transparent ZEC withdrawals only"
     formula: "Largest ZEC trade on Kraken costing under 1 percent all-in, 24h median of ten-minute readings. Order books: exact on the live book. Quote routes: the largest of the four probed amounts under 1 percent, a lower bound."
     queries:
       p50: quantile_over_time(0.50, ((max(privacy_route_max_size_under_1pct_usd{route="kraken",asset="ZEC",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="kraken",asset="ZEC"})) * (min(privacy_route_fees_complete{route="kraken",asset="ZEC"}) > 0) * ((1 - max(privacy_route_indicative{route="kraken",asset="ZEC"})) > 0))[24h:5m])

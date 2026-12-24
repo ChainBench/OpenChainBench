@@ -41,6 +41,7 @@ abstract: |
   where their own documentation says they withdraw to shielded addresses.
 
 methodology:
+  - "Part of the [privacy coins hub](/privacy-coins), with the [Monero](/privacy-coins/monero) and [shielded Zcash](/privacy-coins/zcash-shielded) pages: every route, KPI and bench in one place."
   - "Shielded delivery is measured where a route can be asked (BitcoinVN, NEAR Intents, THORChain, Maya, ChangeNOW address checks) and taken from the route's documentation otherwise (Gemini: yes; Kraken, HitBTC, Coinbase, KuCoin, Godex: transparent only). Unverified is not yes, so the other exchanges are shown but not ranked for this buy."
   - "What stays visible. NEAR Intents' Zcash bridge hard-codes an all-zero outgoing viewing key, so anyone can decrypt the recipient, amount and memo of a shielded payout it makes. The privacy hub lists the visibility columns of every route."
   - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
@@ -166,7 +167,7 @@ providers:
   - slug: changenow
     name: "ChangeNOW"
     tier: no-account
-    tag: "Instant exchange, KYC mandatory for EU residents"
+    tag: "Instant exchange, refuses shielded ZEC addresses"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="changenow",asset="ZEC",kind="buy"}[24h]))
       p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="changenow",asset="ZEC",kind="buy"}[24h]))
@@ -250,7 +251,7 @@ providers:
   - slug: kraken
     name: "Kraken"
     tier: account
-    tag: "Order book, XMR not offered in the EEA"
+    tag: "Order book, transparent ZEC withdrawals only"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="kraken",asset="ZEC",kind="buy"}[24h]))
       p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="kraken",asset="ZEC",kind="buy"}[24h]))

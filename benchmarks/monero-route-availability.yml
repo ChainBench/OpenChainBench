@@ -52,6 +52,7 @@ abstract: |
   of both sides, as are a pair the route does not carry and a rate limit.
 
 methodology:
+  - "Part of the [privacy coins hub](/privacy-coins), with the [Monero](/privacy-coins/monero) and [shielded Zcash](/privacy-coins/zcash-shielded) pages: every route, KPI and bench in one place."
   - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
   - "States. An outage, a refusal with its reason, a pair the route does not carry and a cost of zero are four different things and are recorded apart."
 
@@ -102,7 +103,7 @@ providers:
   - slug: bitcoinvn
     name: "BitcoinVN"
     tier: no-account
-    tag: "Instant exchange, separate shielded ZEC method"
+    tag: "Instant exchange, no account"
     formula: "Probes of BitcoinVN that returned a price, over probes that returned a price, a refusal or an outage, all four amounts, 24h. Size limits (below its minimum, above its maximum), pairs it does not carry and rate limits are left out."
     queries:
       p50: 100 * sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="XMR",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="bitcoinvn",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
@@ -182,7 +183,7 @@ providers:
   - slug: hitbtc
     name: "HitBTC"
     tier: account
-    tag: "Order book, transparent ZEC withdrawals only"
+    tag: "Order book, XMR against USDT and BTC"
     formula: "Probes of HitBTC that returned a price, over probes that returned a price, a refusal or an outage, all four amounts, 24h. Size limits (below its minimum, above its maximum), pairs it does not carry and rate limits are left out."
     queries:
       p50: 100 * sum(increase(privacy_route_probe_total{route="hitbtc",asset="XMR",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="hitbtc",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="hitbtc",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
