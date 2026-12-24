@@ -1119,7 +1119,9 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v237: BlockVectra joins benches 282 (rpc-cost) and 283 (rpc-free-tier) (#3871).
   // v238: privacy reset. Benches 301, 306, 307 and 308 leave the repo
   //       (never served on production); their dev-only entries go with them.
-  ["bench-unfiltered-v238", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v239: benches 320 monero-routes and 321 zcash-shielded-routes arrive
+  //       (dev-only), 17 routes between them, kind, bucket and tier tabs.
+  ["bench-unfiltered-v239", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1536,7 +1538,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v229: lockstep with bench-unfiltered-v236 (bench 006 adds Nano).
   // v230: lockstep with bench-unfiltered-v237 (BlockVectra joins rpc-cost and rpc-free-tier, #3871).
   // v231: lockstep with bench-unfiltered-v238 (privacy reset removes 301, 306, 307, 308).
-  ["all-benchmarks-v231", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v232: lockstep with bench-unfiltered-v239 (benches 320 and 321 arrive).
+  ["all-benchmarks-v232", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1861,7 +1864,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v144: lockstep with bench-unfiltered-v235 (ZecBlock joins Zcash RPC, #3912).
   // v145: lockstep with bench-unfiltered-v237 (BlockVectra joins rpc-cost and rpc-free-tier, #3871).
   // v146: lockstep with bench-unfiltered-v238 (301 and 306 declared a bucket dimension).
-  ["bench-filters-v146", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v147: lockstep with bench-unfiltered-v239 (320 and 321 declare kind, bucket and tier).
+  ["bench-filters-v147", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 

@@ -1140,7 +1140,11 @@ const buildProvidersCached = unstable_cache(
   //       bench-unfiltered-v237.
   // v107: privacy reset. Maya leaves the site with benches 306 and 307.
   //       Lockstep with bench-unfiltered-v238.
-  ["providers-v107"],
+  // v108: benches 320 and 321 bring eleven providers new to the site
+  //       (eigenwallet, BasicSwap, RetoSwap, BitcoinVN, ChangeNOW, Exolix,
+  //       Wagyu, Bitfinex, WhiteBIT, HitBTC, Gemini) and Maya back.
+  //       Lockstep with bench-unfiltered-v239.
+  ["providers-v108"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).

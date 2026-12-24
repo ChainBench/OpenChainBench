@@ -158,6 +158,17 @@ export const DEV_ONLY_BENCH_SLUGS = new Set([
   "perp-high-leverage-ev",
   "raw-trade-stream",
   "aggregator-head-lag-complete",
+  // 320 monero-routes and 321 zcash-shielded-routes, the privacy reset of
+  // 2026-12-24, held with their hub (/privacy-coins in DEV_ONLY_ROUTES) so
+  // staging can be reviewed before any reader sees them.
+  //
+  // Un-gate condition for both: the privacy-rails harness deployed and
+  // scraped, 24h of data, at least three routes per cohort at 95% or more
+  // availability on the $1,000 buy, and a clean bench audit. For 321 also a
+  // decision on NEAR Intents (its terms exclude benchmarking), which decides
+  // whether that row is probed or removed.
+  "monero-routes",
+  "zcash-shielded-routes",
   // 301, 306, 307 and 308 (privacy-exit-cost, privacy-round-trip,
   // shielded-payout-coverage, privacy-coin-books) were removed on
   // 2026-12-24 without ever being served on production (each was gated
@@ -244,6 +255,9 @@ export const DEV_ONLY_ROUTES = new Set<string>([
   // reports `total` (every contribution ever) and `cells`. It was 0 and 0
   // on 2026-09-30.
   "/rpc-map",
+  // The privacy-coins hub reads benches 320 and 321, both dev-only above;
+  // it leaves this set with them, never before.
+  "/privacy-coins",
   // /trading-agents was gated here on 2026-10-06 and released on 2026-10-07
   // together with its bench, which was the point: the aggregate blob is shared
   // between environments, so an un-gated hub would have rendered a full table

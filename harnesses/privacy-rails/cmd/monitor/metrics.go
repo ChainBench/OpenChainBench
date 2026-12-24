@@ -10,8 +10,10 @@ import (
 // from closed vocabularies, address kinds from addr.Kind. Nothing a route
 // returns is ever used as a label value verbatim.
 
-// `kind` is buy or sell: the site injects its kind tab into every selector.
-var cellLabels = []string{"route", "cohort", "asset", "kind", "amount_usd"}
+// `kind` is buy or sell and `bucket` is the trade size in USD ("25",
+// "100", "1000", "10000"): the site injects its kind and bucket tabs into
+// every selector, so the label names are the site's dimension names.
+var cellLabels = []string{"route", "cohort", "asset", "kind", "bucket"}
 
 var (
 	routeCostBps = prometheus.NewGaugeVec(prometheus.GaugeOpts{

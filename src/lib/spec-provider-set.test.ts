@@ -294,6 +294,8 @@ describe("the provider set behind the cache keys", () => {
     // 283 (rpc-free-tier) (#3871): v237/v230/v145, providers-v106.
     // A REMOVAL on 2026-12-24: the privacy reset drops benches 301, 306, 307
     // and 308, and Maya with them: v238/v231/v146, providers-v107.
+    // An ADDITION on 2026-12-24: benches 320 and 321 (privacy routes) bring
+    // eleven new providers and Maya back: v239/v232/v147, providers-v108.
     expect(
       hash,
       [
@@ -312,6 +314,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("848106477d98c405");
+    ).toBe("329a8f2a8bee69b2");
   });
 });

@@ -16,6 +16,22 @@ const RAW: Record<string, string> = {
   // bubblemaps.io's own header, cropped to a square. Replaces the 180 px
   // apple-touch-icon PNG.
   bubblemaps: "/logos/bubblemaps.svg",
+  // Benches 320 and 321 (privacy routes), each mark from the icon the
+  // service's own site declares (eigenwallet's favicon.svg, the others'
+  // apple-touch or app icons), read 2026-12-24. Bitfinex and HitBTC block
+  // automated fetches of their sites, so theirs is the avatar of their
+  // official GitHub organisation (bitfinexcom, hitbtc-com). Exolix has no
+  // fetchable mark yet and draws initials.
+  eigenwallet: "/logos/eigenwallet.svg",
+  basicswap: "/logos/basicswap.png",
+  retoswap: "/logos/retoswap.png",
+  bitcoinvn: "/logos/bitcoinvn.png",
+  changenow: "/logos/changenow.png",
+  wagyu: "/logos/wagyu.png",
+  bitfinex: "/logos/bitfinex.png",
+  whitebit: "/logos/whitebit.png",
+  hitbtc: "/logos/hitbtc.png",
+  gemini: "/logos/gemini.png",
   // Bench 318's launchpads drew initials chips for six of seven rows, and
   // four of those already had a file in this directory that nothing pointed
   // at. The slug on that bench is pumpfun and the entry below it is

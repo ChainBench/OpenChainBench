@@ -36,7 +36,7 @@ own goroutine: one route failing or hanging never delays or empties another.
 ## Metrics
 
 Labels are bounded: route slugs come from the compiled list, `asset` from
-{XMR, ZEC}, `kind` from {buy, sell}, `amount_usd` from the configured ladder
+{XMR, ZEC}, `kind` from {buy, sell}, `bucket` (the trade size in USD) from the configured ladder
 (at most 6 rungs), outcomes and reasons from closed vocabularies
 (`reasons.go`). Nothing a route returns becomes a label verbatim.
 

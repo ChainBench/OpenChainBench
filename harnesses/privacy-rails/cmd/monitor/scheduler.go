@@ -137,11 +137,11 @@ func record(r Route, req QuoteRequest, q Quote) (Cost, bool) {
 		routeIndicative.DeleteLabelValues(lv...)
 		routeFeesComplete.DeleteLabelValues(lv...)
 		routeDestinationOK.DeleteLabelValues(lv...)
-		routeAddedFeeBps.DeletePartialMatch(map[string]string{"route": lv[0], "asset": lv[2], "kind": lv[3], "amount_usd": lv[4]})
+		routeAddedFeeBps.DeletePartialMatch(map[string]string{"route": lv[0], "asset": lv[2], "kind": lv[3], "bucket": lv[4]})
 		return Cost{}, false
 	}
 	routeCostBps.WithLabelValues(lv...).Set(cost.Bps)
-	routeAddedFeeBps.DeletePartialMatch(map[string]string{"route": lv[0], "asset": lv[2], "kind": lv[3], "amount_usd": lv[4]})
+	routeAddedFeeBps.DeletePartialMatch(map[string]string{"route": lv[0], "asset": lv[2], "kind": lv[3], "bucket": lv[4]})
 	for comp, v := range cost.AddedBps {
 		routeAddedFeeBps.WithLabelValues(append(lv, comp)...).Set(v)
 	}
