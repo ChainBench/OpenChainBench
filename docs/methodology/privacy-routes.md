@@ -185,30 +185,6 @@ addresses but needs an account and publishes no ZEC withdrawal fee. NEAR
 Intents may deliver to Orchard, and if it does, its bridge's all-zero viewing
 key makes the amount and the recipient readable by anyone.
 
-## Update, 2026-12-24 afternoon
-
-- **Authorizations.** The maintainer confirmed that OpenChainBench is
-  authorized to benchmark every provider in this study, so a terms-of-service
-  clause is no longer a reason to leave a route out. A route without an API we
-  can call is still left out, and is not shown on the site.
-- **Added routes.** Godex (keyless fixed-rate quotes; its separate
-  `withdrawal_fee` may or may not be inside `amount`, so it is published as
-  fees-incomplete until confirmed), FixedFloat (public rate feed, indicative,
-  ZEC only), NEAR Intents 1Click (on), and seven order books whose public
-  book works but one fee is unpublished where we could read it: HTX, MEXC,
-  Gate, Coinbase, OKX, KuCoin, Poloniex. They are measured and shown, and not
-  ranked until the missing fee is sourced.
-- **Still needing a key or an answer from the provider**: Trocador, Changelly,
-  StealthEX, SimpleSwap, LetsExchange, GhostSwap, Swapzone, Houdini (keys);
-  the NEAR Intents explorer (partner key, for delivery statistics); FixedFloat
-  (API key, for amount quotes); the unpublished fees above.
-- **Nine benches instead of two**, one question each: 320 buy-monero, 321
-  sell-monero, 322 buy-zcash-shielded, 323 sell-zcash, 324
-  zcash-shielded-address-support, 325 monero-order-book-depth, 326
-  zcash-order-book-depth, 327 wrapped-privacy-coin-premium, 328
-  monero-swap-liquidity. The 2026-12-24 morning slugs monero-routes and
-  zcash-shielded-routes were never served on production and are replaced.
-
 ## Choices made
 
 - **Numbers.** 319 was taken by #3907 (pump.fun), so the benches are
