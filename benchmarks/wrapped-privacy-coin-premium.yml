@@ -1,0 +1,101 @@
+# OpenChainBench. Bench 327
+
+slug: wrapped-privacy-coin-premium
+number: "327"
+title: "Wrapped Monero and Zcash: how far each token trades from the real coin"
+seo_title: "Wrapped XMR and ZEC on Hyperliquid: premium to native, live"
+seo_description: "How far HXMR, XMR2, XMRN and UZEC trade from native Monero and Zcash on Hyperliquid, in basis points, read every ten minutes."
+subtitle: "The absolute gap between each wrapped token's mid on Hyperliquid and the native asset's reference price. A wrapped token is a claim on its issuer, so this bench ranks peg tracking, never a route to the coin."
+category: Trading
+status: live
+metric: "Gap to native, absolute"
+unit: bps
+higher_is_better: false
+row_noun: { one: route, many: routes }
+zero_is_a_value: true
+ledger_reliability: false
+
+disclaimer: |
+  A price gap, not a solvency audit: reserves of a Monero-backed token
+  cannot be verified on chain.
+
+seo_intro: |
+  A wrapped Monero or Zcash token is a claim on whoever holds the real
+  coins, and its price tells how much the market trusts that claim. Wagyu's
+  XMR1 lost 99 percent of its value on 2026-11-20 when its deployer key was
+  stolen. This bench tracks how far each live wrapped token trades from the
+  real coin; the closest is {{best_name}} at {{best_p50}}.
+
+abstract: |
+  Every ten minutes each token's Hyperliquid book is read, its pair found by
+  token name, and its mid compared with the native reference (median of
+  Kraken, Coinbase, Bitfinex and CoinGecko). The ranking is on the absolute
+  gap; the signed premium is on the privacy hub.
+
+methodology:
+  - "Holding a wrapped token is never counted as a way to buy the privacy asset on this site's route benches."
+  - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
+  - "Cost. (value sent minus value received) over value sent, in basis points, both legs at one reference mid: the median of Kraken, Coinbase, Bitfinex and CoinGecko, read once per cycle and never used when older than three minutes. A negative cost is a real reading and is published as read."
+  - "Fees a quote leaves out are added from the route's own published figures and shown on their own line: an order book's taker fee and, on a buy, its withdrawal fee. The fee of your own wallet's send transaction is left out on every route alike."
+  - "States. An outage, a refusal with its reason, a pair the route does not carry and a cost of zero are four different things and are recorded apart."
+  - "Ranking. A route is ranked when it quoted the amount, delivers to the destination, answered 95 percent of its probes over 24 hours, quoted within the last hour and has every fee published. The others stay on the board with their figures and the condition they miss. Routes with and without an account are ranked apart."
+
+faq:
+  - q: "What is HXMR?"
+    a: "Wagyu's Monero bridge token on Hyperliquid, launched 2026-11-22 after XMR1, held in a 2-of-3 multisig vault whose signers are not named. Redeeming it through Wagyu pays native XMR, with a 2 percent withdrawal fee."
+
+source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/privacy-rails
+
+prometheus:
+  window: 24h
+  expected_freshness_seconds: 1800
+  freshness_timestamp_metric: privacy_last_cycle_timestamp_seconds
+
+providers:
+  - slug: hxmr
+    name: "HXMR"
+    tag: "Wagyu's XMR bridge token on Hyperliquid, 2-of-3 multisig custody"
+    formula: "Absolute gap between HXMR's Hyperliquid mid and the native asset's reference mid, in basis points, 24h median."
+    queries:
+      p50: abs(quantile_over_time(0.50, (avg(privacy_wrapped_gap_bps{token="HXMR"}))[24h:5m]))
+      p90: abs(quantile_over_time(0.90, (avg(privacy_wrapped_gap_bps{token="HXMR"}))[24h:5m]))
+      p99: abs(quantile_over_time(0.99, (avg(privacy_wrapped_gap_bps{token="HXMR"}))[24h:5m]))
+      mean: abs(avg_over_time((avg(privacy_wrapped_gap_bps{token="HXMR"}))[24h:5m]))
+      sample_size: sum(count_over_time(privacy_wrapped_gap_bps{token="HXMR"}[24h]))
+      series: abs((avg(privacy_wrapped_gap_bps{token="HXMR"})))
+
+  - slug: xmr2
+    name: "XMR2"
+    tag: "Beluga's XMR token on Hyperliquid, issuer unverified"
+    formula: "Absolute gap between XMR2's Hyperliquid mid and the native asset's reference mid, in basis points, 24h median."
+    queries:
+      p50: abs(quantile_over_time(0.50, (avg(privacy_wrapped_gap_bps{token="XMR2"}))[24h:5m]))
+      p90: abs(quantile_over_time(0.90, (avg(privacy_wrapped_gap_bps{token="XMR2"}))[24h:5m]))
+      p99: abs(quantile_over_time(0.99, (avg(privacy_wrapped_gap_bps{token="XMR2"}))[24h:5m]))
+      mean: abs(avg_over_time((avg(privacy_wrapped_gap_bps{token="XMR2"}))[24h:5m]))
+      sample_size: sum(count_over_time(privacy_wrapped_gap_bps{token="XMR2"}[24h]))
+      series: abs((avg(privacy_wrapped_gap_bps{token="XMR2"})))
+
+  - slug: xmrn
+    name: "XMRN"
+    tag: "noiho.xyz XMR token on Hyperliquid, thin"
+    formula: "Absolute gap between XMRN's Hyperliquid mid and the native asset's reference mid, in basis points, 24h median."
+    queries:
+      p50: abs(quantile_over_time(0.50, (avg(privacy_wrapped_gap_bps{token="XMRN"}))[24h:5m]))
+      p90: abs(quantile_over_time(0.90, (avg(privacy_wrapped_gap_bps{token="XMRN"}))[24h:5m]))
+      p99: abs(quantile_over_time(0.99, (avg(privacy_wrapped_gap_bps{token="XMRN"}))[24h:5m]))
+      mean: abs(avg_over_time((avg(privacy_wrapped_gap_bps{token="XMRN"}))[24h:5m]))
+      sample_size: sum(count_over_time(privacy_wrapped_gap_bps{token="XMRN"}[24h]))
+      series: abs((avg(privacy_wrapped_gap_bps{token="XMRN"})))
+
+  - slug: uzec
+    name: "UZEC"
+    tag: "Unit's ZEC token on Hyperliquid, transparent ZEC only"
+    formula: "Absolute gap between UZEC's Hyperliquid mid and the native asset's reference mid, in basis points, 24h median."
+    queries:
+      p50: abs(quantile_over_time(0.50, (avg(privacy_wrapped_gap_bps{token="UZEC"}))[24h:5m]))
+      p90: abs(quantile_over_time(0.90, (avg(privacy_wrapped_gap_bps{token="UZEC"}))[24h:5m]))
+      p99: abs(quantile_over_time(0.99, (avg(privacy_wrapped_gap_bps{token="UZEC"}))[24h:5m]))
+      mean: abs(avg_over_time((avg(privacy_wrapped_gap_bps{token="UZEC"}))[24h:5m]))
+      sample_size: sum(count_over_time(privacy_wrapped_gap_bps{token="UZEC"}[24h]))
+      series: abs((avg(privacy_wrapped_gap_bps{token="UZEC"})))

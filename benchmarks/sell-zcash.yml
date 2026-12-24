@@ -1,0 +1,402 @@
+# OpenChainBench. Bench 323
+
+slug: sell-zcash
+number: "323"
+title: "Cheapest way to sell Zcash (ZEC), with or without an account"
+seo_title: "Sell Zcash (ZEC): cheapest route at $25 to $10,000, live"
+seo_description: "What it costs to sell ZEC on {{count}} routes, instant exchanges, cross-chain protocols and order books, at four amounts, every fee included."
+subtitle: "The value lost between the Zcash you send and what you receive, at one reference price, with every fee included. Routes without an account and routes with one are ranked apart."
+category: Trading
+status: live
+metric: "All-in cost, sell ZEC, $1,000"
+unit: bps
+higher_is_better: false
+row_noun: { one: route, many: routes }
+zero_is_a_value: true
+headline_slice: "sell ZEC, $1,000, no account"
+
+disclaimer: |
+  Quotes and order books, not executed trades: no swap was made to produce
+  these numbers. Posted atomic-swap and P2P offers still have to be accepted
+  by their maker. Fees are the routes' own published figures; a route whose
+  fee is not published is shown but not ranked. Account and EEA columns are
+  factual and dated, not advice.
+
+seo_intro: |
+  Selling Zcash is cheaper and deeper than buying it to a shielded address,
+  because every exchange takes ZEC; what differs is whether the deposit must
+  come from a transparent address. This page ranks every route that buys ZEC
+  for BTC, USDC or USDT at four amounts, every fee included. Right now the
+  cheapest route without an account for $1,000 is {{best_name}} at
+  {{best_p50}}, and with an account {{best_name:tier:account}} at
+  {{best_p50:tier:account}}.
+
+abstract: |
+  Every ten minutes each route is asked for the same four amounts against
+  one reference price. THORChain's sale deposit is a TEX address, which
+  accepts transparent coins only (ZIP 320); BitcoinVN and Gemini accept
+  shielded deposits.
+
+methodology:
+  - "Routes. No account: BitcoinVN, NEAR Intents, THORChain, ChangeNOW, Godex, FixedFloat (indicative rate), Maya (halted). With an account: Gemini, Binance, Kraken, Bitget, WhiteBIT, Bitfinex, HitBTC, HTX, MEXC, Gate, Coinbase, OKX, KuCoin, Poloniex."
+  - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
+  - "Cost. (value sent minus value received) over value sent, in basis points, both legs at one reference mid: the median of Kraken, Coinbase, Bitfinex and CoinGecko, read once per cycle and never used when older than three minutes. A negative cost is a real reading and is published as read."
+  - "Fees a quote leaves out are added from the route's own published figures and shown on their own line: an order book's taker fee and, on a buy, its withdrawal fee. The fee of your own wallet's send transaction is left out on every route alike."
+  - "States. An outage, a refusal with its reason, a pair the route does not carry and a cost of zero are four different things and are recorded apart."
+  - "Ranking. A route is ranked when it quoted the amount, delivers to the destination, answered 95 percent of its probes over 24 hours, quoted within the last hour and has every fee published. The others stay on the board with their figures and the condition they miss. Routes with and without an account are ranked apart."
+
+faq:
+  - q: "What is the cheapest way to sell Zcash?"
+    a: "For $1,000 without an account it is currently {{best_name}} at {{best_p50}}, and with an account {{best_name:tier:account}} at {{best_p50:tier:account}}, every fee included, as 24-hour medians."
+  - q: "Can I sell Zcash from a shielded address?"
+    a: "On some routes. BitcoinVN has a shielded deposit method and Gemini accepts shielded deposits; THORChain's deposit address only accepts transparent coins, and Binance does not credit deposits with shielded inputs."
+
+dimensions:
+  tier:
+    - { value: no-account, label: No account }
+    - { value: account, label: With an account }
+  bucket:
+    - { value: "1000", label: "$1,000" }
+    - { value: "25", label: "$25" }
+    - { value: "100", label: "$100" }
+    - { value: "10000", label: "$10,000" }
+
+dimension_labels:
+  tier: Access
+  bucket: Amount
+
+aggregate_filters:
+  bucket: "1000"
+
+metric_panels:
+  - id: availability
+    label: Availability, 24h
+    metric: sum by (route) (increase(privacy_route_probe_total{asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum by (route) (increase(privacy_route_probe_total{asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h])) * 100
+    label_key: route
+    unit: pct
+    higher_is_better: true
+    description: "Quotes over quotes, refusals and outages for this amount, 24h. A route is ranked only at 95 percent or more."
+  - id: announced_time
+    label: Announced time
+    metric: avg by (route) (avg_over_time(privacy_route_announced_seconds{asset="ZEC",kind="sell"}[24h]))
+    label_key: route
+    unit: sec
+    higher_is_better: false
+    description: "The route's own time estimate for this amount. Routes that announce none show no value, never zero."
+  - id: added_fees
+    label: Fees added by OpenChainBench
+    metric: sum by (route) (avg_over_time(privacy_route_added_fee_bps{asset="ZEC",kind="sell"}[24h]))
+    label_key: route
+    unit: bps
+    higher_is_better: false
+    description: "The part of the cost the route's own quote left out and the harness added from its published fees (taker and withdrawal on order books, the taker fee on RetoSwap). Already inside the cost."
+  - id: max_size_1pct
+    label: Largest trade under 1% cost
+    metric: max by (route) (privacy_route_max_size_under_1pct_usd{asset="ZEC",kind="sell"})
+    label_key: route
+    unit: usd
+    higher_is_better: true
+    ignore_dimensions: [bucket]
+    description: "Order books: exact, by bisection on the live book with every fee included. Quote routes: the largest of the four probed amounts under 100 bps, a lower bound."
+
+source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/privacy-rails
+
+prometheus:
+  window: 24h
+  expected_freshness_seconds: 1800
+  freshness_timestamp_metric: privacy_last_cycle_timestamp_seconds
+
+providers:
+  - slug: bitcoinvn
+    name: "BitcoinVN"
+    tier: no-account
+    tag: "Instant exchange, separate shielded ZEC method"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="bitcoinvn",asset="ZEC",kind="sell"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="bitcoinvn",asset="ZEC",kind="sell"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="bitcoinvn",asset="ZEC",kind="sell"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="bitcoinvn",asset="ZEC",kind="sell"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="bitcoinvn",asset="ZEC",kind="sell"}[24h]))
+      series: avg(privacy_route_cost_bps{route="bitcoinvn",asset="ZEC",kind="sell"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="bitcoinvn",asset="ZEC",kind="sell"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="bitcoinvn",asset="ZEC",kind="sell"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="bitcoinvn",asset="ZEC",kind="sell"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="bitcoinvn",asset="ZEC",kind="sell",outcome="ok"}[1h])) or vector(0))
+
+  - slug: near-intents
+    name: "NEAR Intents"
+    tier: no-account
+    tag: "Intents and Omni bridge, all-zero viewing key"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="near-intents",asset="ZEC",kind="sell"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="near-intents",asset="ZEC",kind="sell"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="near-intents",asset="ZEC",kind="sell"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="near-intents",asset="ZEC",kind="sell"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="near-intents",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="near-intents",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="near-intents",asset="ZEC",kind="sell"}[24h]))
+      series: avg(privacy_route_cost_bps{route="near-intents",asset="ZEC",kind="sell"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="near-intents",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="near-intents",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="near-intents",asset="ZEC",kind="sell"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="near-intents",asset="ZEC",kind="sell"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="near-intents",asset="ZEC",kind="sell"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="near-intents",asset="ZEC",kind="sell",outcome="ok"}[1h])) or vector(0))
+
+  - slug: thorchain
+    name: "THORChain"
+    tier: no-account
+    tag: "Cross-chain AMM, pays transparent ZEC only"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="thorchain",asset="ZEC",kind="sell"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="thorchain",asset="ZEC",kind="sell"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="thorchain",asset="ZEC",kind="sell"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="thorchain",asset="ZEC",kind="sell"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="thorchain",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="thorchain",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="thorchain",asset="ZEC",kind="sell"}[24h]))
+      series: avg(privacy_route_cost_bps{route="thorchain",asset="ZEC",kind="sell"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="thorchain",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="thorchain",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="thorchain",asset="ZEC",kind="sell"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="thorchain",asset="ZEC",kind="sell"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="thorchain",asset="ZEC",kind="sell"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="thorchain",asset="ZEC",kind="sell",outcome="ok"}[1h])) or vector(0))
+
+  - slug: changenow
+    name: "ChangeNOW"
+    tier: no-account
+    tag: "Instant exchange, KYC mandatory for EU residents"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="changenow",asset="ZEC",kind="sell"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="changenow",asset="ZEC",kind="sell"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="changenow",asset="ZEC",kind="sell"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="changenow",asset="ZEC",kind="sell"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="changenow",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="changenow",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="changenow",asset="ZEC",kind="sell"}[24h]))
+      series: avg(privacy_route_cost_bps{route="changenow",asset="ZEC",kind="sell"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="changenow",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="changenow",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="changenow",asset="ZEC",kind="sell"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="changenow",asset="ZEC",kind="sell"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="changenow",asset="ZEC",kind="sell"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="changenow",asset="ZEC",kind="sell",outcome="ok"}[1h])) or vector(0))
+
+  - slug: godex
+    name: "Godex"
+    tier: no-account
+    tag: "Instant exchange, fixed rate, withdrawal fee to confirm"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="godex",asset="ZEC",kind="sell"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="godex",asset="ZEC",kind="sell"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="godex",asset="ZEC",kind="sell"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="godex",asset="ZEC",kind="sell"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="godex",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="godex",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="godex",asset="ZEC",kind="sell"}[24h]))
+      series: avg(privacy_route_cost_bps{route="godex",asset="ZEC",kind="sell"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="godex",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="godex",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="godex",asset="ZEC",kind="sell"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="godex",asset="ZEC",kind="sell"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="godex",asset="ZEC",kind="sell"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="godex",asset="ZEC",kind="sell",outcome="ok"}[1h])) or vector(0))
+
+  - slug: fixedfloat
+    name: "FixedFloat"
+    tier: no-account
+    tag: "Displayed rate from its public feed, indicative"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="fixedfloat",asset="ZEC",kind="sell"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="fixedfloat",asset="ZEC",kind="sell"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="fixedfloat",asset="ZEC",kind="sell"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="fixedfloat",asset="ZEC",kind="sell"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="fixedfloat",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="fixedfloat",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="fixedfloat",asset="ZEC",kind="sell"}[24h]))
+      series: avg(privacy_route_cost_bps{route="fixedfloat",asset="ZEC",kind="sell"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="fixedfloat",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="fixedfloat",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="fixedfloat",asset="ZEC",kind="sell"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="fixedfloat",asset="ZEC",kind="sell"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="fixedfloat",asset="ZEC",kind="sell"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="fixedfloat",asset="ZEC",kind="sell",outcome="ok"}[1h])) or vector(0))
+
+  - slug: maya
+    name: "Maya Protocol"
+    tier: no-account
+    tag: "Cross-chain AMM, ZEC trading halted"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="maya",asset="ZEC",kind="sell"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="maya",asset="ZEC",kind="sell"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="maya",asset="ZEC",kind="sell"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="maya",asset="ZEC",kind="sell"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="maya",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="maya",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="maya",asset="ZEC",kind="sell"}[24h]))
+      series: avg(privacy_route_cost_bps{route="maya",asset="ZEC",kind="sell"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="maya",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="maya",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="maya",asset="ZEC",kind="sell"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="maya",asset="ZEC",kind="sell"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="maya",asset="ZEC",kind="sell"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="maya",asset="ZEC",kind="sell",outcome="ok"}[1h])) or vector(0))
+
+  - slug: gemini
+    name: "Gemini"
+    tier: account
+    tag: "Withdraws ZEC to shielded addresses"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="gemini",asset="ZEC",kind="sell"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="gemini",asset="ZEC",kind="sell"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="gemini",asset="ZEC",kind="sell"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="gemini",asset="ZEC",kind="sell"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="gemini",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="gemini",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="gemini",asset="ZEC",kind="sell"}[24h]))
+      series: avg(privacy_route_cost_bps{route="gemini",asset="ZEC",kind="sell"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="gemini",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="gemini",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="gemini",asset="ZEC",kind="sell"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="gemini",asset="ZEC",kind="sell"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="gemini",asset="ZEC",kind="sell"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="gemini",asset="ZEC",kind="sell",outcome="ok"}[1h])) or vector(0))
+
+  - slug: binance
+    name: "Binance"
+    tier: account
+    tag: "Order book, deepest ZEC book"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="binance",asset="ZEC",kind="sell"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="binance",asset="ZEC",kind="sell"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="binance",asset="ZEC",kind="sell"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="binance",asset="ZEC",kind="sell"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="binance",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="binance",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="binance",asset="ZEC",kind="sell"}[24h]))
+      series: avg(privacy_route_cost_bps{route="binance",asset="ZEC",kind="sell"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="binance",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="binance",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="binance",asset="ZEC",kind="sell"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="binance",asset="ZEC",kind="sell"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="binance",asset="ZEC",kind="sell"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="binance",asset="ZEC",kind="sell",outcome="ok"}[1h])) or vector(0))
+
+  - slug: kraken
+    name: "Kraken"
+    tier: account
+    tag: "Order book, XMR not offered in the EEA"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="kraken",asset="ZEC",kind="sell"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="kraken",asset="ZEC",kind="sell"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="kraken",asset="ZEC",kind="sell"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="kraken",asset="ZEC",kind="sell"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="kraken",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="kraken",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="kraken",asset="ZEC",kind="sell"}[24h]))
+      series: avg(privacy_route_cost_bps{route="kraken",asset="ZEC",kind="sell"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="kraken",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="kraken",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="kraken",asset="ZEC",kind="sell"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="kraken",asset="ZEC",kind="sell"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="kraken",asset="ZEC",kind="sell"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="kraken",asset="ZEC",kind="sell",outcome="ok"}[1h])) or vector(0))
+
+  - slug: bitget
+    name: "Bitget"
+    tier: account
+    tag: "Order book against USDT"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="bitget",asset="ZEC",kind="sell"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="bitget",asset="ZEC",kind="sell"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="bitget",asset="ZEC",kind="sell"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="bitget",asset="ZEC",kind="sell"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="bitget",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitget",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="bitget",asset="ZEC",kind="sell"}[24h]))
+      series: avg(privacy_route_cost_bps{route="bitget",asset="ZEC",kind="sell"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="bitget",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitget",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="bitget",asset="ZEC",kind="sell"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="bitget",asset="ZEC",kind="sell"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="bitget",asset="ZEC",kind="sell"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="bitget",asset="ZEC",kind="sell",outcome="ok"}[1h])) or vector(0))
+
+  - slug: whitebit
+    name: "WhiteBIT"
+    tier: account
+    tag: "Order book against USDT"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="whitebit",asset="ZEC",kind="sell"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="whitebit",asset="ZEC",kind="sell"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="whitebit",asset="ZEC",kind="sell"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="whitebit",asset="ZEC",kind="sell"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="whitebit",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="whitebit",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="whitebit",asset="ZEC",kind="sell"}[24h]))
+      series: avg(privacy_route_cost_bps{route="whitebit",asset="ZEC",kind="sell"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="whitebit",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="whitebit",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="whitebit",asset="ZEC",kind="sell"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="whitebit",asset="ZEC",kind="sell"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="whitebit",asset="ZEC",kind="sell"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="whitebit",asset="ZEC",kind="sell",outcome="ok"}[1h])) or vector(0))
+
+  - slug: bitfinex
+    name: "Bitfinex"
+    tier: account
+    tag: "Order book, 0% taker fee"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="bitfinex",asset="ZEC",kind="sell"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="bitfinex",asset="ZEC",kind="sell"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="bitfinex",asset="ZEC",kind="sell"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="bitfinex",asset="ZEC",kind="sell"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="bitfinex",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitfinex",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="bitfinex",asset="ZEC",kind="sell"}[24h]))
+      series: avg(privacy_route_cost_bps{route="bitfinex",asset="ZEC",kind="sell"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="bitfinex",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitfinex",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="bitfinex",asset="ZEC",kind="sell"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="bitfinex",asset="ZEC",kind="sell"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="bitfinex",asset="ZEC",kind="sell"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="bitfinex",asset="ZEC",kind="sell",outcome="ok"}[1h])) or vector(0))
+
+  - slug: hitbtc
+    name: "HitBTC"
+    tier: account
+    tag: "Order book, transparent ZEC withdrawals only"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="hitbtc",asset="ZEC",kind="sell"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="hitbtc",asset="ZEC",kind="sell"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="hitbtc",asset="ZEC",kind="sell"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="hitbtc",asset="ZEC",kind="sell"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="hitbtc",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="hitbtc",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="hitbtc",asset="ZEC",kind="sell"}[24h]))
+      series: avg(privacy_route_cost_bps{route="hitbtc",asset="ZEC",kind="sell"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="hitbtc",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="hitbtc",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="hitbtc",asset="ZEC",kind="sell"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="hitbtc",asset="ZEC",kind="sell"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="hitbtc",asset="ZEC",kind="sell"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="hitbtc",asset="ZEC",kind="sell",outcome="ok"}[1h])) or vector(0))
+
+  - slug: htx
+    name: "HTX"
+    tier: account
+    tag: "Order book, taker fee to confirm"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="htx",asset="ZEC",kind="sell"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="htx",asset="ZEC",kind="sell"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="htx",asset="ZEC",kind="sell"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="htx",asset="ZEC",kind="sell"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="htx",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="htx",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="htx",asset="ZEC",kind="sell"}[24h]))
+      series: avg(privacy_route_cost_bps{route="htx",asset="ZEC",kind="sell"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="htx",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="htx",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="htx",asset="ZEC",kind="sell"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="htx",asset="ZEC",kind="sell"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="htx",asset="ZEC",kind="sell"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="htx",asset="ZEC",kind="sell",outcome="ok"}[1h])) or vector(0))
+
+  - slug: mexc
+    name: "MEXC"
+    tier: account
+    tag: "Order book, ZEC withdrawal fee to confirm"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="mexc",asset="ZEC",kind="sell"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="mexc",asset="ZEC",kind="sell"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="mexc",asset="ZEC",kind="sell"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="mexc",asset="ZEC",kind="sell"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="mexc",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="mexc",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="mexc",asset="ZEC",kind="sell"}[24h]))
+      series: avg(privacy_route_cost_bps{route="mexc",asset="ZEC",kind="sell"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="mexc",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="mexc",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="mexc",asset="ZEC",kind="sell"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="mexc",asset="ZEC",kind="sell"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="mexc",asset="ZEC",kind="sell"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="mexc",asset="ZEC",kind="sell",outcome="ok"}[1h])) or vector(0))
+
+  - slug: gate
+    name: "Gate"
+    tier: account
+    tag: "Order book, ZEC withdrawal fee to confirm"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="gate",asset="ZEC",kind="sell"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="gate",asset="ZEC",kind="sell"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="gate",asset="ZEC",kind="sell"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="gate",asset="ZEC",kind="sell"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="gate",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="gate",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="gate",asset="ZEC",kind="sell"}[24h]))
+      series: avg(privacy_route_cost_bps{route="gate",asset="ZEC",kind="sell"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="gate",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="gate",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="gate",asset="ZEC",kind="sell"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="gate",asset="ZEC",kind="sell"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="gate",asset="ZEC",kind="sell"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="gate",asset="ZEC",kind="sell",outcome="ok"}[1h])) or vector(0))
+
+  - slug: coinbase
+    name: "Coinbase"
+    tier: account
+    tag: "Order book, fees to confirm, transparent ZEC"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="coinbase",asset="ZEC",kind="sell"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="coinbase",asset="ZEC",kind="sell"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="coinbase",asset="ZEC",kind="sell"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="coinbase",asset="ZEC",kind="sell"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="coinbase",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="coinbase",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="coinbase",asset="ZEC",kind="sell"}[24h]))
+      series: avg(privacy_route_cost_bps{route="coinbase",asset="ZEC",kind="sell"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="coinbase",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="coinbase",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="coinbase",asset="ZEC",kind="sell"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="coinbase",asset="ZEC",kind="sell"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="coinbase",asset="ZEC",kind="sell"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="coinbase",asset="ZEC",kind="sell",outcome="ok"}[1h])) or vector(0))
+
+  - slug: okx
+    name: "OKX"
+    tier: account
+    tag: "Order book, fees to confirm"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="okx",asset="ZEC",kind="sell"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="okx",asset="ZEC",kind="sell"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="okx",asset="ZEC",kind="sell"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="okx",asset="ZEC",kind="sell"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="okx",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="okx",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="okx",asset="ZEC",kind="sell"}[24h]))
+      series: avg(privacy_route_cost_bps{route="okx",asset="ZEC",kind="sell"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="okx",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="okx",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="okx",asset="ZEC",kind="sell"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="okx",asset="ZEC",kind="sell"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="okx",asset="ZEC",kind="sell"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="okx",asset="ZEC",kind="sell",outcome="ok"}[1h])) or vector(0))
+
+  - slug: kucoin
+    name: "KuCoin"
+    tier: account
+    tag: "Order book, taker fee to confirm, transparent ZEC"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="kucoin",asset="ZEC",kind="sell"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="kucoin",asset="ZEC",kind="sell"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="kucoin",asset="ZEC",kind="sell"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="kucoin",asset="ZEC",kind="sell"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="kucoin",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="kucoin",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="kucoin",asset="ZEC",kind="sell"}[24h]))
+      series: avg(privacy_route_cost_bps{route="kucoin",asset="ZEC",kind="sell"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="kucoin",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="kucoin",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="kucoin",asset="ZEC",kind="sell"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="kucoin",asset="ZEC",kind="sell"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="kucoin",asset="ZEC",kind="sell"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="kucoin",asset="ZEC",kind="sell",outcome="ok"}[1h])) or vector(0))
+
+  - slug: poloniex
+    name: "Poloniex"
+    tier: account
+    tag: "Order book, fees to confirm"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="poloniex",asset="ZEC",kind="sell"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="poloniex",asset="ZEC",kind="sell"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="poloniex",asset="ZEC",kind="sell"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="poloniex",asset="ZEC",kind="sell"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="poloniex",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="poloniex",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="poloniex",asset="ZEC",kind="sell"}[24h]))
+      series: avg(privacy_route_cost_bps{route="poloniex",asset="ZEC",kind="sell"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="poloniex",asset="ZEC",kind="sell",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="poloniex",asset="ZEC",kind="sell",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="poloniex",asset="ZEC",kind="sell"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="poloniex",asset="ZEC",kind="sell"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="poloniex",asset="ZEC",kind="sell"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="poloniex",asset="ZEC",kind="sell",outcome="ok"}[1h])) or vector(0))

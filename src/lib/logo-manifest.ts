@@ -32,6 +32,12 @@ const RAW: Record<string, string> = {
   whitebit: "/logos/whitebit.png",
   hitbtc: "/logos/hitbtc.png",
   gemini: "/logos/gemini.png",
+  // HTX from its own PWA icon; Poloniex and FixedFloat from the avatar of
+  // their official GitHub organisations (their sites refuse automated
+  // fetches). Godex has no fetchable official mark and draws initials.
+  htx: "/logos/htx.png",
+  poloniex: "/logos/poloniex.png",
+  fixedfloat: "/logos/fixedfloat.png",
   // Bench 318's launchpads drew initials chips for six of seven rows, and
   // four of those already had a file in this directory that nothing pointed
   // at. The slug on that bench is pumpfun and the entry below it is

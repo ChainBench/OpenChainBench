@@ -376,3 +376,55 @@ func TestBitfinexReference(t *testing.T) {
 		t.Fatal("cloudflare page parsed as tickers")
 	}
 }
+
+func TestMoreBooks(t *testing.T) {
+	cases := []struct {
+		name  string
+		parse func(HTTPResult) ([]level, []level, Outcome, string)
+	}{
+		{"htx_depth-xmrusdt-full", parseHTX},
+		{"mexc_depth-zecusdt", parseMEXC},
+		{"gate_book-zecusdt", parseGate},
+		{"coinbase_book-zecusd-l2", parseCoinbase},
+		{"okx_books-full-zecusdt", parseOKX},
+		{"kucoin_book-zecusdt", parseKuCoin},
+		{"poloniex_book-xmrusdt", parsePoloniex},
+	}
+	for _, c := range cases {
+		bids, asks, out, why := c.parse(fixture(t, c.name))
+		if out != OutcomeOK || len(bids) == 0 || len(asks) == 0 || bids[0].P >= asks[0].P {
+			t.Fatalf("%s: %s %s %d/%d", c.name, out, why, len(bids), len(asks))
+		}
+	}
+	// A venue with an unknown taker fee is never all-in.
+	bids, asks, _, _ := parseHTX(fixture(t, "htx_depth-xmrusdt-full"))
+	ref := &RefSnapshot{USD: map[string]float64{"XMR": (bids[0].P + asks[0].P) / 2, "USDT": 1}, AgeS: map[string]float64{"XMR": 1, "USDT": 1}}
+	m := newHtx().market("XMR")
+	for _, d := range []Direction{Buy, Sell} {
+		q := priceOnBook(QuoteRequest{Asset: "XMR", Direction: d, AmountUSD: 1000, Ref: ref}, m, bids, asks)
+		if q.Outcome != OutcomeOK || !q.FeesIncomplete {
+			t.Fatalf("htx %s: %+v", d, q)
+		}
+	}
+}
+
+func TestGodexAndFixedFloat(t *testing.T) {
+	if q := parseGodex(fixture(t, "godex_info-btc-xmr-1000usd"), 0.02129); q.Outcome != OutcomeOK || q.OutAmount != 2.55762742 || !q.FeesIncomplete {
+		t.Fatalf("godex: %+v", q)
+	}
+	// 200 with amount "0" below min_amount 0.004 BTC: a refusal, not a zero.
+	if q := parseGodex(fixture(t, "godex_info-btc-xmr-25usd"), 0.000532); q.Outcome != OutcomeRefused || q.Reason != ReasonBelowMin {
+		t.Fatalf("godex min: %s %s", q.Outcome, q.Reason)
+	}
+	items, out, _ := parseFF(fixture(t, "fixedfloat_float-xml"))
+	if out != OutcomeOK || len(items) == 0 {
+		t.Fatal(out)
+	}
+	ref := refFromKraken(t)
+	if q := quoteFF(QuoteRequest{Asset: "ZEC", Direction: Buy, AmountUSD: 1000, Ref: ref}, items); q.Outcome != OutcomeOK || !q.Indicative {
+		t.Fatalf("ff zec: %+v", q)
+	}
+	if q := quoteFF(QuoteRequest{Asset: "XMR", Direction: Buy, AmountUSD: 1000, Ref: ref}, items); q.Outcome != OutcomeNotListed {
+		t.Fatalf("ff xmr: %s", q.Outcome)
+	}
+}

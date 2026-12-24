@@ -296,6 +296,8 @@ describe("the provider set behind the cache keys", () => {
     // and 308, and Maya with them: v238/v231/v146, providers-v107.
     // An ADDITION on 2026-12-24: benches 320 and 321 (privacy routes) bring
     // eleven new providers and Maya back: v239/v232/v147, providers-v108.
+    // A SPLIT on 2026-12-24: the privacy benches become nine (320 to 328)
+    // with thirteen more providers: v240/v233/v148, providers-v109.
     expect(
       hash,
       [
@@ -314,6 +316,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("329a8f2a8bee69b2");
+    ).toBe("3a9075bb23a2d9a3");
   });
 });

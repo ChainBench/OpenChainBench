@@ -85,3 +85,43 @@ const REASONS: Record<string, string> = {
 export function reasonLabel(code: string): string {
   return REASONS[code] ?? "Refused";
 }
+
+export type Condition = { id: string; label: string; ok: boolean | null; detail: string };
+
+/** The five ranking conditions with their state for one route, in order,
+ *  so the page shows what a route meets and what it misses rather than a
+ *  bare "not ranked". ok=null means unknown (shown as such, not as a pass). */
+export function conditions(r: CellRow): Condition[] {
+  return [
+    {
+      id: "quote",
+      label: "Quoted this amount",
+      ok: r.costBps != null && !r.indicative,
+      detail: r.costBps == null ? (r.topReason ? reasonLabel(r.topReason) : "No quote in 24h") : r.indicative ? "Displayed rate only" : "Real quote",
+    },
+    {
+      id: "destination",
+      label: "Delivers to this destination",
+      ok: r.destinationOk,
+      detail: r.destinationOk == null ? "Not verified" : r.destinationOk ? "Yes" : "No",
+    },
+    {
+      id: "availability",
+      label: "95% availability, 24h",
+      ok: r.availability == null ? null : r.availability >= MIN_AVAILABILITY,
+      detail: r.availability == null ? "Not probed" : `${Math.round(r.availability * 1000) / 10}%`,
+    },
+    {
+      id: "fees",
+      label: "Every fee known",
+      ok: r.feesComplete,
+      detail: r.feesComplete == null ? "Unknown" : r.feesComplete ? "Yes" : "A fee is unpublished",
+    },
+    {
+      id: "recent",
+      label: "Quoted in the last hour",
+      ok: r.recentOk,
+      detail: r.recentOk ? "Yes" : "No",
+    },
+  ];
+}

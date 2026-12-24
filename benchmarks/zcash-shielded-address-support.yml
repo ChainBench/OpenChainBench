@@ -1,0 +1,119 @@
+# OpenChainBench. Bench 324
+
+slug: zcash-shielded-address-support
+number: "324"
+title: "Which routes pay a shielded Zcash (Orchard) address"
+seo_title: "Zcash shielded address support: which routes accept Orchard, live"
+seo_description: "Which of {{count}} Zcash routes accept an Orchard-only shielded address, tested every hour against a transparent control, with the reason when they refuse."
+subtitle: "Share of hourly tests over 24 hours in which the route accepted a unified address with one Orchard receiver and nothing transparent, counted only when the same route accepted a transparent control in the same pass."
+category: Trading
+status: live
+metric: "Orchard-only address accepted, share of tests"
+unit: pct
+higher_is_better: true
+row_noun: { one: route, many: routes }
+zero_is_a_value: true
+ledger_reliability: false
+
+disclaimer: |
+  Address checks, not payments: a route that accepts an address may still
+  fail to deliver. Tested hourly, read-only.
+
+seo_intro: |
+  A Zcash route that says it supports shielded addresses may only accept a
+  unified address because it can pay its transparent receiver. This bench
+  asks each route about four addresses every hour, a transparent t1 as the
+  control, a unified address with one Orchard receiver only, a unified
+  address with a transparent receiver, and a Sapling address, and publishes
+  the share of tests in which the Orchard-only one was accepted.
+  {{best_name}} accepts it in {{best_p50}} of tests.
+
+abstract: |
+  The test address is generated offline for this bench and decoded at
+  startup (ZIP-316). A refusal counts only when the transparent control was
+  accepted in the same pass; BitcoinVN, whose shielded method has its own
+  validator, also needs the unified address with a transparent receiver to
+  be accepted there. Accepting an address is not proof that a payment was
+  made shielded.
+
+methodology:
+  - "Routes asked: BitcoinVN, NEAR Intents, THORChain, Maya, ChangeNOW. Exchanges have no public address check; their documented position is on the buy-zcash-shielded bench and the privacy hub."
+  - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
+  - "Cost. (value sent minus value received) over value sent, in basis points, both legs at one reference mid: the median of Kraken, Coinbase, Bitfinex and CoinGecko, read once per cycle and never used when older than three minutes. A negative cost is a real reading and is published as read."
+  - "Fees a quote leaves out are added from the route's own published figures and shown on their own line: an order book's taker fee and, on a buy, its withdrawal fee. The fee of your own wallet's send transaction is left out on every route alike."
+  - "States. An outage, a refusal with its reason, a pair the route does not carry and a cost of zero are four different things and are recorded apart."
+  - "Ranking. A route is ranked when it quoted the amount, delivers to the destination, answered 95 percent of its probes over 24 hours, quoted within the last hour and has every fee published. The others stay on the board with their figures and the condition they miss. Routes with and without an account are ranked apart."
+
+faq:
+  - q: "Does THORChain support shielded Zcash?"
+    a: "Its address check accepts t1, t3 and tex1 only, and it refused the Orchard-only address in every test on 2026-12-24 while accepting the transparent control."
+  - q: "Does NEAR Intents pay shielded Zcash?"
+    a: "It accepted the Orchard-only address in the 2026-12-24 tests. Its bridge sets the outgoing viewing key of every payout to all zeros, so anyone can read the amount and the recipient of those payouts."
+
+source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/privacy-rails
+
+prometheus:
+  window: 24h
+  expected_freshness_seconds: 1800
+  freshness_timestamp_metric: privacy_last_cycle_timestamp_seconds
+
+providers:
+  - slug: bitcoinvn
+    name: "BitcoinVN"
+    tag: "Instant exchange, separate shielded ZEC method"
+    formula: "Share of hourly tests over 24h in which the route accepted the Orchard-only address, with the transparent control accepted in the same pass."
+    queries:
+      p50: quantile_over_time(0.50, (max(privacy_zec_shielded_verdict{route="bitcoinvn"}) * 100)[24h:5m])
+      p90: quantile_over_time(0.90, (max(privacy_zec_shielded_verdict{route="bitcoinvn"}) * 100)[24h:5m])
+      p99: quantile_over_time(0.99, (max(privacy_zec_shielded_verdict{route="bitcoinvn"}) * 100)[24h:5m])
+      mean: avg_over_time((max(privacy_zec_shielded_verdict{route="bitcoinvn"}) * 100)[24h:5m])
+      sample_size: sum(count_over_time(privacy_zec_shielded_verdict{route="bitcoinvn"}[24h]))
+      series: (max(privacy_zec_shielded_verdict{route="bitcoinvn"}) * 100)
+
+  - slug: near-intents
+    name: "NEAR Intents"
+    tag: "Intents and Omni bridge, all-zero viewing key"
+    formula: "Share of hourly tests over 24h in which the route accepted the Orchard-only address, with the transparent control accepted in the same pass."
+    queries:
+      p50: quantile_over_time(0.50, (max(privacy_zec_shielded_verdict{route="near-intents"}) * 100)[24h:5m])
+      p90: quantile_over_time(0.90, (max(privacy_zec_shielded_verdict{route="near-intents"}) * 100)[24h:5m])
+      p99: quantile_over_time(0.99, (max(privacy_zec_shielded_verdict{route="near-intents"}) * 100)[24h:5m])
+      mean: avg_over_time((max(privacy_zec_shielded_verdict{route="near-intents"}) * 100)[24h:5m])
+      sample_size: sum(count_over_time(privacy_zec_shielded_verdict{route="near-intents"}[24h]))
+      series: (max(privacy_zec_shielded_verdict{route="near-intents"}) * 100)
+
+  - slug: thorchain
+    name: "THORChain"
+    tag: "Cross-chain AMM, pays transparent ZEC only"
+    formula: "Share of hourly tests over 24h in which the route accepted the Orchard-only address, with the transparent control accepted in the same pass."
+    queries:
+      p50: quantile_over_time(0.50, (max(privacy_zec_shielded_verdict{route="thorchain"}) * 100)[24h:5m])
+      p90: quantile_over_time(0.90, (max(privacy_zec_shielded_verdict{route="thorchain"}) * 100)[24h:5m])
+      p99: quantile_over_time(0.99, (max(privacy_zec_shielded_verdict{route="thorchain"}) * 100)[24h:5m])
+      mean: avg_over_time((max(privacy_zec_shielded_verdict{route="thorchain"}) * 100)[24h:5m])
+      sample_size: sum(count_over_time(privacy_zec_shielded_verdict{route="thorchain"}[24h]))
+      series: (max(privacy_zec_shielded_verdict{route="thorchain"}) * 100)
+
+  - slug: maya
+    name: "Maya Protocol"
+    tag: "Cross-chain AMM, ZEC trading halted"
+    formula: "Share of hourly tests over 24h in which the route accepted the Orchard-only address, with the transparent control accepted in the same pass."
+    queries:
+      p50: quantile_over_time(0.50, (max(privacy_zec_shielded_verdict{route="maya"}) * 100)[24h:5m])
+      p90: quantile_over_time(0.90, (max(privacy_zec_shielded_verdict{route="maya"}) * 100)[24h:5m])
+      p99: quantile_over_time(0.99, (max(privacy_zec_shielded_verdict{route="maya"}) * 100)[24h:5m])
+      mean: avg_over_time((max(privacy_zec_shielded_verdict{route="maya"}) * 100)[24h:5m])
+      sample_size: sum(count_over_time(privacy_zec_shielded_verdict{route="maya"}[24h]))
+      series: (max(privacy_zec_shielded_verdict{route="maya"}) * 100)
+
+  - slug: changenow
+    name: "ChangeNOW"
+    tag: "Instant exchange, KYC mandatory for EU residents"
+    formula: "Share of hourly tests over 24h in which the route accepted the Orchard-only address, with the transparent control accepted in the same pass."
+    queries:
+      p50: quantile_over_time(0.50, (max(privacy_zec_shielded_verdict{route="changenow"}) * 100)[24h:5m])
+      p90: quantile_over_time(0.90, (max(privacy_zec_shielded_verdict{route="changenow"}) * 100)[24h:5m])
+      p99: quantile_over_time(0.99, (max(privacy_zec_shielded_verdict{route="changenow"}) * 100)[24h:5m])
+      mean: avg_over_time((max(privacy_zec_shielded_verdict{route="changenow"}) * 100)[24h:5m])
+      sample_size: sum(count_over_time(privacy_zec_shielded_verdict{route="changenow"}[24h]))
+      series: (max(privacy_zec_shielded_verdict{route="changenow"}) * 100)

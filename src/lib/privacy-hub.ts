@@ -44,6 +44,12 @@ export type PrivacyHubData = {
   /** Max size under 1% cost, by route|asset|kind, and how it was measured. */
   maxSize: Record<string, { usd: number; method: "book" | "ladder" }>;
   refAgeS: Record<string, number>;
+  /** Reference mid per asset (USD), the price every cost is measured at. */
+  refUSD: Record<string, number>;
+  /** Live P2P offers by route|asset|kind (eigenwallet: makers). */
+  p2pOffers: Record<string, number>;
+  /** Order book depth within 1% of mid, both sides, by route|asset. */
+  depth: Record<string, number>;
   asOf: string | null;
 };
 
@@ -82,7 +88,7 @@ export async function fetchPrivacyHubFresh(): Promise<PrivacyHubData | null> {
   } catch {
     return null;
   }
-  const [cost, ok, decisive, fees, dest, ind, ann, reasons, addr, verdict, steps, gaps, maxSize, refAge, last, recent] =
+  const [cost, ok, decisive, fees, dest, ind, ann, reasons, addr, verdict, steps, gaps, maxSize, refAge, last, recent, refPx, offers, depthV] =
     await Promise.all([
       vec(prom, `avg by (${BY}) (quantile_over_time(0.50, privacy_route_cost_bps[24h]))`),
       vec(prom, `sum by (${BY}) (increase(privacy_route_probe_total{outcome="ok"}[24h]))`),
@@ -100,6 +106,9 @@ export async function fetchPrivacyHubFresh(): Promise<PrivacyHubData | null> {
       vec(prom, `max by (asset) (privacy_ref_age_seconds)`),
       vec(prom, `max(privacy_last_cycle_timestamp_seconds)`),
       vec(prom, `max by (${BY}) (max_over_time(privacy_route_last_outcome{outcome="ok"}[1h]))`),
+      vec(prom, `avg by (asset) (privacy_ref_price_usd)`),
+      vec(prom, `max by (route,asset,kind) (privacy_p2p_offers)`),
+      vec(prom, `sum by (route,asset) (privacy_book_depth_1pct_usd)`),
     ]);
 
   const rowKey = (l: Record<string, string>) => `${l.asset}|${l.kind}|${l.bucket}|${l.route}`;
@@ -188,6 +197,12 @@ export async function fetchPrivacyHubFresh(): Promise<PrivacyHubData | null> {
   const refAgeS: Record<string, number> = {};
   for (const v of refAge) refAgeS[v.labels.asset] = v.value;
   const ts = last[0]?.value;
+  const refUSD: Record<string, number> = {};
+  for (const v of refPx) refUSD[v.labels.asset] = v.value;
+  const p2pOffers: Record<string, number> = {};
+  for (const v of offers) p2pOffers[`${v.labels.route}|${v.labels.asset}|${v.labels.kind}`] = v.value;
+  const depth: Record<string, number> = {};
+  for (const v of depthV) depth[`${v.labels.route}|${v.labels.asset}`] = v.value;
 
   return {
     cells,
@@ -198,11 +213,14 @@ export async function fetchPrivacyHubFresh(): Promise<PrivacyHubData | null> {
       .sort((a, b) => a.token.localeCompare(b.token)),
     maxSize: maxSizeMap,
     refAgeS,
+    refUSD,
+    p2pOffers,
+    depth,
     asOf: ts ? new Date(ts * 1000).toISOString() : null,
   };
 }
 
-export const fetchPrivacyHub = unstable_cache(fetchPrivacyHubFresh, ["privacy-hub-v1"], {
+export const fetchPrivacyHub = unstable_cache(fetchPrivacyHubFresh, ["privacy-hub-v3"], {
   revalidate: 300,
   tags: ["privacy-hub"],
 });

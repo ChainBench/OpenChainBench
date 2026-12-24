@@ -8,8 +8,7 @@ that was dropped and why, is `docs/methodology/privacy-routes.md`.
 Read-only by construction: quotes, order books, offer lists, status and
 address-validation endpoints. It holds no key that can move funds, signs
 nothing and never calls an endpoint that creates an order or a deposit
-address. NEAR 1Click is quoted with `dry:true` only, and is off by default
-(see below).
+address. NEAR 1Click is quoted with `dry:true` only.
 
 ## Routes
 
@@ -24,7 +23,7 @@ address. NEAR 1Click is quoted with `dry:true` only, and is off by default
 | no account | Wagyu | `route_wagyu.go` | swap quote (not an order) |
 | no account | THORChain | `route_thorchain.go` | quote, pool, Monero opening steps |
 | no account | Maya | `route_maya.go` | quote (refusals come as HTTP 200) |
-| no account | NEAR Intents | `route_oneclick.go` | 1Click dry quote, **off by default** |
+| no account | NEAR Intents | `route_oneclick.go` | 1Click dry quote |
 | account | Kraken, Bitfinex, WhiteBIT, HitBTC, Binance, Bitget, Gemini | `route_<venue>.go`, `book.go` | public order book, fees from the venue's pages |
 | bridge | HXMR, XMR2, XMRN, UZEC on Hyperliquid | `wrapped.go` | wrapped mid against the native reference |
 
@@ -108,10 +107,9 @@ pool that does not exist (THORChain XMR), an empty book (Xeggex), a pair not
 listed (Gemini XMR, Exolix ZEC) and the 1Click dry quote carrying no deposit
 address. One cost per bench is recomputed by hand in the test comments.
 
-## NEAR Intents is off by default
+## NEAR Intents
 
-The 1Click terms of service (updated 2026-12-09), section 4.1(b): "not use the
-Services to build a competitive product, including for the purpose of
-benchmarking availability, performance, or functionality". Whether a public
-benchmark counts is the maintainer's decision. `ENABLE_ONECLICK=1` turns the
-route on.
+The 1Click terms of service (updated 2026-12-09) restrict benchmarking in
+section 4.1(b). The maintainer confirmed on 2026-12-24 that OpenChainBench is
+authorized, so the route is on by default; `ENABLE_ONECLICK=0` turns it off.
+Every quote is a dry run.

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { eligibility, rankCohort, type CellRow } from "@/lib/privacy-best-route";
+import { conditions, eligibility, rankCohort, type CellRow } from "@/lib/privacy-best-route";
 
 const base: CellRow = {
   route: "a",
@@ -62,5 +62,20 @@ describe("privacy best-route rule", () => {
   test("ineligible rows are not ranked", () => {
     const r = rankCohort([{ ...base, route: "x", availability: 0.5 }, { ...base, route: "y" }]);
     expect(r.map((x) => x.route)).toEqual(["y"]);
+  });
+});
+
+describe("conditions", () => {
+  test("eligible iff every condition is true", () => {
+    const rows: CellRow[] = [
+      base,
+      { ...base, destinationOk: null },
+      { ...base, costBps: null, topReason: "below_minimum" },
+      { ...base, recentOk: false },
+    ];
+    for (const r of rows) {
+      const all = conditions(r).every((c) => c.ok === true);
+      expect(all).toBe(eligibility(r).eligible);
+    }
   });
 });

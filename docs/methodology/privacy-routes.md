@@ -72,7 +72,7 @@ verdict.
 | THORChain, ZEC | AMM, TSS vaults | buy, sell | USDC on Ethereum (BTC trading halted) | non-custodial protocol | no | permissionless | `GET gateway.liquify.com/chain/thorchain_api/thorchain/quote/swap` (the only public THORNode that answered: ninerealms does not resolve, thorchain.liquify.com times out, thorswap is behind Cloudflare) | no | 50,000 / day / IP | dust threshold | yes: outbound, liquidity, slippage; affiliate 0. Not the user's own inbound tx | `total_swap_seconds` (30 s to 930 s) | ZEC pool Available, ~$224.5k depth; BTC.BTC refused "trading is halted" | thornode `/pools`, `/mimir`, `common/address.go` | **probed**. Pays transparent only: `IsValidZECAddress` accepts t1, t3, tex1; the Orchard-only UA is refused at quote time. Selling uses a TEX deposit (transparent inputs only, ZIP 320). The 50 latest ZEC swaps all paid t1 addresses |
 | THORChain, XMR | | | | | | | `/thorchain/mimir`, `/network`, `/vaults/asgard`, `/inbound_addresses`, `/pools` | no | | | | | **not open**. Vault vote passed (`ENABLEMONOVAULTKEYGEN=1`, 68 of 93 active nodes, two thirds crossed 2026-12-18 15:56 UTC). Churn halted (`HALTCHURNING=1`, last churn 2026-12-16). No vault includes XMR, `xmr_active_vault_ready=false`. `HALTXMRCHAIN=1`, `HALTSCANNERXMR=1`. No XMR inbound address. Pool XMR.XMR does not exist | the endpoints | **probed as a status**, six steps, no price until the pool is open |
 | Maya Protocol | AMM, TSS | buy, sell | BTC, ADA (others halted) | non-custodial | no | | `GET mayanode.mayachain.info/mayachain/quote/swap` | no | unverified | | as THORChain | | **ZEC trading halted** (`HALTZECTRADING=1`), DASH suspended, no XMR pool. Refusals come as HTTP 200 with an `error` field. Its address code claims unified support, yet it **refused the Orchard-only UA** and accepted the UA carrying a transparent receiver | mayanode `/inbound_addresses`, `/mimir`, gitlab mayanode `common/address.go` | **probed** (measures the halt and the day it lifts) |
-| NEAR Intents (1Click) | intents + solvers, Omni ZEC bridge | buy, sell | 235 tokens; tested USDC on Ethereum | custodial during the swap (bridge MPC + solvers) | no for quotes | restricted list (21 countries) | `POST 1click.chaindefuser.com/v0/quote` with `dry:true` (HTTP 201, no `depositAddress`) | no; without a partner key **+0.25 % per quote** (docs; not itemised in the response) | 1,200 / 60 s unauthenticated (headers) | | yes, all-in `amountOut` | `timeEstimate` 160 s buying, 464 s selling | ZEC native listed, **no XMR**. Malformed u1 refused, t1 and tex1 accepted; Orchard-only UA **not tested yet** | docs, ToS (updated 2026-12-09) | **probed, off by default** (`ENABLE_ONECLICK=1`): ToS 4.1(b) bars use "for the purpose of benchmarking availability, performance, or functionality". Maintainer decision. **Visibility**: the bridge contract `zcash-connector.bridge.near` hard-codes an all-zero outgoing viewing key, `pub const BRIDGE_OVK: [u8; 32] = [0u8; 32];` (Near-One bridge source; the repository config matches the on-chain `get_config`, the deployed build was not rebuilt to prove byte identity): anyone can decrypt recipient, amount and memo of a shielded payout. Incident 2026-10-01: ~$3.8M Omni exploit, services halted, full compensation pledged (theblock.co, 2026-10-01; reports disagree on recovery) |
+| NEAR Intents (1Click) | intents + solvers, Omni ZEC bridge | buy, sell | 235 tokens; tested USDC on Ethereum | custodial during the swap (bridge MPC + solvers) | no for quotes | restricted list (21 countries) | `POST 1click.chaindefuser.com/v0/quote` with `dry:true` (HTTP 201, no `depositAddress`) | no; without a partner key **+0.25 % per quote** (docs; not itemised in the response) | 1,200 / 60 s unauthenticated (headers) | | yes, all-in `amountOut` | `timeEstimate` 160 s buying, 464 s selling | ZEC native listed, **no XMR**. Malformed u1 refused, t1 and tex1 accepted; Orchard-only UA **not tested yet** | docs, ToS (updated 2026-12-09) | **probed**: ToS 4.1(b) restricts benchmarking; OpenChainBench is authorized (confirmed by the maintainer 2026-12-24). `ENABLE_ONECLICK=0` turns it off. **Visibility**: the bridge contract `zcash-connector.bridge.near` hard-codes an all-zero outgoing viewing key, `pub const BRIDGE_OVK: [u8; 32] = [0u8; 32];` (Near-One bridge source; the repository config matches the on-chain `get_config`, the deployed build was not rebuilt to prove byte identity): anyone can decrypt recipient, amount and memo of a shielded payout. Incident 2026-10-01: ~$3.8M Omni exploit, services halted, full compensation pledged (theblock.co, 2026-10-01; reports disagree on recovery) |
 | NEAR Intents explorer | swap history | | | | | | `GET explorer.near-intents.org/api/v0/transactions` | **yes** (partner JWT; 400 `MISSING_TOKEN` without) | 1 req / 5 s | | | | | docs | **by hand** until a key exists: delivery rate, refunds, delay and real cost are unverified |
 | Chainflip | AMM | | | | | | `cf_supported_assets` | | | | | | 21 assets, **no ZEC, no XMR** (two controls quote) | mainnet RPC | **dropped** |
 | SwapKit, THORSwap, LI.FI | front-ends | | | | | | | | | | | | route through THORChain, Maya, Chainflip | | **dropped** (double count) |
@@ -175,7 +175,7 @@ Measured 2026-12-24 (first local cycle):
 | ChangeNOW | accepted | refused | refused | refused |
 | THORChain | accepted | refused | accepted | refused |
 | Maya | accepted | refused | accepted | refused |
-| NEAR 1Click | not run (off by default) | | | |
+| NEAR 1Click | first run after deployment | | | |
 | Gemini (documented, no probe) | | yes (blog) | | |
 
 So on this date: **no route reaches "100 % shielded" on every column.**
@@ -184,6 +184,30 @@ unverified and its delivery is not observable. Gemini withdraws to shielded
 addresses but needs an account and publishes no ZEC withdrawal fee. NEAR
 Intents may deliver to Orchard, and if it does, its bridge's all-zero viewing
 key makes the amount and the recipient readable by anyone.
+
+## Update, 2026-12-24 afternoon
+
+- **Authorizations.** The maintainer confirmed that OpenChainBench is
+  authorized to benchmark every provider in this study, so a terms-of-service
+  clause is no longer a reason to leave a route out. A route without an API we
+  can call is still left out, and is not shown on the site.
+- **Added routes.** Godex (keyless fixed-rate quotes; its separate
+  `withdrawal_fee` may or may not be inside `amount`, so it is published as
+  fees-incomplete until confirmed), FixedFloat (public rate feed, indicative,
+  ZEC only), NEAR Intents 1Click (on), and seven order books whose public
+  book works but one fee is unpublished where we could read it: HTX, MEXC,
+  Gate, Coinbase, OKX, KuCoin, Poloniex. They are measured and shown, and not
+  ranked until the missing fee is sourced.
+- **Still needing a key or an answer from the provider**: Trocador, Changelly,
+  StealthEX, SimpleSwap, LetsExchange, GhostSwap, Swapzone, Houdini (keys);
+  the NEAR Intents explorer (partner key, for delivery statistics); FixedFloat
+  (API key, for amount quotes); the unpublished fees above.
+- **Nine benches instead of two**, one question each: 320 buy-monero, 321
+  sell-monero, 322 buy-zcash-shielded, 323 sell-zcash, 324
+  zcash-shielded-address-support, 325 monero-order-book-depth, 326
+  zcash-order-book-depth, 327 wrapped-privacy-coin-premium, 328
+  monero-swap-liquidity. The 2026-12-24 morning slugs monero-routes and
+  zcash-shielded-routes were never served on production and are replaced.
 
 ## Choices made
 

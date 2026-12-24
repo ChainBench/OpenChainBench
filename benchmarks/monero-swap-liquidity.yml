@@ -1,0 +1,99 @@
+# OpenChainBench. Bench 328
+
+slug: monero-swap-liquidity
+number: "328"
+title: "Monero atomic swap and P2P liquidity: live offers by venue"
+seo_title: "Monero atomic swaps and P2P: how many live offers, live"
+seo_description: "How many live offers or makers BasicSwap, RetoSwap and eigenwallet carry for Monero, to buy and to sell, read every ten minutes."
+subtitle: "Live offers on the no-account Monero venues, by the side you take: buying XMR counts offers that sell it. eigenwallet lists makers, each with a price for a range."
+category: Trading
+status: live
+metric: "Live offers, buy XMR"
+unit: count
+higher_is_better: true
+row_noun: { one: route, many: routes }
+zero_is_a_value: true
+ledger_reliability: false
+
+dimensions:
+  kind:
+    - { value: buy, label: Buy XMR }
+    - { value: sell, label: Sell XMR }
+
+dimension_labels:
+  kind: Side
+
+aggregate_filters:
+  kind: buy
+
+disclaimer: |
+  Offer counts, not volume: an offer can be withdrawn at any time and a
+  maker can post several.
+
+seo_intro: |
+  The no-account Monero venues are only as good as the offers on them: a
+  cheap posted price means little if it is the only one. This bench counts
+  the live offers, by side, on BasicSwap, RetoSwap and eigenwallet.
+  {{best_name}} carries the most, {{best_p50}} offers.
+
+abstract: |
+  BasicSwap's public offer book is filtered to live offers (timestamp plus
+  validity in the future); RetoSwap's Haveno book is read through
+  haveno.markets; eigenwallet's public maker directory is deduplicated by
+  peer and testnet makers are dropped. BasicSwap's address field is per
+  offer, so offers are never reported as makers.
+
+methodology:
+  - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
+  - "Cost. (value sent minus value received) over value sent, in basis points, both legs at one reference mid: the median of Kraken, Coinbase, Bitfinex and CoinGecko, read once per cycle and never used when older than three minutes. A negative cost is a real reading and is published as read."
+  - "Fees a quote leaves out are added from the route's own published figures and shown on their own line: an order book's taker fee and, on a buy, its withdrawal fee. The fee of your own wallet's send transaction is left out on every route alike."
+  - "States. An outage, a refusal with its reason, a pair the route does not carry and a cost of zero are four different things and are recorded apart."
+  - "Ranking. A route is ranked when it quoted the amount, delivers to the destination, answered 95 percent of its probes over 24 hours, quoted within the last hour and has every fee published. The others stay on the board with their figures and the condition they miss. Routes with and without an account are ranked apart."
+
+faq:
+  - q: "How many Monero atomic swap makers are there?"
+    a: "eigenwallet's public directory listed 5 mainnet makers on 2026-12-24, down from 9 in October 2026. BasicSwap and RetoSwap list offers rather than makers."
+
+source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/privacy-rails
+
+prometheus:
+  window: 24h
+  expected_freshness_seconds: 1800
+  freshness_timestamp_metric: privacy_last_cycle_timestamp_seconds
+
+providers:
+  - slug: basicswap
+    name: "BasicSwap"
+    tag: "Atomic swap offer book, no protocol fee"
+    formula: "Live offers (eigenwallet: makers) on BasicSwap on the selected side, 24h median of ten-minute readings."
+    queries:
+      p50: quantile_over_time(0.50, (sum(privacy_p2p_offers{route="basicswap",asset="XMR"}))[24h:5m])
+      p90: quantile_over_time(0.90, (sum(privacy_p2p_offers{route="basicswap",asset="XMR"}))[24h:5m])
+      p99: quantile_over_time(0.99, (sum(privacy_p2p_offers{route="basicswap",asset="XMR"}))[24h:5m])
+      mean: avg_over_time((sum(privacy_p2p_offers{route="basicswap",asset="XMR"}))[24h:5m])
+      sample_size: sum(count_over_time(privacy_p2p_offers{route="basicswap",asset="XMR"}[24h]))
+      series: (sum(privacy_p2p_offers{route="basicswap",asset="XMR"}))
+
+  - slug: retoswap
+    name: "RetoSwap"
+    tag: "Haveno P2P, multisig escrow, 0.8% taker fee"
+    formula: "Live offers (eigenwallet: makers) on RetoSwap on the selected side, 24h median of ten-minute readings."
+    queries:
+      p50: quantile_over_time(0.50, (sum(privacy_p2p_offers{route="retoswap",asset="XMR"}))[24h:5m])
+      p90: quantile_over_time(0.90, (sum(privacy_p2p_offers{route="retoswap",asset="XMR"}))[24h:5m])
+      p99: quantile_over_time(0.99, (sum(privacy_p2p_offers{route="retoswap",asset="XMR"}))[24h:5m])
+      mean: avg_over_time((sum(privacy_p2p_offers{route="retoswap",asset="XMR"}))[24h:5m])
+      sample_size: sum(count_over_time(privacy_p2p_offers{route="retoswap",asset="XMR"}[24h]))
+      series: (sum(privacy_p2p_offers{route="retoswap",asset="XMR"}))
+
+  - slug: eigenwallet
+    name: "eigenwallet"
+    tag: "BTC to XMR atomic swap, independent makers"
+    formula: "Live offers (eigenwallet: makers) on eigenwallet on the selected side, 24h median of ten-minute readings."
+    queries:
+      p50: quantile_over_time(0.50, (sum(privacy_p2p_offers{route="eigenwallet",asset="XMR"}))[24h:5m])
+      p90: quantile_over_time(0.90, (sum(privacy_p2p_offers{route="eigenwallet",asset="XMR"}))[24h:5m])
+      p99: quantile_over_time(0.99, (sum(privacy_p2p_offers{route="eigenwallet",asset="XMR"}))[24h:5m])
+      mean: avg_over_time((sum(privacy_p2p_offers{route="eigenwallet",asset="XMR"}))[24h:5m])
+      sample_size: sum(count_over_time(privacy_p2p_offers{route="eigenwallet",asset="XMR"}[24h]))
+      series: (sum(privacy_p2p_offers{route="eigenwallet",asset="XMR"}))

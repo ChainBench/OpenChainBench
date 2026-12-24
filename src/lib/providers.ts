@@ -1144,7 +1144,10 @@ const buildProvidersCached = unstable_cache(
   //       (eigenwallet, BasicSwap, RetoSwap, BitcoinVN, ChangeNOW, Exolix,
   //       Wagyu, Bitfinex, WhiteBIT, HitBTC, Gemini) and Maya back.
   //       Lockstep with bench-unfiltered-v239.
-  ["providers-v108"],
+  // v109: the privacy split adds Godex, FixedFloat, HTX, Poloniex, MEXC,
+  //       Gate, Coinbase, OKX, KuCoin and four wrapped tokens to the privacy
+  //       benches. Lockstep with bench-unfiltered-v240.
+  ["providers-v109"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).
