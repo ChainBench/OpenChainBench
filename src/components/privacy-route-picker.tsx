@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ProviderLogo } from "@/components/provider-logo";
 import { OutboundLink } from "@/components/outbound-link";
-import { conditions, eligibility, rankCohort, type CellRow } from "@/lib/privacy-best-route";
+import { rankCohort, type CellRow } from "@/lib/privacy-best-route";
 import type { RouteFacts } from "@/data/privacy-routes";
 
 type AssetKey = "XMR" | "ZEC";
@@ -17,6 +17,10 @@ type Props = {
   facts: RouteFacts[];
   maxSize: Record<string, { usd: number; method: "book" | "ladder" }>;
   refUSD: Record<string, number>;
+  /** The assets the picker offers; one asset hides the asset tabs (asset pages). */
+  assets?: AssetKey[];
+  /** Heading level text, so each page carries its own. */
+  title?: string;
 };
 
 const AMOUNTS: { value: Amount; label: string }[] = [
@@ -41,7 +45,7 @@ const pct = (bps: number | null) => {
 const usd = (v: number) =>
   v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e4 ? `$${Math.round(v / 1e3)}k` : v >= 100 ? `$${Math.round(v)}` : `$${v.toFixed(2)}`;
 const dur = (s: number | null) =>
-  s == null ? "Not announced" : s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`;
+  s == null ? "–" : s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`;
 
 function Tabs<T extends string>({ label, value, options, onChange }: {
   label: string; value: T; options: { value: T; label: string; logo?: string }[]; onChange: (v: T) => void;
@@ -70,47 +74,15 @@ function Tabs<T extends string>({ label, value, options, onChange }: {
   );
 }
 
-function ConditionDots({ row }: { row: CellRow }) {
-  return (
-    <span className="inline-flex items-center gap-1" aria-label="Ranking conditions">
-      {conditions(row).map((c) => (
-        <span
-          key={c.id}
-          title={`${c.label}: ${c.detail}`}
-          className={`h-2.5 w-2.5 rounded-full ${c.ok === true ? "bg-good" : c.ok === false ? "bg-bad" : "bg-ink/20"}`}
-        />
-      ))}
-    </span>
-  );
-}
-
-function Checklist({ row }: { row: CellRow }) {
-  return (
-    <ul className="mt-3 space-y-1">
-      {conditions(row).map((c) => (
-        <li key={c.id} className="flex items-baseline justify-between gap-3 text-[13px]">
-          <span className="flex items-center gap-2 text-ink-soft">
-            <span aria-hidden className={c.ok === true ? "text-good" : c.ok === false ? "text-bad" : "text-ink-faint"}>
-              {c.ok === true ? "✓" : c.ok === false ? "✗" : "?"}
-            </span>
-            {c.label}
-          </span>
-          <span className="text-ink-faint tabular-nums">{c.detail}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD }: Props) {
-  const [asset, setAsset] = useState<AssetKey>(initial.asset);
+export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, assets = ["XMR", "ZEC"], title }: Props) {
+  const [asset, setAsset] = useState<AssetKey>(assets.includes(initial.asset) ? initial.asset : assets[0]);
   const [kind, setKind] = useState<Kind>(initial.kind);
   const [amount, setAmount] = useState<Amount>(initial.amount);
 
   useEffect(() => {
-    const p = new URLSearchParams({ asset, kind, amount });
+    const p = new URLSearchParams(assets.length > 1 ? { asset, kind, amount } : { kind, amount });
     window.history.replaceState(null, "", `${window.location.pathname}?${p.toString()}`);
-  }, [asset, kind, amount]);
+  }, [asset, kind, amount, assets.length]);
 
   const factsBy = useMemo(() => new Map(facts.map((f) => [f.slug, f])), [facts]);
   const name = (s: string) => factsBy.get(s)?.name ?? s;
@@ -139,27 +111,14 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD }: P
     const v = (amt * bps) / 1e4;
     return v < 0 ? `+${usd(-v)} gained` : usd(v);
   };
-  const bestCost = Math.min(...[...ranked.no_account, ...ranked.account].map((r) => r.costBps ?? Infinity));
+  // "vs best" compares within a cohort: the two are ranked apart.
+  const bestCost = (c: "no_account" | "account") => Math.min(...ranked[c].map((r) => r.costBps ?? Infinity));
 
-  // The closest route when none qualifies: the one missing the fewest
-  // conditions, then the cheapest.
-  const closest = (c: "no_account" | "account") =>
-    cohortRows(c)
-      .filter((r) => r.costBps != null)
-      .sort((a, b) => {
-        const miss = (r: CellRow) => conditions(r).filter((x) => x.ok !== true).length;
-        return miss(a) - miss(b) || (a.costBps as number) - (b.costBps as number);
-      })[0];
-
-  const ordered = (c: "no_account" | "account") => {
-    const top = ranked[c].map((r) => r.route);
-    return [
-      ...ranked[c],
-      ...cohortRows(c)
-        .filter((r) => !top.includes(r.route))
-        .sort((a, b) => (a.costBps ?? Infinity) - (b.costBps ?? Infinity)),
-    ];
-  };
+  // Only ranked routes are shown here; the bench page lists every measured
+  // route with the condition it misses.
+  const ordered = (c: "no_account" | "account") => ranked[c];
+  const measured = rows.filter((r) => r.costBps != null).length;
+  const shown = ranked.no_account.length + ranked.account.length;
 
   // Cost of the same route at each amount: the shape of fixed fees vs depth.
   const curve = (route: string) =>
@@ -168,34 +127,35 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD }: P
   return (
     <section id="routes" aria-labelledby="picker-h" className="mb-14 scroll-mt-20">
       <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
-        <h2 id="picker-h" className="display text-2xl sm:text-3xl text-ink">Find the cheapest route for your trade</h2>
+        <h2 id="picker-h" className="display text-2xl sm:text-3xl text-ink">{title ?? "Find the cheapest route for your trade"}</h2>
         <Link href={`/benchmarks/${bench}`} className="text-[13px] text-ink-soft hover:text-ink underline underline-offset-4">
           Full bench, charts and methodology →
         </Link>
       </div>
 
       <div className="flex flex-wrap gap-x-6 gap-y-3 rounded-2xl border border-ink/10 bg-paper-soft p-4 mb-6">
-        <Tabs label="Asset" value={asset} onChange={setAsset} options={[{ value: "XMR", label: "Monero", logo: "xmr" }, { value: "ZEC", label: "Zcash, shielded", logo: "zec" }]} />
+        {assets.length > 1 && (
+          <Tabs label="Asset" value={asset} onChange={setAsset} options={[{ value: "XMR" as AssetKey, label: "Monero", logo: "xmr" }, { value: "ZEC" as AssetKey, label: "Zcash, shielded", logo: "zec" }].filter((o) => assets.includes(o.value))} />
+        )}
         <Tabs label="Direction" value={kind} onChange={setKind} options={[{ value: "buy", label: "Buy" }, { value: "sell", label: "Sell" }]} />
         <Tabs label="Amount" value={amount} onChange={setAmount} options={AMOUNTS} />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 mb-6">
-        {(["no_account", "account"] as const).map((c) => {
-          const top = ranked[c][0];
-          const near = top ? null : closest(c);
-          const r = top ?? near;
-          return (
-            <div
-              key={c}
-              className="relative overflow-hidden rounded-2xl border border-ink/10 p-5"
-              style={{ background: `linear-gradient(135deg, ${ACCENT[asset]}14, transparent 60%)` }}
-            >
-              <p className="label-mono text-ink-faint">
-                {c === "no_account" ? "Without an account" : "With an account"} · {top ? "cheapest ranked route" : near ? "closest route, not ranked" : "no data yet"}
-              </p>
-              {r ? (
-                <>
+      {shown > 0 && (
+        <div className={`grid gap-4 mb-6 ${ranked.no_account[0] && ranked.account[0] ? "md:grid-cols-2" : ""}`}>
+          {(["no_account", "account"] as const)
+            .filter((c) => ranked[c][0])
+            .map((c) => {
+              const r = ranked[c][0];
+              return (
+                <div
+                  key={c}
+                  className="relative overflow-hidden rounded-2xl border border-ink/10 p-5"
+                  style={{ background: `linear-gradient(135deg, ${ACCENT[asset]}14, transparent 60%)` }}
+                >
+                  <p className="label-mono text-ink-faint">
+                    {c === "no_account" ? "Without an account" : "With an account"} · cheapest of {ranked[c].length} ranked
+                  </p>
                   <Link href={`/products/${r.route}`} className="mt-2 flex items-center gap-3 group">
                     <ProviderLogo slug={r.route} name={name(r.route)} size={40} />
                     <span className="text-2xl text-ink group-hover:underline">{name(r.route)}</span>
@@ -215,32 +175,25 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD }: P
                     </div>
                   </div>
                   <p className="mt-2 text-[13px] text-ink-soft">
-                    {dur(r.announcedS)} announced · {r.availability == null ? "–" : `${Math.round(r.availability * 1000) / 10}%`} available, 24h
+                    {r.announcedS != null ? `${dur(r.announcedS)} announced · ` : ""}
+                    {r.availability == null ? "" : `${Math.round(r.availability * 1000) / 10}% available, 24h`}
                   </p>
-                  {!top && <Checklist row={r} />}
-                </>
-              ) : (
-                <p className="mt-2 text-ink-soft">The harness has not reported this case in the last 24 hours.</p>
-              )}
-            </div>
-          );
-        })}
-      </div>
+                </div>
+              );
+            })}
+        </div>
+      )}
 
-      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-ink-soft">
-        <span className="text-ink">Ranked when all five hold:</span>
-        {["Quoted this amount", "Delivers to this destination", "95% availability, 24h", "Every fee known", "Quoted in the last hour"].map((c, i) => (
-          <span key={c} className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-good" aria-hidden />
-            {i + 1}. {c}
-          </span>
-        ))}
-      </div>
+      <p className="mb-1 text-[12px] text-ink-soft">
+        Ranked: routes that quoted this amount, deliver to this destination, answered 95% of probes over 24h, publish
+        every fee and quoted in the last hour. Cheapest 24h median first; within 0.10 point the faster announced route.
+      </p>
       <p className="mb-3 text-[13px] text-ink-faint">
         {kind === "buy" ? "Buying" : "Selling"} {AMOUNTS.find((a) => a.value === amount)?.label} of {asset}
         {dest}, every fee included, at one reference price{ref ? ` (${asset} $${ref.toFixed(2)})` : ""}.
       </p>
 
+      {shown > 0 && (
       <div className="hidden md:block overflow-hidden rounded-2xl border border-ink/10">
         <table className="w-full text-[14px]">
           <thead className="bg-paper-soft text-left text-[12px] text-ink-faint">
@@ -252,18 +205,16 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD }: P
               <th className="px-3 py-2.5 font-medium">Cost by amount</th>
               <th className="px-3 py-2.5 font-medium text-right">Under 1%</th>
               <th className="px-3 py-2.5 font-medium">Time</th>
-              <th className="px-3 py-2.5 font-medium">Conditions</th>
             </tr>
           </thead>
-          {(["no_account", "account"] as const).map((c) => (
+          {(["no_account", "account"] as const).filter((c) => ranked[c].length > 0).map((c) => (
             <tbody key={c}>
               <tr>
-                <td colSpan={8} className="bg-ink/[0.02] px-4 py-1.5 label-mono text-ink-faint border-t border-ink/10">
+                <td colSpan={7} className="bg-ink/[0.02] px-4 py-1.5 label-mono text-ink-faint border-t border-ink/10">
                   {c === "no_account" ? "Without an account" : "With an account"}
                 </td>
               </tr>
               {ordered(c).map((r, i) => {
-                const e = eligibility(r);
                 const f = factsBy.get(r.route);
                 const ms = maxSize[`${r.route}|${asset}|${kind}`];
                 const cv = curve(r.route);
@@ -272,7 +223,7 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD }: P
                   <tr key={r.route} className="border-t border-ink/5 align-middle hover:bg-ink/[0.02]">
                     <td className="px-4 py-2.5">
                       <Link href={`/products/${r.route}`} className="flex items-center gap-2.5 group">
-                        <span className="w-5 text-right text-[12px] tabular-nums text-ink-faint">{e.eligible ? i + 1 : ""}</span>
+                        <span className="w-5 text-right text-[12px] tabular-nums text-ink-faint">{i + 1}</span>
                         <ProviderLogo slug={r.route} name={name(r.route)} size={24} />
                         <span className="text-ink group-hover:underline">{name(r.route)}</span>
                       </Link>
@@ -288,9 +239,9 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD }: P
                       </div>
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-ink">{pct(r.costBps)}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-ink-soft">{receives(r.costBps) ?? "–"}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-ink-soft">{receives(r.costBps) ?? ""}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-ink-faint">
-                      {r.costBps == null || !Number.isFinite(bestCost) ? "–" : r.costBps - bestCost < 0.5 ? "best" : `+${pct(r.costBps - bestCost)}`}
+                      {r.costBps == null ? "" : r.costBps - bestCost(c) < 0.5 ? "best" : `+${pct(r.costBps - bestCost(c))}`}
                     </td>
                     <td className="px-3 py-2.5">
                       <span className="flex items-end gap-1 h-6" title={AMOUNTS.map((a, k) => `${a.label}: ${pct(cv[k])}`).join(" · ")}>
@@ -307,15 +258,9 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD }: P
                       </span>
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-ink-soft">
-                      {!ms ? "–" : ms.usd <= 0 ? "None" : `${ms.method === "ladder" ? "≥ " : ""}${usd(ms.usd)}`}
+                      {!ms || ms.usd <= 0 ? "" : `${ms.method === "ladder" ? "≥ " : ""}${usd(ms.usd)}`}
                     </td>
-                    <td className="px-3 py-2.5 text-ink-soft text-[13px]">{dur(r.announcedS)}</td>
-                    <td className="px-3 py-2.5">
-                      <span className="flex items-center gap-2">
-                        <ConditionDots row={r} />
-                        {!e.eligible && <span className="text-[12px] text-ink-faint">{e.why}</span>}
-                      </span>
-                    </td>
+                    <td className="px-3 py-2.5 text-ink-soft text-[13px]">{r.announcedS == null ? "" : dur(r.announcedS)}</td>
                   </tr>
                 );
               })}
@@ -324,10 +269,11 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD }: P
         </table>
       </div>
 
+      )}
+
       <div className="md:hidden space-y-2">
         {(["no_account", "account"] as const).flatMap((c) =>
           ordered(c).map((r, i) => {
-            const e = eligibility(r);
             return (
               <Link key={`${c}-${r.route}`} href={`/products/${r.route}`} className="block rounded-xl border border-ink/10 p-3">
                 <div className="flex items-center justify-between gap-3">
@@ -339,17 +285,19 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD }: P
                   <span className="tabular-nums text-ink">{pct(r.costBps)}</span>
                 </div>
                 <div className="mt-1.5 flex items-center justify-between text-[12px] text-ink-faint">
-                  <span>{e.eligible ? `Ranked ${i + 1}` : e.why}</span>
-                  <ConditionDots row={r} />
+                  <span>Ranked {i + 1}</span>
+                  <span>{receives(r.costBps)}</span>
                 </div>
               </Link>
             );
           }),
         )}
       </div>
-      {rows.length === 0 && (
-        <p className="rounded-2xl border border-ink/10 p-6 text-center text-ink-faint">The harness has not reported this case in the last 24 hours.</p>
-      )}
+      <p className="mt-3 text-[13px] text-ink-soft">
+        <Link href={`/benchmarks/${bench}`} className="underline underline-offset-4 hover:text-ink">
+          {measured > shown ? `All ${measured} measured routes` : "Every route"}, charts and history on the bench →
+        </Link>
+      </p>
     </section>
   );
 }

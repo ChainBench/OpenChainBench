@@ -247,6 +247,11 @@ function staticHubRoutes(catalogTs: Date): MetadataRoute.Sitemap {
     ...(isDevOnlyRoute("/speedtest-rpc")
       ? []
       : [{ url: `${SITE.url}/speedtest-rpc`, lastModified: pageMtime("speedtest-rpc/page.tsx"), changeFrequency: "monthly" as const, priority: 0.8 }]),
+    ...(["/privacy-coins", "/privacy-coins/monero", "/privacy-coins/zcash-shielded"] as const).flatMap((p) =>
+      isDevOnlyRoute(p)
+        ? []
+        : [{ url: `${SITE.url}${p}`, lastModified: pageMtime(`${p.slice(1)}/page.tsx`), changeFrequency: "hourly" as const, priority: 0.8 }],
+    ),
     ...(isDevOnlyRoute("/rpc-map")
       ? []
       : [{ url: `${SITE.url}/rpc-map`, lastModified: pageMtime("rpc-map/page.tsx"), changeFrequency: "daily" as const, priority: 0.8 }]),

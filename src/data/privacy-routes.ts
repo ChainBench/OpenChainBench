@@ -356,14 +356,29 @@ export function routeFacts(slug: string): RouteFacts | undefined {
 }
 
 /** The benches behind the hub, in reading order. */
-export const PRIVACY_BENCHES = [
-  { slug: "buy-monero", number: "320", title: "Buy Monero", question: "Cheapest route to buy XMR, with and without an account", asset: "XMR" },
-  { slug: "sell-monero", number: "321", title: "Sell Monero", question: "Cheapest route to sell XMR for BTC or stablecoins", asset: "XMR" },
-  { slug: "buy-zcash-shielded", number: "322", title: "Buy shielded Zcash", question: "Cheapest route that pays ZEC to an Orchard address", asset: "ZEC" },
-  { slug: "sell-zcash", number: "323", title: "Sell Zcash", question: "Cheapest route to sell ZEC", asset: "ZEC" },
-  { slug: "zcash-shielded-address-support", number: "324", title: "Shielded address support", question: "Which routes accept an Orchard-only address", asset: "ZEC" },
-  { slug: "monero-order-book-depth", number: "325", title: "Monero book depth", question: "XMR resting within 1% of mid, by exchange", asset: "XMR" },
-  { slug: "zcash-order-book-depth", number: "326", title: "Zcash book depth", question: "ZEC resting within 1% of mid, by exchange", asset: "ZEC" },
-  { slug: "wrapped-privacy-coin-premium", number: "327", title: "Wrapped token premium", question: "How far HXMR, XMR2, XMRN, UZEC trade from the real coin", asset: "XMR" },
-  { slug: "monero-swap-liquidity", number: "328", title: "Monero swap liquidity", question: "Live atomic swap and P2P offers for XMR", asset: "XMR" },
-] as const;
+export type PrivacyBench = {
+  slug: string;
+  number: string;
+  title: string;
+  question: string;
+  /** The asset pages that list the bench; the wrapped-token bench covers both. */
+  assets: readonly PrivacyAsset[];
+  /** What the bench measures, for grouping on the pages. */
+  group: "cost" | "reliability" | "liquidity" | "shielded" | "wrapped";
+};
+
+export const PRIVACY_BENCHES: readonly PrivacyBench[] = [
+  { slug: "buy-monero", number: "320", title: "Buy Monero", question: "Cheapest route to buy XMR, with and without an account", assets: ["XMR"], group: "cost" },
+  { slug: "sell-monero", number: "321", title: "Sell Monero", question: "Cheapest route to sell XMR for BTC or stablecoins", assets: ["XMR"], group: "cost" },
+  { slug: "buy-zcash-shielded", number: "322", title: "Buy shielded Zcash", question: "Cheapest route that pays ZEC to an Orchard address", assets: ["ZEC"], group: "cost" },
+  { slug: "sell-zcash", number: "323", title: "Sell Zcash", question: "Cheapest route to sell ZEC", assets: ["ZEC"], group: "cost" },
+  { slug: "zcash-shielded-address-support", number: "324", title: "Shielded address support", question: "Which routes accept an Orchard-only address", assets: ["ZEC"], group: "shielded" },
+  { slug: "monero-order-book-depth", number: "325", title: "Monero book depth", question: "XMR resting within 1% of mid, by exchange", assets: ["XMR"], group: "liquidity" },
+  { slug: "zcash-order-book-depth", number: "326", title: "Zcash book depth", question: "ZEC resting within 1% of mid, by exchange", assets: ["ZEC"], group: "liquidity" },
+  { slug: "wrapped-privacy-coin-premium", number: "327", title: "Wrapped token premium", question: "How far HXMR, XMR2, XMRN and UZEC trade from the real coin", assets: ["XMR", "ZEC"], group: "wrapped" },
+  { slug: "monero-swap-liquidity", number: "328", title: "Monero swap liquidity", question: "Live atomic swap and P2P offers for XMR", assets: ["XMR"], group: "liquidity" },
+  { slug: "monero-route-availability", number: "329", title: "Monero route uptime", question: "Which XMR routes answer with a price, 24h", assets: ["XMR"], group: "reliability" },
+  { slug: "zcash-route-availability", number: "330", title: "Zcash route uptime", question: "Which ZEC routes answer with a price, 24h", assets: ["ZEC"], group: "reliability" },
+  { slug: "monero-max-trade-size", number: "331", title: "Largest Monero trade under 1%", question: "How much XMR each route takes for under 1% all-in", assets: ["XMR"], group: "liquidity" },
+  { slug: "zcash-max-trade-size", number: "332", title: "Largest Zcash trade under 1%", question: "How much ZEC each route takes for under 1% all-in", assets: ["ZEC"], group: "liquidity" },
+];

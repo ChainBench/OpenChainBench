@@ -20,9 +20,13 @@ const RAW: Record<string, string> = {
   // service's own site declares (eigenwallet's favicon.svg, the others'
   // apple-touch or app icons), read 2026-12-24. Bitfinex and HitBTC block
   // automated fetches of their sites, so theirs is the avatar of their
-  // official GitHub organisation (bitfinexcom, hitbtc-com). Exolix has no
-  // fetchable mark yet and draws initials.
+  // official GitHub organisation (bitfinexcom, hitbtc-com). Exolix is its
+  // apple-touch icon and Godex its favicon.ico (48 px, the largest it
+  // serves), both read 2026-12-24. The four wrapped tokens publish no mark
+  // and draw initials.
   eigenwallet: "/logos/eigenwallet.svg",
+  exolix: "/logos/exolix.png",
+  godex: "/logos/godex.png",
   basicswap: "/logos/basicswap.png",
   retoswap: "/logos/retoswap.png",
   bitcoinvn: "/logos/bitcoinvn.png",

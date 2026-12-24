@@ -1125,7 +1125,9 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   //       sell XMR, buy shielded and sell ZEC, Orchard support, XMR and ZEC
   //       depth, wrapped premium, XMR swap liquidity. 320 and 321 renamed
   //       (never served on production). All dev-only.
-  ["bench-unfiltered-v240", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v241: four more privacy benches, 329 to 332 (XMR and ZEC route uptime,
+  //       largest trade under 1%), all dev-only.
+  ["bench-unfiltered-v241", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1544,7 +1546,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v231: lockstep with bench-unfiltered-v238 (privacy reset removes 301, 306, 307, 308).
   // v232: lockstep with bench-unfiltered-v239 (benches 320 and 321 arrive).
   // v233: lockstep with bench-unfiltered-v240 (privacy benches split into 320-328).
-  ["all-benchmarks-v233", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v234: lockstep with bench-unfiltered-v241 (privacy benches 329 to 332).
+  ["all-benchmarks-v234", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1871,7 +1874,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v146: lockstep with bench-unfiltered-v238 (301 and 306 declared a bucket dimension).
   // v147: lockstep with bench-unfiltered-v239 (320 and 321 declare kind, bucket and tier).
   // v148: lockstep with bench-unfiltered-v240 (320-328 declare bucket, tier and kind).
-  ["bench-filters-v148", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v149: lockstep with bench-unfiltered-v241 (privacy benches 329 to 332, kind and tier tabs).
+  ["bench-filters-v149", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 

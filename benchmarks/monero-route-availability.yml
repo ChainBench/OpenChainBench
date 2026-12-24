@@ -1,0 +1,210 @@
+# OpenChainBench. Bench 329
+
+slug: monero-route-availability
+number: "329"
+title: "Monero route uptime: which routes answer with a price"
+seo_title: "Monero (XMR) swap and exchange uptime: availability by route, live"
+seo_description: "Which of {{count}} routes to buy or sell XMR answered with a price, share of probes over 24 hours, with and without an account."
+subtitle: "The share of probes in which each XMR route returned a price, against those in which it refused or did not answer, over 24 hours and all four amounts. A size limit is not downtime and is left out. The selector sets the side."
+category: Trading
+status: live
+metric: "Answered with a price, share of probes"
+unit: pct
+higher_is_better: true
+row_noun: { one: route, many: routes }
+zero_is_a_value: true
+ledger_reliability: false
+
+dimensions:
+  tier:
+    - { value: no-account, label: No account }
+    - { value: account, label: With an account }
+  kind:
+    - { value: buy, label: Buy XMR }
+    - { value: sell, label: Sell XMR }
+
+dimension_labels:
+  tier: Access
+  kind: Side
+
+aggregate_filters:
+  kind: buy
+
+disclaimer: |
+  Availability of a price, not of a completed swap: an answer to a quote
+  request says nothing about settlement.
+
+seo_intro: |
+  A cheap route that is down half the day is not a route. Every ten minutes
+  this bench asks each XMR route for a price at $25, $100, $1,000 and
+  $10,000, and counts the answers: a price, a refusal with its reason, or no
+  answer. The share that came back with a price leads. {{best_name}}
+  answered {{best_p50}} of the time without an account. The cost benches
+  apply their own 95 percent test, amount by amount, where a size refusal
+  counts.
+
+abstract: |
+  Availability is probes that returned a price over probes that returned a
+  price, a refusal (halted, pair disabled, refused destination, not enough
+  liquidity) or an outage (timeout, network error, server error, unexpected
+  body). A refusal for being below the route's minimum or above its maximum
+  is a limit of the amount asked, shown on the cost bench, and is left out
+  of both sides, as are a pair the route does not carry and a rate limit.
+
+methodology:
+  - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
+  - "States. An outage, a refusal with its reason, a pair the route does not carry and a cost of zero are four different things and are recorded apart."
+
+faq:
+  - q: "Which Monero route is the most reliable?"
+    a: "Without an account, {{best_name}} answered {{best_p50}} of its probes with a price over the last 24 hours; with an account, {{best_name:tier:account}} at {{best_p50:tier:account}}."
+  - q: "Does a minimum trade size count as downtime?"
+    a: "No. A route that refuses $25 for being below its minimum is answering; that limit is shown with its reason on the cost bench and left out here. A halt, a refused destination or no answer counts against the route."
+
+source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/privacy-rails
+
+prometheus:
+  window: 24h
+  expected_freshness_seconds: 1800
+  freshness_timestamp_metric: privacy_last_cycle_timestamp_seconds
+
+providers:
+  - slug: eigenwallet
+    name: "eigenwallet"
+    tier: no-account
+    tag: "BTC to XMR atomic swap, independent makers"
+    formula: "Probes of eigenwallet that returned a price, over probes that returned a price, a refusal or an outage, all four amounts, 24h. Size limits (below its minimum, above its maximum), pairs it does not carry and rate limits are left out."
+    queries:
+      p50: 100 * sum(increase(privacy_route_probe_total{route="eigenwallet",asset="XMR",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="eigenwallet",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="eigenwallet",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
+      sample_size: round((sum(increase(privacy_route_probe_total{route="eigenwallet",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="eigenwallet",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0))))
+      series: 100 * sum(increase(privacy_route_probe_total{route="eigenwallet",asset="XMR",outcome="ok"}[1h])) / (sum(increase(privacy_route_probe_total{route="eigenwallet",asset="XMR",outcome=~"ok|refused|outage"}[1h])) - (sum(increase(privacy_route_reason_total{route="eigenwallet",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[1h])) or vector(0)))
+
+  - slug: basicswap
+    name: "BasicSwap"
+    tier: no-account
+    tag: "Atomic swap offer book, no protocol fee"
+    formula: "Probes of BasicSwap that returned a price, over probes that returned a price, a refusal or an outage, all four amounts, 24h. Size limits (below its minimum, above its maximum), pairs it does not carry and rate limits are left out."
+    queries:
+      p50: 100 * sum(increase(privacy_route_probe_total{route="basicswap",asset="XMR",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="basicswap",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="basicswap",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
+      sample_size: round((sum(increase(privacy_route_probe_total{route="basicswap",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="basicswap",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0))))
+      series: 100 * sum(increase(privacy_route_probe_total{route="basicswap",asset="XMR",outcome="ok"}[1h])) / (sum(increase(privacy_route_probe_total{route="basicswap",asset="XMR",outcome=~"ok|refused|outage"}[1h])) - (sum(increase(privacy_route_reason_total{route="basicswap",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[1h])) or vector(0)))
+
+  - slug: retoswap
+    name: "RetoSwap"
+    tier: no-account
+    tag: "Haveno P2P, multisig escrow, 0.8% taker fee"
+    formula: "Probes of RetoSwap that returned a price, over probes that returned a price, a refusal or an outage, all four amounts, 24h. Size limits (below its minimum, above its maximum), pairs it does not carry and rate limits are left out."
+    queries:
+      p50: 100 * sum(increase(privacy_route_probe_total{route="retoswap",asset="XMR",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="retoswap",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="retoswap",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
+      sample_size: round((sum(increase(privacy_route_probe_total{route="retoswap",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="retoswap",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0))))
+      series: 100 * sum(increase(privacy_route_probe_total{route="retoswap",asset="XMR",outcome="ok"}[1h])) / (sum(increase(privacy_route_probe_total{route="retoswap",asset="XMR",outcome=~"ok|refused|outage"}[1h])) - (sum(increase(privacy_route_reason_total{route="retoswap",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[1h])) or vector(0)))
+
+  - slug: bitcoinvn
+    name: "BitcoinVN"
+    tier: no-account
+    tag: "Instant exchange, separate shielded ZEC method"
+    formula: "Probes of BitcoinVN that returned a price, over probes that returned a price, a refusal or an outage, all four amounts, 24h. Size limits (below its minimum, above its maximum), pairs it does not carry and rate limits are left out."
+    queries:
+      p50: 100 * sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="XMR",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="bitcoinvn",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
+      sample_size: round((sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="bitcoinvn",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0))))
+      series: 100 * sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="XMR",outcome="ok"}[1h])) / (sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="XMR",outcome=~"ok|refused|outage"}[1h])) - (sum(increase(privacy_route_reason_total{route="bitcoinvn",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[1h])) or vector(0)))
+
+  - slug: changenow
+    name: "ChangeNOW"
+    tier: no-account
+    tag: "Instant exchange, KYC mandatory for EU residents"
+    formula: "Probes of ChangeNOW that returned a price, over probes that returned a price, a refusal or an outage, all four amounts, 24h. Size limits (below its minimum, above its maximum), pairs it does not carry and rate limits are left out."
+    queries:
+      p50: 100 * sum(increase(privacy_route_probe_total{route="changenow",asset="XMR",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="changenow",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="changenow",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
+      sample_size: round((sum(increase(privacy_route_probe_total{route="changenow",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="changenow",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0))))
+      series: 100 * sum(increase(privacy_route_probe_total{route="changenow",asset="XMR",outcome="ok"}[1h])) / (sum(increase(privacy_route_probe_total{route="changenow",asset="XMR",outcome=~"ok|refused|outage"}[1h])) - (sum(increase(privacy_route_reason_total{route="changenow",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[1h])) or vector(0)))
+
+  - slug: exolix
+    name: "Exolix"
+    tier: no-account
+    tag: "Instant exchange, floating rate"
+    formula: "Probes of Exolix that returned a price, over probes that returned a price, a refusal or an outage, all four amounts, 24h. Size limits (below its minimum, above its maximum), pairs it does not carry and rate limits are left out."
+    queries:
+      p50: 100 * sum(increase(privacy_route_probe_total{route="exolix",asset="XMR",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="exolix",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="exolix",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
+      sample_size: round((sum(increase(privacy_route_probe_total{route="exolix",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="exolix",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0))))
+      series: 100 * sum(increase(privacy_route_probe_total{route="exolix",asset="XMR",outcome="ok"}[1h])) / (sum(increase(privacy_route_probe_total{route="exolix",asset="XMR",outcome=~"ok|refused|outage"}[1h])) - (sum(increase(privacy_route_reason_total{route="exolix",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[1h])) or vector(0)))
+
+  - slug: wagyu
+    name: "Wagyu"
+    tier: no-account
+    tag: "Swap router with an XMR bridge to Hyperliquid"
+    formula: "Probes of Wagyu that returned a price, over probes that returned a price, a refusal or an outage, all four amounts, 24h. Size limits (below its minimum, above its maximum), pairs it does not carry and rate limits are left out."
+    queries:
+      p50: 100 * sum(increase(privacy_route_probe_total{route="wagyu",asset="XMR",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="wagyu",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="wagyu",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
+      sample_size: round((sum(increase(privacy_route_probe_total{route="wagyu",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="wagyu",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0))))
+      series: 100 * sum(increase(privacy_route_probe_total{route="wagyu",asset="XMR",outcome="ok"}[1h])) / (sum(increase(privacy_route_probe_total{route="wagyu",asset="XMR",outcome=~"ok|refused|outage"}[1h])) - (sum(increase(privacy_route_reason_total{route="wagyu",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[1h])) or vector(0)))
+
+  - slug: godex
+    name: "Godex"
+    tier: no-account
+    tag: "Instant exchange, fixed rate, withdrawal fee to confirm"
+    formula: "Probes of Godex that returned a price, over probes that returned a price, a refusal or an outage, all four amounts, 24h. Size limits (below its minimum, above its maximum), pairs it does not carry and rate limits are left out."
+    queries:
+      p50: 100 * sum(increase(privacy_route_probe_total{route="godex",asset="XMR",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="godex",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="godex",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
+      sample_size: round((sum(increase(privacy_route_probe_total{route="godex",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="godex",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0))))
+      series: 100 * sum(increase(privacy_route_probe_total{route="godex",asset="XMR",outcome="ok"}[1h])) / (sum(increase(privacy_route_probe_total{route="godex",asset="XMR",outcome=~"ok|refused|outage"}[1h])) - (sum(increase(privacy_route_reason_total{route="godex",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[1h])) or vector(0)))
+
+  - slug: kraken
+    name: "Kraken"
+    tier: account
+    tag: "Order book, XMR not offered in the EEA"
+    formula: "Probes of Kraken that returned a price, over probes that returned a price, a refusal or an outage, all four amounts, 24h. Size limits (below its minimum, above its maximum), pairs it does not carry and rate limits are left out."
+    queries:
+      p50: 100 * sum(increase(privacy_route_probe_total{route="kraken",asset="XMR",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="kraken",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="kraken",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
+      sample_size: round((sum(increase(privacy_route_probe_total{route="kraken",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="kraken",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0))))
+      series: 100 * sum(increase(privacy_route_probe_total{route="kraken",asset="XMR",outcome="ok"}[1h])) / (sum(increase(privacy_route_probe_total{route="kraken",asset="XMR",outcome=~"ok|refused|outage"}[1h])) - (sum(increase(privacy_route_reason_total{route="kraken",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[1h])) or vector(0)))
+
+  - slug: bitfinex
+    name: "Bitfinex"
+    tier: account
+    tag: "Order book, 0% taker fee"
+    formula: "Probes of Bitfinex that returned a price, over probes that returned a price, a refusal or an outage, all four amounts, 24h. Size limits (below its minimum, above its maximum), pairs it does not carry and rate limits are left out."
+    queries:
+      p50: 100 * sum(increase(privacy_route_probe_total{route="bitfinex",asset="XMR",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="bitfinex",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="bitfinex",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
+      sample_size: round((sum(increase(privacy_route_probe_total{route="bitfinex",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="bitfinex",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0))))
+      series: 100 * sum(increase(privacy_route_probe_total{route="bitfinex",asset="XMR",outcome="ok"}[1h])) / (sum(increase(privacy_route_probe_total{route="bitfinex",asset="XMR",outcome=~"ok|refused|outage"}[1h])) - (sum(increase(privacy_route_reason_total{route="bitfinex",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[1h])) or vector(0)))
+
+  - slug: whitebit
+    name: "WhiteBIT"
+    tier: account
+    tag: "Order book against USDT"
+    formula: "Probes of WhiteBIT that returned a price, over probes that returned a price, a refusal or an outage, all four amounts, 24h. Size limits (below its minimum, above its maximum), pairs it does not carry and rate limits are left out."
+    queries:
+      p50: 100 * sum(increase(privacy_route_probe_total{route="whitebit",asset="XMR",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="whitebit",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="whitebit",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
+      sample_size: round((sum(increase(privacy_route_probe_total{route="whitebit",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="whitebit",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0))))
+      series: 100 * sum(increase(privacy_route_probe_total{route="whitebit",asset="XMR",outcome="ok"}[1h])) / (sum(increase(privacy_route_probe_total{route="whitebit",asset="XMR",outcome=~"ok|refused|outage"}[1h])) - (sum(increase(privacy_route_reason_total{route="whitebit",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[1h])) or vector(0)))
+
+  - slug: hitbtc
+    name: "HitBTC"
+    tier: account
+    tag: "Order book, transparent ZEC withdrawals only"
+    formula: "Probes of HitBTC that returned a price, over probes that returned a price, a refusal or an outage, all four amounts, 24h. Size limits (below its minimum, above its maximum), pairs it does not carry and rate limits are left out."
+    queries:
+      p50: 100 * sum(increase(privacy_route_probe_total{route="hitbtc",asset="XMR",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="hitbtc",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="hitbtc",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
+      sample_size: round((sum(increase(privacy_route_probe_total{route="hitbtc",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="hitbtc",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0))))
+      series: 100 * sum(increase(privacy_route_probe_total{route="hitbtc",asset="XMR",outcome="ok"}[1h])) / (sum(increase(privacy_route_probe_total{route="hitbtc",asset="XMR",outcome=~"ok|refused|outage"}[1h])) - (sum(increase(privacy_route_reason_total{route="hitbtc",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[1h])) or vector(0)))
+
+  - slug: htx
+    name: "HTX"
+    tier: account
+    tag: "Order book, taker fee to confirm"
+    formula: "Probes of HTX that returned a price, over probes that returned a price, a refusal or an outage, all four amounts, 24h. Size limits (below its minimum, above its maximum), pairs it does not carry and rate limits are left out."
+    queries:
+      p50: 100 * sum(increase(privacy_route_probe_total{route="htx",asset="XMR",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="htx",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="htx",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
+      sample_size: round((sum(increase(privacy_route_probe_total{route="htx",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="htx",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0))))
+      series: 100 * sum(increase(privacy_route_probe_total{route="htx",asset="XMR",outcome="ok"}[1h])) / (sum(increase(privacy_route_probe_total{route="htx",asset="XMR",outcome=~"ok|refused|outage"}[1h])) - (sum(increase(privacy_route_reason_total{route="htx",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[1h])) or vector(0)))
+
+  - slug: poloniex
+    name: "Poloniex"
+    tier: account
+    tag: "Order book, fees to confirm"
+    formula: "Probes of Poloniex that returned a price, over probes that returned a price, a refusal or an outage, all four amounts, 24h. Size limits (below its minimum, above its maximum), pairs it does not carry and rate limits are left out."
+    queries:
+      p50: 100 * sum(increase(privacy_route_probe_total{route="poloniex",asset="XMR",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="poloniex",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="poloniex",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
+      sample_size: round((sum(increase(privacy_route_probe_total{route="poloniex",asset="XMR",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="poloniex",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0))))
+      series: 100 * sum(increase(privacy_route_probe_total{route="poloniex",asset="XMR",outcome="ok"}[1h])) / (sum(increase(privacy_route_probe_total{route="poloniex",asset="XMR",outcome=~"ok|refused|outage"}[1h])) - (sum(increase(privacy_route_reason_total{route="poloniex",asset="XMR",outcome="refused",reason=~"below_minimum|above_maximum"}[1h])) or vector(0)))
