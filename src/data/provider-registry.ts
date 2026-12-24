@@ -3505,6 +3505,11 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
       "Centralized exchange listing Zcash against USD and USDC. It withdraws Zcash to shielded addresses and has accepted shielded deposits since November 2026.",
   },
 
+  exolix: {
+    url: "https://exolix.com",
+    description:
+      "Instant exchange with floating and fixed rates and no account, covering Monero among several hundred assets. Its public rate endpoint quotes any amount without a key.",
+  },
   godex: {
     url: "https://godex.io",
     description:

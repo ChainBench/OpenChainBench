@@ -1,0 +1,250 @@
+# OpenChainBench. Bench 331
+
+slug: monero-max-trade-size
+number: "331"
+title: "Largest Monero trade under 1% cost, by route"
+seo_title: "How much XMR can you trade under 1% cost? Largest size by route, live"
+seo_description: "The largest XMR trade each of {{count}} routes takes for under 1 percent all-in, with and without an account, read every ten minutes."
+subtitle: "The largest trade each XMR route takes for less than 1 percent of the amount, every fee included. On an order book it is found on the live book; on a quote route it is the largest probed amount that stays under 1 percent."
+category: Trading
+status: live
+metric: "Largest trade under 1% cost"
+unit: usd
+higher_is_better: true
+row_noun: { one: route, many: routes }
+zero_is_a_value: true
+ledger_reliability: false
+
+dimensions:
+  tier:
+    - { value: no-account, label: No account }
+    - { value: account, label: With an account }
+  kind:
+    - { value: buy, label: Buy XMR }
+    - { value: sell, label: Sell XMR }
+
+dimension_labels:
+  tier: Access
+  kind: Side
+
+aggregate_filters:
+  kind: buy
+
+disclaimer: |
+  Quote routes are probed at four amounts only, so their sizes are lower
+  bounds; order book sizes move with the book.
+
+seo_intro: |
+  The cheapest route for $1,000 is not always the one for $50,000: fixed
+  fees weigh on small trades and depth on large ones. This bench asks how
+  far each XMR route goes before the all-in cost reaches 1 percent.
+  {{best_name}} goes furthest without an account, {{best_p50}}, and
+  {{best_name:tier:account}} with one, {{best_p50:tier:account}}.
+
+abstract: |
+  Order books are walked level by level with the taker fee and, on a buy,
+  the withdrawal fee, and the size is found by bisection to the dollar.
+  Quote routes are only asked four amounts ($25, $100, $1,000, $10,000), so
+  their figure is the largest of those under 1 percent: a lower bound, never
+  an estimate above what was quoted. A route with an unpublished fee or a
+  displayed rate only gets no size.
+
+methodology:
+  - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
+  - "Cost. (value sent minus value received) over value sent, in basis points, both legs at one reference mid: the median of Kraken, Coinbase, Bitfinex and CoinGecko, read once per cycle and never used when older than three minutes. A negative cost is a real reading and is published as read."
+  - "Fees a quote leaves out are added from the route's own published figures and shown on their own line: an order book's taker fee and, on a buy, its withdrawal fee. The fee of your own wallet's send transaction is left out on every route alike."
+  - "States. An outage, a refusal with its reason, a pair the route does not carry and a cost of zero are four different things and are recorded apart."
+
+faq:
+  - q: "Where can I trade a large amount of XMR?"
+    a: "Without an account, {{best_name}} takes up to {{best_p50}} under 1 percent all-in; with an account, {{best_name:tier:account}} up to {{best_p50:tier:account}}, as 24-hour medians."
+
+source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/privacy-rails
+
+prometheus:
+  window: 24h
+  expected_freshness_seconds: 1800
+  freshness_timestamp_metric: privacy_last_cycle_timestamp_seconds
+
+providers:
+  - slug: eigenwallet
+    name: "eigenwallet"
+    tier: no-account
+    tag: "BTC to XMR atomic swap, independent makers"
+    formula: "Largest XMR trade on eigenwallet costing under 1 percent all-in, 24h median of ten-minute readings. Order books: exact on the live book. Quote routes: the largest of the four probed amounts under 1 percent, a lower bound."
+    queries:
+      p50: quantile_over_time(0.50, ((max(privacy_route_max_size_under_1pct_usd{route="eigenwallet",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="eigenwallet",asset="XMR"})) * (min(privacy_route_fees_complete{route="eigenwallet",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="eigenwallet",asset="XMR"})) > 0))[24h:5m])
+      p90: quantile_over_time(0.90, ((max(privacy_route_max_size_under_1pct_usd{route="eigenwallet",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="eigenwallet",asset="XMR"})) * (min(privacy_route_fees_complete{route="eigenwallet",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="eigenwallet",asset="XMR"})) > 0))[24h:5m])
+      p99: quantile_over_time(0.99, ((max(privacy_route_max_size_under_1pct_usd{route="eigenwallet",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="eigenwallet",asset="XMR"})) * (min(privacy_route_fees_complete{route="eigenwallet",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="eigenwallet",asset="XMR"})) > 0))[24h:5m])
+      mean: avg_over_time(((max(privacy_route_max_size_under_1pct_usd{route="eigenwallet",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="eigenwallet",asset="XMR"})) * (min(privacy_route_fees_complete{route="eigenwallet",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="eigenwallet",asset="XMR"})) > 0))[24h:5m])
+      sample_size: count_over_time(((max(privacy_route_max_size_under_1pct_usd{route="eigenwallet",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="eigenwallet",asset="XMR"})) * (min(privacy_route_fees_complete{route="eigenwallet",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="eigenwallet",asset="XMR"})) > 0))[24h:10m])
+      series: ((max(privacy_route_max_size_under_1pct_usd{route="eigenwallet",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="eigenwallet",asset="XMR"})) * (min(privacy_route_fees_complete{route="eigenwallet",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="eigenwallet",asset="XMR"})) > 0))
+
+  - slug: basicswap
+    name: "BasicSwap"
+    tier: no-account
+    tag: "Atomic swap offer book, no protocol fee"
+    formula: "Largest XMR trade on BasicSwap costing under 1 percent all-in, 24h median of ten-minute readings. Order books: exact on the live book. Quote routes: the largest of the four probed amounts under 1 percent, a lower bound."
+    queries:
+      p50: quantile_over_time(0.50, ((max(privacy_route_max_size_under_1pct_usd{route="basicswap",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="basicswap",asset="XMR"})) * (min(privacy_route_fees_complete{route="basicswap",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="basicswap",asset="XMR"})) > 0))[24h:5m])
+      p90: quantile_over_time(0.90, ((max(privacy_route_max_size_under_1pct_usd{route="basicswap",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="basicswap",asset="XMR"})) * (min(privacy_route_fees_complete{route="basicswap",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="basicswap",asset="XMR"})) > 0))[24h:5m])
+      p99: quantile_over_time(0.99, ((max(privacy_route_max_size_under_1pct_usd{route="basicswap",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="basicswap",asset="XMR"})) * (min(privacy_route_fees_complete{route="basicswap",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="basicswap",asset="XMR"})) > 0))[24h:5m])
+      mean: avg_over_time(((max(privacy_route_max_size_under_1pct_usd{route="basicswap",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="basicswap",asset="XMR"})) * (min(privacy_route_fees_complete{route="basicswap",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="basicswap",asset="XMR"})) > 0))[24h:5m])
+      sample_size: count_over_time(((max(privacy_route_max_size_under_1pct_usd{route="basicswap",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="basicswap",asset="XMR"})) * (min(privacy_route_fees_complete{route="basicswap",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="basicswap",asset="XMR"})) > 0))[24h:10m])
+      series: ((max(privacy_route_max_size_under_1pct_usd{route="basicswap",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="basicswap",asset="XMR"})) * (min(privacy_route_fees_complete{route="basicswap",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="basicswap",asset="XMR"})) > 0))
+
+  - slug: retoswap
+    name: "RetoSwap"
+    tier: no-account
+    tag: "Haveno P2P, multisig escrow, 0.8% taker fee"
+    formula: "Largest XMR trade on RetoSwap costing under 1 percent all-in, 24h median of ten-minute readings. Order books: exact on the live book. Quote routes: the largest of the four probed amounts under 1 percent, a lower bound."
+    queries:
+      p50: quantile_over_time(0.50, ((max(privacy_route_max_size_under_1pct_usd{route="retoswap",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="retoswap",asset="XMR"})) * (min(privacy_route_fees_complete{route="retoswap",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="retoswap",asset="XMR"})) > 0))[24h:5m])
+      p90: quantile_over_time(0.90, ((max(privacy_route_max_size_under_1pct_usd{route="retoswap",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="retoswap",asset="XMR"})) * (min(privacy_route_fees_complete{route="retoswap",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="retoswap",asset="XMR"})) > 0))[24h:5m])
+      p99: quantile_over_time(0.99, ((max(privacy_route_max_size_under_1pct_usd{route="retoswap",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="retoswap",asset="XMR"})) * (min(privacy_route_fees_complete{route="retoswap",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="retoswap",asset="XMR"})) > 0))[24h:5m])
+      mean: avg_over_time(((max(privacy_route_max_size_under_1pct_usd{route="retoswap",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="retoswap",asset="XMR"})) * (min(privacy_route_fees_complete{route="retoswap",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="retoswap",asset="XMR"})) > 0))[24h:5m])
+      sample_size: count_over_time(((max(privacy_route_max_size_under_1pct_usd{route="retoswap",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="retoswap",asset="XMR"})) * (min(privacy_route_fees_complete{route="retoswap",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="retoswap",asset="XMR"})) > 0))[24h:10m])
+      series: ((max(privacy_route_max_size_under_1pct_usd{route="retoswap",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="retoswap",asset="XMR"})) * (min(privacy_route_fees_complete{route="retoswap",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="retoswap",asset="XMR"})) > 0))
+
+  - slug: bitcoinvn
+    name: "BitcoinVN"
+    tier: no-account
+    tag: "Instant exchange, separate shielded ZEC method"
+    formula: "Largest XMR trade on BitcoinVN costing under 1 percent all-in, 24h median of ten-minute readings. Order books: exact on the live book. Quote routes: the largest of the four probed amounts under 1 percent, a lower bound."
+    queries:
+      p50: quantile_over_time(0.50, ((max(privacy_route_max_size_under_1pct_usd{route="bitcoinvn",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="bitcoinvn",asset="XMR"})) * (min(privacy_route_fees_complete{route="bitcoinvn",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="bitcoinvn",asset="XMR"})) > 0))[24h:5m])
+      p90: quantile_over_time(0.90, ((max(privacy_route_max_size_under_1pct_usd{route="bitcoinvn",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="bitcoinvn",asset="XMR"})) * (min(privacy_route_fees_complete{route="bitcoinvn",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="bitcoinvn",asset="XMR"})) > 0))[24h:5m])
+      p99: quantile_over_time(0.99, ((max(privacy_route_max_size_under_1pct_usd{route="bitcoinvn",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="bitcoinvn",asset="XMR"})) * (min(privacy_route_fees_complete{route="bitcoinvn",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="bitcoinvn",asset="XMR"})) > 0))[24h:5m])
+      mean: avg_over_time(((max(privacy_route_max_size_under_1pct_usd{route="bitcoinvn",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="bitcoinvn",asset="XMR"})) * (min(privacy_route_fees_complete{route="bitcoinvn",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="bitcoinvn",asset="XMR"})) > 0))[24h:5m])
+      sample_size: count_over_time(((max(privacy_route_max_size_under_1pct_usd{route="bitcoinvn",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="bitcoinvn",asset="XMR"})) * (min(privacy_route_fees_complete{route="bitcoinvn",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="bitcoinvn",asset="XMR"})) > 0))[24h:10m])
+      series: ((max(privacy_route_max_size_under_1pct_usd{route="bitcoinvn",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="bitcoinvn",asset="XMR"})) * (min(privacy_route_fees_complete{route="bitcoinvn",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="bitcoinvn",asset="XMR"})) > 0))
+
+  - slug: changenow
+    name: "ChangeNOW"
+    tier: no-account
+    tag: "Instant exchange, KYC mandatory for EU residents"
+    formula: "Largest XMR trade on ChangeNOW costing under 1 percent all-in, 24h median of ten-minute readings. Order books: exact on the live book. Quote routes: the largest of the four probed amounts under 1 percent, a lower bound."
+    queries:
+      p50: quantile_over_time(0.50, ((max(privacy_route_max_size_under_1pct_usd{route="changenow",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="changenow",asset="XMR"})) * (min(privacy_route_fees_complete{route="changenow",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="changenow",asset="XMR"})) > 0))[24h:5m])
+      p90: quantile_over_time(0.90, ((max(privacy_route_max_size_under_1pct_usd{route="changenow",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="changenow",asset="XMR"})) * (min(privacy_route_fees_complete{route="changenow",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="changenow",asset="XMR"})) > 0))[24h:5m])
+      p99: quantile_over_time(0.99, ((max(privacy_route_max_size_under_1pct_usd{route="changenow",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="changenow",asset="XMR"})) * (min(privacy_route_fees_complete{route="changenow",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="changenow",asset="XMR"})) > 0))[24h:5m])
+      mean: avg_over_time(((max(privacy_route_max_size_under_1pct_usd{route="changenow",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="changenow",asset="XMR"})) * (min(privacy_route_fees_complete{route="changenow",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="changenow",asset="XMR"})) > 0))[24h:5m])
+      sample_size: count_over_time(((max(privacy_route_max_size_under_1pct_usd{route="changenow",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="changenow",asset="XMR"})) * (min(privacy_route_fees_complete{route="changenow",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="changenow",asset="XMR"})) > 0))[24h:10m])
+      series: ((max(privacy_route_max_size_under_1pct_usd{route="changenow",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="changenow",asset="XMR"})) * (min(privacy_route_fees_complete{route="changenow",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="changenow",asset="XMR"})) > 0))
+
+  - slug: exolix
+    name: "Exolix"
+    tier: no-account
+    tag: "Instant exchange, floating rate"
+    formula: "Largest XMR trade on Exolix costing under 1 percent all-in, 24h median of ten-minute readings. Order books: exact on the live book. Quote routes: the largest of the four probed amounts under 1 percent, a lower bound."
+    queries:
+      p50: quantile_over_time(0.50, ((max(privacy_route_max_size_under_1pct_usd{route="exolix",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="exolix",asset="XMR"})) * (min(privacy_route_fees_complete{route="exolix",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="exolix",asset="XMR"})) > 0))[24h:5m])
+      p90: quantile_over_time(0.90, ((max(privacy_route_max_size_under_1pct_usd{route="exolix",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="exolix",asset="XMR"})) * (min(privacy_route_fees_complete{route="exolix",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="exolix",asset="XMR"})) > 0))[24h:5m])
+      p99: quantile_over_time(0.99, ((max(privacy_route_max_size_under_1pct_usd{route="exolix",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="exolix",asset="XMR"})) * (min(privacy_route_fees_complete{route="exolix",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="exolix",asset="XMR"})) > 0))[24h:5m])
+      mean: avg_over_time(((max(privacy_route_max_size_under_1pct_usd{route="exolix",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="exolix",asset="XMR"})) * (min(privacy_route_fees_complete{route="exolix",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="exolix",asset="XMR"})) > 0))[24h:5m])
+      sample_size: count_over_time(((max(privacy_route_max_size_under_1pct_usd{route="exolix",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="exolix",asset="XMR"})) * (min(privacy_route_fees_complete{route="exolix",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="exolix",asset="XMR"})) > 0))[24h:10m])
+      series: ((max(privacy_route_max_size_under_1pct_usd{route="exolix",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="exolix",asset="XMR"})) * (min(privacy_route_fees_complete{route="exolix",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="exolix",asset="XMR"})) > 0))
+
+  - slug: wagyu
+    name: "Wagyu"
+    tier: no-account
+    tag: "Swap router with an XMR bridge to Hyperliquid"
+    formula: "Largest XMR trade on Wagyu costing under 1 percent all-in, 24h median of ten-minute readings. Order books: exact on the live book. Quote routes: the largest of the four probed amounts under 1 percent, a lower bound."
+    queries:
+      p50: quantile_over_time(0.50, ((max(privacy_route_max_size_under_1pct_usd{route="wagyu",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="wagyu",asset="XMR"})) * (min(privacy_route_fees_complete{route="wagyu",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="wagyu",asset="XMR"})) > 0))[24h:5m])
+      p90: quantile_over_time(0.90, ((max(privacy_route_max_size_under_1pct_usd{route="wagyu",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="wagyu",asset="XMR"})) * (min(privacy_route_fees_complete{route="wagyu",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="wagyu",asset="XMR"})) > 0))[24h:5m])
+      p99: quantile_over_time(0.99, ((max(privacy_route_max_size_under_1pct_usd{route="wagyu",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="wagyu",asset="XMR"})) * (min(privacy_route_fees_complete{route="wagyu",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="wagyu",asset="XMR"})) > 0))[24h:5m])
+      mean: avg_over_time(((max(privacy_route_max_size_under_1pct_usd{route="wagyu",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="wagyu",asset="XMR"})) * (min(privacy_route_fees_complete{route="wagyu",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="wagyu",asset="XMR"})) > 0))[24h:5m])
+      sample_size: count_over_time(((max(privacy_route_max_size_under_1pct_usd{route="wagyu",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="wagyu",asset="XMR"})) * (min(privacy_route_fees_complete{route="wagyu",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="wagyu",asset="XMR"})) > 0))[24h:10m])
+      series: ((max(privacy_route_max_size_under_1pct_usd{route="wagyu",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="wagyu",asset="XMR"})) * (min(privacy_route_fees_complete{route="wagyu",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="wagyu",asset="XMR"})) > 0))
+
+  - slug: godex
+    name: "Godex"
+    tier: no-account
+    tag: "Instant exchange, fixed rate, withdrawal fee to confirm"
+    formula: "Largest XMR trade on Godex costing under 1 percent all-in, 24h median of ten-minute readings. Order books: exact on the live book. Quote routes: the largest of the four probed amounts under 1 percent, a lower bound."
+    queries:
+      p50: quantile_over_time(0.50, ((max(privacy_route_max_size_under_1pct_usd{route="godex",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="godex",asset="XMR"})) * (min(privacy_route_fees_complete{route="godex",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="godex",asset="XMR"})) > 0))[24h:5m])
+      p90: quantile_over_time(0.90, ((max(privacy_route_max_size_under_1pct_usd{route="godex",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="godex",asset="XMR"})) * (min(privacy_route_fees_complete{route="godex",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="godex",asset="XMR"})) > 0))[24h:5m])
+      p99: quantile_over_time(0.99, ((max(privacy_route_max_size_under_1pct_usd{route="godex",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="godex",asset="XMR"})) * (min(privacy_route_fees_complete{route="godex",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="godex",asset="XMR"})) > 0))[24h:5m])
+      mean: avg_over_time(((max(privacy_route_max_size_under_1pct_usd{route="godex",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="godex",asset="XMR"})) * (min(privacy_route_fees_complete{route="godex",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="godex",asset="XMR"})) > 0))[24h:5m])
+      sample_size: count_over_time(((max(privacy_route_max_size_under_1pct_usd{route="godex",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="godex",asset="XMR"})) * (min(privacy_route_fees_complete{route="godex",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="godex",asset="XMR"})) > 0))[24h:10m])
+      series: ((max(privacy_route_max_size_under_1pct_usd{route="godex",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="godex",asset="XMR"})) * (min(privacy_route_fees_complete{route="godex",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="godex",asset="XMR"})) > 0))
+
+  - slug: kraken
+    name: "Kraken"
+    tier: account
+    tag: "Order book, XMR not offered in the EEA"
+    formula: "Largest XMR trade on Kraken costing under 1 percent all-in, 24h median of ten-minute readings. Order books: exact on the live book. Quote routes: the largest of the four probed amounts under 1 percent, a lower bound."
+    queries:
+      p50: quantile_over_time(0.50, ((max(privacy_route_max_size_under_1pct_usd{route="kraken",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="kraken",asset="XMR"})) * (min(privacy_route_fees_complete{route="kraken",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="kraken",asset="XMR"})) > 0))[24h:5m])
+      p90: quantile_over_time(0.90, ((max(privacy_route_max_size_under_1pct_usd{route="kraken",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="kraken",asset="XMR"})) * (min(privacy_route_fees_complete{route="kraken",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="kraken",asset="XMR"})) > 0))[24h:5m])
+      p99: quantile_over_time(0.99, ((max(privacy_route_max_size_under_1pct_usd{route="kraken",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="kraken",asset="XMR"})) * (min(privacy_route_fees_complete{route="kraken",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="kraken",asset="XMR"})) > 0))[24h:5m])
+      mean: avg_over_time(((max(privacy_route_max_size_under_1pct_usd{route="kraken",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="kraken",asset="XMR"})) * (min(privacy_route_fees_complete{route="kraken",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="kraken",asset="XMR"})) > 0))[24h:5m])
+      sample_size: count_over_time(((max(privacy_route_max_size_under_1pct_usd{route="kraken",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="kraken",asset="XMR"})) * (min(privacy_route_fees_complete{route="kraken",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="kraken",asset="XMR"})) > 0))[24h:10m])
+      series: ((max(privacy_route_max_size_under_1pct_usd{route="kraken",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="kraken",asset="XMR"})) * (min(privacy_route_fees_complete{route="kraken",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="kraken",asset="XMR"})) > 0))
+
+  - slug: bitfinex
+    name: "Bitfinex"
+    tier: account
+    tag: "Order book, 0% taker fee"
+    formula: "Largest XMR trade on Bitfinex costing under 1 percent all-in, 24h median of ten-minute readings. Order books: exact on the live book. Quote routes: the largest of the four probed amounts under 1 percent, a lower bound."
+    queries:
+      p50: quantile_over_time(0.50, ((max(privacy_route_max_size_under_1pct_usd{route="bitfinex",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="bitfinex",asset="XMR"})) * (min(privacy_route_fees_complete{route="bitfinex",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="bitfinex",asset="XMR"})) > 0))[24h:5m])
+      p90: quantile_over_time(0.90, ((max(privacy_route_max_size_under_1pct_usd{route="bitfinex",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="bitfinex",asset="XMR"})) * (min(privacy_route_fees_complete{route="bitfinex",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="bitfinex",asset="XMR"})) > 0))[24h:5m])
+      p99: quantile_over_time(0.99, ((max(privacy_route_max_size_under_1pct_usd{route="bitfinex",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="bitfinex",asset="XMR"})) * (min(privacy_route_fees_complete{route="bitfinex",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="bitfinex",asset="XMR"})) > 0))[24h:5m])
+      mean: avg_over_time(((max(privacy_route_max_size_under_1pct_usd{route="bitfinex",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="bitfinex",asset="XMR"})) * (min(privacy_route_fees_complete{route="bitfinex",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="bitfinex",asset="XMR"})) > 0))[24h:5m])
+      sample_size: count_over_time(((max(privacy_route_max_size_under_1pct_usd{route="bitfinex",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="bitfinex",asset="XMR"})) * (min(privacy_route_fees_complete{route="bitfinex",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="bitfinex",asset="XMR"})) > 0))[24h:10m])
+      series: ((max(privacy_route_max_size_under_1pct_usd{route="bitfinex",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="bitfinex",asset="XMR"})) * (min(privacy_route_fees_complete{route="bitfinex",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="bitfinex",asset="XMR"})) > 0))
+
+  - slug: whitebit
+    name: "WhiteBIT"
+    tier: account
+    tag: "Order book against USDT"
+    formula: "Largest XMR trade on WhiteBIT costing under 1 percent all-in, 24h median of ten-minute readings. Order books: exact on the live book. Quote routes: the largest of the four probed amounts under 1 percent, a lower bound."
+    queries:
+      p50: quantile_over_time(0.50, ((max(privacy_route_max_size_under_1pct_usd{route="whitebit",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="whitebit",asset="XMR"})) * (min(privacy_route_fees_complete{route="whitebit",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="whitebit",asset="XMR"})) > 0))[24h:5m])
+      p90: quantile_over_time(0.90, ((max(privacy_route_max_size_under_1pct_usd{route="whitebit",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="whitebit",asset="XMR"})) * (min(privacy_route_fees_complete{route="whitebit",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="whitebit",asset="XMR"})) > 0))[24h:5m])
+      p99: quantile_over_time(0.99, ((max(privacy_route_max_size_under_1pct_usd{route="whitebit",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="whitebit",asset="XMR"})) * (min(privacy_route_fees_complete{route="whitebit",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="whitebit",asset="XMR"})) > 0))[24h:5m])
+      mean: avg_over_time(((max(privacy_route_max_size_under_1pct_usd{route="whitebit",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="whitebit",asset="XMR"})) * (min(privacy_route_fees_complete{route="whitebit",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="whitebit",asset="XMR"})) > 0))[24h:5m])
+      sample_size: count_over_time(((max(privacy_route_max_size_under_1pct_usd{route="whitebit",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="whitebit",asset="XMR"})) * (min(privacy_route_fees_complete{route="whitebit",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="whitebit",asset="XMR"})) > 0))[24h:10m])
+      series: ((max(privacy_route_max_size_under_1pct_usd{route="whitebit",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="whitebit",asset="XMR"})) * (min(privacy_route_fees_complete{route="whitebit",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="whitebit",asset="XMR"})) > 0))
+
+  - slug: hitbtc
+    name: "HitBTC"
+    tier: account
+    tag: "Order book, transparent ZEC withdrawals only"
+    formula: "Largest XMR trade on HitBTC costing under 1 percent all-in, 24h median of ten-minute readings. Order books: exact on the live book. Quote routes: the largest of the four probed amounts under 1 percent, a lower bound."
+    queries:
+      p50: quantile_over_time(0.50, ((max(privacy_route_max_size_under_1pct_usd{route="hitbtc",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="hitbtc",asset="XMR"})) * (min(privacy_route_fees_complete{route="hitbtc",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="hitbtc",asset="XMR"})) > 0))[24h:5m])
+      p90: quantile_over_time(0.90, ((max(privacy_route_max_size_under_1pct_usd{route="hitbtc",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="hitbtc",asset="XMR"})) * (min(privacy_route_fees_complete{route="hitbtc",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="hitbtc",asset="XMR"})) > 0))[24h:5m])
+      p99: quantile_over_time(0.99, ((max(privacy_route_max_size_under_1pct_usd{route="hitbtc",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="hitbtc",asset="XMR"})) * (min(privacy_route_fees_complete{route="hitbtc",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="hitbtc",asset="XMR"})) > 0))[24h:5m])
+      mean: avg_over_time(((max(privacy_route_max_size_under_1pct_usd{route="hitbtc",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="hitbtc",asset="XMR"})) * (min(privacy_route_fees_complete{route="hitbtc",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="hitbtc",asset="XMR"})) > 0))[24h:5m])
+      sample_size: count_over_time(((max(privacy_route_max_size_under_1pct_usd{route="hitbtc",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="hitbtc",asset="XMR"})) * (min(privacy_route_fees_complete{route="hitbtc",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="hitbtc",asset="XMR"})) > 0))[24h:10m])
+      series: ((max(privacy_route_max_size_under_1pct_usd{route="hitbtc",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="hitbtc",asset="XMR"})) * (min(privacy_route_fees_complete{route="hitbtc",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="hitbtc",asset="XMR"})) > 0))
+
+  - slug: htx
+    name: "HTX"
+    tier: account
+    tag: "Order book, taker fee to confirm"
+    formula: "Largest XMR trade on HTX costing under 1 percent all-in, 24h median of ten-minute readings. Order books: exact on the live book. Quote routes: the largest of the four probed amounts under 1 percent, a lower bound."
+    queries:
+      p50: quantile_over_time(0.50, ((max(privacy_route_max_size_under_1pct_usd{route="htx",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="htx",asset="XMR"})) * (min(privacy_route_fees_complete{route="htx",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="htx",asset="XMR"})) > 0))[24h:5m])
+      p90: quantile_over_time(0.90, ((max(privacy_route_max_size_under_1pct_usd{route="htx",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="htx",asset="XMR"})) * (min(privacy_route_fees_complete{route="htx",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="htx",asset="XMR"})) > 0))[24h:5m])
+      p99: quantile_over_time(0.99, ((max(privacy_route_max_size_under_1pct_usd{route="htx",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="htx",asset="XMR"})) * (min(privacy_route_fees_complete{route="htx",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="htx",asset="XMR"})) > 0))[24h:5m])
+      mean: avg_over_time(((max(privacy_route_max_size_under_1pct_usd{route="htx",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="htx",asset="XMR"})) * (min(privacy_route_fees_complete{route="htx",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="htx",asset="XMR"})) > 0))[24h:5m])
+      sample_size: count_over_time(((max(privacy_route_max_size_under_1pct_usd{route="htx",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="htx",asset="XMR"})) * (min(privacy_route_fees_complete{route="htx",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="htx",asset="XMR"})) > 0))[24h:10m])
+      series: ((max(privacy_route_max_size_under_1pct_usd{route="htx",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="htx",asset="XMR"})) * (min(privacy_route_fees_complete{route="htx",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="htx",asset="XMR"})) > 0))
+
+  - slug: poloniex
+    name: "Poloniex"
+    tier: account
+    tag: "Order book, fees to confirm"
+    formula: "Largest XMR trade on Poloniex costing under 1 percent all-in, 24h median of ten-minute readings. Order books: exact on the live book. Quote routes: the largest of the four probed amounts under 1 percent, a lower bound."
+    queries:
+      p50: quantile_over_time(0.50, ((max(privacy_route_max_size_under_1pct_usd{route="poloniex",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="poloniex",asset="XMR"})) * (min(privacy_route_fees_complete{route="poloniex",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="poloniex",asset="XMR"})) > 0))[24h:5m])
+      p90: quantile_over_time(0.90, ((max(privacy_route_max_size_under_1pct_usd{route="poloniex",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="poloniex",asset="XMR"})) * (min(privacy_route_fees_complete{route="poloniex",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="poloniex",asset="XMR"})) > 0))[24h:5m])
+      p99: quantile_over_time(0.99, ((max(privacy_route_max_size_under_1pct_usd{route="poloniex",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="poloniex",asset="XMR"})) * (min(privacy_route_fees_complete{route="poloniex",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="poloniex",asset="XMR"})) > 0))[24h:5m])
+      mean: avg_over_time(((max(privacy_route_max_size_under_1pct_usd{route="poloniex",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="poloniex",asset="XMR"})) * (min(privacy_route_fees_complete{route="poloniex",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="poloniex",asset="XMR"})) > 0))[24h:5m])
+      sample_size: count_over_time(((max(privacy_route_max_size_under_1pct_usd{route="poloniex",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="poloniex",asset="XMR"})) * (min(privacy_route_fees_complete{route="poloniex",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="poloniex",asset="XMR"})) > 0))[24h:10m])
+      series: ((max(privacy_route_max_size_under_1pct_usd{route="poloniex",asset="XMR",method="book"}) or max(privacy_route_max_size_under_1pct_usd{route="poloniex",asset="XMR"})) * (min(privacy_route_fees_complete{route="poloniex",asset="XMR"}) > 0) * ((1 - max(privacy_route_indicative{route="poloniex",asset="XMR"})) > 0))

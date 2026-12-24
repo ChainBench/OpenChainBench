@@ -1,6 +1,6 @@
 /**
- * Server-side data for the /privacy-coins hub. Reads the privacy-rails
- * harness (benches 320 and 321) straight from Prometheus, like the
+ * Server-side data for the /privacy-coins hub and its asset pages. Reads
+ * the privacy-rails harness (benches 320 to 332) straight from Prometheus, like the
  * prediction-markets hub reads pm-cohort-stats, in one fan-out of instant
  * queries, cached for five minutes.
  *
@@ -50,6 +50,10 @@ export type PrivacyHubData = {
   p2pOffers: Record<string, number>;
   /** Order book depth within 1% of mid, both sides, by route|asset. */
   depth: Record<string, number>;
+  /** Share of probes that returned a price, all amounts, 24h, size
+   *  refusals left out, by route|asset|kind, with the route's cohort.
+   *  Benches 329 and 330. */
+  availability: Record<string, { cohort: "no_account" | "account"; share: number }>;
   asOf: string | null;
 };
 
@@ -88,7 +92,7 @@ export async function fetchPrivacyHubFresh(): Promise<PrivacyHubData | null> {
   } catch {
     return null;
   }
-  const [cost, ok, decisive, fees, dest, ind, ann, reasons, addr, verdict, steps, gaps, maxSize, refAge, last, recent, refPx, offers, depthV] =
+  const [cost, ok, decisive, fees, dest, ind, ann, reasons, addr, verdict, steps, gaps, maxSize, refAge, last, recent, refPx, offers, depthV, okRoute, decRoute, sizeRoute] =
     await Promise.all([
       vec(prom, `avg by (${BY}) (quantile_over_time(0.50, privacy_route_cost_bps[24h]))`),
       vec(prom, `sum by (${BY}) (increase(privacy_route_probe_total{outcome="ok"}[24h]))`),
@@ -109,6 +113,9 @@ export async function fetchPrivacyHubFresh(): Promise<PrivacyHubData | null> {
       vec(prom, `avg by (asset) (privacy_ref_price_usd)`),
       vec(prom, `max by (route,asset,kind) (privacy_p2p_offers)`),
       vec(prom, `sum by (route,asset) (privacy_book_depth_1pct_usd)`),
+      vec(prom, `sum by (route,cohort,asset,kind) (increase(privacy_route_probe_total{outcome="ok"}[24h]))`),
+      vec(prom, `sum by (route,cohort,asset,kind) (increase(privacy_route_probe_total{outcome=~"ok|refused|outage"}[24h]))`),
+      vec(prom, `sum by (route,cohort,asset,kind) (increase(privacy_route_reason_total{outcome="refused",reason=~"below_minimum|above_maximum"}[24h]))`),
     ]);
 
   const rowKey = (l: Record<string, string>) => `${l.asset}|${l.kind}|${l.bucket}|${l.route}`;
@@ -204,6 +211,21 @@ export async function fetchPrivacyHubFresh(): Promise<PrivacyHubData | null> {
   const depth: Record<string, number> = {};
   for (const v of depthV) depth[`${v.labels.route}|${v.labels.asset}`] = v.value;
 
+  const availability: PrivacyHubData["availability"] = {};
+  const rk = (l: Record<string, string>) => `${l.route}|${l.asset}|${l.kind}`;
+  const okR = new Map(okRoute.map((v) => [rk(v.labels), v.value]));
+  // Same definition as benches 329 and 330: a size refusal (below a
+  // minimum, above a maximum) is a limit of the amount, not downtime.
+  const sizeR = new Map(sizeRoute.map((v) => [rk(v.labels), v.value]));
+  for (const v of decRoute) {
+    const den = v.value - (sizeR.get(rk(v.labels)) ?? 0);
+    if (den <= 0) continue;
+    availability[rk(v.labels)] = {
+      cohort: v.labels.cohort === "account" ? "account" : "no_account",
+      share: (okR.get(rk(v.labels)) ?? 0) / den,
+    };
+  }
+
   return {
     cells,
     zecAddresses: [...byRoute.values()].sort((a, b) => a.route.localeCompare(b.route)),
@@ -216,11 +238,12 @@ export async function fetchPrivacyHubFresh(): Promise<PrivacyHubData | null> {
     refUSD,
     p2pOffers,
     depth,
+    availability,
     asOf: ts ? new Date(ts * 1000).toISOString() : null,
   };
 }
 
-export const fetchPrivacyHub = unstable_cache(fetchPrivacyHubFresh, ["privacy-hub-v3"], {
+export const fetchPrivacyHub = unstable_cache(fetchPrivacyHubFresh, ["privacy-hub-v4"], {
   revalidate: 300,
   tags: ["privacy-hub"],
 });

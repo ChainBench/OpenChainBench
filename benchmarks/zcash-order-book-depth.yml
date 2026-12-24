@@ -36,10 +36,7 @@ abstract: |
 methodology:
   - "A book capped below 1 percent of its mid would understate depth; every book here reached it on 2026-12-24."
   - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
-  - "Cost. (value sent minus value received) over value sent, in basis points, both legs at one reference mid: the median of Kraken, Coinbase, Bitfinex and CoinGecko, read once per cycle and never used when older than three minutes. A negative cost is a real reading and is published as read."
-  - "Fees a quote leaves out are added from the route's own published figures and shown on their own line: an order book's taker fee and, on a buy, its withdrawal fee. The fee of your own wallet's send transaction is left out on every route alike."
   - "States. An outage, a refusal with its reason, a pair the route does not carry and a cost of zero are four different things and are recorded apart."
-  - "Ranking. A route is ranked when it quoted the amount, delivers to the destination, answered 95 percent of its probes over 24 hours, quoted within the last hour and has every fee published. The others stay on the board with their figures and the condition they miss. Routes with and without an account are ranked apart."
 
 faq:
   - q: "Where is Zcash most liquid?"
