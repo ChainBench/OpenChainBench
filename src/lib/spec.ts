@@ -26,8 +26,11 @@ import {
   draftPlaceholderForSpec,
   filterSig,
   loadSpecsUncached,
+  parseFilterSig,
+  specToBenchmark,
   type BenchmarkFilters,
 } from "@/lib/materialize/load";
+import { DEV_ONLY_BENCH_SLUGS, IS_PRODUCTION } from "@/lib/removed-benches";
 import { readMaterialized } from "@/lib/materialize/store";
 import { loadAggregateFromBlob } from "@/lib/aggregate-blob";
 import { loadBenchViewFromBlob } from "@/lib/bench-blob";
@@ -293,6 +296,25 @@ export function slimBenchmarkForCache(b: Benchmark): Benchmark {
   };
 }
 
+/**
+ * Staging only, dev-only benches only: when no worker blob exists, compute
+ * the view from Prometheus here, the way the worker would. The worker
+ * builds from main, so a bench merged to dev has no blob until it reaches
+ * main, and its page would 404 on staging while it is under review.
+ * Production never takes this path (IS_PRODUCTION), and a bench that has a
+ * blob never does either: the blob always wins.
+ */
+async function liveOnStaging(spec: Spec, sig: string): Promise<Benchmark | null> {
+  if (IS_PRODUCTION || !DEV_ONLY_BENCH_SLUGS.has(spec.slug) || !process.env.PROMETHEUS_URL) return null;
+  try {
+    const b = await specToBenchmark(spec, parseFilterSig(sig));
+    return b.status === "draft" && spec.status === "live" ? null : b;
+  } catch (err) {
+    console.warn(`[spec] live staging view failed for ${spec.slug}/${sig || "all"}: ${err instanceof Error ? err.message : err}`);
+    return null;
+  }
+}
+
 // Per-bench unfiltered cache. ONE unstable_cache entry per slug so a
 // transient Prom hiccup on bench A doesn't poison the cache for benches
 // B, C, ...Z. Inside: if a spec marked `status: live` collapses to a
@@ -316,6 +338,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
     // Fallback: Redis-via-SRH. Kept until Phase 3 fully retires SRH.
     const stored = await benchFromStore(slug, "");
     if (stored) return slimBenchmarkForCache(overlayEditorial(stored, spec));
+    const live = await liveOnStaging(spec, "");
+    if (live) return slimBenchmarkForCache(overlayEditorial(live, spec));
     if (spec.status === "live") {
       // A live spec with no readable blob is a transient store failure
       // (proxy timeout, worker mid-write), not a real state. Returning
@@ -1639,6 +1663,8 @@ const loadBenchmarkFiltered = unstable_cache(
     if (fromBlob) return slimBenchmarkForCache(overlayEditorial(fromBlob, spec));
     const stored = await benchFromStore(slug, sig);
     if (stored) return slimBenchmarkForCache(overlayEditorial(stored, spec));
+    const live = await liveOnStaging(spec, sig);
+    if (live) return slimBenchmarkForCache(overlayEditorial(live, spec));
     return undefined;
   },
   // v4: bumped with bench-unfiltered-v7 (ledgerColumns).
