@@ -68,6 +68,22 @@ describe("PerpCostClient high-leverage set", () => {
   });
 });
 
+describe("PerpCostClient liquidation threshold", () => {
+  test.each([
+    [500, { degen: 80, "flat fee": 70, "charges on the gain": 76, "1% to open": 100 }],
+    [1000, { degen: 80, "flat fee": 65, "charges on the gain": 52, "1% to open": 100 }],
+  ])("at %ix is the share of the margin lost", (leverage, expected) => {
+    const html = renderToStaticMarkup(
+      <PerpCostClient venueSet="highLeverage" leverages={[leverage]} />,
+    );
+    const rows = (html.match(/<table[\s\S]*?<\/table>/)?.[0] ?? "").split("<tr");
+    for (const [product, share] of Object.entries(expected)) {
+      const row = rows.find((r) => r.includes(product))?.replace(/<[^>]+>/g, " ");
+      expect(row).toMatch(new RegExp(`of price\\s+at\\s+${share}%\\s+margin loss`));
+    }
+  });
+});
+
 describe("PerpCostClient without a set", () => {
   const html = renderToStaticMarkup(<PerpCostClient />);
 
