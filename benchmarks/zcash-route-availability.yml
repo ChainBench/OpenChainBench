@@ -3,8 +3,8 @@
 slug: zcash-route-availability
 number: "330"
 title: "Zcash route uptime: which routes answer with a price"
-seo_title: "Zcash (ZEC) swap and exchange uptime: availability by route, live"
-seo_description: "Which of {{count}} routes to buy or sell ZEC answered with a price, share of probes over 24 hours, with and without an account."
+seo_title: "Zcash (ZEC) swap uptime by route, live"
+seo_description: "Now: {{best_name}}, {{best_p50}}. Which of {{count}} routes to buy or sell ZEC answered with a price, share of probes over 24 hours, with and without an account."
 subtitle: "The share of probes in which each ZEC route returned a price, against those in which it refused or did not answer, over 24 hours and all four amounts. A size limit is not downtime and is left out. The selector sets the side."
 category: Trading
 status: live
@@ -52,7 +52,7 @@ abstract: |
   of both sides, as are a pair the route does not carry and a rate limit.
 
 methodology:
-  - "Part of the [privacy coins hub](/privacy-coins), with the [Monero](/privacy-coins/monero) and [shielded Zcash](/privacy-coins/zcash-shielded) pages: every route, KPI and bench in one place."
+  - "Part of the privacy coins section of OpenChainBench, with a Monero page and a shielded Zcash page that gather every route, KPI and bench; the switch at the top of this page leads to them."
   - "Access, the selector at the top. No account: routes that quote and swap without a sign-up (atomic swaps, peer-to-peer escrow, instant exchanges and cross-chain protocols); an instant exchange holds the funds during the swap and its terms let it ask for identity documents on a given swap. Exchange account (KYC): centralized exchanges that verify identity under their own terms before trading or withdrawing. The two are ranked apart, never against each other."
   - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
   - "States. An outage, a refusal with its reason, a pair the route does not carry and a cost of zero are four different things and are recorded apart."

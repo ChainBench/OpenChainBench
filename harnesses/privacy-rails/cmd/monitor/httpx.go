@@ -27,7 +27,28 @@ type HTTPResult struct {
 	Reason  string
 }
 
+// netTimer collects the wall time of the HTTP calls one quote made, so the
+// latency histogram times the route's API and nothing served from a cache.
+type netTimer struct {
+	calls int
+	last  float64 // seconds, the final call: the one that answered the quote
+}
+
+type netTimerKey struct{}
+
+func withNetTimer(ctx context.Context) (context.Context, *netTimer) {
+	t := &netTimer{}
+	return context.WithValue(ctx, netTimerKey{}, t), t
+}
+
 func doJSON(ctx context.Context, method, url string, body any, headers map[string]string) HTTPResult {
+	if t, ok := ctx.Value(netTimerKey{}).(*netTimer); ok && t != nil {
+		start := time.Now()
+		defer func() {
+			t.calls++
+			t.last = time.Since(start).Seconds()
+		}()
+	}
 	var rd io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)

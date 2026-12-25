@@ -350,3 +350,42 @@ export function AssetSwitch({ current }: { current: "hub" | PrivacyAsset }) {
     </nav>
   );
 }
+
+/** Reported security incidents, one card per route, newest first. Kept
+ *  out of the route table: an incident is context, not a ranking input,
+ *  and a red badge on a row read as a verdict on the route. */
+export function IncidentList({ assets }: { assets: PrivacyAsset[] }) {
+  const rows = PRIVACY_ROUTES.filter((r) => r.incident && r.assets.some((a) => assets.includes(a))).sort((a, b) =>
+    b.incident!.date.localeCompare(a.incident!.date),
+  );
+  if (rows.length === 0) return null;
+  return (
+    <section aria-labelledby="incidents-h" className="mb-14">
+      <h2 id="incidents-h" className="display text-2xl sm:text-3xl text-ink mb-2">Reported incidents, by route</h2>
+      <p className="text-ink-soft text-[15px] max-w-3xl mb-4">
+        Security incidents reported at the routes measured here, dated and linked to their source. Listed for
+        context: they do not change a route&apos;s figures or its rank.
+      </p>
+      <ul className="grid gap-3 md:grid-cols-2">
+        {rows.map((r) => {
+          const i = r.incident!;
+          return (
+            <li key={r.slug} className="rounded-2xl border border-ink/10 bg-paper p-4">
+              <div className="flex items-center justify-between gap-3">
+                <Link href={`/products/${r.slug}`} className="flex items-center gap-2 text-ink hover:underline">
+                  <ProviderLogo slug={r.slug} name={r.name} size={22} />
+                  {r.name}
+                </Link>
+                <time dateTime={i.date} className="label-mono text-ink-faint">{i.date}</time>
+              </div>
+              <p className="mt-2 text-[14px] text-ink-soft">{i.text}.</p>
+              <OutboundLink href={i.source} rel="nofollow" target="_blank" className="mt-2 inline-block text-[12px] text-ink-faint underline underline-offset-4 hover:text-ink">
+                Source: {new URL(i.source).hostname.replace(/^www\./, "")}
+              </OutboundLink>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

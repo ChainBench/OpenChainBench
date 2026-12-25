@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ProviderLogo } from "@/components/provider-logo";
-import { OutboundLink } from "@/components/outbound-link";
 import { rankCohort, type CellRow } from "@/lib/privacy-best-route";
 import type { RouteFacts } from "@/data/privacy-routes";
 
@@ -76,13 +75,13 @@ function Tabs<T extends string>({ label, value, options, onChange }: {
   );
 }
 
-/** Dated facts next to a route: EEA terms, a recent incident and, on a
+/** Dated facts next to a route: EEA terms and, on a
  *  Zcash buy, a payout whose amount is public. Factual, never a rank. */
 function Badges({ f, asset, kind }: { f: RouteFacts | undefined; asset: AssetKey; kind: Kind }) {
   if (!f) return null;
   const payoutPublic = asset === "ZEC" && kind === "buy" && f.visibility?.amountPublic === "yes";
   const eea = f.eea && (f.eea.state === "kyc" || f.eea.state === "no");
-  if (!eea && !f.incident && !payoutPublic) return null;
+  if (!eea && !payoutPublic) return null;
   return (
     <span className="flex flex-wrap gap-1.5">
       {eea && (
@@ -94,11 +93,6 @@ function Badges({ f, asset, kind }: { f: RouteFacts | undefined; asset: AssetKey
         <span className="rounded-full bg-ink/[0.05] px-2 py-0.5 text-[11px] text-ink-soft" title={f.visibility?.note}>
           Payout amount public
         </span>
-      )}
-      {f.incident && (
-        <OutboundLink href={f.incident.source} rel="nofollow" target="_blank" className="rounded-full bg-bad/10 px-2 py-0.5 text-[11px] text-bad hover:underline" title={f.incident.text}>
-          Incident {f.incident.date}
-        </OutboundLink>
       )}
     </span>
   );
@@ -155,6 +149,9 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, lat
     return v == null ? null : v >= 1000 ? `${(v / 1000).toFixed(1)} s` : `${Math.round(v)} ms`;
   };
   const sizeOf = (route: string) => {
+    // Same gate as benches 331 and 332: every fee known and a real quote.
+    const row = rows.find((x) => x.route === route);
+    if (row && (row.feesComplete !== true || row.indicative)) return null;
     const ms = maxSize[`${route}|${asset}|${kind}`];
     return !ms || ms.usd <= 0 ? null : `${ms.method === "ladder" ? "≥ " : ""}${usd(ms.usd)}`;
   };
@@ -166,7 +163,7 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, lat
   return (
     <section id="routes" aria-labelledby="picker-h" className="mb-14 scroll-mt-20">
       <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
-        <h2 id="picker-h" className="display text-2xl sm:text-3xl text-ink">{title ?? "Best route for a private swap: rate, fees, speed, uptime, liquidity"}</h2>
+        <h2 id="picker-h" className="display text-2xl sm:text-3xl text-ink">{title ?? "Best route for your swap: rate, fees, speed, uptime, liquidity"}</h2>
         <Link href={`/benchmarks/${bench}`} className="text-[13px] text-ink-soft hover:text-ink underline underline-offset-4">
           Full bench, charts and methodology →
         </Link>
@@ -276,7 +273,7 @@ export function PrivacyRoutePicker({ initial, cells, facts, maxSize, refUSD, lat
               <th className="px-3 py-2.5 font-medium text-right">vs best</th>
               <th className="px-3 py-2.5 font-medium text-right" title="The route's own time estimate">Speed</th>
               <th className="px-3 py-2.5 font-medium text-right" title="Median time the route's API takes to answer a quote, 24h">Quote API</th>
-              <th className="px-3 py-2.5 font-medium text-right" title="Probes answered with a price, 24h">Uptime</th>
+              <th className="px-3 py-2.5 font-medium text-right" title="Probes at this amount answered with a price, 24h">Uptime</th>
               <th className="px-3 py-2.5 font-medium text-right" title="Largest trade under 1% all-in">Max size &lt;1%</th>
               <th className="px-3 py-2.5 font-medium">Cost by amount</th>
             </tr>

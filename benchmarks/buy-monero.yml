@@ -42,9 +42,9 @@ abstract: |
   of the all-in cost leads.
 
 methodology:
-  - "Part of the [privacy coins hub](/privacy-coins), with the [Monero](/privacy-coins/monero) and [shielded Zcash](/privacy-coins/zcash-shielded) pages: every route, KPI and bench in one place."
+  - "Part of the privacy coins section of OpenChainBench, with a Monero page and a shielded Zcash page that gather every route, KPI and bench; the switch at the top of this page leads to them."
   - "Access, the selector at the top. No account: routes that quote and swap without a sign-up (atomic swaps, peer-to-peer escrow, instant exchanges and cross-chain protocols); an instant exchange holds the funds during the swap and its terms let it ask for identity documents on a given swap. Exchange account (KYC): centralized exchanges that verify identity under their own terms before trading or withdrawing. The two are ranked apart, never against each other."
-  - "Routes. No account: eigenwallet, BasicSwap, RetoSwap, BitcoinVN, ChangeNOW, Exolix, Wagyu, Godex. With an account: Kraken, Bitfinex, WhiteBIT, HitBTC, HTX, Poloniex. THORChain voted its Monero vault on 2026-12-18 and joins when the pool opens; the [Monero page](/privacy-coins/monero) tracks each step."
+  - "Routes. No account: eigenwallet, BasicSwap, RetoSwap, BitcoinVN, ChangeNOW, Exolix, Wagyu, Godex. With an account: Kraken, Bitfinex, WhiteBIT, HitBTC, HTX, Poloniex. THORChain voted its Monero vault on 2026-12-18 and joins when the pool opens; the Monero page tracks each step."
   - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
   - "Cost. (value sent minus value received) over value sent, in basis points, both legs at one reference mid: the median of Kraken, Coinbase, Bitfinex and CoinGecko, read once per cycle and never used when older than three minutes. A negative cost is a real reading and is published as read."
   - "Fees a quote leaves out are added from the route's own published figures and shown on their own line: an order book's taker fee and, on a buy, its withdrawal fee. The fee of your own wallet's send transaction is left out on every route alike."

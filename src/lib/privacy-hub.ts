@@ -109,7 +109,7 @@ export async function fetchPrivacyHubFresh(): Promise<PrivacyHubData | null> {
       vec(prom, `max by (route) (privacy_zec_shielded_verdict)`),
       vec(prom, `max by (step) (privacy_thorchain_xmr_step)`),
       vec(prom, `avg by (token,asset,venue) (privacy_wrapped_gap_bps)`),
-      vec(prom, `max by (route,asset,kind,method) (privacy_route_max_size_under_1pct_usd)`),
+      vec(prom, `max by (route,asset,kind,method) (quantile_over_time(0.50, privacy_route_max_size_under_1pct_usd[24h]))`),
       vec(prom, `max by (asset) (privacy_ref_age_seconds)`),
       vec(prom, `max(privacy_last_cycle_timestamp_seconds)`),
       vec(prom, `max by (${BY}) (max_over_time(privacy_route_last_outcome{outcome="ok"}[1h]))`),
@@ -149,7 +149,10 @@ export async function fetchPrivacyHubFresh(): Promise<PrivacyHubData | null> {
   };
   for (const v of cost) ensure(v.labels).costBps = v.value;
   const okMap = new Map(ok.map((v) => [rowKey(v.labels), v.value]));
-  for (const v of decisive) {
+  // An empty ok vector next to a non-empty decisive one is a failed query,
+  // not zero quotes everywhere: leave availability unknown, never 0%.
+  const okFailed = ok.length === 0 && decisive.length > 0;
+  for (const v of okFailed ? [] : decisive) {
     const r = ensure(v.labels);
     if (v.value > 0) r.availability = (okMap.get(rowKey(v.labels)) ?? 0) / v.value;
   }
@@ -221,7 +224,8 @@ export async function fetchPrivacyHubFresh(): Promise<PrivacyHubData | null> {
   // Same definition as benches 329 and 330: a size refusal (below a
   // minimum, above a maximum) is a limit of the amount, not downtime.
   const sizeR = new Map(sizeRoute.map((v) => [rk(v.labels), v.value]));
-  for (const v of decRoute) {
+  const okRouteFailed = okRoute.length === 0 && decRoute.length > 0;
+  for (const v of okRouteFailed ? [] : decRoute) {
     const den = v.value - (sizeR.get(rk(v.labels)) ?? 0);
     if (den <= 0) continue;
     availability[rk(v.labels)] = {
@@ -251,7 +255,7 @@ export async function fetchPrivacyHubFresh(): Promise<PrivacyHubData | null> {
   };
 }
 
-export const fetchPrivacyHub = unstable_cache(fetchPrivacyHubFresh, ["privacy-hub-v5"], {
+export const fetchPrivacyHub = unstable_cache(fetchPrivacyHubFresh, ["privacy-hub-v6"], {
   revalidate: 300,
   tags: ["privacy-hub"],
 });

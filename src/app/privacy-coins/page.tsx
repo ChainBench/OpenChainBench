@@ -26,7 +26,7 @@ import {
 import { AccessExplainer, OnChainExplainer } from "@/components/privacy-coins/access-explainer";
 import { PrivacyRoutePicker } from "@/components/privacy-route-picker";
 import { ProviderLogo } from "@/components/provider-logo";
-import { AssetSwitch, BenchGrid, Faq, KpiGrid, MethodNote, RefChips, type KpiItem } from "@/components/privacy-coins/sections";
+import { AssetSwitch, BenchGrid, IncidentList, Faq, KpiGrid, MethodNote, RefChips, type KpiItem } from "@/components/privacy-coins/sections";
 import { initialCase } from "@/components/privacy-coins/asset-page";
 
 const PATH = "/privacy-coins";
@@ -47,6 +47,8 @@ function describe(hub: PrivacyHubData | null) {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
+  // Gated on production: no Prometheus read for a page that 404s.
+  if (isDevOnlyRoute(PATH)) return {};
   const hub = await fetchPrivacyHub().catch(() => null);
   return pageMetadata({ path: PATH, ...describe(hub) });
 }
@@ -145,8 +147,8 @@ export default async function PrivacyCoinsPage({ searchParams }: { searchParams:
   const bigZ = largestUnder1Pct(hub, "ZEC", "buy", "no_account");
   const sizeTxt = (m: NonNullable<typeof bigX>) => `${m.method === "ladder" ? "≥ " : ""}${usd(m.usd)}`;
   const kpis: (KpiItem | null)[] = [
-    bigX ? { label: "Largest XMR buy under 1% · KYC exchange", value: sizeTxt(bigX), logo: bigX.route, sub: `${routeName(bigX.route)}, now`, href: "/benchmarks/monero-max-trade-size" } : null,
-    bigZ ? { label: "Largest shielded ZEC buy under 1% · no account", value: sizeTxt(bigZ), logo: bigZ.route, sub: `${routeName(bigZ.route)}, now`, href: "/benchmarks/zcash-max-trade-size" } : null,
+    bigX ? { label: "Largest XMR buy under 1% · KYC exchange", value: sizeTxt(bigX), logo: bigX.route, sub: `${routeName(bigX.route)}, 24h median`, href: "/benchmarks/monero-max-trade-size" } : null,
+    bigZ ? { label: "Largest shielded ZEC buy under 1% · no account", value: sizeTxt(bigZ), logo: bigZ.route, sub: `${routeName(bigZ.route)}, 24h median`, href: "/benchmarks/zcash-max-trade-size" } : null,
     deepX ? { label: "Deepest XMR order book, ±1%", value: usd(deepX.usd), logo: deepX.route, sub: `${routeName(deepX.route)}, both sides, now`, href: "/benchmarks/monero-order-book-depth" } : null,
     deepZ ? { label: "Deepest ZEC order book, ±1%", value: usd(deepZ.usd), logo: deepZ.route, sub: `${routeName(deepZ.route)}, both sides, now`, href: "/benchmarks/zcash-order-book-depth" } : null,
     live ? { label: "Routes live", value: String(live), sub: "Monero and Zcash, returned a price in the last 24h", href: "#routes" } : null,
@@ -231,7 +233,7 @@ export default async function PrivacyCoinsPage({ searchParams }: { searchParams:
           Swap Monero and shielded Zcash at the best rate. Every route, measured.
         </h1>
         <p className="mt-4 max-w-3xl text-base sm:text-lg text-ink-soft leading-snug">
-          The best route for a private swap, measured: rate, fees, speed, uptime and liquidity of{" "}
+          The best route to swap Monero or shielded Zcash, measured: rate, fees, speed, uptime and liquidity of{" "}
           {live ? `${live} routes` : "every route with an API"}, without an account or on a KYC exchange, at four amounts
           from $25 to $10,000. Atomic swaps, peer-to-peer, instant exchanges, cross-chain protocols and order books, read
           every ten minutes.
@@ -253,6 +255,8 @@ export default async function PrivacyCoinsPage({ searchParams }: { searchParams:
       <BenchGrid headline={headline} title={`The ${PRIVACY_BENCHES.length} benchmarks`} />
 
       <OnChainExplainer assets={["XMR", "ZEC"]} />
+
+      <IncidentList assets={["XMR", "ZEC"]} />
 
       <Faq items={faq} />
 

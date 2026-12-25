@@ -46,6 +46,9 @@ export function quotingRoutes(hub: PrivacyHubData | null, asset?: string): Set<s
 export function mostAvailable(hub: PrivacyHubData | null, asset: string, cohort: Cohort, kind: Kind = "buy") {
   const rows = Object.entries(hub?.availability ?? {})
     .filter(([k, v]) => k.endsWith(`|${asset}|${kind}`) && v.cohort === cohort)
+    // A route whose pool is not open (THORChain for XMR) is not on the
+    // uptime bench: it answers "halted", which is not a route being up.
+    .filter(([k]) => quotingRoutes(hub, asset).has(k.split("|")[0]))
     .map(([k, v]) => ({ route: k.split("|")[0], share: v.share }))
     .sort((a, b) => b.share - a.share || a.route.localeCompare(b.route));
   return rows[0] ?? null;
@@ -71,10 +74,17 @@ export function largestUnder1Pct(hub: PrivacyHubData | null, asset: string, kind
   return rows[0] ?? null;
 }
 
+/** The routes benches 333 and 334 list (API routes, no listing or book);
+ *  kept in step with the generator's latency_bench calls. */
+const LATENCY_ROUTES: Record<string, ReadonlySet<string>> = {
+  XMR: new Set(["bitcoinvn", "changenow", "exolix", "wagyu", "godex"]),
+  ZEC: new Set(["bitcoinvn", "near-intents", "thorchain", "changenow", "godex", "maya"]),
+};
+
 /** Fastest quote API at the median, per asset and side (bench 333 / 334). */
 export function fastestApi(hub: PrivacyHubData | null, asset: string, kind: Kind = "buy") {
   const top = Object.entries(hub?.latencyMs ?? {})
-    .filter(([k]) => k.endsWith(`|${asset}|${kind}`))
+    .filter(([k]) => k.endsWith(`|${asset}|${kind}`) && (LATENCY_ROUTES[asset]?.has(k.split("|")[0]) ?? false))
     .sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]))[0];
   return top ? { route: top[0].split("|")[0], ms: top[1] } : null;
 }

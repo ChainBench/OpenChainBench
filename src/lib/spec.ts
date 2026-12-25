@@ -308,15 +308,19 @@ function stagingLiveEligible(spec: Spec): boolean {
   return !IS_PRODUCTION && DEV_ONLY_BENCH_SLUGS.has(spec.slug) && Boolean(process.env.PROMETHEUS_URL);
 }
 
+/** null: not eligible, or a real draft (no data on this view), which is
+ *  cacheable. Throws when the computation itself failed, so the miss is
+ *  not cached and the next request computes again. */
 async function liveOnStaging(spec: Spec, sig: string): Promise<Benchmark | null> {
   if (!stagingLiveEligible(spec)) return null;
+  let b: Benchmark;
   try {
-    const b = await specToBenchmark(spec, parseFilterSig(sig));
-    return b.status === "draft" && spec.status === "live" ? null : b;
+    b = await specToBenchmark(spec, parseFilterSig(sig));
   } catch (err) {
     console.warn(`[spec] live staging view failed for ${spec.slug}/${sig || "all"}: ${err instanceof Error ? err.message : err}`);
-    return null;
+    throw err;
   }
+  return b.status === "draft" && spec.status === "live" ? null : b;
 }
 
 // Per-bench unfiltered cache. ONE unstable_cache entry per slug so a
@@ -1158,7 +1162,9 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v242: the privacy benches' access tier reads "Exchange account (KYC)"
   //       and their methodology explains the two tiers. All dev-only.
   // v243: benches 333 and 334 (XMR and ZEC swap quote API latency), dev-only.
-  ["bench-unfiltered-v243", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v244: privacy benches: plain-text hub line, measured answer in the
+  //       meta description, latency success without size refusals.
+  ["bench-unfiltered-v244", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1580,7 +1586,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v234: lockstep with bench-unfiltered-v241 (privacy benches 329 to 332).
   // v235: lockstep with bench-unfiltered-v242 (privacy tier label).
   // v236: lockstep with bench-unfiltered-v243 (benches 333 and 334).
-  ["all-benchmarks-v236", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v237: lockstep with bench-unfiltered-v244.
+  ["all-benchmarks-v237", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1667,11 +1674,10 @@ const loadBenchmarkFiltered = unstable_cache(
     if (fromBlob) return slimBenchmarkForCache(overlayEditorial(fromBlob, spec));
     const stored = await benchFromStore(slug, sig);
     if (stored) return slimBenchmarkForCache(overlayEditorial(stored, spec));
+    // liveOnStaging throws on a failed computation (nothing cached) and
+    // returns null on a real draft (cached as no variant).
     const live = await liveOnStaging(spec, sig);
     if (live) return slimBenchmarkForCache(overlayEditorial(live, spec));
-    // A failed live view must not be cached as "no such variant" for the
-    // whole revalidate window: throw so the next request computes again.
-    if (stagingLiveEligible(spec)) throw new Error(`live staging view missing for ${slug}/${sig}`);
     return undefined;
   },
   // v4: bumped with bench-unfiltered-v7 (ledgerColumns).
@@ -1915,7 +1921,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v149: lockstep with bench-unfiltered-v241 (privacy benches 329 to 332, kind and tier tabs).
   // v150: lockstep with bench-unfiltered-v242 (privacy tier label).
   // v151: lockstep with bench-unfiltered-v243 (benches 333 and 334).
-  ["bench-filters-v151", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v152: lockstep with bench-unfiltered-v244.
+  ["bench-filters-v152", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
@@ -1968,11 +1975,13 @@ export const loadBenchmark = cache(async function loadBenchmark(
     // wrapper catches that throw and substitutes draft placeholders so
     // the page still renders.
     if (options.fees) return undefined;
-    // Staging live views: the aggregate is not this tab's data. Fail the
-    // request (the variant API answers 503) so the client retries it.
+    // Staging live views: the aggregate is not this tab's data. Return
+    // nothing (the variant API then serves the aggregate as it does for an
+    // unpublished tab, and the client keeps retrying a 5xx only), and never
+    // throw to callers such as /compare that have no catch.
     const specs = await loadSpecs().catch(() => []);
     const spec = specs.find((s) => s.slug === slug);
-    if (spec && stagingLiveEligible(spec)) throw new Error(`live staging view failed for ${slug}`);
+    if (spec && stagingLiveEligible(spec)) return undefined;
     return benchFromSafeAggregate(slug);
   }
 });

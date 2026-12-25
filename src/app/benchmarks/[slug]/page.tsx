@@ -25,7 +25,7 @@ import { CollapsibleCard } from "@/components/collapsible-card";
 import { MethodologyBullets } from "@/components/methodology-bullets";
 import { splitMethodology } from "@/lib/methodology-split";
 import { Breadcrumb } from "@/components/breadcrumb";
-import { PrivacyBenchSwitch } from "@/components/privacy-coins/bench-switch";
+import { PrivacyBenchSwitch, isPrivacyBench } from "@/components/privacy-coins/bench-switch";
 import { ChainHeadingsSummary } from "@/components/chain-headings-summary";
 import { CompareThisBench } from "@/components/compare-this-bench";
 import { AnswersForBench } from "@/components/answers-for-bench";
@@ -591,7 +591,9 @@ export default async function BenchmarkPage({
       },
       buildBreadcrumbJsonLd([
         { name: "Home", item: SITE.url },
-        { name: "Benchmarks", item: `${SITE.url}/benchmarks` },
+        isPrivacyBench(benchmark.slug)
+          ? { name: "Privacy coins", item: `${SITE.url}/privacy-coins` }
+          : { name: "Benchmarks", item: `${SITE.url}/benchmarks` },
         { name: benchmark.title, item: benchmarkUrl },
       ]),
     ],
@@ -662,7 +664,9 @@ export default async function BenchmarkPage({
       <Breadcrumb
         items={[
           { label: "Home", href: "/" },
-          { label: "Benchmarks", href: "/benchmarks" },
+          isPrivacyBench(benchmark.slug)
+            ? { label: "Privacy coins", href: "/privacy-coins" }
+            : { label: "Benchmarks", href: "/benchmarks" },
           { label: benchmark.title },
         ]}
       />
