@@ -30,7 +30,8 @@ from the sitemap before publishing, which is exactly what this page must show.
 Contributors come from GitHub's public search API, without a token (10
 searches a minute; a refresh uses one per 100 pull requests). The team's
 logins, left out of the figures, are the `TEAM` list in `lib/github.ts`; add
-new members there. Beyond 1000 pull requests the search cannot return them all
+new members there, and update the login of a renamed account: GitHub ignores
+an unknown login without an error. Beyond 1000 pull requests the search cannot return them all
 and the section fails instead of showing a partial count.
 
 ## How it stays under the PostHog rate limit
