@@ -98,7 +98,7 @@ l1_finality_wallclock_samples_total{chain}
 l1_finality_solana_stage_milliseconds{stage}         # Solana block / vote split
 ```
 
-Chain labels: `ethereum bnb robinhood avalanche solana tron monero cardano near sei cronos kaia icp algorand stellar gram sui bitcoin litecoin`.
+Chain labels: `ethereum bnb robinhood avalanche solana tron monero cardano near nano sei cronos kaia icp algorand stellar gram sui bitcoin litecoin`.
 
 ## Run locally
 
@@ -124,7 +124,7 @@ No variable is required; every default is a public, keyless endpoint.
 | --- | --- |
 | `RPC_ETHEREUM`, `RPC_TRON`, `RPC_MONERO`, `RPC_CARDANO` | 10 s polled chains |
 | `RPC_NEAR`, `RPC_ICP`, `RPC_ALGORAND` | polled chains added 2026-11-03 |
-| `WS_SOLANA`, `WS_SEI`, `WS_CRONOS`, `WS_KAIA` | WebSocket overrides |
+| `WS_SOLANA`, `WS_SEI`, `WS_CRONOS`, `WS_KAIA`, `WS_NANO` | WebSocket overrides |
 | `TON_API_KEY` | tonapi.io SSE (anonymous requests get 401; the REST fallback runs without it) |
 | `REFRESH_INTERVAL_SECONDS` | 10 s poll cadence, min 5 |
 | `METRICS_ADDR` | listen address, default `:2112` |
