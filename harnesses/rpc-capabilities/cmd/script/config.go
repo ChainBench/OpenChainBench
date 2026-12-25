@@ -218,6 +218,7 @@ func chains() []Chain {
 				{Slug: "leorpc", Name: "LeoRPC", URL: envDefault("RPC_URL_SOLANA_LEORPC", "https://solana.leorpc.com/?api_key=FREE")},
 				{Slug: "solanavibestation", Name: "Solana Vibe Station", URL: envDefault("RPC_URL_SOLANA_SVS", "https://public.rpc.solanavibestation.com")},
 				{Slug: "carbium", Name: "Carbium", URL: envDefault("RPC_URL_SOLANA_CARBIUM", "https://services.carbium.sh")},
+				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_SOLANA_BLOCKVECTRA", "https://api.blockvectra.com/v1/solana_mainnet/public")},
 			},
 		},
 		// ─── Monad mainnet (chain 143) — added 2026-07-08, all endpoints
@@ -460,6 +461,7 @@ func chains() []Chain {
 				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_SONIC_DRPC", "https://sonic.drpc.org")},
 				{Slug: "tenderly", Name: "Tenderly Gateway", URL: envDefault("RPC_URL_SONIC_TENDERLY", "https://gateway.tenderly.co/public/sonic")},
 				{Slug: "sonic-official", Name: "Sonic Labs Official", URL: envDefault("RPC_URL_SONIC_OFFICIAL", "https://rpc.soniclabs.com")},
+				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_SONIC_BLOCKVECTRA", "https://api.blockvectra.com/v1/sonic_mainnet/public")},
 			},
 		},
 		// ─── Gnosis (6 providers) ───────────────────────────────────
@@ -492,6 +494,7 @@ func chains() []Chain {
 				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_BERACHAIN_DRPC", "https://berachain.drpc.org")},
 				{Slug: "tenderly", Name: "Tenderly Gateway", URL: envDefault("RPC_URL_BERACHAIN_TENDERLY", "https://gateway.tenderly.co/public/berachain")},
 				{Slug: "berachain-official", Name: "Berachain Official", URL: envDefault("RPC_URL_BERACHAIN_OFFICIAL", "https://rpc.berachain.com")},
+				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_BERACHAIN_BLOCKVECTRA", "https://api.blockvectra.com/v1/berachain_mainnet/public")},
 			},
 		},
 		// ─── zkSync Era (4 providers) ───────────────────────────────
