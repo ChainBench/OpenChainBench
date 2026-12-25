@@ -13,10 +13,13 @@ import {
   loadPullRequests,
 } from "@/lib/github";
 
+const REPOSITORY = "ChainBench/OpenChainBench";
+
 type SearchItem = {
+  repository: string;
   state: "open" | "closed";
   created_at: string;
-  pull_request: { merged_at: string | null };
+  pull_request?: { merged_at: string | null };
   user: { login: string; type: string } | null;
 };
 
@@ -27,6 +30,7 @@ function item(
 ): SearchItem {
   const at = `${day}T12:00:00Z`;
   return {
+    repository: REPOSITORY,
     state: outcome === "open" ? "open" : "closed",
     created_at: at,
     pull_request: { merged_at: outcome === "merged" ? at : null },
@@ -34,7 +38,24 @@ function item(
   };
 }
 
-function searchAnswer(url: URL, items: SearchItem[]): Response {
+function matches(found: SearchItem, term: string): boolean {
+  const [qualifier, value] = term.split(":");
+  switch (qualifier) {
+    case "repo":
+      return found.repository === value;
+    case "is":
+      return value === "pr" && found.pull_request !== undefined;
+    case "-author":
+      return found.user?.login !== value;
+    default:
+      throw new Error(`unexpected search term ${term}`);
+  }
+}
+
+function searchAnswer(url: URL, all: SearchItem[]): Response {
+  const terms = (url.searchParams.get("q") ?? "").split(" ");
+  const items = all.filter((found) =>
+    terms.every((term) => matches(found, term)));
   const size = Number(url.searchParams.get("per_page"));
   const start = (Number(url.searchParams.get("page")) - 1) * size;
   return Response.json({
@@ -137,6 +158,32 @@ describe("loadPullRequests", () => {
     expect(new Set(pulls.map((p) => p.login)).size).toBe(205);
   });
 
+  test("only outside pull requests of the repository are read", async () => {
+    const team = [
+      "Flotapponnier",
+      "florent-sys",
+      "ether-eye",
+      "Marco75116",
+      "NBMSacha",
+      "tomad9",
+      "ChristianOGB",
+      "ChainBench",
+    ].map((login) => item(login, "2026-11-01"));
+    const issue = {
+      ...item("reporter", "2026-11-01"),
+      pull_request: undefined,
+    };
+    const elsewhere = {
+      ...item("neighbour", "2026-11-01"),
+      repository: "ChainBench/another",
+    };
+    const outside = item("ana", "2026-11-03");
+    answer((url) =>
+      searchAnswer(url, [...team, issue, elsewhere, outside]));
+    expect((await loadPullRequests()).map((found) => found.login))
+      .toEqual(["ana"]);
+  });
+
   test("bots are left out and a deleted account is ghost", async () => {
     const bot = {
       ...item("renovate[bot]", "2026-11-01"),
@@ -162,7 +209,7 @@ describe("loadPullRequests", () => {
     [
       "more PRs than the search can return",
       () => Response.json({ ...page, total_count: 1001 }),
-      "1001",
+      "1000 at most",
     ],
     ["a page that comes back empty", () => Response.json(page), "0 of 1"],
   ])("%s fails", async (_, respond, message) => {
