@@ -10,7 +10,7 @@
 
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
-import { getBenchmarksSafe } from "@/data/benchmarks";
+import { getBenchmark, getBenchmarksSafe } from "@/data/benchmarks";
 import { loadProvidersFromBlob } from "@/lib/bench-blob";
 import { isHexAddressSlug } from "@/lib/slug-shape";
 import { defaultViewLabel } from "@/lib/bench-view";
@@ -18,7 +18,7 @@ import { raceShareOf } from "@/lib/format";
 
 export { isHexAddressSlug };
 import { loadSpecsUncached } from "@/lib/materialize/load";
-import { REMOVED_BENCH_SLUGS } from "@/lib/removed-benches";
+import { DEV_ONLY_BENCH_SLUGS, IS_PRODUCTION, REMOVED_BENCH_SLUGS } from "@/lib/removed-benches";
 import { citationCandidates, fallbackCandidates } from "@/lib/citation";
 import { readBestPerChain } from "@/lib/per-chain-contract";
 import type { Benchmark, ProviderResult } from "@/types/benchmark";
@@ -1142,7 +1142,9 @@ const buildProvidersCached = unstable_cache(
   //       bench-unfiltered-v239.
   // v109: BlockVectra joins rpc-cost and rpc-free-tier (#3911). Lockstep with
   //       bench-unfiltered-v240.
-  ["providers-v109"],
+  // v110: lockstep with bench-unfiltered-v241 (privacy release: Maya leaves
+  //       with 306/307 and the privacy benches bring their routes).
+  ["providers-v110"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).
@@ -1174,13 +1176,52 @@ async function loadProvidersMemoized(): Promise<ProviderProfile[]> {
     const fromBlob = await loadProvidersFromBlob().catch(() => null);
     const profiles =
       fromBlob && fromBlob.length > 0 ? fromBlob : await buildProvidersCached();
-    return confineToThisDeploy(profiles);
+    return confineToThisDeploy(await withStagingBenches(profiles));
   })();
   providersMemo = { at: now, value };
   value.catch(() => {
     providersMemo = null;
   });
   return value;
+}
+
+/**
+ * Staging only: a dev-only bench merged to dev but not yet on main has no
+ * appearance in the worker's providers blob, so its new providers have no
+ * product page and its known providers do not list it. Build the missing
+ * appearances from those benches (their own view, live on staging when no
+ * blob exists, see liveOnStaging in spec.ts) and merge them in. A profile
+ * the blob already has keeps everything it had and only gains the missing
+ * benches. Production never runs this.
+ */
+async function withStagingBenches(profiles: ProviderProfile[]): Promise<ProviderProfile[]> {
+  if (IS_PRODUCTION) return profiles;
+  const covered = new Set(profiles.flatMap((p) => p.appearances.map((a) => a.benchmark.slug)));
+  const specs = await loadSpecsUncached().catch(() => []);
+  const missing = specs.map((s) => s.slug).filter((slug) => DEV_ONLY_BENCH_SLUGS.has(slug) && !covered.has(slug));
+  if (missing.length === 0) return profiles;
+  const benches = (await Promise.all(missing.map((slug) => getBenchmark(slug).catch(() => undefined)))).filter(
+    (b): b is Benchmark => b != null && b.status !== "draft",
+  );
+  if (benches.length === 0) return profiles;
+  const extra = buildProvidersFromBenches(benches);
+  const bySlug = new Map(profiles.map((p) => [p.slug, p]));
+  const out = [...profiles];
+  for (const e of extra) {
+    const have = bySlug.get(e.slug);
+    if (!have) {
+      out.push(e);
+      continue;
+    }
+    const idx = out.indexOf(have);
+    out[idx] = {
+      ...have,
+      appearances: [...have.appearances, ...e.appearances],
+      wins: have.wins + e.wins,
+      categories: [...new Set([...have.categories, ...e.categories])],
+    };
+  }
+  return out;
 }
 
 /** The providers blob is built by the worker from the `dev` checkout, so

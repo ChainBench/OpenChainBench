@@ -164,19 +164,19 @@ scrape_configs:
           benchmark: pm-rate-limits
     metrics_path: /metrics
 
-  # OpenChainBench bench 306 - privacy rails. Quote-only probe: cost and
-  # time of going into a privacy asset and back, and which rails accept a
-  # shielded Zcash destination. One region for now; the service builds from
-  # dev because the bench it feeds is deliberately held out of production
-  # until it has a day of data, so there is nothing on prod for a dev build
-  # to get ahead of.
+  # OpenChainBench benches 320 (monero-routes) and 321 (zcash-shielded-routes):
+  # privacy rails. Read-only probes of every automatable route to buy or sell
+  # XMR and ZEC (quotes, books, offer lists, address validation). One region
+  # for now; the service builds from dev because both benches are held out of
+  # production until they have a day of data at 95 % availability.
   - job_name: 'privacy-rails'
     honor_labels: true
+    scrape_interval: 60s
     static_configs:
       - targets:
         - 'privacy-rails-us.railway.internal:2112'
         labels:
-          benchmark: privacy-round-trip
+          benchmark: privacy-routes
     metrics_path: /metrics
 
   # OpenChainBench bench №033 - EVM swap quote latency. Hits the public
