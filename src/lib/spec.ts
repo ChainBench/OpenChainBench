@@ -1164,7 +1164,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v243: benches 333 and 334 (XMR and ZEC swap quote API latency), dev-only.
   // v244: privacy benches: plain-text hub line, measured answer in the
   //       meta description, latency success without size refusals.
-  ["bench-unfiltered-v244", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v245: benches 320 to 334 released to production (out of DEV_ONLY).
+  ["bench-unfiltered-v245", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1587,7 +1588,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v235: lockstep with bench-unfiltered-v242 (privacy tier label).
   // v236: lockstep with bench-unfiltered-v243 (benches 333 and 334).
   // v237: lockstep with bench-unfiltered-v244.
-  ["all-benchmarks-v237", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v238: lockstep with bench-unfiltered-v245 (privacy benches released).
+  ["all-benchmarks-v238", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1922,7 +1924,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v150: lockstep with bench-unfiltered-v242 (privacy tier label).
   // v151: lockstep with bench-unfiltered-v243 (benches 333 and 334).
   // v152: lockstep with bench-unfiltered-v244.
-  ["bench-filters-v152", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v153: lockstep with bench-unfiltered-v245 (privacy benches released).
+  ["bench-filters-v153", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 

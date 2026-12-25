@@ -16,6 +16,7 @@ function livingAppearances<T extends { benchmark: { slug: string } }>(xs: T[]): 
   );
 }
 import { notFound, permanentRedirect } from "next/navigation";
+import { isPrivacyBench } from "@/components/privacy-coins/bench-switch";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { getProvider } from "@/lib/providers";
@@ -234,7 +235,12 @@ export async function generateMetadata({
     .filter((a) => a.rank > 0)
     .sort((a, b) => byLead(a, b) || a.rank - b.rank || b.totalRanked - a.totalRanked || a.benchmark.title.localeCompare(b.benchmark.title))[0]?.benchmark.category
     ?? appearances[0]?.benchmark.category;
-  const categoryNoun = topCategory ? (CATEGORY_NOUN[topCategory] ?? topCategory.toLowerCase()) : "";
+  // A route measured only by the privacy benches is a swap route for Monero
+  // and Zcash, not a "trading" product: name it for what it is measured on.
+  const privacyOnly = appearances.length > 0 && appearances.every((a) => isPrivacyBench(a.benchmark.slug));
+  const categoryNoun = privacyOnly
+    ? "Monero and Zcash swap"
+    : topCategory ? (CATEGORY_NOUN[topCategory] ?? topCategory.toLowerCase()) : "";
   let title = categoryNoun
     ? `${p.name}: ${categoryNoun} benchmark ${new Date().getUTCFullYear()}, live rank`
     : `${p.name} benchmark: live rank and measured numbers`;

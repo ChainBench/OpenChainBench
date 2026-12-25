@@ -158,32 +158,11 @@ export const DEV_ONLY_BENCH_SLUGS = new Set([
   "perp-high-leverage-ev",
   "raw-trade-stream",
   "aggregator-head-lag-complete",
-  // 320 to 332, the privacy benches of 2026-12-24 (they replaced the first
-  // two, monero-routes and zcash-shielded-routes, the same day), held with
-  // their hub and its two asset pages (/privacy-coins,
-  // /privacy-coins/monero and /privacy-coins/zcash-shielded in
-  // DEV_ONLY_ROUTES) so staging can be reviewed before any reader sees them.
-  //
-  // Un-gate condition for both: the privacy-rails harness deployed and
-  // scraped, 24h of data, at least three routes per cohort at 95% or more
-  // availability on the $1,000 buy, and a clean bench audit. NEAR Intents is
-  // probed with the maintainer's confirmation (2026-12-24) that OpenChainBench
-  // is authorized to benchmark it.
-  "buy-monero",
-  "sell-monero",
-  "buy-zcash-shielded",
-  "sell-zcash",
-  "zcash-shielded-address-support",
-  "monero-order-book-depth",
-  "zcash-order-book-depth",
-  "wrapped-privacy-coin-premium",
-  "monero-swap-liquidity",
-  "monero-route-availability",
-  "zcash-route-availability",
-  "monero-max-trade-size",
-  "zcash-max-trade-size",
-  "monero-swap-api-latency",
-  "zcash-swap-api-latency",
+  // Benches 320 to 334 (the privacy benches) and /privacy-coins with its
+  // Monero and shielded Zcash pages were held here from 2026-12-24 and
+  // released together on 2026-12-25, on the maintainer's go after a code
+  // and an SEO audit. NEAR Intents is probed with the maintainer's
+  // confirmation (2026-12-24) that OpenChainBench is authorized to bench it.
   // 301, 306, 307 and 308 (privacy-exit-cost, privacy-round-trip,
   // shielded-payout-coverage, privacy-coin-books) were removed on
   // 2026-12-24 without ever being served on production (each was gated
@@ -270,11 +249,6 @@ export const DEV_ONLY_ROUTES = new Set<string>([
   // reports `total` (every contribution ever) and `cells`. It was 0 and 0
   // on 2026-09-30.
   "/rpc-map",
-  // The privacy-coins hub and its two asset pages read benches 320 to 332,
-  // all dev-only above; they leave this set with them, never before.
-  "/privacy-coins",
-  "/privacy-coins/monero",
-  "/privacy-coins/zcash-shielded",
   // /trading-agents was gated here on 2026-10-06 and released on 2026-10-07
   // together with its bench, which was the point: the aggregate blob is shared
   // between environments, so an un-gated hub would have rendered a full table
