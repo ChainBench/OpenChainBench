@@ -1,7 +1,8 @@
 # OCB CRM
 
 Internal dashboard for OpenChainBench: traffic (PostHog), data health (the
-worker's index blob), harness health (Prometheus targets) and the Dune plan.
+worker's index blob), harness health (Prometheus targets), the Dune plan and
+outside contributors (GitHub).
 One shared password, per-login sessions, one Railway service, no database.
 
 ## What it shows
@@ -13,6 +14,7 @@ One shared password, per-login sessions, one Railway service, no database.
 | Audience | PostHog | week by week over 4, 8 or 12 weeks of 7 full days (visitors, pageviews, sessions, pages per visitor, bounce, new visitors, returning share, came back the next week, search, AI), new vs returning, bounce, Core Web Vitals p75 by device, time on page by section, countries, devices, UTM sources, referring domains with their channel |
 | X | the account overview file from X Analytics, imported by hand | the 13 figures of the file and the engagement rate over 7 or 30 days, up to the last imported day; each switches the daily chart; compared with the period before once all its days are imported |
 | Actions | PostHog custom events | outbound clicks by destination host (visitors sent to providers), copies (endpoint, API URL, MCP, embed) per bench, searches with no result (content gaps), search queries with the result picked |
+| Contributors | GitHub search API | pull requests from outside the team, over 7 days, 30 days or all time: contributors, new ones, PRs opened and merged; per account, PRs by state today, first and last PR |
 | Data health | index blob, Prometheus, Dune | live / stale (> 24 h) / expired (> 7 d) benches per category, benches needing attention, scrape targets down, Dune credits and period end, the daily history kept on the volume |
 
 The site captures `$pageview`, `$pageleave` and three custom events
@@ -24,6 +26,12 @@ localhost are excluded (`properties.$host`).
 Bench health reads `aggregate/index.json` (every bench with its status and
 last run), not the sitemap blob: the worker drops expired chain RPC benches
 from the sitemap before publishing, which is exactly what this page must show.
+
+Contributors come from GitHub's public search API, without a token (10
+searches a minute; a refresh uses one per 100 pull requests). The team's
+logins, left out of the figures, are the `TEAM` list in `lib/github.ts`; add
+new members there. Beyond 1000 pull requests the search cannot return them all
+and the section fails instead of showing a partial count.
 
 ## How it stays under the PostHog rate limit
 
