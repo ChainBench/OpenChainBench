@@ -304,8 +304,12 @@ export function slimBenchmarkForCache(b: Benchmark): Benchmark {
  * Production never takes this path (IS_PRODUCTION), and a bench that has a
  * blob never does either: the blob always wins.
  */
+function stagingLiveEligible(spec: Spec): boolean {
+  return !IS_PRODUCTION && DEV_ONLY_BENCH_SLUGS.has(spec.slug) && Boolean(process.env.PROMETHEUS_URL);
+}
+
 async function liveOnStaging(spec: Spec, sig: string): Promise<Benchmark | null> {
-  if (IS_PRODUCTION || !DEV_ONLY_BENCH_SLUGS.has(spec.slug) || !process.env.PROMETHEUS_URL) return null;
+  if (!stagingLiveEligible(spec)) return null;
   try {
     const b = await specToBenchmark(spec, parseFilterSig(sig));
     return b.status === "draft" && spec.status === "live" ? null : b;
@@ -1665,6 +1669,9 @@ const loadBenchmarkFiltered = unstable_cache(
     if (stored) return slimBenchmarkForCache(overlayEditorial(stored, spec));
     const live = await liveOnStaging(spec, sig);
     if (live) return slimBenchmarkForCache(overlayEditorial(live, spec));
+    // A failed live view must not be cached as "no such variant" for the
+    // whole revalidate window: throw so the next request computes again.
+    if (stagingLiveEligible(spec)) throw new Error(`live staging view missing for ${slug}/${sig}`);
     return undefined;
   },
   // v4: bumped with bench-unfiltered-v7 (ledgerColumns).
@@ -1961,6 +1968,11 @@ export const loadBenchmark = cache(async function loadBenchmark(
     // wrapper catches that throw and substitutes draft placeholders so
     // the page still renders.
     if (options.fees) return undefined;
+    // Staging live views: the aggregate is not this tab's data. Fail the
+    // request (the variant API answers 503) so the client retries it.
+    const specs = await loadSpecs().catch(() => []);
+    const spec = specs.find((s) => s.slug === slug);
+    if (spec && stagingLiveEligible(spec)) throw new Error(`live staging view failed for ${slug}`);
     return benchFromSafeAggregate(slug);
   }
 });
