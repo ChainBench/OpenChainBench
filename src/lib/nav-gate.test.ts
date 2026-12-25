@@ -42,6 +42,11 @@ describe("nav gate", () => {
     expect(shown).toContain("/data-api");
   });
 
+  test("the privacy hub is in the nav on staging and gone when gated", () => {
+    expect(hrefs()).toContain("/privacy-coins");
+    expect(hrefs(["/privacy-coins"])).not.toContain("/privacy-coins");
+  });
+
   test("the header row follows the same gate", () => {
     expect(headerNavItems(["/rpc-map"]).map((i) => i.href)).not.toContain("/rpc-map");
   });

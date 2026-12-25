@@ -22,6 +22,7 @@ import {
   PiggyBank,
   Scale,
   Server,
+  Shield,
   Smartphone,
   Target,
   TrendingUp,
@@ -130,6 +131,11 @@ export function navGroups(hiddenRoutes: readonly string[] = []): NavGroup[] {
         },
         { href: "/hyperliquid", label: "Hyperliquid", icon: Zap, match: section("/hyperliquid") },
         { href: "/capital", label: "Capital", icon: PiggyBank, match: section("/capital") },
+        // Dev-only with its benches (DEV_ONLY_ROUTES): production has no
+        // /privacy-coins until the privacy benches ship.
+        ...(hiddenRoutes.includes("/privacy-coins")
+          ? []
+          : [{ href: "/privacy-coins", label: "Privacy coins", icon: Shield, match: section("/privacy-coins") }]),
       ],
     },
     {

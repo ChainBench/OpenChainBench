@@ -1,0 +1,7 @@
+method: POST
+url: https://bitcoinvn.io/api/quotes
+body: {"depositMethod":"btc","settleMethod":"xmr","depositAmount":0.02129}
+timestamp_utc: 2026-12-24T01:13:52Z
+http_status: 201
+curl_exit: 0
+curl_err: 

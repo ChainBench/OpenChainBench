@@ -1,0 +1,6 @@
+method: GET
+url: https://haveno.markets/api/v1/depth/XMR_BTC?level=2
+body: 
+timestamp_utc: 2026-12-24T00:53:20Z
+http_status: 404 0.501939s https://haveno.markets/api/v1/depth/XMR_BTC?level=2
+curl_error: 

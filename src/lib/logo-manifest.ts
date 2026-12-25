@@ -16,6 +16,32 @@ const RAW: Record<string, string> = {
   // bubblemaps.io's own header, cropped to a square. Replaces the 180 px
   // apple-touch-icon PNG.
   bubblemaps: "/logos/bubblemaps.svg",
+  // Benches 320 and 321 (privacy routes), each mark from the icon the
+  // service's own site declares (eigenwallet's favicon.svg, the others'
+  // apple-touch or app icons), read 2026-12-24. Bitfinex and HitBTC block
+  // automated fetches of their sites, so theirs is the avatar of their
+  // official GitHub organisation (bitfinexcom, hitbtc-com). Exolix is its
+  // apple-touch icon and Godex its favicon.ico (48 px, the largest it
+  // serves), both read 2026-12-24. The four wrapped tokens publish no mark
+  // and draw initials.
+  eigenwallet: "/logos/eigenwallet.svg",
+  exolix: "/logos/exolix.png",
+  godex: "/logos/godex.png",
+  basicswap: "/logos/basicswap.png",
+  retoswap: "/logos/retoswap.png",
+  bitcoinvn: "/logos/bitcoinvn.png",
+  changenow: "/logos/changenow.png",
+  wagyu: "/logos/wagyu.png",
+  bitfinex: "/logos/bitfinex.png",
+  whitebit: "/logos/whitebit.png",
+  hitbtc: "/logos/hitbtc.png",
+  gemini: "/logos/gemini.png",
+  // HTX from its own PWA icon; Poloniex and FixedFloat from the avatar of
+  // their official GitHub organisations (their sites refuse automated
+  // fetches). Godex has no fetchable official mark and draws initials.
+  htx: "/logos/htx.png",
+  poloniex: "/logos/poloniex.png",
+  fixedfloat: "/logos/fixedfloat.png",
   // Bench 318's launchpads drew initials chips for six of seven rows, and
   // four of those already had a file in this directory that nothing pointed
   // at. The slug on that bench is pumpfun and the entry below it is

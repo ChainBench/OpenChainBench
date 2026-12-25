@@ -1,0 +1,7 @@
+method: GET
+url: https://mayanode.mayachain.info/mayachain/quote/swap?from_asset=BTC.BTC&to_asset=ZEC.ZEC&amount=213000
+body: <none>
+timestamp_utc: 2026-12-24T00:57:23Z
+http_status: 200
+curl_exit: 0
+curl_err: 
