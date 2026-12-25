@@ -105,14 +105,20 @@ func (s *Scheduler) runRoute(ctx context.Context, r Route, snap *RefSnapshot) {
 				}
 			}
 			c, cancel := context.WithTimeout(ctx, 25*time.Second)
-			start := time.Now()
+			c, net := withNetTimer(c)
 			q := r.Quote(c, req)
-			took := time.Since(start).Seconds()
 			cancel()
-			if !isBook && !listingRoutes[r.Slug()] && (q.Outcome == OutcomeOK || q.Outcome == OutcomeRefused) {
-				routeQuoteSeconds.WithLabelValues(r.Slug(), string(r.Cohort()), cell.Asset, string(cell.Direction)).Observe(took)
-			}
 			cost, ok := record(r, req, q)
+			// Latency of the route's API: only an answer that came over the
+			// network (net.calls > 0, so not a refusal from a cached minimum
+			// or pool status), and only a final ok or refusal (an ok whose
+			// body could not be priced is an outage, never a latency). The
+			// final call is the one timed: a cache refresh before it is not
+			// part of answering this quote.
+			answered := ok || q.Outcome == OutcomeRefused
+			if !isBook && !listingRoutes[r.Slug()] && answered && net.calls > 0 {
+				routeQuoteSeconds.WithLabelValues(r.Slug(), string(r.Cohort()), cell.Asset, string(cell.Direction)).Observe(net.last)
+			}
 			if ok {
 				seenOK = true
 				if cost.Bps < 100 && amt > under {

@@ -3482,7 +3482,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   wagyu: {
     url: "https://wagyu.xyz",
     description:
-      "Swap router for Monero from Bitcoin, stablecoins and other chains, with an XMR bridge to Hyperliquid (HXMR). Anonymous quotes, no account.",
+      "Swap router for Monero from Bitcoin, stablecoins and other chains, with an XMR bridge to Hyperliquid (HXMR). Quotes without an API key, no account.",
   },
   bitfinex: {
     url: "https://www.bitfinex.com",

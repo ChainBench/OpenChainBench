@@ -3,7 +3,7 @@
 slug: buy-zcash-shielded
 number: "322"
 title: "Buy Zcash (ZEC) to a shielded address: cost by route and amount"
-seo_title: "Buy shielded Zcash (ZEC): which routes pay an Orchard address, live"
+seo_title: "Buy shielded Zcash (ZEC): cost by route, live"
 seo_description: "Which routes deliver ZEC to an Orchard-only shielded address and at what cost, across {{count}} routes and four amounts, every fee included."
 subtitle: "The value lost between what you send and the Zcash that reaches a shielded address, every fee included. A route is ranked only when it accepts an address with one Orchard receiver and nothing transparent."
 category: Trading
@@ -41,7 +41,7 @@ abstract: |
   where their own documentation says they withdraw to shielded addresses.
 
 methodology:
-  - "Part of the [privacy coins hub](/privacy-coins), with the [Monero](/privacy-coins/monero) and [shielded Zcash](/privacy-coins/zcash-shielded) pages: every route, KPI and bench in one place."
+  - "Part of the privacy coins section of OpenChainBench, with a Monero page and a shielded Zcash page that gather every route, KPI and bench; the switch at the top of this page leads to them."
   - "Access, the selector at the top. No account: routes that quote and swap without a sign-up (atomic swaps, peer-to-peer escrow, instant exchanges and cross-chain protocols); an instant exchange holds the funds during the swap and its terms let it ask for identity documents on a given swap. Exchange account (KYC): centralized exchanges that verify identity under their own terms before trading or withdrawing. The two are ranked apart, never against each other."
   - "Shielded delivery is measured where a route can be asked (BitcoinVN, NEAR Intents, THORChain, Maya, ChangeNOW address checks) and taken from the route's documentation otherwise (Gemini: yes; Kraken, HitBTC, Coinbase, KuCoin, Godex: transparent only). Unverified is not yes, so the other exchanges are shown but not ranked for this buy."
   - "What stays visible. NEAR Intents' Zcash bridge hard-codes an all-zero outgoing viewing key, so anyone can decrypt the recipient, amount and memo of a shielded payout it makes. The privacy hub lists the visibility columns of every route."

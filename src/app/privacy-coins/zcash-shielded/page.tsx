@@ -9,6 +9,8 @@ const ASSET = "ZEC" as const;
 export const revalidate = 300;
 
 export async function generateMetadata(): Promise<Metadata> {
+  // Gated on production: no Prometheus read for a page that 404s.
+  if (isDevOnlyRoute(ASSET_PAGE[ASSET].path)) return {};
   const hub = await fetchPrivacyHub().catch(() => null);
   return assetMetadata(hub, ASSET);
 }

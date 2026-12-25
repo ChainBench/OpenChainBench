@@ -24,6 +24,10 @@ const COUNTERPART: Record<string, string> = {
   "zcash-swap-api-latency": "monero-swap-api-latency",
 };
 
+export function isPrivacyBench(slug: string): boolean {
+  return PRIVACY_BENCHES.some((b) => b.slug === slug);
+}
+
 export function PrivacyBenchSwitch({ slug }: { slug: string }) {
   const bench = PRIVACY_BENCHES.find((b) => b.slug === slug);
   if (!bench) return null;

@@ -4,7 +4,7 @@ slug: monero-swap-liquidity
 number: "328"
 title: "Monero atomic swap and P2P liquidity: live offers by venue"
 seo_title: "Monero atomic swaps and P2P: how many live offers, live"
-seo_description: "How many live offers or makers BasicSwap, RetoSwap and eigenwallet carry for Monero, to buy and to sell, read every ten minutes."
+seo_description: "Now: {{best_name}}, {{best_p50}}. How many live offers or makers BasicSwap, RetoSwap and eigenwallet carry for Monero, to buy and to sell, read every ten minutes."
 subtitle: "Live offers on the no-account Monero venues, by the side you take: buying XMR counts offers that sell it. eigenwallet lists makers, each with a price for a range."
 category: Trading
 status: live
@@ -44,13 +44,13 @@ abstract: |
   offer, so offers are never reported as makers.
 
 methodology:
-  - "Part of the [privacy coins hub](/privacy-coins), with the [Monero](/privacy-coins/monero) and [shielded Zcash](/privacy-coins/zcash-shielded) pages: every route, KPI and bench in one place."
+  - "Part of the privacy coins section of OpenChainBench, with a Monero page and a shielded Zcash page that gather every route, KPI and bench; the switch at the top of this page leads to them."
   - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
   - "States. An outage, a refusal with its reason, a pair the route does not carry and a cost of zero are four different things and are recorded apart."
 
 faq:
   - q: "How many Monero atomic swap makers are there?"
-    a: "eigenwallet's public directory listed 5 mainnet makers on 2026-12-24, down from 9 in October 2026. BasicSwap and RetoSwap list offers rather than makers."
+    a: "eigenwallet lists makers, each quoting a price for a range, and the live count of its mainnet makers is the eigenwallet row of this bench, read every ten minutes. BasicSwap and RetoSwap list offers rather than makers."
 
 source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/privacy-rails
 

@@ -3,7 +3,7 @@
 slug: zcash-shielded-address-support
 number: "324"
 title: "Which routes pay a shielded Zcash (Orchard) address"
-seo_title: "Zcash shielded address support: which routes accept Orchard, live"
+seo_title: "Which Zcash routes accept an Orchard address, live"
 seo_description: "Which of {{count}} Zcash routes accept an Orchard-only shielded address, tested every hour against a transparent control, with the reason when they refuse."
 subtitle: "Share of hourly tests over 24 hours in which the route accepted a unified address with one Orchard receiver and nothing transparent, counted only when the same route accepted a transparent control in the same pass."
 category: Trading
@@ -37,7 +37,7 @@ abstract: |
   made shielded.
 
 methodology:
-  - "Part of the [privacy coins hub](/privacy-coins), with the [Monero](/privacy-coins/monero) and [shielded Zcash](/privacy-coins/zcash-shielded) pages: every route, KPI and bench in one place."
+  - "Part of the privacy coins section of OpenChainBench, with a Monero page and a shielded Zcash page that gather every route, KPI and bench; the switch at the top of this page leads to them."
   - "Routes asked: BitcoinVN, NEAR Intents, THORChain, Maya, ChangeNOW. Exchanges have no public address check; their documented position is on the buy-zcash-shielded bench and the privacy hub."
   - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
   - "States. An outage, a refusal with its reason, a pair the route does not carry and a cost of zero are four different things and are recorded apart."

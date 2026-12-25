@@ -4,7 +4,7 @@ slug: zcash-swap-api-latency
 number: "334"
 title: "Zcash swap quote API latency, by route"
 seo_title: "Zcash (ZEC) swap API speed: quote latency by route, live"
-seo_description: "How fast each of {{count}} ZEC swap APIs answers a quote request, p50 and p99 over 24 hours, read every ten minutes."
+seo_description: "Now: {{best_name}}, {{best_p50}}. How fast each of {{count}} ZEC swap APIs answers a quote request, p50 and p99 over 24 hours, read every ten minutes."
 subtitle: "The time each ZEC swap service takes to answer a quote request with a price or a refusal, measured on every probe at $25, $100, $1,000 and $10,000. A timeout is an outage, not a latency."
 category: Trading
 status: live
@@ -46,7 +46,7 @@ abstract: |
   bench; order books are on the depth bench.
 
 methodology:
-  - "Part of the [privacy coins hub](/privacy-coins), with the [Monero](/privacy-coins/monero) and [shielded Zcash](/privacy-coins/zcash-shielded) pages: every route, KPI and bench in one place."
+  - "Part of the privacy coins section of OpenChainBench, with a Monero page and a shielded Zcash page that gather every route, KPI and bench; the switch at the top of this page leads to them."
   - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
   - "States. An outage, a refusal with its reason, a pair the route does not carry and a cost of zero are four different things and are recorded apart."
 
@@ -71,7 +71,7 @@ providers:
       p90: 1000 * histogram_quantile(0.90, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="bitcoinvn",asset="ZEC"}[24h])))
       p99: 1000 * histogram_quantile(0.99, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="bitcoinvn",asset="ZEC"}[24h])))
       mean: 1000 * sum(rate(privacy_route_quote_seconds_sum{route="bitcoinvn",asset="ZEC"}[24h])) / clamp_min(sum(rate(privacy_route_quote_seconds_count{route="bitcoinvn",asset="ZEC"}[24h])), 1e-9)
-      success: sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="ZEC",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="ZEC",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="bitcoinvn",asset="ZEC",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
       sample_size: round(sum(increase(privacy_route_quote_seconds_count{route="bitcoinvn",asset="ZEC"}[24h])))
       series: 1000 * histogram_quantile(0.50, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="bitcoinvn",asset="ZEC"}[1h])))
 
@@ -84,7 +84,7 @@ providers:
       p90: 1000 * histogram_quantile(0.90, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="near-intents",asset="ZEC"}[24h])))
       p99: 1000 * histogram_quantile(0.99, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="near-intents",asset="ZEC"}[24h])))
       mean: 1000 * sum(rate(privacy_route_quote_seconds_sum{route="near-intents",asset="ZEC"}[24h])) / clamp_min(sum(rate(privacy_route_quote_seconds_count{route="near-intents",asset="ZEC"}[24h])), 1e-9)
-      success: sum(increase(privacy_route_probe_total{route="near-intents",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="near-intents",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="near-intents",asset="ZEC",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="near-intents",asset="ZEC",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="near-intents",asset="ZEC",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
       sample_size: round(sum(increase(privacy_route_quote_seconds_count{route="near-intents",asset="ZEC"}[24h])))
       series: 1000 * histogram_quantile(0.50, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="near-intents",asset="ZEC"}[1h])))
 
@@ -97,7 +97,7 @@ providers:
       p90: 1000 * histogram_quantile(0.90, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="thorchain",asset="ZEC"}[24h])))
       p99: 1000 * histogram_quantile(0.99, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="thorchain",asset="ZEC"}[24h])))
       mean: 1000 * sum(rate(privacy_route_quote_seconds_sum{route="thorchain",asset="ZEC"}[24h])) / clamp_min(sum(rate(privacy_route_quote_seconds_count{route="thorchain",asset="ZEC"}[24h])), 1e-9)
-      success: sum(increase(privacy_route_probe_total{route="thorchain",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="thorchain",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="thorchain",asset="ZEC",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="thorchain",asset="ZEC",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="thorchain",asset="ZEC",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
       sample_size: round(sum(increase(privacy_route_quote_seconds_count{route="thorchain",asset="ZEC"}[24h])))
       series: 1000 * histogram_quantile(0.50, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="thorchain",asset="ZEC"}[1h])))
 
@@ -110,7 +110,7 @@ providers:
       p90: 1000 * histogram_quantile(0.90, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="changenow",asset="ZEC"}[24h])))
       p99: 1000 * histogram_quantile(0.99, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="changenow",asset="ZEC"}[24h])))
       mean: 1000 * sum(rate(privacy_route_quote_seconds_sum{route="changenow",asset="ZEC"}[24h])) / clamp_min(sum(rate(privacy_route_quote_seconds_count{route="changenow",asset="ZEC"}[24h])), 1e-9)
-      success: sum(increase(privacy_route_probe_total{route="changenow",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="changenow",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="changenow",asset="ZEC",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="changenow",asset="ZEC",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="changenow",asset="ZEC",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
       sample_size: round(sum(increase(privacy_route_quote_seconds_count{route="changenow",asset="ZEC"}[24h])))
       series: 1000 * histogram_quantile(0.50, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="changenow",asset="ZEC"}[1h])))
 
@@ -123,7 +123,7 @@ providers:
       p90: 1000 * histogram_quantile(0.90, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="godex",asset="ZEC"}[24h])))
       p99: 1000 * histogram_quantile(0.99, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="godex",asset="ZEC"}[24h])))
       mean: 1000 * sum(rate(privacy_route_quote_seconds_sum{route="godex",asset="ZEC"}[24h])) / clamp_min(sum(rate(privacy_route_quote_seconds_count{route="godex",asset="ZEC"}[24h])), 1e-9)
-      success: sum(increase(privacy_route_probe_total{route="godex",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="godex",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="godex",asset="ZEC",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="godex",asset="ZEC",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="godex",asset="ZEC",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
       sample_size: round(sum(increase(privacy_route_quote_seconds_count{route="godex",asset="ZEC"}[24h])))
       series: 1000 * histogram_quantile(0.50, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="godex",asset="ZEC"}[1h])))
 
@@ -136,6 +136,6 @@ providers:
       p90: 1000 * histogram_quantile(0.90, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="maya",asset="ZEC"}[24h])))
       p99: 1000 * histogram_quantile(0.99, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="maya",asset="ZEC"}[24h])))
       mean: 1000 * sum(rate(privacy_route_quote_seconds_sum{route="maya",asset="ZEC"}[24h])) / clamp_min(sum(rate(privacy_route_quote_seconds_count{route="maya",asset="ZEC"}[24h])), 1e-9)
-      success: sum(increase(privacy_route_probe_total{route="maya",asset="ZEC",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="maya",asset="ZEC",outcome=~"ok|refused|outage"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="maya",asset="ZEC",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="maya",asset="ZEC",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="maya",asset="ZEC",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
       sample_size: round(sum(increase(privacy_route_quote_seconds_count{route="maya",asset="ZEC"}[24h])))
       series: 1000 * histogram_quantile(0.50, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="maya",asset="ZEC"}[1h])))
