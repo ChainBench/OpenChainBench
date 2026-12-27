@@ -1165,7 +1165,7 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v244: privacy benches: plain-text hub line, measured answer in the
   //       meta description, latency success without size refusals.
   // v245: benches 320 to 334 released to production (out of DEV_ONLY).
-  // v246: BlockVectra joins public RPC cohorts on Sonic, Berachain, and Solana.
+  // v246: BlockVectra joins public RPC cohorts on Sonic and Berachain.
   ["bench-unfiltered-v246", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
@@ -1590,7 +1590,7 @@ const loadAllBenchmarksCached = unstable_cache(
   // v236: lockstep with bench-unfiltered-v243 (benches 333 and 334).
   // v237: lockstep with bench-unfiltered-v244.
   // v238: lockstep with bench-unfiltered-v245 (privacy benches released).
-  // v239: lockstep with bench-unfiltered-v246 (BlockVectra joins Sonic, Berachain, Solana).
+  // v239: lockstep with bench-unfiltered-v246 (BlockVectra joins Sonic and Berachain).
   ["all-benchmarks-v239", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
@@ -1927,7 +1927,7 @@ const loadBenchmarkFiltered = unstable_cache(
   // v151: lockstep with bench-unfiltered-v243 (benches 333 and 334).
   // v152: lockstep with bench-unfiltered-v244.
   // v153: lockstep with bench-unfiltered-v245 (privacy benches released).
-  // v154: lockstep with bench-unfiltered-v246 (BlockVectra joins Sonic, Berachain, Solana).
+  // v154: lockstep with bench-unfiltered-v246 (BlockVectra joins Sonic and Berachain).
   ["bench-filters-v154", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );

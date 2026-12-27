@@ -218,7 +218,6 @@ func chains() []Chain {
 				{Slug: "leorpc", Name: "LeoRPC", URL: envDefault("RPC_URL_SOLANA_LEORPC", "https://solana.leorpc.com/?api_key=FREE")},
 				{Slug: "solanavibestation", Name: "Solana Vibe Station", URL: envDefault("RPC_URL_SOLANA_SVS", "https://public.rpc.solanavibestation.com")},
 				{Slug: "carbium", Name: "Carbium", URL: envDefault("RPC_URL_SOLANA_CARBIUM", "https://services.carbium.sh")},
-				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_SOLANA_BLOCKVECTRA", "https://api.blockvectra.com/v1/solana_mainnet/public")},
 			},
 		},
 		// ─── Monad mainnet (chain 143) — added 2026-07-08, all endpoints
