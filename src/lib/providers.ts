@@ -1149,7 +1149,8 @@ const buildProvidersCached = unstable_cache(
   //       with 306/307 and the privacy benches bring their routes).
   // v111: lockstep with bench-unfiltered-v242 (BlockVectra on six RPC benches, Feel.cash on bench 030).
   // v112: lockstep with bench-unfiltered-v243 (BlockReq is new to the site, six RPC pages).
-  ["providers-v112"],
+  // v113: lockstep with bench-unfiltered-v244 (Maya leaves 330 and 334).
+  ["providers-v113"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).
