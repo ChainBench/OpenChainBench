@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { chipTreatmentFor } from "@/components/provider-logo";
+import { chipTreatmentFor } from "@/lib/logo-chip";
 import { logoPath, resolveLogoSlug } from "@/lib/logo-manifest";
 import { LOGO_ALIASES_FOR_TEST } from "@/lib/logo-manifest";
 
