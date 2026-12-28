@@ -299,7 +299,7 @@ describe("the provider set behind the cache keys", () => {
     // A SPLIT on 2026-12-24: the privacy benches become nine (320 to 328)
     // with thirteen more providers: v240/v233/v148, providers-v109.
     // An ADDITION on 2026-12-28: Feel.cash joins bench 030 (no
-    // dimensions): v246/v239, providers-v113.
+    // dimensions): v247/v240, providers-v114.
     expect(
       hash,
       [
@@ -318,6 +318,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("663d63f2eb70625b");
+    ).toBe("8cafbb0c08faccc4");
   });
 });
