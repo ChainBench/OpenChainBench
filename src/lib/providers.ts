@@ -247,6 +247,7 @@ const CANONICAL_NAMES: Record<string, string> = {
   // also called with a bare slug (compare hub labels, OG images, search
   // index) where no spec name is in scope, so the map stays the source
   // of truth for these. Casing matches the bench spec `name` fields.
+  "feel-cash": "Feel.cash",
   drpc: "dRPC",
   "1rpc": "1RPC",
   meowrpc: "MeowRPC",
@@ -1144,7 +1145,8 @@ const buildProvidersCached = unstable_cache(
   //       bench-unfiltered-v240.
   // v110: lockstep with bench-unfiltered-v241 (privacy release: Maya leaves
   //       with 306/307 and the privacy benches bring their routes).
-  ["providers-v110"],
+  // v111: lockstep with bench-unfiltered-v242 (BlockVectra on six RPC benches, Feel.cash on bench 030).
+  ["providers-v111"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).

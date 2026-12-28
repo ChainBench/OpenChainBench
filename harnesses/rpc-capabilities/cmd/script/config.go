@@ -233,6 +233,7 @@ func chains() []Chain {
 				{Slug: "rpcnode", Name: "RpcNode", URL: envDefault("RPC_URL_MONAD_RPCNODE", "https://public-monad-mainnet.rpcnode.dev")},
 				{Slug: "tenderly", Name: "Tenderly Gateway", URL: envDefault("RPC_URL_MONAD_TENDERLY", "https://monad.gateway.tenderly.co")},
 				{Slug: "onfinality", Name: "OnFinality", URL: envDefault("RPC_URL_MONAD_ONFINALITY", "https://monad-mainnet.api.onfinality.io/public")},
+				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_MONAD_BLOCKVECTRA", "https://api.blockvectra.com/v1/monad_mainnet/public")},
 			},
 		},
 		// ─── MegaETH mainnet (chain 4326) — added 2026-07-08, all endpoints
@@ -402,6 +403,7 @@ func chains() []Chain {
 				{Slug: "bloxroute", Name: "bloXroute", URL: envDefault("RPC_URL_BNB_BLOXROUTE", "https://bsc.rpc.blxrbdn.com")},
 				{Slug: "nownodes", Name: "NOWNodes", URL: envDefault("RPC_URL_BNB_NOWNODES", "https://public-bsc.nownodes.io")},
 				{Slug: "thyme", Name: "Thyme Gate", URL: envDefault("RPC_URL_BNB_THYME", "https://bnb-mainnet.rpc.thyme.sh/public")},
+				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_BNB_BLOCKVECTRA", "https://api.blockvectra.com/v1/bsc_mainnet/public")},
 			},
 		},
 		// ─── Avalanche C-Chain (6 providers) ────────────────────────
@@ -427,6 +429,7 @@ func chains() []Chain {
 				{Slug: "publicnode", Name: "PublicNode", URL: envDefault("RPC_URL_LINEA_PUBLICNODE", "https://linea-rpc.publicnode.com")},
 				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_LINEA_DRPC", "https://linea.drpc.org")},
 				{Slug: "tenderly", Name: "Tenderly Gateway", URL: envDefault("RPC_URL_LINEA_TENDERLY", "https://gateway.tenderly.co/public/linea")},
+				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_LINEA_BLOCKVECTRA", "https://api.blockvectra.com/v1/linea_mainnet/public")},
 			},
 		},
 		// ─── Scroll (4 providers) ───────────────────────────────────
@@ -449,6 +452,7 @@ func chains() []Chain {
 				{Slug: "publicnode", Name: "PublicNode", URL: envDefault("RPC_URL_MANTLE_PUBLICNODE", "https://mantle-rpc.publicnode.com")},
 				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_MANTLE_DRPC", "https://mantle.drpc.org")},
 				{Slug: "tenderly", Name: "Tenderly Gateway", URL: envDefault("RPC_URL_MANTLE_TENDERLY", "https://gateway.tenderly.co/public/mantle")},
+				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_MANTLE_BLOCKVECTRA", "https://api.blockvectra.com/v1/mantle_mainnet/public")},
 			},
 		},
 		// ─── Sonic (6 providers) ────────────────────────────────────
@@ -471,6 +475,7 @@ func chains() []Chain {
 				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_GNOSIS_DRPC", "https://gnosis.drpc.org")},
 				{Slug: "tenderly", Name: "Tenderly Gateway", URL: envDefault("RPC_URL_GNOSIS_TENDERLY", "https://gateway.tenderly.co/public/gnosis")},
 				{Slug: "gnosis-official", Name: "Gnosis Official", URL: envDefault("RPC_URL_GNOSIS_OFFICIAL", "https://rpc.gnosischain.com")},
+				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_GNOSIS_BLOCKVECTRA", "https://api.blockvectra.com/v1/gnosis_mainnet/public")},
 			},
 		},
 		// ─── Moonbeam (5 providers) ─────────────────────────────────
@@ -504,6 +509,7 @@ func chains() []Chain {
 				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_ZKSYNC_DRPC", "https://zksync.drpc.org")},
 				{Slug: "tenderly", Name: "Tenderly Gateway", URL: envDefault("RPC_URL_ZKSYNC_TENDERLY", "https://gateway.tenderly.co/public/zksync")},
 				{Slug: "zksync-official", Name: "zkSync Official", URL: envDefault("RPC_URL_ZKSYNC_OFFICIAL", "https://mainnet.era.zksync.io")},
+				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_ZKSYNC_BLOCKVECTRA", "https://api.blockvectra.com/v1/zksync_mainnet/public")},
 			},
 		},
 		// ─── Cronos (4 providers) ───────────────────────────────────
