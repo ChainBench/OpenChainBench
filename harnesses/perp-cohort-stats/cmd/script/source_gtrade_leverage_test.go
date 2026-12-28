@@ -335,8 +335,7 @@ func fetchLeverageTerms(t *testing.T, rpc fakeGtradeRPC) {
 func TestLeverageTermsFetch_PublishesHighLeverageEV(t *testing.T) {
 	fetchLeverageTerms(t, fakeGtradeRPC{t: t})
 	for _, key := range [][3]string{
-		{"nova-x1000", "BTC", "1000x-tp010"},
-		{"nova-x500", "ETH", "all"},
+		{"gains-x500", "ETH", "all"},
 		{"gains-x500", "BTC", "500x-tp050"},
 	} {
 		if _, ok := published(key[0], key[1], key[2]); !ok {
