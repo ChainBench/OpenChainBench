@@ -247,6 +247,7 @@ const CANONICAL_NAMES: Record<string, string> = {
   // also called with a bare slug (compare hub labels, OG images, search
   // index) where no spec name is in scope, so the map stays the source
   // of truth for these. Casing matches the bench spec `name` fields.
+  hyperpodium: "HyperPodium",
   drpc: "dRPC",
   "1rpc": "1RPC",
   meowrpc: "MeowRPC",
