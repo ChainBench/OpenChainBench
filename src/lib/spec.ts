@@ -1167,7 +1167,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v245: benches 320 to 334 released to production (out of DEV_ONLY).
   // v246: BlockVectra joins the BNB Chain public RPC cohort.
   // v247: bench 030 adds Feel.cash.
-  ["bench-unfiltered-v247", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v248: BlockVectra joins Gnosis, ZKsync, Linea, Mantle, Monad public RPC cohorts.
+  ["bench-unfiltered-v248", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1593,7 +1594,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v238: lockstep with bench-unfiltered-v245 (privacy benches released).
   // v239: lockstep with bench-unfiltered-v246 (BlockVectra joins BNB Chain public RPC cohort).
   // v240: lockstep with bench-unfiltered-v247 (bench 030 adds Feel.cash).
-  ["all-benchmarks-v240", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v241: lockstep with bench-unfiltered-v248 (BlockVectra joins Gnosis, ZKsync, Linea, Mantle, Monad).
+  ["all-benchmarks-v241", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1930,7 +1932,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v152: lockstep with bench-unfiltered-v244.
   // v153: lockstep with bench-unfiltered-v245 (privacy benches released).
     // v154: lockstep with bench-unfiltered-v246 (BlockVectra joins BNB Chain public RPC cohort).
-  ["bench-filters-v154", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v155: lockstep with bench-unfiltered-v248 (BlockVectra joins Gnosis, ZKsync, Linea, Mantle, Monad).
+  ["bench-filters-v155", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
