@@ -675,6 +675,7 @@ export async function GET(
         metric: activePanel.label,
         unit: activePanel.unit ?? rawBenchmark.unit,
         higherIsBetter: activePanel.higherIsBetter,
+        ledgerColumns: [],
         results: rawBenchmark.results
           .filter(
             (r) =>
@@ -784,13 +785,30 @@ function chartTitleSize(title: string, largest: number): number {
 
 const EM_PER_CHARACTER = 0.55;
 const SMALLEST_CAPTION = 8;
+const CAPTION_LINE_HEIGHT = 1.3;
 const NAME_LOGO_GAP = 6;
-const NAME_EM_PER_CHARACTER = 0.6;
+const NAME_EM_PER_CHARACTER = 0.65;
 const LONGEST_FULL_SIZE_NAME = 7;
 
 function fittingFontSize(labels: string[], width: number, largest: number): number {
   const longest = Math.max(1, ...labels.map((label) => label.length));
   return Math.min(largest, Math.floor(width / (longest * EM_PER_CHARACTER)));
+}
+
+function fittingCaptions(
+  captions: (Caption | null)[],
+  width: number,
+  largest: number,
+): { size: number; lines: string[][] } {
+  const layouts = [
+    captions.map((c) => (c ? [`${c.label} ${c.value}`] : [])),
+    captions.map((c) => (c ? [c.label, c.value] : [])),
+  ];
+  for (const lines of layouts) {
+    const size = fittingFontSize(lines.flat(), width, largest);
+    if (size >= SMALLEST_CAPTION) return { size, lines };
+  }
+  return { size: SMALLEST_CAPTION, lines: captions.map(() => []) };
 }
 
 // ─── Ranking · vertical bars ───────────────────────────────────────────
@@ -827,15 +845,22 @@ async function renderRanking(
     columnWidth,
     dense ? 22 : 26,
   );
-  const captions = sorted.map((r) => {
-    const caption = p99Caption(benchmark, r);
-    return caption ? `${caption.label} ${caption.value}` : "";
-  });
-  const captionSize = fittingFontSize(captions, columnWidth, dense ? 11 : 12);
+  const captions = fittingCaptions(
+    sorted.map((r) => p99Caption(benchmark, r)),
+    columnWidth,
+    dense ? 11 : 12,
+  );
+  const extraCaptionLines = Math.max(
+    0,
+    ...captions.lines.map((lines) => lines.length - 1),
+  );
   // Tallest bar reserves enough space ABOVE for its value label and BELOW
   // for the name + p99 caption. 220px keeps everything inside the 630px
   // ImageResponse canvas regardless of how the title wraps.
   const chartHeight = dense ? 200 : 220;
+  const tallestBar =
+    chartHeight -
+    Math.ceil(extraCaptionLines * captions.size * CAPTION_LINE_HEIGHT);
 
   return ogResponse(
     (
@@ -887,7 +912,7 @@ async function renderRanking(
             {sorted.map((r, i) => {
               const name = compactProviderName(r.name);
               const longName = dense && name.length > fullSizeNameLength;
-              const heightPx = Math.max(28, (r.ms.p50 / maxP50) * chartHeight);
+              const heightPx = Math.max(28, (r.ms.p50 / maxP50) * tallestBar);
               const color = colors.get(r.slug) ?? INK_SOFT;
               return (
                 <div
@@ -957,13 +982,18 @@ async function renderRanking(
                   <div
                     style={{
                       display: "flex",
-                      fontSize: captionSize,
+                      flexDirection: "column",
+                      alignItems: "center",
+                      fontSize: captions.size,
+                      lineHeight: CAPTION_LINE_HEIGHT,
                       color: INK_FAINT,
                       fontFamily: "monospace",
                       whiteSpace: "nowrap",
                     }}
                   >
-                    {captionSize >= SMALLEST_CAPTION ? captions[i] : ""}
+                    {captions.lines[i].map((line, at) => (
+                      <span key={at}>{line}</span>
+                    ))}
                   </div>
                 </div>
               );
