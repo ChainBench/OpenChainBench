@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { rateDecimals, successTitle } from "@/lib/sample-precision";
 import { rowHref } from "@/lib/row-link";
-import { barScale, fieldMean, sortableValue } from "@/lib/ledger-value";
+import { barScale, crossesZero, deltaFromField, fieldMean, sortableValue } from "@/lib/ledger-value";
 
 import Link from "next/link";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -292,16 +292,6 @@ export function LedgerTable({
   // The chart's panel tabs still surface those providers via
   // seriesByProvider when the reader switches metric, so coverage isn't
   // lost — only the noisy ledger rows are pruned.
-  // Field-mean Δ — duplicated here so the sort comparator can rank by it
-  // without waiting on per-Row computation. Kept aligned with the same
-  // formula the Row uses for the displayed Δ% (see deltaPct below).
-  // Rows with no value are excluded rather than counted as zero: a mean
-  // dragged down by absences makes every other row's delta wrong too.
-  const fieldMeanRaw = fieldMean(results.map((r) => pickValueOrNull(r)));
-  const deltaForSort = (r: ProviderResult): number => {
-    if (fieldMeanRaw === 0) return 0;
-    return (pickValue(r) - fieldMeanRaw) / fieldMeanRaw;
-  };
 
   // Map a sort key to a comparable scalar (or string for "name"). Numbers
   // missing for a row sort to -Infinity / +Infinity depending on direction
@@ -312,7 +302,7 @@ export function LedgerTable({
   ): number | string => {
     if (k === "name") return r.name.toLowerCase();
     if (k === "value") {
-      const v = activePanel?.values[r.slug];
+      const v = pickValueOrNull(r);
       return v != null && Number.isFinite(v) ? v : -Infinity;
     }
     if (k === "p50") return r.ms.p50;
@@ -375,50 +365,70 @@ export function LedgerTable({
     });
   })();
 
-  const shownRows = [...results]
-    .filter((r) => {
-      // Unresponsive and unranked rows render in their own blocks below.
-      if (r.unresponsive || r.unrankedLabel) return false;
-      // Sample-health gate. Rows tagged "insufficient" by the load path
-      // (sampleSize < 0.1 × expectedN) drop out of the ranking entirely
-      // so the leaderboard cannot assert a position from a wildly
-      // undersized field. "low" rows stay; the row renderer shows them
-      // with a soft pill instead.
-      if (r.dataConfidence === "insufficient") return false;
-      // Success-rate gate. Prometheus gauges retain the last measured
-      // value when the harness fails, so a row with a stale non-zero p50
-      // but 0 % real success rate would otherwise rank as #1 on a
-      // lower-is-better bench. Excluded rows join unresponsiveRows for
-      // display; they are not silently hidden.
-      if ((r.successRate ?? 100) < MIN_DISPLAY_SUCCESS_PCT) return false;
-      if (activePanel) {
-        const v = activePanel.values[r.slug];
-        return v != null && Number.isFinite(v) && v !== 0;
-      }
-      // Prune only all-zero rows (dead latency providers emit 0s).
-      // Comparing with > 0 dropped legitimately NEGATIVE rows on signed
-      // benches: perp-funding's OKX (paid on ETH, BTC and SOL, all three
-      // slots negative) vanished from the ledger while leading the chart.
-      // The mean slot counts too: on rwa-yield-accuracy the three
-      // percentile slots are deviations, all 0 for a token tracking its
-      // reference exactly, while mean holds the delivered yield.
-      // ...unless the bench says 0 is an answer. A free tier that serves
-      // the workload costs nothing, and dropping it let the page call a
-      // paid provider the cheapest.
-      if (benchmark.zeroIsAValue) return true;
-      return r.ms.p50 !== 0 || r.ms.p90 !== 0 || r.ms.p99 !== 0 || (r.ms.mean ?? 0) !== 0;
-    })
+  const rankableRows = results.filter((r) => {
+    // Unresponsive and unranked rows render in their own blocks below.
+    if (r.unresponsive || r.unrankedLabel) return false;
+    // Sample-health gate. Rows tagged "insufficient" by the load path
+    // (sampleSize < 0.1 × expectedN) drop out of the ranking entirely
+    // so the leaderboard cannot assert a position from a wildly
+    // undersized field. "low" rows stay; the row renderer shows them
+    // with a soft pill instead.
+    if (r.dataConfidence === "insufficient") return false;
+    // Success-rate gate. Prometheus gauges retain the last measured
+    // value when the harness fails, so a row with a stale non-zero p50
+    // but 0 % real success rate would otherwise rank as #1 on a
+    // lower-is-better bench. Excluded rows join unresponsiveRows for
+    // display; they are not silently hidden.
+    if ((r.successRate ?? 100) < MIN_DISPLAY_SUCCESS_PCT) return false;
+    if (activePanel) {
+      const v = activePanel.values[r.slug];
+      return v != null && Number.isFinite(v) && v !== 0;
+    }
+    // Prune only all-zero rows (dead latency providers emit 0s).
+    // Comparing with > 0 dropped legitimately NEGATIVE rows on signed
+    // benches: perp-funding's OKX (paid on ETH, BTC and SOL, all three
+    // slots negative) vanished from the ledger while leading the chart.
+    // The mean slot counts too: on rwa-yield-accuracy the three
+    // percentile slots are deviations, all 0 for a token tracking its
+    // reference exactly, while mean holds the delivered yield.
+    // ...unless the bench says 0 is an answer. A free tier that serves
+    // the workload costs nothing, and dropping it let the page call a
+    // paid provider the cheapest.
+    if (benchmark.zeroIsAValue) return true;
+    return r.ms.p50 !== 0 || r.ms.p90 !== 0 || r.ms.p99 !== 0 || (r.ms.mean ?? 0) !== 0;
+  });
+  const ranked = rankedSlugs(benchmark);
+  const fieldInputs = rankableRows.filter((r) => ranked.has(r.slug)).map((r) => pickValueOrNull(r));
+  const fieldCrossesZero = crossesZero(fieldInputs);
+  const fieldMeanRaw = fieldCrossesZero ? 0 : fieldMean(fieldInputs);
+  const deltaForSort = (r: ProviderResult): number =>
+    deltaFromField(pickValueOrNull(r), fieldMeanRaw) ?? -Infinity;
+  const deltaSortable = fieldMeanRaw !== 0;
+  const sortableKeys = new Set<SortKey>([
+    "name",
+    ...(customCols
+      ? customCols.map((_, idx) => `col_${idx}` as SortKey)
+      : panelActive || singleValueColumn
+        ? (["value"] as const)
+        : (["p50", "p90", "p99", "mean"] as const)),
+    ...(!dense && deltaSortable ? (["delta"] as const) : []),
+    ...(showRel ? (["success"] as const) : []),
+    ...(!dense && showRel ? (["errors"] as const) : []),
+    ...(hasSlots ? (["slot_p50"] as const) : []),
+  ]);
+  const activeSortKey = sortKey != null && sortableKeys.has(sortKey) ? sortKey : null;
+  const shownRows = [...rankableRows]
     .sort((a, b) => {
       // Default branch: preserve the EXACT comparator that shipped before
       // sortable columns. OG renders, share cards, and snapshot tests all
       // pin against this ordering — diverging here breaks them silently.
-      if (sortKey == null) {
+      if (activeSortKey == null) {
         const av = pickValue(a);
         const bv = pickValue(b);
         return higherIsBetter ? bv - av : av - bv;
       }
-      const av = pickSortValue(a, sortKey);
-      const bv = pickSortValue(b, sortKey);
+      const av = pickSortValue(a, activeSortKey);
+      const bv = pickSortValue(b, activeSortKey);
       const dir = sortDir === "asc" ? 1 : -1;
       if (typeof av === "string" && typeof bv === "string") {
         return av.localeCompare(bv) * dir;
@@ -427,7 +437,6 @@ export function LedgerTable({
       const nb = typeof bv === "number" ? bv : 0;
       return (na - nb) * dir;
     });
-  const ranked = rankedSlugs(benchmark);
   const sortedAll = rankedFirst(shownRows, ranked);
   const sorted = topN == null ? sortedAll : sortedAll.slice(0, topN);
   const rankedShown = sorted.filter((r) => ranked.has(r.slug));
@@ -449,12 +458,7 @@ export function LedgerTable({
   const sparkMin = allSeries.length ? Math.min(...allSeries) : 0;
   const sparkMax = allSeries.length ? Math.max(...allSeries) : 1;
 
-  // Max + field-mean of the active column. Computed off `sorted` (the
-  // scored set) so the field mean isn't pulled to zero by augmented
-  // unavailable rows, which would flatten every delta to +999%.
   const maxValue = barScale(sorted.map((r) => pickValueOrNull(r)));
-  const fieldValue =
-    sorted.reduce((s, r) => s + pickValue(r), 0) / Math.max(1, sorted.length);
   const columnCount =
     (customCols
       ? 7 + customCols.length - (dense ? 2 : 0) - (showRel ? 0 : 1)
@@ -470,7 +474,7 @@ export function LedgerTable({
       i={-1}
       unit={unit}
       value={pickValueOrNull(r)}
-      fieldValue={fieldValue}
+      fieldValue={fieldMeanRaw}
       maxValue={maxValue}
       panelActive={panelActive}
       singleValueColumn={singleValueColumn}
@@ -512,7 +516,7 @@ export function LedgerTable({
       notRanked={i < 0 ? successFloorReason(r) : null}
       unit={unit}
       value={pickValueOrNull(r)}
-      fieldValue={fieldValue}
+      fieldValue={fieldMeanRaw}
       maxValue={maxValue}
       panelActive={panelActive}
       singleValueColumn={singleValueColumn}
@@ -653,7 +657,7 @@ export function LedgerTable({
             </th>
             <SortableHeader
               sortKey="name"
-              activeKey={sortKey}
+              activeKey={activeSortKey}
               dir={sortDir}
               onClick={handleHeaderClick}
               align="left"
@@ -666,7 +670,7 @@ export function LedgerTable({
                 <SortableHeader
                   key={c.label}
                   sortKey={`col_${idx}` as SortKey}
-                  activeKey={sortKey}
+                  activeKey={activeSortKey}
                   dir={sortDir}
                   onClick={handleHeaderClick}
                   align="right"
@@ -681,7 +685,7 @@ export function LedgerTable({
               // (a USD volume sort labeled "p50" reads as a bug).
               <SortableHeader
                 sortKey="value"
-                activeKey={sortKey}
+                activeKey={activeSortKey}
                 dir={sortDir}
                 onClick={handleHeaderClick}
                 align="right"
@@ -693,7 +697,7 @@ export function LedgerTable({
               <>
                 <SortableHeader
                   sortKey="p50"
-                  activeKey={sortKey}
+                  activeKey={activeSortKey}
                   dir={sortDir}
                   onClick={handleHeaderClick}
                   align="right"
@@ -703,7 +707,7 @@ export function LedgerTable({
                 </SortableHeader>
                 <SortableHeader
                   sortKey="p90"
-                  activeKey={sortKey}
+                  activeKey={activeSortKey}
                   dir={sortDir}
                   onClick={handleHeaderClick}
                   align="right"
@@ -713,7 +717,7 @@ export function LedgerTable({
                 </SortableHeader>
                 <SortableHeader
                   sortKey="p99"
-                  activeKey={sortKey}
+                  activeKey={activeSortKey}
                   dir={sortDir}
                   onClick={handleHeaderClick}
                   align="right"
@@ -723,7 +727,7 @@ export function LedgerTable({
                 </SortableHeader>
                 <SortableHeader
                   sortKey="mean"
-                  activeKey={sortKey}
+                  activeKey={activeSortKey}
                   dir={sortDir}
                   onClick={handleHeaderClick}
                   align="right"
@@ -733,10 +737,15 @@ export function LedgerTable({
                 </SortableHeader>
               </>
             )}
-            {!dense && (
+            {!dense && !deltaSortable && (
+              <th scope="col" className="py-2 px-3 text-right text-ink-muted hidden md:table-cell">
+                Δ field
+              </th>
+            )}
+            {!dense && deltaSortable && (
               <SortableHeader
                 sortKey="delta"
-                activeKey={sortKey}
+                activeKey={activeSortKey}
                 dir={sortDir}
                 onClick={handleHeaderClick}
                 align="right"
@@ -748,7 +757,7 @@ export function LedgerTable({
             {showRel && (
               <SortableHeader
                 sortKey="success"
-                activeKey={sortKey}
+                activeKey={activeSortKey}
                 dir={sortDir}
                 onClick={handleHeaderClick}
                 align="right"
@@ -760,7 +769,7 @@ export function LedgerTable({
             {!dense && showRel && (
               <SortableHeader
                 sortKey="errors"
-                activeKey={sortKey}
+                activeKey={activeSortKey}
                 dir={sortDir}
                 onClick={handleHeaderClick}
                 align="right"
@@ -777,7 +786,7 @@ export function LedgerTable({
             {hasSlots && (
               <SortableHeader
                 sortKey="slot_p50"
-                activeKey={sortKey}
+                activeKey={activeSortKey}
                 dir={sortDir}
                 onClick={handleHeaderClick}
                 align="right"
@@ -830,7 +839,7 @@ export function LedgerTable({
               i={-1}
               unit={unit}
               value={0}
-              fieldValue={fieldValue}
+              fieldValue={fieldMeanRaw}
               maxValue={maxValue}
               panelActive={panelActive}
               singleValueColumn={singleValueColumn}
@@ -920,8 +929,8 @@ function Row({
   const isUnranked = !isUnresponsive && !!r.unrankedLabel;
   const isOffline = !isUnresponsive && !isUnranked && r.availability === "unavailable";
   const isMuted = isOffline || isUnresponsive;
-  const deltaPct =
-    value != null && fieldValue > 0 ? ((value - fieldValue) / fieldValue) * 100 : 0;
+  const delta = deltaFromField(value, fieldValue);
+  const deltaPct = (delta ?? 0) * 100;
   const deltaSign = deltaPct > 0 ? "+" : deltaPct < 0 ? "−" : "±";
   const barPct = value == null ? 0 : Math.max(2, (value / maxValue) * 100);
 
@@ -1240,7 +1249,7 @@ function Row({
           )}
           {!dense && (
             <td className="py-2.5 px-3 text-right text-ink-muted whitespace-nowrap hidden md:table-cell">
-              {isUnranked ? "—" : fieldValue > 0 ? `${deltaSign}${Math.abs(deltaPct).toFixed(0)}%` : "-"}
+              {isUnranked ? "—" : delta != null ? `${deltaSign}${Math.abs(deltaPct).toFixed(0)}%` : "-"}
             </td>
           )}
           {showRel && (
