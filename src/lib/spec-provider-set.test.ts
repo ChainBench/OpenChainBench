@@ -322,6 +322,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("ac22bfcb89086107");
+    ).toBe("fbf18725c176ed2a");
   });
 });
