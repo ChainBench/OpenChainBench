@@ -290,6 +290,8 @@ describe("the provider set behind the cache keys", () => {
     // An ADDITION on 2026-12-28: BlockVectra joins the BNB Chain, Gnosis, ZKsync,
     // Linea, Mantle and Monad benches and Feel.cash joins bench 030:
     // v242/v235/v150, providers-v111.
+    // An ARRIVAL on 2026-12-28: BlockReq joins the Ethereum, Base, Arbitrum, BNB Chain,
+    // Polygon and Optimism public cohorts: v243/v236/v151, providers-v112.
     expect(
       hash,
       [
@@ -308,6 +310,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("07aa4425e65a7e99");
+    ).toBe("f93816104594f446");
   });
 });

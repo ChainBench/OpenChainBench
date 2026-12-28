@@ -1159,7 +1159,12 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   //       production) leave the repo; benches 320 to 334 and /privacy-coins arrive,
   //       released to production (release of dev #3935 to #3947).
   // v242: BlockVectra on six RPC benches, Feel.cash on bench 030.
-  ["bench-unfiltered-v242", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v243: BlockReq joins Ethereum, Base, Arbitrum, BNB Chain, Polygon, Optimism public RPC cohorts.
+  // v244: privacy benches: unranked rows name their reason, sizes of 0 are not
+  //       listed, Maya (ZEC halted) leaves 330 and 334, Exolix footnote.
+  // v245: privacy benches 331 and 332: size median over every sample, a median of 0 dropped.
+  // v246: benches 331 and 332: zeros kept as values (quorum), all-zero rows pruned by the ledger.
+  ["bench-unfiltered-v246", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1579,7 +1584,11 @@ const loadAllBenchmarksCached = unstable_cache(
   // v233: lockstep with bench-unfiltered-v240 (BlockVectra joins rpc-cost and rpc-free-tier, #3911).
   // v234: lockstep with bench-unfiltered-v241 (privacy release).
   // v235: lockstep with bench-unfiltered-v242 (BlockVectra on six RPC benches, Feel.cash on bench 030).
-  ["all-benchmarks-v235", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v236: lockstep with bench-unfiltered-v243 (BlockReq joins six public RPC cohorts).
+  // v237: lockstep with bench-unfiltered-v244 (privacy labels).
+  // v238: lockstep with bench-unfiltered-v245 (size median).
+  // v239: lockstep with bench-unfiltered-v246 (size median).
+  ["all-benchmarks-v239", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1911,7 +1920,11 @@ const loadBenchmarkFiltered = unstable_cache(
   // v148: lockstep with bench-unfiltered-v240 (BlockVectra joins rpc-cost and rpc-free-tier, #3911).
   // v149: lockstep with bench-unfiltered-v241 (privacy benches declare kind, bucket and tier).
   // v150: lockstep with bench-unfiltered-v242 (BlockVectra on six RPC benches).
-  ["bench-filters-v150", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v151: lockstep with bench-unfiltered-v243 (BlockReq joins six public RPC cohorts).
+  // v152: lockstep with bench-unfiltered-v244 (privacy labels).
+  // v153: lockstep with bench-unfiltered-v245 (size median).
+  // v154: lockstep with bench-unfiltered-v246 (size median).
+  ["bench-filters-v154", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
