@@ -1593,14 +1593,16 @@ async function tryLoadLive(
             ]);
             return {
               region: r.region,
-              p50: p50Val ?? p50,
+              p50: p50Val,
               series24: regionSeries24,
               series7: regionSeries7,
               series30: regionSeries30,
             };
           })
         );
-        regions[p.slug] = points.map(({ region: rg, p50: v }) => ({ region: rg, p50: v }));
+        regions[p.slug] = points.flatMap(({ region: rg, p50: v }) =>
+          v == null ? [] : [{ region: rg, p50: v }],
+        );
         for (const pt of points) {
           // Same short-outage propagation as the global series above.
           if (q.live_activity && pt.series24 && pt.series24.length > 0) {
