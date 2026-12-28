@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { THIN_RPC_MIN_RESULTS } from "@/lib/provider-filters";
+import { rowHref } from "@/lib/row-link";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { ProviderLogo } from "@/components/provider-logo";
@@ -279,6 +280,7 @@ export function RpcChainsLeaderboard({
               const linkable = linkableSet
                 ? linkableSet.has(r.slug)
                 : (r.declaredCount ?? r.providerCount) >= THIN_RPC_MIN_RESULTS;
+              const chainHub = rowHref({ category: "Blockchains" }, { slug: r.chain });
               return (
               <tr
                 key={r.slug}
@@ -315,14 +317,16 @@ export function RpcChainsLeaderboard({
                       <span className="text-[10px] text-ink-faint shrink-0">not yet ranked</span>
                     </span>
                     )}
-                    <Link
-                      href={`/chains/${r.chain}`}
-                      className="text-[10px] text-ink-faint hover:text-ink underline underline-offset-2 shrink-0"
-                      title={`Open the ${r.name} chain hub (KPI cards + full RPC leaderboard)`}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      hub
-                    </Link>
+                    {chainHub && (
+                      <Link
+                        href={chainHub}
+                        className="text-[10px] text-ink-faint hover:text-ink underline underline-offset-2 shrink-0"
+                        title={`Open the ${r.name} chain hub (KPI cards + full RPC leaderboard)`}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        hub
+                      </Link>
+                    )}
                   </div>
                 </Td>
                 <Td>

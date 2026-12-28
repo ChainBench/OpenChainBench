@@ -1542,7 +1542,7 @@ async function tryLoadLive(
           p50,
           p90,
           p99,
-          mean: mean ?? p50,
+          ...(mean != null || !q.mean ? { mean: mean ?? p50 } : {}),
           ...(p95 != null && Number.isFinite(p95) ? { p95 } : {}),
         },
         slots:

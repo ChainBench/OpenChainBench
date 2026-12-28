@@ -204,7 +204,7 @@ export function LedgerTable({
   // repurposed headline slots; panel columns read the panel's values map
   // (null when the provider returned no data for that metric this cycle).
   const colValue = (r: ProviderResult, col: LedgerColumn): number | null => {
-    if (col.slot) return r.ms[col.slot];
+    if (col.slot) return r.ms[col.slot] ?? null;
     const v = panelById.get(col.panel ?? "")?.values[r.slug];
     return v != null && Number.isFinite(v) ? v : null;
   };
@@ -308,7 +308,7 @@ export function LedgerTable({
     if (k === "p50") return r.ms.p50;
     if (k === "p90") return r.ms.p90;
     if (k === "p99") return r.ms.p99;
-    if (k === "mean") return r.ms.mean;
+    if (k === "mean") return r.ms.mean ?? -Infinity;
     if (k === "delta") return deltaForSort(r);
     if (k === "success") return r.successRate ?? -Infinity;
     if (k === "errors") return errorCount(r) ?? -Infinity;

@@ -168,7 +168,7 @@ export function Footer({
   return (
     <div className="min-w-0">
       <p className="label-mono text-ink-faint">{label}</p>
-      <p className="mt-1 text-sm text-ink truncate tabular">
+      <p className="relative mt-1 text-sm text-ink truncate tabular">
         {value}
         {srSuffix && <span className="sr-only"> {srSuffix}</span>}
       </p>
