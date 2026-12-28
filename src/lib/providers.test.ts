@@ -22,6 +22,10 @@ describe("product slug aliases", () => {
     expect(canonicalize("gram").slug).toBe("gram");
   });
 
+  test("BlockVectra keeps its casing where only the slug is known", () => {
+    expect(canonicalize("blockvectra").name).toBe("BlockVectra");
+  });
+
   test("known rebrands still resolve", () => {
     expect(canonicalize("ton").slug).toBe("gram");
     expect(canonicalize("vertex").slug).toBe("nado");
