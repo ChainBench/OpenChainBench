@@ -1,4 +1,5 @@
 import { afterAll, expect, mock, test } from "bun:test";
+import { buildProviderColors } from "@/lib/series-colors";
 import { perpFeesBoard, perpFeesRow } from "@/test/benchmark";
 import { decodePng, type Pixels } from "@/test/png";
 import type { Benchmark, LedgerColumn } from "@/types/benchmark";
@@ -225,6 +226,86 @@ test.each([
   },
   RENDER_TIMEOUT_MS,
 );
+
+const ABOVE_FOOTER = { left: 0, right: 1200, top: 0, bottom: FOOTER_TOP };
+
+function incidentRow(slug: string, p50: number) {
+  return { ...perpFeesRow(slug, "dex", p50), availability: "live" as const };
+}
+
+function incidents(template: string, p50s: number[], over: Partial<Benchmark> = {}) {
+  return darkCard(template, {
+    unit: "count",
+    zeroIsAValue: true,
+    results: p50s.map((p50, i) => incidentRow(`v${i + 1}`, p50)),
+    ...over,
+  });
+}
+
+function textLines(image: Pixels, area: Parameters<typeof colors>[1]): number {
+  const inked = (y: number) =>
+    y < area.bottom &&
+    colors(image, { ...area, top: y, bottom: y + 1 }).some((c) => c !== DARK.paper);
+  let lines = 0;
+  for (let y = area.top; y < area.bottom; y++) {
+    if (inked(y) && !inked(y + 1)) lines++;
+  }
+  return lines;
+}
+
+test.each(["ranking", "leaderboard", "headline", "compare"])(
+  "the %s card ranks a measured zero only where the bench counts zero as a value",
+  async (template) => {
+    const measured = [29, 71, 0];
+    const unmeasured = [
+      incidentRow("v1", 29),
+      incidentRow("v2", 71),
+      { ...incidentRow("v3", 0), availability: "unavailable" as const },
+    ];
+    const kept = await incidents(template, measured);
+    const dropped = await incidents(template, measured, { zeroIsAValue: false });
+    const silent = await incidents(template, [], { results: unmeasured });
+
+    expect(sameArea(kept, silent, ABOVE_FOOTER)).toBe(false);
+    expect(sameArea(dropped, silent, ABOVE_FOOTER)).toBe(true);
+  },
+  RENDER_TIMEOUT_MS,
+);
+
+test("the headline card counts the products tied with the leader", async () => {
+  const tied = await incidents("headline", [5, 5, 71]);
+  const alone = await incidents("headline", [5, 29, 71]);
+
+  expect(sameArea(tied, alone, ABOVE_FOOTER)).toBe(false);
+}, RENDER_TIMEOUT_MS);
+
+test.each([
+  ["a gap from zero", [0, 71], 3],
+  ["a tie", [0, 0], 3],
+  ["a gap from a positive value", [29, 71], 4],
+] satisfies [string, number[], number][])(
+  "the compare card prints a percentage only when it exists: %s",
+  async (_, p50s, lines) => {
+    const image = await incidents("compare", p50s);
+
+    const betweenPanes = { left: 560, right: 640, top: 170, bottom: 540 };
+    expect(textLines(image, betweenPanes)).toBe(lines);
+  },
+  RENDER_TIMEOUT_MS,
+);
+
+test("the snapshot card draws the line of a provider at zero", async () => {
+  const results = [incidentRow("clean", 0), incidentRow("noisy", 60), incidentRow("worse", 71)];
+  const series24h = { clean: [0, 0, 0], noisy: [60, 61, 60], worse: [71, 70, 71] };
+  const image = await incidents("snapshot", [], {
+    results,
+    extras: { series24h, regions: {} },
+  });
+
+  const chart = { left: 300, right: 900, top: 200, bottom: 480 };
+  const line = buildProviderColors(results).get("clean");
+  expect(colors(image, chart)).toContain(line!.toLowerCase());
+}, RENDER_TIMEOUT_MS);
 
 test.each([
   ["a black mark", "lighter"],
