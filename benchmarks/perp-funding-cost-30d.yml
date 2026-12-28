@@ -79,6 +79,12 @@ faq:
   - q: "Why do Kalshi, Vest, StandX and ApeX show a low-sample badge?"
     a: "They joined the cohort on 2026-09-22 (Extended, edgeX, Pacifica, Aster and Lighter RH on 2026-09-23). Their figure is a month at the average daily cost of the days measured since then; the sample count on the row says how many hours are behind it. The badge goes at 15 days (half a month of samples), the provisional label and the rank come at 576 hours, 24 days."
 
+ledger_columns:
+  - { label: "ETH hold 30d", slot: p50 }
+  - { label: "BTC", slot: p90 }
+  - { label: "SOL", slot: p99 }
+  - { label: "ETH hold 7d", slot: mean }
+
 providers:
   - slug: hyperliquid
     name: Hyperliquid

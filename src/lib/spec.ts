@@ -1174,7 +1174,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   //       listed, Maya (ZEC halted) leaves 330 and 334, Exolix footnote.
   // v252: privacy benches 331 and 332: size median over every sample, a median of 0 dropped.
   // v253: benches 331 and 332: zeros kept as values (quorum), all-zero rows pruned by the ledger.
-  ["bench-unfiltered-v253", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v254: benches 043, 117, 271 and 272 name their ledger columns.
+  ["bench-unfiltered-v254", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1606,7 +1607,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v244: lockstep with bench-unfiltered-v251 (privacy labels).
   // v245: lockstep with bench-unfiltered-v252 (size median).
   // v246: lockstep with bench-unfiltered-v253 (size median).
-  ["all-benchmarks-v246", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v247: lockstep with bench-unfiltered-v254 (ledger columns).
+  ["all-benchmarks-v247", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1949,7 +1951,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v158: lockstep with bench-unfiltered-v251 (privacy labels).
   // v159: lockstep with bench-unfiltered-v252 (size median).
   // v160: lockstep with bench-unfiltered-v253 (size median).
-  ["bench-filters-v160", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v161: lockstep with bench-unfiltered-v254 (ledger columns).
+  ["bench-filters-v161", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
