@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { THIN_RPC_MIN_RESULTS } from "@/lib/provider-filters";
-import { rowHref } from "@/lib/row-link";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { ProviderLogo } from "@/components/provider-logo";
@@ -59,6 +58,7 @@ const INITIAL_ROWS = 40;
 export function RpcChainsLeaderboard({
   rows,
   linkableSlugs,
+  chainHubs,
   benchQuery = "",
   regions,
   bestLabel = "Best overall (3-region avg)",
@@ -72,6 +72,7 @@ export function RpcChainsLeaderboard({
    *  replaces the declared-count gate, so an expired chain (data older
    *  than a week, noindex) is shown but not linked. */
   linkableSlugs?: string[];
+  chainHubs: Record<string, string>;
   /** Suffix appended to every bench link ("#tier=keyed" on the
    *  API-key view, so the row opens the cohort it ranks). */
   benchQuery?: string;
@@ -280,7 +281,7 @@ export function RpcChainsLeaderboard({
               const linkable = linkableSet
                 ? linkableSet.has(r.slug)
                 : (r.declaredCount ?? r.providerCount) >= THIN_RPC_MIN_RESULTS;
-              const chainHub = rowHref({ category: "Blockchains" }, { slug: r.chain });
+              const chainHub = chainHubs[r.chain];
               return (
               <tr
                 key={r.slug}

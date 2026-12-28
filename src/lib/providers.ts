@@ -281,6 +281,9 @@ const CANONICAL_NAMES: Record<string, string> = {
   blockreq: "BlockReq",
 };
 
+const lookup = (table: Record<string, string>, key: string): string | undefined =>
+  Object.hasOwn(table, key) ? table[key] : undefined;
+
 function titleCaseSlug(s: string): string {
   return s
     .split(/[-_]/)
@@ -291,8 +294,8 @@ function titleCaseSlug(s: string): string {
 /** Resolves a slug to its canonical (slug, display name) pair. */
 export function canonicalize(slug: string): { slug: string; name: string } {
   const lc = slug.toLowerCase();
-  const canon = PRODUCT_ALIASES[lc] ?? lc;
-  return { slug: canon, name: CANONICAL_NAMES[canon] ?? titleCaseSlug(canon) };
+  const canon = lookup(PRODUCT_ALIASES, lc) ?? lc;
+  return { slug: canon, name: lookup(CANONICAL_NAMES, canon) ?? titleCaseSlug(canon) };
 }
 
 /** Display name for a profile, in priority order:
@@ -308,7 +311,7 @@ function profileDisplayName(
   canonSlug: string,
   r: ProviderResult,
 ): string {
-  const override = CANONICAL_NAMES[canonSlug];
+  const override = lookup(CANONICAL_NAMES, canonSlug);
   if (override) return override;
   if (r.slug.toLowerCase() === canonSlug && r.name) return r.name;
   return titleCaseSlug(canonSlug);

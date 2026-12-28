@@ -5,6 +5,19 @@ import { isRegion } from "@/lib/brand";
 import { isHexAddressSlug } from "@/lib/slug-shape";
 import type { Benchmark, ProviderResult } from "@/types/benchmark";
 
+export function chainHref(slug: string): string | null {
+  const canon = canonicalChainSlug(slug);
+  return CHAIN_BY_SLUG.has(canon) ? `/chains/${canon}` : null;
+}
+
+export function chainHrefs(slugs: string[]): Record<string, string> {
+  return Object.fromEntries(
+    slugs.flatMap((slug) => {
+      const href = chainHref(slug);
+      return href ? [[slug, href]] : [];
+    }),
+  );
+}
 
 /**
  * Where a ledger row points.
@@ -35,9 +48,6 @@ export function rowHref(
   r: Pick<ProviderResult, "slug">,
 ): string | null {
   if (isRegion(r.slug) || isHexAddressSlug(r.slug)) return null;
-  if (benchmark.category === "Blockchains") {
-    const canon = canonicalChainSlug(r.slug);
-    return CHAIN_BY_SLUG.has(canon) ? `/chains/${canon}` : null;
-  }
+  if (benchmark.category === "Blockchains") return chainHref(r.slug);
   return `/products/${r.slug}`;
 }

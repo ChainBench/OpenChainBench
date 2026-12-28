@@ -923,7 +923,7 @@ export function applyFullCoverageScope(
       p50,
       p90: avg((m) => m.p90) || p50,
       p99: avg((m) => m.p99) || p50,
-      mean: avg((m) => m.mean) || p50,
+      ...(cells.every((m) => m.mean != null) ? { mean: avg((m) => m.mean) || p50 } : {}),
     };
   }
 }
@@ -1421,7 +1421,7 @@ async function tryLoadLive(
       // p95 rides with the optional batch on purpose: no retry and no
       // skip-on-null, so a bench that declares it badly loses a column and
       // not its providers.
-      const [p95, mean, success, sampleSize, slotP50, slotP99, liveActivity, firstRankGate] = await Promise.all([
+      const [p95, firstMean, success, sampleSize, slotP50, slotP99, liveActivity, firstRankGate] = await Promise.all([
         q.p95 ? prom.scalar(q.p95) : Promise.resolve(null),
         q.mean ? prom.scalar(q.mean) : Promise.resolve(null),
         q.success ? prom.scalar(q.success) : Promise.resolve(null),
@@ -1440,6 +1440,8 @@ async function tryLoadLive(
       // ineligible one.
       const rankGate =
         q.ranked && firstRankGate == null ? await prom.scalar(q.ranked) : firstRankGate;
+      const mean =
+        !isFiltered && q.mean && firstMean == null ? await prom.scalar(q.mean) : firstMean;
 
       // One retry on the load-bearing percentiles. A null here is either
       // "provider has no data" (retry returns null again, harmless) or a

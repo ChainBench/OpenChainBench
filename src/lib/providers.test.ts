@@ -32,6 +32,11 @@ describe("product slug aliases", () => {
     expect(canonicalize("proliquid").slug).toBe("tuleep-trade");
   });
 
+  test.each(["constructor", "__proto__"])("%s is an ordinary unknown slug", (slug) => {
+    expect(canonicalize(slug).slug).toBe(slug);
+    expect(canonicalize(slug).name).toBeString();
+  });
+
   test("case does not matter, the rewrites pass through whatever was linked", () => {
     expect(canonicalize("Tuleep").slug).toBe("tuleep-trade");
   });

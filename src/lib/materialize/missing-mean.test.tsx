@@ -7,10 +7,15 @@ import { stubPrometheus, type PromSample } from "@/test/prometheus-stub";
 
 const sample = (v: number): PromSample[] => [{ metric: {}, value: [Date.now() / 1000, String(v)] }];
 
+let edgexCalls = 0;
+
 stubPrometheus((query) => {
   if (query.startsWith("count")) return sample(720);
-  if (query.includes("[7d:1h]")) return query.includes('"vest"') ? [] : sample(12);
-  return sample(54);
+  if (!query.includes("[7d:1h]")) return sample(54);
+  if (query.includes('"vest"')) return [];
+  if (query.includes('"lighter"')) return sample(0);
+  if (query.includes('"edgex"')) return edgexCalls++ === 0 ? [] : sample(12);
+  return sample(12);
 });
 
 async function bench272(edit: (spec: Spec) => Spec = (spec) => spec) {
@@ -36,6 +41,14 @@ test("a venue with no 7d data has no 7d figure", async () => {
   const at = cells(name("hyperliquid")).findIndex((c) => c.startsWith("12"));
   expect(at).toBeGreaterThan(0);
   expect(cells(name("vest"))[at]).toBe("-");
+  expect(meanOf(bench, "lighter")).toBe(0);
+  expect(cells(name("lighter"))[at]).toStartWith("0");
+});
+
+test("a 7d query that answers on the second try keeps its figure", async () => {
+  edgexCalls = 0;
+  expect(meanOf(await bench272(), "edgex")).toBe(12);
+  expect(edgexCalls).toBe(2);
 });
 
 test("a bench without a mean query keeps its p50 as mean", async () => {

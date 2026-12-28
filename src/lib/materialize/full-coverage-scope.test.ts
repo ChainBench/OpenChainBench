@@ -120,6 +120,20 @@ describe("applyFullCoverageScope", () => {
     expect(cow.ms.p99).toBeCloseTo((4000 + 4200 + 4961) / 3, 6);
   });
 
+  test("a chain without a mean leaves the basket mean out", () => {
+    const { results, providersPerChain, labels, spreadsByChain } = fixture();
+    applyFullCoverageScope(results, providersPerChain, labels, {
+      ...spreadsByChain,
+      base: {
+        ...spreadsByChain.base,
+        kyberswap: { ...spreadsByChain.base.kyberswap, mean: undefined },
+      },
+    });
+    const meanOf = (slug: string) => results.find((x) => x.slug === slug)!.ms.mean;
+    expect(meanOf("kyberswap")).toBeUndefined();
+    expect(meanOf("mobula")).toBeCloseTo((470 + 480 + 490 + 500) / 4, 6);
+  });
+
   test("the leader after the fix is the provider that leads the shared chains", () => {
     const { results, providersPerChain, labels, spreadsByChain } = fixture();
     applyFullCoverageScope(results, providersPerChain, labels, spreadsByChain);
