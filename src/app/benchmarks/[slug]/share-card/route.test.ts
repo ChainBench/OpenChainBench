@@ -1,7 +1,7 @@
 import { afterAll, expect, mock, test } from "bun:test";
 import { perpFeesBoard, perpFeesRow } from "@/test/benchmark";
 import { decodePng, type Pixels } from "@/test/png";
-import type { Benchmark } from "@/types/benchmark";
+import type { Benchmark, LedgerColumn } from "@/types/benchmark";
 
 const LONG_TITLE =
   "Perp DEX liquidation rate: 30 days of liquidated notional over 30 days of traded notional, live";
@@ -119,6 +119,46 @@ test("values and p99 captions of twelve bars stay in their column", async () => 
   });
   expect(new Set(gaps)).toEqual(new Set([DARK.paper]));
 }, RENDER_TIMEOUT_MS);
+
+test("a seven-letter name leaves its logo whole", async () => {
+  const results = rows(12, 50).map((r) => ({
+    ...r,
+    name: "Phantom",
+    ms: { ...r.ms, p99: 80 },
+  }));
+  const image = await darkCard("ranking", { results });
+
+  const inked = (x: number) =>
+    colors(image, { left: x, right: x + 1, top: 415, bottom: 442 }).some((c) => c !== DARK.paper);
+  let logoLeft = CONTENT_LEFT;
+  while (!inked(logoLeft)) logoLeft++;
+  let logoRight = logoLeft;
+  while (inked(logoRight)) logoRight++;
+  expect(logoRight - logoLeft).toBeGreaterThanOrEqual(17);
+}, RENDER_TIMEOUT_MS);
+
+test.each(["ranking", "headline", "compare"])(
+  "the %s card captions the p99 slot the way the bench's table does",
+  async (template) => {
+    const withColumn = (column: LedgerColumn | null, p99 = 37) =>
+      darkCard(template, {
+        unit: "usd",
+        ledgerColumns: [{ label: "Revenue", slot: "p50" }, ...(column ? [column] : [])],
+        results: rows(2, 50).map((r) => ({ ...r, ms: { ...r.ms, p99 } })),
+      });
+    const whole = { left: 0, right: 1200, top: 0, bottom: 630 };
+    const perUser = await withColumn({ label: "$ / user", slot: "p99" });
+    const percentile = await withColumn({ label: "p99", slot: "p99" });
+    const count = await withColumn({ label: "$ / user", slot: "p99", unit: "count" });
+    const unnamed = await withColumn(null);
+    const unnamedOther = await withColumn(null, 99);
+
+    expect(sameArea(perUser, percentile, whole)).toBe(false);
+    expect(sameArea(perUser, count, whole)).toBe(false);
+    expect(sameArea(unnamed, unnamedOther, whole)).toBe(true);
+  },
+  RENDER_TIMEOUT_MS,
+);
 
 test.each([
   ["a black mark", "lighter"],

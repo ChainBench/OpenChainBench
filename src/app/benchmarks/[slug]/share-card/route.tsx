@@ -68,6 +68,17 @@ function isGaugeBench(b: Benchmark): boolean {
   );
 }
 
+type Caption = { label: string; value: string };
+
+function p99Caption(b: Benchmark, row: ProviderResult): Caption | null {
+  if (isGaugeBench(b)) return null;
+  if (!b.ledgerColumns) return { label: "p99", value: fmtUnit(row.ms.p99, b.unit) };
+  const column = b.ledgerColumns.find((c) => c.slot === "p99");
+  return column
+    ? { label: column.label, value: fmtUnit(row.ms.p99, column.unit ?? b.unit) }
+    : null;
+}
+
 /** Compact label for the share-card bar chart. Long multi-word names
  * (e.g. "BNB Smart Chain", "Avalanche C-Chain") wrap to two lines,
  * which breaks the bottom-aligned bar layout - the wrapped column gets
@@ -772,6 +783,10 @@ function chartTitleSize(title: string, largest: number): number {
 }
 
 const EM_PER_CHARACTER = 0.55;
+const SMALLEST_CAPTION = 8;
+const NAME_LOGO_GAP = 6;
+const NAME_EM_PER_CHARACTER = 0.6;
+const LONGEST_FULL_SIZE_NAME = 7;
 
 function fittingFontSize(labels: string[], width: number, largest: number): number {
   const longest = Math.max(1, ...labels.map((label) => label.length));
@@ -798,16 +813,24 @@ async function renderRanking(
   const dense = count >= 7;
   const titleSize = chartTitleSize(benchmark.title, dense ? 44 : 56);
   const nameSize = dense ? 15 : 18;
+  const nameLogoSize = Math.round(nameSize * 1.15);
   const barGap = dense ? 14 : 22;
   const columnWidth = (CONTENT_WIDTH - barGap * (count - 1)) / Math.max(1, count);
+  const fullSizeNameLength = Math.min(
+    LONGEST_FULL_SIZE_NAME,
+    Math.floor(
+      (columnWidth - nameLogoSize - NAME_LOGO_GAP) / (nameSize * NAME_EM_PER_CHARACTER),
+    ),
+  );
   const valueSize = fittingFontSize(
     sorted.map((r) => fmtUnit(r.ms.p50, benchmark.unit)),
     columnWidth,
     dense ? 22 : 26,
   );
-  const captions = sorted.map((r) =>
-    gauge ? "" : `p99 ${fmtUnit(r.ms.p99, benchmark.unit)}`,
-  );
+  const captions = sorted.map((r) => {
+    const caption = p99Caption(benchmark, r);
+    return caption ? `${caption.label} ${caption.value}` : "";
+  });
   const captionSize = fittingFontSize(captions, columnWidth, dense ? 11 : 12);
   // Tallest bar reserves enough space ABOVE for its value label and BELOW
   // for the name + p99 caption. 220px keeps everything inside the 630px
@@ -862,9 +885,8 @@ async function renderRanking(
             }}
           >
             {sorted.map((r, i) => {
-              // Dense rosters give each column ~80 px; a name past
-              // 7 characters (SynFutures) clipped mid-word.
-              const longName = dense && compactProviderName(r.name).length > 7;
+              const name = compactProviderName(r.name);
+              const longName = dense && name.length > fullSizeNameLength;
               const heightPx = Math.max(28, (r.ms.p50 / maxP50) * chartHeight);
               const color = colors.get(r.slug) ?? INK_SOFT;
               return (
@@ -914,9 +936,7 @@ async function renderRanking(
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: 6,
-                      // Dense rosters give each column ~80 px; a name
-                      // past 7 characters (SynFutures) clipped mid-word.
+                      gap: NAME_LOGO_GAP,
                       fontSize: longName ? Math.round(nameSize * 0.75) : nameSize,
                       fontWeight: 600,
                       color: INK,
@@ -930,9 +950,9 @@ async function renderRanking(
                       palette={palette}
                       slug={r.slug}
                       name={r.name}
-                      size={Math.round(nameSize * 1.15)}
+                      size={nameLogoSize}
                     />
-                    {compactProviderName(r.name)}
+                    {name}
                   </div>
                   <div
                     style={{
@@ -943,7 +963,7 @@ async function renderRanking(
                       whiteSpace: "nowrap",
                     }}
                   >
-                    {captions[i]}
+                    {captionSize >= SMALLEST_CAPTION ? captions[i] : ""}
                   </div>
                 </div>
               );
@@ -1419,6 +1439,7 @@ async function renderHeadline(
   const sorted = sortByP50(benchmark);
   const winner = featured ?? sorted[0];
   const winnerColor = colors.get(winner?.slug ?? "") ?? INK;
+  const winnerCaption = winner ? p99Caption(benchmark, winner) : null;
   const rank = winner
     ? sorted.findIndex((r) => r.slug === winner.slug) + 1
     : 0;
@@ -1518,7 +1539,7 @@ async function renderHeadline(
             {isFastest
               ? `ahead of ${Math.max(0, sorted.length - 1)} other product${sorted.length === 2 ? "" : "s"}`
               : `${rank > 0 ? `${rank} of ${sorted.length} providers` : (winner?.unrankedLabel ?? "Not ranked")} · field min ${winner && sorted[0] ? fmtUnit(sorted[0].ms.p50, benchmark.unit) : "-"}`}
-            {winner && !isGaugeBench(benchmark) && ` · p99 ${fmtUnit(winner.ms.p99, benchmark.unit)}`}
+            {winnerCaption && ` · ${winnerCaption.label} ${winnerCaption.value}`}
           </div>
         </div>
       </CardShell>
@@ -1595,7 +1616,7 @@ async function renderCompare(
               color={aColor}
               p50={fmtValue(a.ms.p50, benchmark.unit)}
               unit={unitSuffix(benchmark.unit, a.ms.p50).trim()}
-              p99={isGaugeBench(benchmark) ? null : fmtUnit(a.ms.p99, benchmark.unit)}
+              caption={p99Caption(benchmark, a)}
               n={a.sampleSize ?? 0}
               valueLabel={isGaugeBench(benchmark) ? benchmark.metric : "p50"}
             />
@@ -1671,7 +1692,7 @@ async function renderCompare(
               color={bColor}
               p50={fmtValue(b.ms.p50, benchmark.unit)}
               unit={unitSuffix(benchmark.unit, b.ms.p50).trim()}
-              p99={isGaugeBench(benchmark) ? null : fmtUnit(b.ms.p99, benchmark.unit)}
+              caption={p99Caption(benchmark, b)}
               n={b.sampleSize ?? 0}
               valueLabel={isGaugeBench(benchmark) ? benchmark.metric : "p50"}
             />
@@ -1690,7 +1711,7 @@ function ComparePane({
   color,
   p50,
   unit,
-  p99,
+  caption,
   n,
   valueLabel = "p50",
   palette,
@@ -1701,7 +1722,7 @@ function ComparePane({
   color: string;
   p50: string;
   unit: string;
-  p99: string | null;
+  caption: Caption | null;
   n: number;
   /** Caption under the big number: "p50" on latency benches, the metric
    *  name on gauge benches where p50 is not a percentile of anything. */
@@ -1793,7 +1814,7 @@ function ComparePane({
           color: INK_SOFT,
         }}
       >
-        {p99 !== null && (
+        {caption && (
           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
             <span
               style={{
@@ -1803,9 +1824,9 @@ function ComparePane({
                 textTransform: "uppercase",
               }}
             >
-              P99
+              {caption.label}
             </span>
-            <span>{p99}</span>
+            <span>{caption.value}</span>
           </div>
         )}
         <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
