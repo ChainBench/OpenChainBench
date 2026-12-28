@@ -2462,6 +2462,12 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
       "Prow is a non-custodial web app for trading perps on Hyperliquid, Aster and Lighter from one account, with trading bots and prediction markets; the Hyperliquid orders it places carry its builder code.",
     twitter: "@prowdexcom",
   },
+  "feel-cash": {
+    url: "https://feel.cash",
+    description:
+      "Feel.cash is a stocks app for web, iOS and Android where users can go long or short on companies through stock perpetuals on Hyperliquid. This benchmark covers fills attributed to its builder code.",
+    twitter: "@feeldotcash",
+  },
 
   // ─── Perp funding venues (bench № 036) ─────────────────────────────
   bybit: {
