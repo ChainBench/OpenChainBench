@@ -8,6 +8,7 @@ import { logoPath } from "@/lib/logo-manifest";
 import { matchesChainSlug } from "@/lib/chain-aliases";
 import { feesFilter } from "@/lib/fees-filter";
 import { rankedRows } from "@/lib/stats";
+import { chipFill } from "@/lib/logo-chip";
 import { chipBackground, chipTextColor, initials } from "@/lib/brand";
 import type { Benchmark, ProviderResult } from "@/types/benchmark";
 import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
@@ -122,20 +123,6 @@ const CARD_HEADERS = {
   "cache-control": "public, s-maxage=3600, stale-while-revalidate=86400",
 };
 
-// Palette is mutable so the GET handler can swap between light and dark
-// per ?theme= query param. Render helpers below reference these by closure
-// so they pick up whichever values are active at render time. Each request
-// reassigns at the top of GET - single-threaded JS event loop per request
-// keeps the swap race-free.
-let PAPER = "#ffffff";
-let PAPER_SOFT = "#f8fafc";
-let INK = "#0f172a";
-let INK_SOFT = "#334155";
-let INK_MUTED = "#64748b";
-let INK_FAINT = "#94a3b8";
-let RULE = "rgba(15, 23, 42, 0.10)";
-let GOOD = "#10b981";
-
 const LIGHT_PALETTE = {
   PAPER: "#ffffff",
   PAPER_SOFT: "#f8fafc",
@@ -157,17 +144,7 @@ const DARK_PALETTE = {
   GOOD: "#34d399",
 };
 
-function applyTheme(theme: "light" | "dark") {
-  const p = theme === "dark" ? DARK_PALETTE : LIGHT_PALETTE;
-  PAPER = p.PAPER;
-  PAPER_SOFT = p.PAPER_SOFT;
-  INK = p.INK;
-  INK_SOFT = p.INK_SOFT;
-  INK_MUTED = p.INK_MUTED;
-  INK_FAINT = p.INK_FAINT;
-  RULE = p.RULE;
-  GOOD = p.GOOD;
-}
+type Palette = typeof LIGHT_PALETTE;
 
 // ─── Cached assets ─────────────────────────────────────────────────────
 let _logoDataUrl: string | null = null;
@@ -229,11 +206,14 @@ function CardProviderLogo({
   slug,
   name,
   size,
+  palette,
 }: {
   slug: string;
   name: string;
   size: number;
+  palette: Palette;
 }) {
+  const { PAPER, INK, INK_SOFT } = palette;
   const dataUrl = getProviderLogoDataUrl(slug);
   if (dataUrl) {
     return (
@@ -243,7 +223,7 @@ function CardProviderLogo({
           width: size,
           height: size,
           borderRadius: "50%",
-          background: PAPER,
+          background: chipFill(slug) ?? PAPER,
           overflow: "hidden",
         }}
       >
@@ -302,7 +282,8 @@ function formatTimestamp(iso: string): string {
 }
 
 // ─── Reusable chrome ───────────────────────────────────────────────────
-function Logo({ size = 36 }: { size?: number }) {
+function Logo({ size = 36, palette }: { size?: number; palette: Palette }) {
+  const { INK } = palette;
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -328,7 +309,8 @@ function Logo({ size = 36 }: { size?: number }) {
   );
 }
 
-function LivePill() {
+function LivePill({ palette }: { palette: Palette }) {
+  const { GOOD } = palette;
   return (
     <div
       style={{
@@ -359,7 +341,8 @@ function LivePill() {
   );
 }
 
-function CategoryPill({ children }: { children: string }) {
+function CategoryPill({ children, palette }: { children: string; palette: Palette }) {
+  const { INK_SOFT, RULE } = palette;
   return (
     <div
       style={{
@@ -384,11 +367,14 @@ function CardHeader({
   benchmark,
   showCategory = true,
   chainLabel,
+  palette,
 }: {
   benchmark: Benchmark;
   showCategory?: boolean;
   chainLabel?: string | null;
+  palette: Palette;
 }) {
+  const { INK_MUTED } = palette;
   return (
     <div
       style={{
@@ -397,11 +383,11 @@ function CardHeader({
         justifyContent: "space-between",
       }}
     >
-      <Logo />
+      <Logo palette={palette} />
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <LivePill />
-        {showCategory && <CategoryPill>{benchmark.category}</CategoryPill>}
-        {chainLabel && <ChainPill>{chainLabel}</ChainPill>}
+        <LivePill palette={palette} />
+        {showCategory && <CategoryPill palette={palette}>{benchmark.category}</CategoryPill>}
+        {chainLabel && <ChainPill palette={palette}>{chainLabel}</ChainPill>}
         <div
           style={{
             display: "flex",
@@ -420,7 +406,8 @@ function CardHeader({
   );
 }
 
-function ChainPill({ children }: { children: React.ReactNode }) {
+function ChainPill({ children, palette }: { children: React.ReactNode; palette: Palette }) {
+  const { PAPER_SOFT, INK, INK_FAINT, RULE } = palette;
   return (
     <div
       style={{
@@ -448,10 +435,13 @@ function ChainPill({ children }: { children: React.ReactNode }) {
 function CardFooter({
   benchmark,
   rightText,
+  palette,
 }: {
   benchmark: Benchmark;
   rightText?: string;
+  palette: Palette;
 }) {
+  const { INK, INK_MUTED } = palette;
   return (
     <div
       style={{
@@ -494,6 +484,7 @@ function CardShell({
   rightText,
   showCategory = true,
   chainLabel,
+  palette,
 }: {
   benchmark: Benchmark;
   accentColor?: string;
@@ -501,7 +492,9 @@ function CardShell({
   rightText?: string;
   showCategory?: boolean;
   chainLabel?: string | null;
+  palette: Palette;
 }) {
+  const { PAPER } = palette;
   return (
     <div
       style={{
@@ -534,6 +527,7 @@ function CardShell({
         }}
       >
         <CardHeader
+          palette={palette}
           benchmark={benchmark}
           showCategory={showCategory}
           chainLabel={chainLabel}
@@ -547,7 +541,7 @@ function CardShell({
         >
           {children}
         </div>
-        <CardFooter benchmark={benchmark} rightText={rightText} />
+        <CardFooter palette={palette} benchmark={benchmark} rightText={rightText} />
       </div>
     </div>
   );
@@ -577,7 +571,7 @@ export async function GET(
   // Theme switch - defaults to light. The share-section UI reads the
   // current `<html class="dark">` state and appends `?theme=dark` so the
   // exported PNG matches what the user is looking at.
-  applyTheme(url.searchParams.get("theme") === "dark" ? "dark" : "light");
+  const palette = url.searchParams.get("theme") === "dark" ? DARK_PALETTE : LIGHT_PALETTE;
 
   // Validate `?chain=` against the spec-declared dimension before passing
   // it to the loader - same pattern as the bench detail page.
@@ -747,16 +741,16 @@ export async function GET(
   try {
     switch (template) {
       case "snapshot":
-        return await renderSnapshot(filteredSafe, colors, chainLabel);
+        return await renderSnapshot(filteredSafe, colors, palette, chainLabel);
       case "headline":
-        return await renderHeadline(benchmark, colors, headlineProvider, chainLabel);
+        return await renderHeadline(benchmark, colors, palette, headlineProvider, chainLabel);
       case "compare":
-        return await renderCompare(benchmark, colors, compareA, compareB, chainLabel);
+        return await renderCompare(benchmark, colors, palette, compareA, compareB, chainLabel);
       case "leaderboard":
-        return await renderLeaderboard(benchmark, colors, chainLabel);
+        return await renderLeaderboard(benchmark, colors, palette, chainLabel);
       case "ranking":
       default:
-        return await renderRanking(benchmark, colors, chainLabel);
+        return await renderRanking(benchmark, colors, palette, chainLabel);
     }
   } catch (err) {
     const msg = err instanceof Error ? `${err.message}\n${err.stack}` : String(err);
@@ -768,12 +762,20 @@ export async function GET(
   }
 }
 
+function chartTitleSize(title: string, largest: number): number {
+  if (title.length > 95) return 36;
+  if (title.length > 40) return Math.min(largest, 44);
+  return largest;
+}
+
 // ─── Ranking · vertical bars ───────────────────────────────────────────
 async function renderRanking(
   benchmark: Benchmark,
   colors: Map<string, string>,
+  palette: Palette,
   chainLabel?: string | null
 ) {
+  const { INK, INK_SOFT, INK_MUTED, INK_FAINT } = palette;
   // Bar chart layout breaks above ~12 bars (1200px / 104 = 11px per bar crashes Satori).
   // Leaderboard template handles large rosters with its MAX_ROWS cap.
   const MAX_BARS = 12;
@@ -784,7 +786,7 @@ async function renderRanking(
   // Scale type sizes down when the bench has many providers, otherwise
   // the long names (StellarExpert, WalletExplorer, …) collide.
   const dense = count >= 7;
-  const titleSize = dense ? 44 : 56;
+  const titleSize = chartTitleSize(benchmark.title, dense ? 44 : 56);
   const valueSize = dense ? 22 : 26;
   const nameSize = dense ? 15 : 18;
   const captionSize = dense ? 11 : 12;
@@ -796,7 +798,7 @@ async function renderRanking(
 
   return ogResponse(
     (
-      <CardShell benchmark={benchmark} chainLabel={chainLabel}>
+      <CardShell palette={palette} benchmark={benchmark} chainLabel={chainLabel}>
         <div
           style={{
             display: "flex",
@@ -808,6 +810,7 @@ async function renderRanking(
           <div
             style={{
               display: "flex",
+              flexShrink: 0,
               fontSize: titleSize,
               fontWeight: 700,
               color: INK,
@@ -820,6 +823,7 @@ async function renderRanking(
           <div
             style={{
               display: "flex",
+              flexShrink: 0,
               fontSize: 18,
               color: INK_SOFT,
               lineHeight: 1.3,
@@ -905,6 +909,7 @@ async function renderRanking(
                     }}
                   >
                     <CardProviderLogo
+                      palette={palette}
                       slug={r.slug}
                       name={r.name}
                       size={Math.round(nameSize * 1.15)}
@@ -937,14 +942,11 @@ async function renderRanking(
 async function renderLeaderboard(
   benchmark: Benchmark,
   colors: Map<string, string>,
+  palette: Palette,
   chainLabel?: string | null
 ) {
+  const { INK, INK_SOFT, INK_MUTED, INK_FAINT } = palette;
   const allSorted = sortByP50(benchmark);
-  // Hard row cap so the last row can't collide with the CardFooter
-  // border in the 630 px canvas. First pass used 10 but Moonbeam (row 10)
-  // still bled into the footer divider on wormhole-vaa-latency (14 chains,
-  // long two-line title). 9 rows + one italic "and N more" line lands
-  // comfortably above the footer even in the worst-case title wrap.
   const MAX_ROWS = 9;
   const sorted = allSorted.slice(0, MAX_ROWS);
   const truncatedCount = Math.max(0, allSorted.length - sorted.length);
@@ -955,9 +957,6 @@ async function renderLeaderboard(
   // the 630px canvas (weekend-drift 11 rows + long title case).
   const count = sorted.length;
   const titleLen = benchmark.title.length;
-  // The "and N more" line counts as an extra row for density — 9 rows +
-  // truncation line overflows the 630px canvas at dense (not veryDense)
-  // sizing, pushing the text on top of the CardFooter border.
   const effectiveCount = count + (truncatedCount > 0 ? 1 : 0);
   const dense = effectiveCount >= 8 || titleLen > 55;
   const veryDense = effectiveCount >= 10 || titleLen > 70;
@@ -966,12 +965,12 @@ async function renderLeaderboard(
   const nameSize = veryDense ? 18 : dense ? 20 : 24;
   const valueSize = veryDense ? 22 : dense ? 24 : 28;
   const barHeight = veryDense ? 6 : dense ? 7 : 8;
-  const rowGap = veryDense ? 8 : dense ? 10 : 14;
+  const maxRowHeight = veryDense ? 47 : dense ? 52 : 62;
   const logoSize = veryDense ? 22 : dense ? 24 : 28;
 
   return ogResponse(
     (
-      <CardShell benchmark={benchmark} chainLabel={chainLabel}>
+      <CardShell palette={palette} benchmark={benchmark} chainLabel={chainLabel}>
         <div
           style={{
             display: "flex",
@@ -1009,8 +1008,7 @@ async function renderLeaderboard(
               flexDirection: "column",
               flex: 1,
               justifyContent: "flex-start",
-              gap: rowGap,
-              marginTop: 14,
+              marginTop: 10,
             }}
           >
             {sorted.map((r, i) => {
@@ -1019,7 +1017,13 @@ async function renderLeaderboard(
               return (
                 <div
                   key={r.slug}
-                  style={{ display: "flex", alignItems: "center", gap: 20 }}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 20,
+                    flex: "1 1 0",
+                    maxHeight: maxRowHeight,
+                  }}
                 >
                   <div
                     style={{
@@ -1046,6 +1050,7 @@ async function renderLeaderboard(
                         display: "flex",
                         justifyContent: "space-between",
                         alignItems: "center",
+                        lineHeight: 1,
                       }}
                     >
                       <span
@@ -1059,6 +1064,7 @@ async function renderLeaderboard(
                         }}
                       >
                         <CardProviderLogo
+                          palette={palette}
                           slug={r.slug}
                           name={r.name}
                           size={logoSize}
@@ -1115,6 +1121,7 @@ async function renderLeaderboard(
               <div
                 style={{
                   display: "flex",
+                  flexShrink: 0,
                   paddingLeft: 52,
                   paddingTop: 2,
                   fontSize: 14,
@@ -1138,8 +1145,10 @@ async function renderLeaderboard(
 async function renderSnapshot(
   benchmark: Benchmark,
   colors: Map<string, string>,
+  palette: Palette,
   chainLabel?: string | null
 ) {
+  const { PAPER_SOFT, INK, INK_SOFT, INK_FAINT, RULE } = palette;
   // Cap series to avoid unreadable charts and Satori element-count limits
   // on large benches (e.g. hyperliquid-frontends has 104 providers).
   const MAX_SNAPSHOT_SERIES = 16;
@@ -1187,7 +1196,7 @@ async function renderSnapshot(
 
   return ogResponse(
     (
-      <CardShell benchmark={benchmark} chainLabel={chainLabel}>
+      <CardShell palette={palette} benchmark={benchmark} chainLabel={chainLabel}>
         <div
           style={{
             display: "flex",
@@ -1207,7 +1216,8 @@ async function renderSnapshot(
             style={{
               display: "flex",
               flexDirection: "column",
-              fontSize: 48,
+              flexShrink: 0,
+              fontSize: chartTitleSize(benchmark.title, 48),
               fontWeight: 700,
               color: INK,
               letterSpacing: "-0.02em",
@@ -1221,6 +1231,7 @@ async function renderSnapshot(
             style={{
               display: "flex",
               flexDirection: "column",
+              flexShrink: 0,
               fontSize: 16,
               color: INK_SOFT,
               lineHeight: 1.35,
@@ -1235,7 +1246,8 @@ async function renderSnapshot(
             style={{
               display: "flex",
               marginTop: 18,
-              height: chartH,
+              flex: "1 1 0",
+              maxHeight: chartH,
               background: PAPER_SOFT,
               borderRadius: 6,
               border: `1px solid ${RULE}`,
@@ -1329,6 +1341,7 @@ async function renderSnapshot(
             style={{
               display: "flex",
               flexWrap: "wrap",
+              flexShrink: 0,
               gap: 20,
               marginTop: 14,
               fontSize: 16,
@@ -1340,7 +1353,7 @@ async function renderSnapshot(
                 key={s.slug}
                 style={{ display: "flex", alignItems: "center", gap: 8 }}
               >
-                <CardProviderLogo slug={s.slug} name={s.name} size={20} />
+                <CardProviderLogo palette={palette} slug={s.slug} name={s.name} size={20} />
                 <div
                   style={{
                     width: 14,
@@ -1374,9 +1387,11 @@ async function renderSnapshot(
 async function renderHeadline(
   benchmark: Benchmark,
   colors: Map<string, string>,
+  palette: Palette,
   featured?: Benchmark["results"][number],
   chainLabel?: string | null
 ) {
+  const { INK, INK_SOFT, INK_MUTED, INK_FAINT } = palette;
   const sorted = sortByP50(benchmark);
   const winner = featured ?? sorted[0];
   const winnerColor = colors.get(winner?.slug ?? "") ?? INK;
@@ -1387,7 +1402,7 @@ async function renderHeadline(
 
   return ogResponse(
     (
-      <CardShell benchmark={benchmark} accentColor={winnerColor} chainLabel={chainLabel}>
+      <CardShell palette={palette} benchmark={benchmark} accentColor={winnerColor} chainLabel={chainLabel}>
         <div
           style={{
             display: "flex",
@@ -1457,6 +1472,7 @@ async function renderHeadline(
             by
             {winner && (
               <CardProviderLogo
+                palette={palette}
                 slug={winner.slug}
                 name={winner.name}
                 size={36}
@@ -1491,17 +1507,19 @@ async function renderHeadline(
 async function renderCompare(
   benchmark: Benchmark,
   colors: Map<string, string>,
+  palette: Palette,
   paneA?: Benchmark["results"][number],
   paneB?: Benchmark["results"][number],
   chainLabel?: string | null
 ) {
+  const { PAPER, INK, INK_SOFT, INK_MUTED, INK_FAINT, RULE } = palette;
   const sorted = sortByP50(benchmark);
   const a = paneA ?? sorted[0];
   const b =
     paneB && paneB.slug !== a?.slug
       ? paneB
       : sorted.find((r) => r.slug !== a?.slug);
-  if (!a || !b) return renderHeadline(benchmark, colors, a);
+  if (!a || !b) return renderHeadline(benchmark, colors, palette, a);
 
   const aColor = colors.get(a.slug) ?? INK_SOFT;
   const bColor = colors.get(b.slug) ?? INK_SOFT;
@@ -1512,7 +1530,7 @@ async function renderCompare(
 
   return ogResponse(
     (
-      <CardShell benchmark={benchmark} chainLabel={chainLabel}>
+      <CardShell palette={palette} benchmark={benchmark} chainLabel={chainLabel}>
         <div
           style={{
             display: "flex",
@@ -1546,6 +1564,7 @@ async function renderCompare(
           >
             {/* Left */}
             <ComparePane
+              palette={palette}
               rankLabel={rankLabel(sorted, a)}
               slug={a.slug}
               name={a.name}
@@ -1621,6 +1640,7 @@ async function renderCompare(
             </div>
             {/* Right */}
             <ComparePane
+              palette={palette}
               rankLabel={rankLabel(sorted, b)}
               slug={b.slug}
               name={b.name}
@@ -1649,6 +1669,7 @@ function ComparePane({
   p99,
   n,
   valueLabel = "p50",
+  palette,
 }: {
   rankLabel: string;
   slug: string;
@@ -1661,7 +1682,9 @@ function ComparePane({
   /** Caption under the big number: "p50" on latency benches, the metric
    *  name on gauge benches where p50 is not a percentile of anything. */
   valueLabel?: string;
+  palette: Palette;
 }) {
+  const { INK, INK_SOFT, INK_MUTED, INK_FAINT } = palette;
   return (
     <div
       style={{
@@ -1697,7 +1720,7 @@ function ComparePane({
           lineHeight: 1,
         }}
       >
-        <CardProviderLogo slug={slug} name={name} size={52} />
+        <CardProviderLogo palette={palette} slug={slug} name={name} size={52} />
         {name}
       </div>
       <div
