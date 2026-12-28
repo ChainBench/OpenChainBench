@@ -131,16 +131,6 @@ providers:
       sample_size: round((sum(increase(privacy_route_probe_total{route="fixedfloat",asset="ZEC",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="fixedfloat",asset="ZEC",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0))))
       series: 100 * sum(increase(privacy_route_probe_total{route="fixedfloat",asset="ZEC",outcome="ok"}[1h])) / (sum(increase(privacy_route_probe_total{route="fixedfloat",asset="ZEC",outcome=~"ok|refused|outage"}[1h])) - (sum(increase(privacy_route_reason_total{route="fixedfloat",asset="ZEC",outcome="refused",reason=~"below_minimum|above_maximum"}[1h])) or vector(0)))
 
-  - slug: maya
-    name: "Maya Protocol"
-    tier: no-account
-    tag: "Cross-chain AMM, ZEC trading halted"
-    formula: "Probes of Maya Protocol that returned a price, over probes that returned a price, a refusal or an outage, all four amounts, 24h. Size limits (below its minimum, above its maximum), pairs it does not carry and rate limits are left out."
-    queries:
-      p50: 100 * sum(increase(privacy_route_probe_total{route="maya",asset="ZEC",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="maya",asset="ZEC",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="maya",asset="ZEC",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
-      sample_size: round((sum(increase(privacy_route_probe_total{route="maya",asset="ZEC",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="maya",asset="ZEC",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0))))
-      series: 100 * sum(increase(privacy_route_probe_total{route="maya",asset="ZEC",outcome="ok"}[1h])) / (sum(increase(privacy_route_probe_total{route="maya",asset="ZEC",outcome=~"ok|refused|outage"}[1h])) - (sum(increase(privacy_route_reason_total{route="maya",asset="ZEC",outcome="refused",reason=~"below_minimum|above_maximum"}[1h])) or vector(0)))
-
   - slug: gemini
     name: "Gemini"
     tier: account

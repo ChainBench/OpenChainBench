@@ -126,16 +126,3 @@ providers:
       success: sum(increase(privacy_route_probe_total{route="godex",asset="ZEC",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="godex",asset="ZEC",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="godex",asset="ZEC",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
       sample_size: round(sum(increase(privacy_route_quote_seconds_count{route="godex",asset="ZEC"}[24h])))
       series: 1000 * histogram_quantile(0.50, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="godex",asset="ZEC"}[1h])))
-
-  - slug: maya
-    name: "Maya Protocol"
-    tag: "Cross-chain AMM, ZEC trading halted"
-    formula: "Wall time of each answered ZEC quote request to Maya Protocol (a price or a refusal), from the request to the parsed answer, all four amounts, 24h percentiles."
-    queries:
-      p50: 1000 * histogram_quantile(0.50, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="maya",asset="ZEC"}[24h])))
-      p90: 1000 * histogram_quantile(0.90, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="maya",asset="ZEC"}[24h])))
-      p99: 1000 * histogram_quantile(0.99, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="maya",asset="ZEC"}[24h])))
-      mean: 1000 * sum(rate(privacy_route_quote_seconds_sum{route="maya",asset="ZEC"}[24h])) / clamp_min(sum(rate(privacy_route_quote_seconds_count{route="maya",asset="ZEC"}[24h])), 1e-9)
-      success: sum(increase(privacy_route_probe_total{route="maya",asset="ZEC",outcome="ok"}[24h])) / (sum(increase(privacy_route_probe_total{route="maya",asset="ZEC",outcome=~"ok|refused|outage"}[24h])) - (sum(increase(privacy_route_reason_total{route="maya",asset="ZEC",outcome="refused",reason=~"below_minimum|above_maximum"}[24h])) or vector(0)))
-      sample_size: round(sum(increase(privacy_route_quote_seconds_count{route="maya",asset="ZEC"}[24h])))
-      series: 1000 * histogram_quantile(0.50, sum by (le) (rate(privacy_route_quote_seconds_bucket{route="maya",asset="ZEC"}[1h])))
