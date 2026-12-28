@@ -151,7 +151,7 @@ providers:
   - slug: blockvectra
     name: BlockVectra
     endpoint: https://api.blockvectra.com/v1/gnosis_mainnet/public
-    tag: BlockVectra keyless public Gnosis endpoint (3 req/s per IP, 1,000-block history window, pruned)
+    tag: BlockVectra keyless public Gnosis endpoint (3 req/s per IP, balances and contract state for about the last 100 blocks, pruned)
     formula: "50th percentile over 24h of client-side round-trip latency (ms) for a single `eth_getBlockByNumber(\"latest\", false)` POST sent every 60s from 3 regions (us-east + eu-west + sgp) to BlockVectra's no-key Gnosis endpoint."
     queries:
       p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="blockvectra", chain="gnosis"})

@@ -298,6 +298,10 @@ describe("the provider set behind the cache keys", () => {
     // eleven new providers and Maya back: v239/v232/v147, providers-v108.
     // A SPLIT on 2026-12-24: the privacy benches become nine (320 to 328)
     // with thirteen more providers: v240/v233/v148, providers-v109.
+    // An ADDITION on 2026-12-28: Feel.cash joins bench 030 (no
+    // dimensions): v247/v240, providers-v114.
+    // An ADDITION on 2026-12-28: BlockVectra joins Gnosis, ZKsync, Linea, Mantle, Monad
+    // public cohorts: v248/v241/v155, providers-v115.
     expect(
       hash,
       [
@@ -316,6 +320,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("b6e87a52d844c354");
+    ).toBe("2edb87d50435699b");
   });
 });

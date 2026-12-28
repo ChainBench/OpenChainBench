@@ -403,6 +403,7 @@ func chains() []Chain {
 				{Slug: "bloxroute", Name: "bloXroute", URL: envDefault("RPC_URL_BNB_BLOXROUTE", "https://bsc.rpc.blxrbdn.com")},
 				{Slug: "nownodes", Name: "NOWNodes", URL: envDefault("RPC_URL_BNB_NOWNODES", "https://public-bsc.nownodes.io")},
 				{Slug: "thyme", Name: "Thyme Gate", URL: envDefault("RPC_URL_BNB_THYME", "https://bnb-mainnet.rpc.thyme.sh/public")},
+				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_BNB_BLOCKVECTRA", "https://api.blockvectra.com/v1/bsc_mainnet/public")},
 			},
 		},
 		// ─── Avalanche C-Chain (6 providers) ────────────────────────
