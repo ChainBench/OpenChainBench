@@ -107,6 +107,9 @@ metric_panels:
     ignore_dimensions: [bucket]
     description: "Order books: exact, by bisection on the live book with every fee included. Quote routes: the largest of the four probed amounts under 100 bps, a lower bound."
 
+provider_footnotes:
+  exolix: "Quoted from a US data center, where the harness runs. On 2026-12-28 the same BTC to XMR request sent from Europe priced about 15 points better at $100 and $1,000 (near the reference mid): Exolix's floating rate depends on where the request comes from."
+
 source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/privacy-rails
 
 prometheus:
@@ -216,6 +219,7 @@ providers:
   - slug: godex
     name: "Godex"
     tier: no-account
+    unranked: "Fee unpublished"
     tag: "Instant exchange, fixed rate, withdrawal fee to confirm"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="godex",asset="XMR",kind="buy"}[24h]))
@@ -286,6 +290,7 @@ providers:
   - slug: htx
     name: "HTX"
     tier: account
+    unranked: "Fee unpublished"
     tag: "Order book, taker fee to confirm"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="htx",asset="XMR",kind="buy"}[24h]))
@@ -300,6 +305,7 @@ providers:
   - slug: poloniex
     name: "Poloniex"
     tier: account
+    unranked: "Fee unpublished"
     tag: "Order book, fees to confirm"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="poloniex",asset="XMR",kind="buy"}[24h]))

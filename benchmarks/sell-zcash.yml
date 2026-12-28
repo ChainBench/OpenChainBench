@@ -168,6 +168,7 @@ providers:
   - slug: godex
     name: "Godex"
     tier: no-account
+    unranked: "Fee unpublished"
     tag: "Instant exchange, fixed rate, withdrawal fee to confirm"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="godex",asset="ZEC",kind="sell"}[24h]))
@@ -182,6 +183,7 @@ providers:
   - slug: fixedfloat
     name: "FixedFloat"
     tier: no-account
+    unranked: "Displayed rate"
     tag: "Displayed rate from its public feed, indicative"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="fixedfloat",asset="ZEC",kind="sell"}[24h]))
@@ -308,6 +310,7 @@ providers:
   - slug: htx
     name: "HTX"
     tier: account
+    unranked: "Fee unpublished"
     tag: "Order book, taker fee to confirm"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="htx",asset="ZEC",kind="sell"}[24h]))
@@ -350,6 +353,7 @@ providers:
   - slug: coinbase
     name: "Coinbase"
     tier: account
+    unranked: "Fee unpublished"
     tag: "Order book, fees to confirm, transparent ZEC"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="coinbase",asset="ZEC",kind="sell"}[24h]))
@@ -364,6 +368,7 @@ providers:
   - slug: okx
     name: "OKX"
     tier: account
+    unranked: "Fee unpublished"
     tag: "Order book, fees to confirm"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="okx",asset="ZEC",kind="sell"}[24h]))
@@ -378,6 +383,7 @@ providers:
   - slug: kucoin
     name: "KuCoin"
     tier: account
+    unranked: "Fee unpublished"
     tag: "Order book, taker fee to confirm, transparent ZEC"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="kucoin",asset="ZEC",kind="sell"}[24h]))
@@ -392,6 +398,7 @@ providers:
   - slug: poloniex
     name: "Poloniex"
     tier: account
+    unranked: "Fee unpublished"
     tag: "Order book, fees to confirm"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="poloniex",asset="ZEC",kind="sell"}[24h]))

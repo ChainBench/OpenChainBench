@@ -1170,7 +1170,9 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v248: BlockVectra joins Gnosis, ZKsync, Linea, Mantle, Monad public RPC cohorts.
   // v249: BlockReq joins Ethereum, Base, Arbitrum, BNB Chain, Polygon, Optimism public RPC cohorts.
   // v250: bench 083 ranks providers with zero incidents.
-  ["bench-unfiltered-v250", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v251: privacy benches: unranked rows name their reason, sizes of 0 are not
+  //       listed, Maya (ZEC halted) leaves 330 and 334, Exolix footnote.
+  ["bench-unfiltered-v251", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1599,7 +1601,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v241: lockstep with bench-unfiltered-v248 (BlockVectra joins Gnosis, ZKsync, Linea, Mantle, Monad).
   // v242: lockstep with bench-unfiltered-v249 (BlockReq joins six public RPC cohorts).
   // v243: lockstep with bench-unfiltered-v250 (bench 083 ranks zero incidents).
-  ["all-benchmarks-v243", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v244: lockstep with bench-unfiltered-v251 (privacy labels).
+  ["all-benchmarks-v244", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1939,7 +1942,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v155: lockstep with bench-unfiltered-v248 (BlockVectra joins Gnosis, ZKsync, Linea, Mantle, Monad).
   // v156: lockstep with bench-unfiltered-v249 (BlockReq joins six public RPC cohorts).
   // v157: lockstep with bench-unfiltered-v250 (bench 083 ranks zero incidents).
-  ["bench-filters-v157", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v158: lockstep with bench-unfiltered-v251 (privacy labels).
+  ["bench-filters-v158", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
