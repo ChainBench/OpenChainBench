@@ -25,14 +25,19 @@ afterAll(() => mock.restore());
 
 const { GET } = await import("./route");
 
+let clients = 0;
+
 async function card(
   theme: "light" | "dark",
   template = "leaderboard",
   selection: Record<string, string> = {},
 ): Promise<Buffer> {
   const query = new URLSearchParams({ template, theme, ...selection });
+  clients += 1;
   const res = await GET(
-    new Request(`http://localhost/share-card?${query}`),
+    new Request(`http://localhost/share-card?${query}`, {
+      headers: { "x-vercel-forwarded-for": `client-${clients}` },
+    }),
     { params: Promise.resolve({ slug: "perp-fees" }) },
   );
   expect(res.status).toBe(200);
