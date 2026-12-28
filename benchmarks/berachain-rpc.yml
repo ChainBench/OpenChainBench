@@ -14,7 +14,7 @@ unit: ms
 higher_is_better: false
 
 seo_intro: |
-  Berachain's proof-of-liquidity L1 fields {{count}} no-key providers: the Foundation's `rpc.berachain.com` plus PublicNode, dRPC and Tenderly. A thin cohort is itself a signal, several sibling chains failed the cluster's keyless-provider bar entirely, so each endpoint that qualifies here carries more of the redundancy burden. Identical probes every 60 seconds, three regions, full response classification.
+  Berachain's proof-of-liquidity L1 fields {{count}} no-key providers: the Foundation's `rpc.berachain.com` plus PublicNode, dRPC, Tenderly and BlockVectra. A thin cohort is itself a signal, several sibling chains failed the cluster's keyless-provider bar entirely, so each endpoint that qualifies here carries more of the redundancy burden. Identical probes every 60 seconds, three regions, full response classification.
 
 abstract: |
   Berachain: {{count}} free public RPC endpoints answering `eth_getBlockByNumber` every 60 seconds from us-east, eu-west and Singapore, ranked by 24h median. {{best_name}} leads at {{best_p50}}; the chain-official endpoint measures {{p50:berachain-official}}.
@@ -30,7 +30,7 @@ faq:
   - q: "Which Berachain RPCs work without an API key?"
     a: "The {{count}} providers on this page are listed with their URLs in the endpoints table above. Every (provider, chain) pair was live-verified no-key before inclusion, and anything that key-gates, region-blocks or rate-limits below our 60-second cadence is excluded rather than listed with an asterisk."
   - q: "Are free Berachain RPCs ready for production traffic?"
-    a: "The {{count}} qualifying endpoints all sustain our 60-second cadence with high measured success rates, which is the floor for production reads. The real constraint is redundancy: with {{count}} providers, one incident removes a quarter of your options, so run the current leader ({{best_name}}, {{best_p50}}) as primary with the runner-up wired as fallback and let this page arbitrate after incidents."
+    a: "The {{count}} qualifying endpoints all sustain our 60-second cadence with high measured success rates, which is the floor for production reads. The real constraint is redundancy: with {{count}} providers, one incident removes a fifth of your options, so run the current leader ({{best_name}}, {{best_p50}}) as primary with the runner-up wired as fallback and let this page arbitrate after incidents."
 
 source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/rpc-capabilities
 
