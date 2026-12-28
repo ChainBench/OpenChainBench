@@ -145,7 +145,7 @@ export default function PerpCostToolPage() {
           same. The liquidation threshold also comes off chain,
           from <code className="font-mono text-xs">getPairLiquidationParams()</code>: standard pairs
           give up 90% of collateral at or below 25x and 75% at or above 60x, interpolated linearly
-          in between, while the degen pairs read 80% flat and the x1000 pairs 90% flat. The fee
+          in between, while the degen pairs read 80% flat, and so do the x1000 pairs, read on 24 December. The fee
           sits inside that trigger, so the
           room shown subtracts both fee legs from it. On the degen pairs the 80% threshold models a
           room of 0.1200% at 500x, which is the figure the table renders; eleven real liquidations

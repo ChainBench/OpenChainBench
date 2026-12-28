@@ -1,0 +1,3 @@
+GET https://api.huobi.pro/market/depth?symbol=xmrusdt&type=step0
+timestamp_utc: 2026-12-24T00:52:10Z
+http_status: 200

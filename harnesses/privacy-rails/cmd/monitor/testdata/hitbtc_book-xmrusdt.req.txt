@@ -1,0 +1,3 @@
+GET https://api.hitbtc.com/api/3/public/orderbook/XMRUSDT?depth=0
+timestamp_utc: 2026-12-24T00:53:39Z
+http_status: 200

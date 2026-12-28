@@ -1,0 +1,3 @@
+GET https://api.bitget.com/api/v2/spot/market/orderbook?symbol=ZECUSDT&type=step0&limit=150
+timestamp_utc: 2026-12-24T00:55:07Z
+http_status: 200

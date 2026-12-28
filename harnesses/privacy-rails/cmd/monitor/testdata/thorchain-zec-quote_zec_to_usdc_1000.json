@@ -1,0 +1,28 @@
+{
+  "inbound_address": "tex1szlynyyzug0ddj6wdnfmeczcchvyppv34kxljw",
+  "inbound_confirmation_blocks": 1,
+  "inbound_confirmation_seconds": 75,
+  "outbound_delay_blocks": 2,
+  "outbound_delay_seconds": 12,
+  "fees": {
+    "asset": "ETH.USDC-0XA0B86991C6218B36C1D19D4A2E9EB0CE3606EB48",
+    "affiliate": "0",
+    "outbound": "24971700",
+    "liquidity": "199478700",
+    "total": "224450400",
+    "slippage_bps": 20,
+    "total_bps": 22
+  },
+  "expiry": 1798074485,
+  "warning": "Do not cache this response. Do not send funds after the expiry. Rapid streaming time is a best-case estimate. Actual execution may take longer due to direction skipping, swap failures, or queue budget limits.",
+  "notes": "First output should be to inbound_address, second output should be change back to self, third output should be OP_RETURN, limited to 80 bytes. Do not send below the dust threshold. Do not use exotic spend scripts, locks or address formats.",
+  "dust_threshold": "15000",
+  "recommended_min_amount_in": "167205",
+  "recommended_gas_rate": "67501",
+  "gas_rate_units": "satsperbyte",
+  "expected_amount_out": "99470638800",
+  "max_streaming_quantity": 9,
+  "streaming_swap_blocks": 3,
+  "streaming_swap_seconds": 18,
+  "total_swap_seconds": 93
+}

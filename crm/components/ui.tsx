@@ -16,6 +16,13 @@ export function fmtDay(iso: string, opts: { month?: boolean; weekday?: boolean }
   return opts.weekday ? `${WEEKDAYS[d.getUTCDay()]} ${day}` : day;
 }
 
+export function fmtDays(from: string, to: string): string {
+  const [first, last] = [from.slice(0, 4), to.slice(0, 4)];
+  if (from === to) return `${fmtDay(to)} ${last}`;
+  const start = first === last ? fmtDay(from) : `${fmtDay(from)} ${first}`;
+  return `${start} to ${fmtDay(to)} ${last}`;
+}
+
 /** Week over week change, as a signed percentage. */
 export function Delta({ now, prev }: { now: number; prev: number }) {
   if (prev <= 0 && now <= 0) return <span className="flat">–</span>;

@@ -1,0 +1,312 @@
+# OpenChainBench. Bench 320
+
+slug: buy-monero
+number: "320"
+title: "Cheapest way to buy Monero (XMR), with or without an account"
+seo_title: "Buy Monero (XMR): cheapest route at $25 to $10,000, live"
+seo_description: "What it costs to buy XMR on {{count}} routes, atomic swaps, instant exchanges and order books, at $25, $100, $1,000 and $10,000, every fee included."
+subtitle: "The value lost between what you send and the Monero you receive, at one reference price, with every fee included. Routes without an account and routes with one are ranked apart; the selector sets the amount."
+category: Trading
+status: live
+metric: "All-in cost, buy XMR, $1,000"
+unit: bps
+higher_is_better: false
+row_noun: { one: route, many: routes }
+zero_is_a_value: true
+headline_slice: "buy XMR, $1,000, no account"
+
+disclaimer: |
+  Quotes and order books, not executed trades: no swap was made to produce
+  these numbers. Posted atomic-swap and P2P offers still have to be accepted
+  by their maker. Fees are the routes' own published figures; a route whose
+  fee is not published is shown but not ranked. Account and EEA columns are
+  factual and dated, not advice.
+
+seo_intro: |
+  Buying Monero splits into two questions, and this page keeps them apart:
+  what it costs with no account, through atomic swaps, peer-to-peer escrow
+  and instant exchanges, and what it costs on an exchange order book, none
+  of them in the European Economic Area on 2026-12-24. Every figure is the
+  value lost between what leaves your wallet and the XMR that arrives, both
+  priced at one reference mid read in the same minute, so a maker spread, an
+  exchange fee and a withdrawal fee count the same way. Right now the
+  cheapest route without an account for $1,000 is {{best_name}} at
+  {{best_p50}}, and with an account {{best_name:tier:account}} at
+  {{best_p50:tier:account}}.
+
+abstract: |
+  Every ten minutes each route is asked to sell the same amount of XMR for
+  BTC or a stablecoin, at $25, $100, $1,000 and $10,000. Quote routes are
+  asked for a quote, order books are walked level by level, offer books are
+  searched for the cheapest offer that fits the amount. The 24-hour median
+  of the all-in cost leads.
+
+methodology:
+  - "Part of the privacy coins section of OpenChainBench, with a Monero page and a shielded Zcash page that gather every route, KPI and bench; the switch at the top of this page leads to them."
+  - "Access, the selector at the top. No account: routes that quote and swap without a sign-up (atomic swaps, peer-to-peer escrow, instant exchanges and cross-chain protocols); an instant exchange holds the funds during the swap and its terms let it ask for identity documents on a given swap. Exchange account (KYC): centralized exchanges that verify identity under their own terms before trading or withdrawing. The two are ranked apart, never against each other."
+  - "Routes. No account: eigenwallet, BasicSwap, RetoSwap, BitcoinVN, ChangeNOW, Exolix, Wagyu, Godex. With an account: Kraken, Bitfinex, WhiteBIT, HitBTC, HTX, Poloniex. THORChain voted its Monero vault on 2026-12-18 and joins when the pool opens; the Monero page tracks each step."
+  - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
+  - "Cost. (value sent minus value received) over value sent, in basis points, both legs at one reference mid: the median of Kraken, Coinbase, Bitfinex and CoinGecko, read once per cycle and never used when older than three minutes. A negative cost is a real reading and is published as read."
+  - "Fees a quote leaves out are added from the route's own published figures and shown on their own line: an order book's taker fee and, on a buy, its withdrawal fee. The fee of your own wallet's send transaction is left out on every route alike."
+  - "States. An outage, a refusal with its reason, a pair the route does not carry and a cost of zero are four different things and are recorded apart."
+  - "Ranking. A route is ranked when it quoted the amount, delivers to the destination, answered 95 percent of its probes over 24 hours, quoted within the last hour and has every fee published. The others stay on the board with their figures and the condition they miss. Routes with and without an account are ranked apart."
+
+faq:
+  - q: "What is the cheapest way to buy Monero without an account?"
+    a: "For $1,000 it is currently {{best_name}} at {{best_p50}} of the amount, every fee included, as a 24-hour median. Fixed fees weigh on $25 and depth on $10,000, so the ranking changes with the amount: use the selector."
+  - q: "Where can I buy Monero in Europe?"
+    a: "No exchange in the European Economic Area listed XMR on 2026-12-24: Kraken stopped offering it to EEA clients on 2024-10-31, Binance, KuCoin and MEXC delisted it. Routes without an account set their own terms; ChangeNOW's make KYC mandatory for EU residents."
+  - q: "Are atomic swap prices firm?"
+    a: "They are posted offers: eigenwallet makers advertise a price for a range, BasicSwap and RetoSwap list offers that the maker still accepts or declines. The cost here is the offer as posted."
+
+dimensions:
+  tier:
+    - { value: no-account, label: No account }
+    - { value: account, label: Exchange account (KYC) }
+  bucket:
+    - { value: "1000", label: "$1,000" }
+    - { value: "25", label: "$25" }
+    - { value: "100", label: "$100" }
+    - { value: "10000", label: "$10,000" }
+
+dimension_labels:
+  tier: Access
+  bucket: Amount
+
+aggregate_filters:
+  bucket: "1000"
+
+metric_panels:
+  - id: availability
+    label: Availability, 24h
+    metric: sum by (route) (increase(privacy_route_probe_total{asset="XMR",kind="buy",outcome="ok"}[24h])) / sum by (route) (increase(privacy_route_probe_total{asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h])) * 100
+    label_key: route
+    unit: pct
+    higher_is_better: true
+    description: "Quotes over quotes, refusals and outages for this amount, 24h. A route is ranked only at 95 percent or more."
+  - id: announced_time
+    label: Announced time
+    metric: avg by (route) (avg_over_time(privacy_route_announced_seconds{asset="XMR",kind="buy"}[24h]))
+    label_key: route
+    unit: sec
+    higher_is_better: false
+    description: "The route's own time estimate for this amount. Routes that announce none show no value, never zero."
+  - id: added_fees
+    label: Fees added by OpenChainBench
+    metric: sum by (route) (avg_over_time(privacy_route_added_fee_bps{asset="XMR",kind="buy"}[24h]))
+    label_key: route
+    unit: bps
+    higher_is_better: false
+    description: "The part of the cost the route's own quote left out and the harness added from its published fees (taker and withdrawal on order books, the taker fee on RetoSwap). Already inside the cost."
+  - id: max_size_1pct
+    label: Largest trade under 1% cost
+    metric: max by (route) (privacy_route_max_size_under_1pct_usd{asset="XMR",kind="buy"})
+    label_key: route
+    unit: usd
+    higher_is_better: true
+    ignore_dimensions: [bucket]
+    description: "Order books: exact, by bisection on the live book with every fee included. Quote routes: the largest of the four probed amounts under 100 bps, a lower bound."
+
+source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/privacy-rails
+
+prometheus:
+  window: 24h
+  expected_freshness_seconds: 1800
+  freshness_timestamp_metric: privacy_last_cycle_timestamp_seconds
+
+providers:
+  - slug: eigenwallet
+    name: "eigenwallet"
+    tier: no-account
+    tag: "BTC to XMR atomic swap, independent makers"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="eigenwallet",asset="XMR",kind="buy"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="eigenwallet",asset="XMR",kind="buy"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="eigenwallet",asset="XMR",kind="buy"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="eigenwallet",asset="XMR",kind="buy"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="eigenwallet",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="eigenwallet",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="eigenwallet",asset="XMR",kind="buy"}[24h]))
+      series: avg(privacy_route_cost_bps{route="eigenwallet",asset="XMR",kind="buy"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="eigenwallet",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="eigenwallet",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="eigenwallet",asset="XMR",kind="buy"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="eigenwallet",asset="XMR",kind="buy"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="eigenwallet",asset="XMR",kind="buy"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="eigenwallet",asset="XMR",kind="buy",outcome="ok"}[1h])) or vector(0))
+
+  - slug: basicswap
+    name: "BasicSwap"
+    tier: no-account
+    tag: "Atomic swap offer book, no protocol fee"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="basicswap",asset="XMR",kind="buy"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="basicswap",asset="XMR",kind="buy"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="basicswap",asset="XMR",kind="buy"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="basicswap",asset="XMR",kind="buy"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="basicswap",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="basicswap",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="basicswap",asset="XMR",kind="buy"}[24h]))
+      series: avg(privacy_route_cost_bps{route="basicswap",asset="XMR",kind="buy"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="basicswap",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="basicswap",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="basicswap",asset="XMR",kind="buy"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="basicswap",asset="XMR",kind="buy"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="basicswap",asset="XMR",kind="buy"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="basicswap",asset="XMR",kind="buy",outcome="ok"}[1h])) or vector(0))
+
+  - slug: retoswap
+    name: "RetoSwap"
+    tier: no-account
+    tag: "Haveno P2P, multisig escrow, 0.8% taker fee"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="retoswap",asset="XMR",kind="buy"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="retoswap",asset="XMR",kind="buy"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="retoswap",asset="XMR",kind="buy"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="retoswap",asset="XMR",kind="buy"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="retoswap",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="retoswap",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="retoswap",asset="XMR",kind="buy"}[24h]))
+      series: avg(privacy_route_cost_bps{route="retoswap",asset="XMR",kind="buy"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="retoswap",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="retoswap",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="retoswap",asset="XMR",kind="buy"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="retoswap",asset="XMR",kind="buy"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="retoswap",asset="XMR",kind="buy"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="retoswap",asset="XMR",kind="buy",outcome="ok"}[1h])) or vector(0))
+
+  - slug: bitcoinvn
+    name: "BitcoinVN"
+    tier: no-account
+    tag: "Instant exchange, no account"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="bitcoinvn",asset="XMR",kind="buy"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="bitcoinvn",asset="XMR",kind="buy"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="bitcoinvn",asset="XMR",kind="buy"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="bitcoinvn",asset="XMR",kind="buy"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="bitcoinvn",asset="XMR",kind="buy"}[24h]))
+      series: avg(privacy_route_cost_bps{route="bitcoinvn",asset="XMR",kind="buy"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitcoinvn",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="bitcoinvn",asset="XMR",kind="buy"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="bitcoinvn",asset="XMR",kind="buy"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="bitcoinvn",asset="XMR",kind="buy"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="bitcoinvn",asset="XMR",kind="buy",outcome="ok"}[1h])) or vector(0))
+
+  - slug: changenow
+    name: "ChangeNOW"
+    tier: no-account
+    tag: "Instant exchange, KYC mandatory for EU residents"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="changenow",asset="XMR",kind="buy"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="changenow",asset="XMR",kind="buy"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="changenow",asset="XMR",kind="buy"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="changenow",asset="XMR",kind="buy"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="changenow",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="changenow",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="changenow",asset="XMR",kind="buy"}[24h]))
+      series: avg(privacy_route_cost_bps{route="changenow",asset="XMR",kind="buy"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="changenow",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="changenow",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="changenow",asset="XMR",kind="buy"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="changenow",asset="XMR",kind="buy"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="changenow",asset="XMR",kind="buy"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="changenow",asset="XMR",kind="buy",outcome="ok"}[1h])) or vector(0))
+
+  - slug: exolix
+    name: "Exolix"
+    tier: no-account
+    tag: "Instant exchange, floating rate"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="exolix",asset="XMR",kind="buy"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="exolix",asset="XMR",kind="buy"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="exolix",asset="XMR",kind="buy"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="exolix",asset="XMR",kind="buy"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="exolix",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="exolix",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="exolix",asset="XMR",kind="buy"}[24h]))
+      series: avg(privacy_route_cost_bps{route="exolix",asset="XMR",kind="buy"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="exolix",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="exolix",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="exolix",asset="XMR",kind="buy"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="exolix",asset="XMR",kind="buy"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="exolix",asset="XMR",kind="buy"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="exolix",asset="XMR",kind="buy",outcome="ok"}[1h])) or vector(0))
+
+  - slug: wagyu
+    name: "Wagyu"
+    tier: no-account
+    tag: "Swap router with an XMR bridge to Hyperliquid"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="wagyu",asset="XMR",kind="buy"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="wagyu",asset="XMR",kind="buy"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="wagyu",asset="XMR",kind="buy"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="wagyu",asset="XMR",kind="buy"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="wagyu",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="wagyu",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="wagyu",asset="XMR",kind="buy"}[24h]))
+      series: avg(privacy_route_cost_bps{route="wagyu",asset="XMR",kind="buy"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="wagyu",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="wagyu",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="wagyu",asset="XMR",kind="buy"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="wagyu",asset="XMR",kind="buy"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="wagyu",asset="XMR",kind="buy"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="wagyu",asset="XMR",kind="buy",outcome="ok"}[1h])) or vector(0))
+
+  - slug: godex
+    name: "Godex"
+    tier: no-account
+    tag: "Instant exchange, fixed rate, withdrawal fee to confirm"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="godex",asset="XMR",kind="buy"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="godex",asset="XMR",kind="buy"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="godex",asset="XMR",kind="buy"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="godex",asset="XMR",kind="buy"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="godex",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="godex",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="godex",asset="XMR",kind="buy"}[24h]))
+      series: avg(privacy_route_cost_bps{route="godex",asset="XMR",kind="buy"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="godex",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="godex",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="godex",asset="XMR",kind="buy"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="godex",asset="XMR",kind="buy"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="godex",asset="XMR",kind="buy"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="godex",asset="XMR",kind="buy",outcome="ok"}[1h])) or vector(0))
+
+  - slug: kraken
+    name: "Kraken"
+    tier: account
+    tag: "Order book, XMR not offered in the EEA"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="kraken",asset="XMR",kind="buy"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="kraken",asset="XMR",kind="buy"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="kraken",asset="XMR",kind="buy"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="kraken",asset="XMR",kind="buy"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="kraken",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="kraken",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="kraken",asset="XMR",kind="buy"}[24h]))
+      series: avg(privacy_route_cost_bps{route="kraken",asset="XMR",kind="buy"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="kraken",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="kraken",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="kraken",asset="XMR",kind="buy"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="kraken",asset="XMR",kind="buy"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="kraken",asset="XMR",kind="buy"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="kraken",asset="XMR",kind="buy",outcome="ok"}[1h])) or vector(0))
+
+  - slug: bitfinex
+    name: "Bitfinex"
+    tier: account
+    tag: "Order book, 0% taker fee"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="bitfinex",asset="XMR",kind="buy"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="bitfinex",asset="XMR",kind="buy"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="bitfinex",asset="XMR",kind="buy"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="bitfinex",asset="XMR",kind="buy"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="bitfinex",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitfinex",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="bitfinex",asset="XMR",kind="buy"}[24h]))
+      series: avg(privacy_route_cost_bps{route="bitfinex",asset="XMR",kind="buy"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="bitfinex",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="bitfinex",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="bitfinex",asset="XMR",kind="buy"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="bitfinex",asset="XMR",kind="buy"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="bitfinex",asset="XMR",kind="buy"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="bitfinex",asset="XMR",kind="buy",outcome="ok"}[1h])) or vector(0))
+
+  - slug: whitebit
+    name: "WhiteBIT"
+    tier: account
+    tag: "Order book against USDT"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="whitebit",asset="XMR",kind="buy"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="whitebit",asset="XMR",kind="buy"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="whitebit",asset="XMR",kind="buy"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="whitebit",asset="XMR",kind="buy"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="whitebit",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="whitebit",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="whitebit",asset="XMR",kind="buy"}[24h]))
+      series: avg(privacy_route_cost_bps{route="whitebit",asset="XMR",kind="buy"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="whitebit",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="whitebit",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="whitebit",asset="XMR",kind="buy"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="whitebit",asset="XMR",kind="buy"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="whitebit",asset="XMR",kind="buy"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="whitebit",asset="XMR",kind="buy",outcome="ok"}[1h])) or vector(0))
+
+  - slug: hitbtc
+    name: "HitBTC"
+    tier: account
+    tag: "Order book, XMR against USDT and BTC"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="hitbtc",asset="XMR",kind="buy"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="hitbtc",asset="XMR",kind="buy"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="hitbtc",asset="XMR",kind="buy"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="hitbtc",asset="XMR",kind="buy"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="hitbtc",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="hitbtc",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="hitbtc",asset="XMR",kind="buy"}[24h]))
+      series: avg(privacy_route_cost_bps{route="hitbtc",asset="XMR",kind="buy"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="hitbtc",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="hitbtc",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="hitbtc",asset="XMR",kind="buy"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="hitbtc",asset="XMR",kind="buy"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="hitbtc",asset="XMR",kind="buy"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="hitbtc",asset="XMR",kind="buy",outcome="ok"}[1h])) or vector(0))
+
+  - slug: htx
+    name: "HTX"
+    tier: account
+    tag: "Order book, taker fee to confirm"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="htx",asset="XMR",kind="buy"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="htx",asset="XMR",kind="buy"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="htx",asset="XMR",kind="buy"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="htx",asset="XMR",kind="buy"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="htx",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="htx",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="htx",asset="XMR",kind="buy"}[24h]))
+      series: avg(privacy_route_cost_bps{route="htx",asset="XMR",kind="buy"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="htx",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="htx",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="htx",asset="XMR",kind="buy"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="htx",asset="XMR",kind="buy"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="htx",asset="XMR",kind="buy"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="htx",asset="XMR",kind="buy",outcome="ok"}[1h])) or vector(0))
+
+  - slug: poloniex
+    name: "Poloniex"
+    tier: account
+    tag: "Order book, fees to confirm"
+    queries:
+      p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="poloniex",asset="XMR",kind="buy"}[24h]))
+      p90: avg(quantile_over_time(0.90, privacy_route_cost_bps{route="poloniex",asset="XMR",kind="buy"}[24h]))
+      p99: avg(quantile_over_time(0.99, privacy_route_cost_bps{route="poloniex",asset="XMR",kind="buy"}[24h]))
+      mean: avg(avg_over_time(privacy_route_cost_bps{route="poloniex",asset="XMR",kind="buy"}[24h]))
+      success: sum(increase(privacy_route_probe_total{route="poloniex",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="poloniex",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))
+      sample_size: sum(count_over_time(privacy_route_cost_bps{route="poloniex",asset="XMR",kind="buy"}[24h]))
+      series: avg(privacy_route_cost_bps{route="poloniex",asset="XMR",kind="buy"})
+      ranked: ((sum(increase(privacy_route_probe_total{route="poloniex",asset="XMR",kind="buy",outcome="ok"}[24h])) / sum(increase(privacy_route_probe_total{route="poloniex",asset="XMR",kind="buy",outcome=~"ok|refused|outage"}[24h]))) >= bool 0.95 or vector(0)) * (min(min_over_time(privacy_route_fees_complete{route="poloniex",asset="XMR",kind="buy"}[24h])) or vector(0)) * (min(min_over_time(privacy_route_destination_ok{route="poloniex",asset="XMR",kind="buy"}[24h])) or vector(0)) * ((1 - max(max_over_time(privacy_route_indicative{route="poloniex",asset="XMR",kind="buy"}[24h]))) or vector(0)) * (max(max_over_time(privacy_route_last_outcome{route="poloniex",asset="XMR",kind="buy",outcome="ok"}[1h])) or vector(0))

@@ -1,0 +1,7 @@
+method: GET
+url: https://api.changenow.io/v1/exchange-amount/0.02129/btc_xmr
+body: <none>
+timestamp_utc: 2026-12-24T00:54:18Z
+http_status: 200
+curl_exit: 0
+curl_err: 

@@ -1,0 +1,6 @@
+method: GET
+url: https://orderbook.basicswapdex.com/orderbook.json
+body: 
+timestamp_utc: 2026-12-24T00:51:46Z
+http_status: 200 0.319704s https://orderbook.basicswapdex.com/orderbook.json
+curl_error: 

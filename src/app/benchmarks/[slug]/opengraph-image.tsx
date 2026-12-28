@@ -6,6 +6,7 @@ import { fmtUnit } from "@/lib/format";
 import { CATEGORY_COLOR } from "@/lib/category-colors";
 import { matchesChainSlug } from "@/lib/chain-aliases";
 import { loadBenchmark } from "@/lib/spec";
+import { staticShareCard } from "@/lib/static-share-card";
 
 export const runtime = "nodejs";
 // Share cards change slowly (title, leader, headline value); crawlers
@@ -45,6 +46,8 @@ export default async function OG({
   id: Promise<string | number>;
 }) {
   const { slug } = await params;
+  const staticCard = await staticShareCard(slug);
+  if (staticCard) return staticCard;
   const rawId = await id;
   const chainId = typeof rawId === "string" && rawId !== "default" ? rawId : null;
   // Fetch the chain-filtered bench when a chain id is present so the

@@ -291,7 +291,7 @@ func TestX1000PairsPublishTheThousandTab(t *testing.T) {
 		if got := testutil.ToFloat64(perpLeverageMax.WithLabelValues("gains", market, "1000x")); got != 1000 {
 			t.Fatalf("gains %s max leverage on the 1000x tab = %v, want 1000", market, got)
 		}
-		approx(t, "gains "+market+" room at 1000x", testutil.ToFloat64(perpLiqPriceMovePct.WithLabelValues("gains", market, "1000x")), 0.06, 1e-9)
+		approx(t, "gains "+market+" room at 1000x", testutil.ToFloat64(perpLiqPriceMovePct.WithLabelValues("gains", market, "1000x")), 0.05, 1e-9)
 		approx(t, "gains "+market+" room at 500x", testutil.ToFloat64(perpLiqPriceMovePct.WithLabelValues("gains", market, "500x")), 0.12, 1e-9)
 	}
 }

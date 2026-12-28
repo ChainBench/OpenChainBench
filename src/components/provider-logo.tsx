@@ -96,6 +96,8 @@ const NEEDS_LIGHT_CHIP = new Set([
   "superseed",
   // RpcNode's mark is pure black on transparent (RPC benches, 2026-11-19).
   "rpcnode",
+  // eigenwallet's lambda is two black strokes on transparent (privacy benches).
+  "eigenwallet",
   // On-ramp marks (bench 262): dark monochrome brand assets.
   "moonpay",
   "meld",

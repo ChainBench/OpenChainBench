@@ -677,6 +677,11 @@ export const SpecSchema = z
         kind: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/).optional(),
         venue: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/).optional(),
         tier: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/).optional(),
+        /* A size pin, for a bench whose bucket dimension is a trade size
+         * with no pooled `all` row (benches 320 and 321: $25 to $10,000).
+         * Without it the unfiltered view would pool four sizes into one
+         * median, which is no size anyone trades. */
+        bucket: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/).optional(),
       })
       .strict()
       .optional(),

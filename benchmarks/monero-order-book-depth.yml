@@ -1,0 +1,124 @@
+# OpenChainBench. Bench 325
+
+slug: monero-order-book-depth
+number: "325"
+title: "Monero order book depth within 1% of mid, by exchange"
+seo_title: "Monero (XMR) order book depth at 1%, by exchange"
+seo_description: "How many dollars of XMR rest within 1% of mid on {{count}} exchanges, the size you can trade before the price moves 1%, read every ten minutes."
+subtitle: "Dollars of XMR resting within 1 percent of each exchange's own mid price, bids and asks together, read from the public order book every ten minutes."
+category: Trading
+status: live
+metric: "XMR depth within 1% of mid"
+unit: usd
+higher_is_better: true
+row_noun: { one: route, many: routes }
+zero_is_a_value: true
+ledger_reliability: false
+
+disclaimer: |
+  Public order books only; hidden and iceberg orders are not visible. Depth
+  moves within minutes; the figure is a 24-hour median of ten-minute
+  readings.
+
+seo_intro: |
+  Depth is what decides the cost of a large XMR trade: the dollars resting
+  close to the mid are the dollars you can buy or sell before the price
+  moves against you. This bench reads every public XMR order book that
+  reaches 1 percent of its mid and adds up both sides. {{best_name}} holds
+  the most, {{best_p50}} within 1 percent.
+
+abstract: |
+  Each exchange's full public book is read every ten minutes (Kraken with
+  500 levels, Binance and MEXC up to 5,000, others at their cap). Depth is
+  the notional resting within 1 percent of that book's own mid, so it is
+  comparable across quote currencies.
+
+methodology:
+  - "Part of the privacy coins section of OpenChainBench, with a Monero page and a shielded Zcash page that gather every route, KPI and bench; the switch at the top of this page leads to them."
+  - "A book capped below 1 percent of its mid would understate depth; every book here reached it on 2026-12-24."
+  - "Read-only: quotes, order books and offer lists, never an order, a shift or a deposit address. Every endpoint, fee source and route left out is in docs/methodology/privacy-routes.md."
+  - "States. An outage, a refusal with its reason, a pair the route does not carry and a cost of zero are four different things and are recorded apart."
+
+faq:
+  - q: "Where is Monero most liquid?"
+    a: "{{best_name}} holds the most XMR within 1 percent of its mid, {{best_p50}} as a 24-hour median. No exchange in the European Economic Area listed XMR on 2026-12-24."
+
+source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/privacy-rails
+
+prometheus:
+  window: 24h
+  expected_freshness_seconds: 1800
+  freshness_timestamp_metric: privacy_last_cycle_timestamp_seconds
+
+providers:
+  - slug: kraken
+    name: "Kraken"
+    tag: "Order book, XMR not offered in the EEA"
+    formula: "Dollars resting within 1 percent of Kraken's own XMR mid, bids and asks together, 24h median of ten-minute readings."
+    queries:
+      p50: quantile_over_time(0.50, (sum(privacy_book_depth_1pct_usd{route="kraken",asset="XMR"}))[24h:5m])
+      p90: quantile_over_time(0.90, (sum(privacy_book_depth_1pct_usd{route="kraken",asset="XMR"}))[24h:5m])
+      p99: quantile_over_time(0.99, (sum(privacy_book_depth_1pct_usd{route="kraken",asset="XMR"}))[24h:5m])
+      mean: avg_over_time((sum(privacy_book_depth_1pct_usd{route="kraken",asset="XMR"}))[24h:5m])
+      sample_size: sum(count_over_time(privacy_book_depth_1pct_usd{route="kraken",asset="XMR"}[24h]))
+      series: (sum(privacy_book_depth_1pct_usd{route="kraken",asset="XMR"}))
+
+  - slug: bitfinex
+    name: "Bitfinex"
+    tag: "Order book, 0% taker fee"
+    formula: "Dollars resting within 1 percent of Bitfinex's own XMR mid, bids and asks together, 24h median of ten-minute readings."
+    queries:
+      p50: quantile_over_time(0.50, (sum(privacy_book_depth_1pct_usd{route="bitfinex",asset="XMR"}))[24h:5m])
+      p90: quantile_over_time(0.90, (sum(privacy_book_depth_1pct_usd{route="bitfinex",asset="XMR"}))[24h:5m])
+      p99: quantile_over_time(0.99, (sum(privacy_book_depth_1pct_usd{route="bitfinex",asset="XMR"}))[24h:5m])
+      mean: avg_over_time((sum(privacy_book_depth_1pct_usd{route="bitfinex",asset="XMR"}))[24h:5m])
+      sample_size: sum(count_over_time(privacy_book_depth_1pct_usd{route="bitfinex",asset="XMR"}[24h]))
+      series: (sum(privacy_book_depth_1pct_usd{route="bitfinex",asset="XMR"}))
+
+  - slug: whitebit
+    name: "WhiteBIT"
+    tag: "Order book against USDT"
+    formula: "Dollars resting within 1 percent of WhiteBIT's own XMR mid, bids and asks together, 24h median of ten-minute readings."
+    queries:
+      p50: quantile_over_time(0.50, (sum(privacy_book_depth_1pct_usd{route="whitebit",asset="XMR"}))[24h:5m])
+      p90: quantile_over_time(0.90, (sum(privacy_book_depth_1pct_usd{route="whitebit",asset="XMR"}))[24h:5m])
+      p99: quantile_over_time(0.99, (sum(privacy_book_depth_1pct_usd{route="whitebit",asset="XMR"}))[24h:5m])
+      mean: avg_over_time((sum(privacy_book_depth_1pct_usd{route="whitebit",asset="XMR"}))[24h:5m])
+      sample_size: sum(count_over_time(privacy_book_depth_1pct_usd{route="whitebit",asset="XMR"}[24h]))
+      series: (sum(privacy_book_depth_1pct_usd{route="whitebit",asset="XMR"}))
+
+  - slug: hitbtc
+    name: "HitBTC"
+    tag: "Order book, XMR against USDT and BTC"
+    formula: "Dollars resting within 1 percent of HitBTC's own XMR mid, bids and asks together, 24h median of ten-minute readings."
+    queries:
+      p50: quantile_over_time(0.50, (sum(privacy_book_depth_1pct_usd{route="hitbtc",asset="XMR"}))[24h:5m])
+      p90: quantile_over_time(0.90, (sum(privacy_book_depth_1pct_usd{route="hitbtc",asset="XMR"}))[24h:5m])
+      p99: quantile_over_time(0.99, (sum(privacy_book_depth_1pct_usd{route="hitbtc",asset="XMR"}))[24h:5m])
+      mean: avg_over_time((sum(privacy_book_depth_1pct_usd{route="hitbtc",asset="XMR"}))[24h:5m])
+      sample_size: sum(count_over_time(privacy_book_depth_1pct_usd{route="hitbtc",asset="XMR"}[24h]))
+      series: (sum(privacy_book_depth_1pct_usd{route="hitbtc",asset="XMR"}))
+
+  - slug: htx
+    name: "HTX"
+    tag: "Order book, taker fee to confirm"
+    formula: "Dollars resting within 1 percent of HTX's own XMR mid, bids and asks together, 24h median of ten-minute readings."
+    queries:
+      p50: quantile_over_time(0.50, (sum(privacy_book_depth_1pct_usd{route="htx",asset="XMR"}))[24h:5m])
+      p90: quantile_over_time(0.90, (sum(privacy_book_depth_1pct_usd{route="htx",asset="XMR"}))[24h:5m])
+      p99: quantile_over_time(0.99, (sum(privacy_book_depth_1pct_usd{route="htx",asset="XMR"}))[24h:5m])
+      mean: avg_over_time((sum(privacy_book_depth_1pct_usd{route="htx",asset="XMR"}))[24h:5m])
+      sample_size: sum(count_over_time(privacy_book_depth_1pct_usd{route="htx",asset="XMR"}[24h]))
+      series: (sum(privacy_book_depth_1pct_usd{route="htx",asset="XMR"}))
+
+  - slug: poloniex
+    name: "Poloniex"
+    tag: "Order book, fees to confirm"
+    formula: "Dollars resting within 1 percent of Poloniex's own XMR mid, bids and asks together, 24h median of ten-minute readings."
+    queries:
+      p50: quantile_over_time(0.50, (sum(privacy_book_depth_1pct_usd{route="poloniex",asset="XMR"}))[24h:5m])
+      p90: quantile_over_time(0.90, (sum(privacy_book_depth_1pct_usd{route="poloniex",asset="XMR"}))[24h:5m])
+      p99: quantile_over_time(0.99, (sum(privacy_book_depth_1pct_usd{route="poloniex",asset="XMR"}))[24h:5m])
+      mean: avg_over_time((sum(privacy_book_depth_1pct_usd{route="poloniex",asset="XMR"}))[24h:5m])
+      sample_size: sum(count_over_time(privacy_book_depth_1pct_usd{route="poloniex",asset="XMR"}[24h]))
+      series: (sum(privacy_book_depth_1pct_usd{route="poloniex",asset="XMR"}))

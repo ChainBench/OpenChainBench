@@ -1,0 +1,7 @@
+method: GET
+url: https://api.changenow.io/v2/validate/address?currency=zec&address=t1Wwxrv2GQ1wpWR672AZDe6zHyutA4oUeZV
+body: <none>
+timestamp_utc: 2026-12-24T00:55:09Z
+http_status: 200
+curl_exit: 0
+curl_err: 

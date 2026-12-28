@@ -1,0 +1,7 @@
+method: GET
+url: https://gateway.liquify.com/chain/thorchain_api/thorchain/quote/swap?from_asset=ZEC.ZEC&to_asset=ETH.USDC-0XA0B86991C6218B36C1D19D4A2E9EB0CE3606EB48&amount=141346751
+body: <none>
+timestamp_utc: 2026-12-24T00:53:12Z
+http_status: 200
+curl_exit: 0
+curl_err: 

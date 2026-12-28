@@ -1,0 +1,6 @@
+method: GET
+url: https://api.kraken.com/0/public/Ticker?pair=XMRUSD,XBTUSD,ZECUSD,XMRXBT,XMREUR,XBTEUR,ZECEUR
+body: 
+timestamp_utc: 2026-12-24T00:51:45Z
+http_status: 200 0.161157s https://api.kraken.com/0/public/Ticker?pair=XMRUSD,XBTUSD,ZECUSD,XMRXBT,XMREUR,XBTEUR,ZECEUR
+curl_error: 

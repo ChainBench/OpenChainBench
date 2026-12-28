@@ -26,8 +26,11 @@ import {
   draftPlaceholderForSpec,
   filterSig,
   loadSpecsUncached,
+  parseFilterSig,
+  specToBenchmark,
   type BenchmarkFilters,
 } from "@/lib/materialize/load";
+import { DEV_ONLY_BENCH_SLUGS, IS_PRODUCTION } from "@/lib/removed-benches";
 import { readMaterialized } from "@/lib/materialize/store";
 import { loadAggregateFromBlob } from "@/lib/aggregate-blob";
 import { loadBenchViewFromBlob } from "@/lib/bench-blob";
@@ -293,6 +296,33 @@ export function slimBenchmarkForCache(b: Benchmark): Benchmark {
   };
 }
 
+/**
+ * Staging only, dev-only benches only: when no worker blob exists, compute
+ * the view from Prometheus here, the way the worker would. The worker
+ * builds from main, so a bench merged to dev has no blob until it reaches
+ * main, and its page would 404 on staging while it is under review.
+ * Production never takes this path (IS_PRODUCTION), and a bench that has a
+ * blob never does either: the blob always wins.
+ */
+function stagingLiveEligible(spec: Spec): boolean {
+  return !IS_PRODUCTION && DEV_ONLY_BENCH_SLUGS.has(spec.slug) && Boolean(process.env.PROMETHEUS_URL);
+}
+
+/** null: not eligible, or a real draft (no data on this view), which is
+ *  cacheable. Throws when the computation itself failed, so the miss is
+ *  not cached and the next request computes again. */
+async function liveOnStaging(spec: Spec, sig: string): Promise<Benchmark | null> {
+  if (!stagingLiveEligible(spec)) return null;
+  let b: Benchmark;
+  try {
+    b = await specToBenchmark(spec, parseFilterSig(sig));
+  } catch (err) {
+    console.warn(`[spec] live staging view failed for ${spec.slug}/${sig || "all"}: ${err instanceof Error ? err.message : err}`);
+    throw err;
+  }
+  return b.status === "draft" && spec.status === "live" ? null : b;
+}
+
 // Per-bench unfiltered cache. ONE unstable_cache entry per slug so a
 // transient Prom hiccup on bench A doesn't poison the cache for benches
 // B, C, ...Z. Inside: if a spec marked `status: live` collapses to a
@@ -316,6 +346,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
     // Fallback: Redis-via-SRH. Kept until Phase 3 fully retires SRH.
     const stored = await benchFromStore(slug, "");
     if (stored) return slimBenchmarkForCache(overlayEditorial(stored, spec));
+    const live = await liveOnStaging(spec, "");
+    if (live) return slimBenchmarkForCache(overlayEditorial(live, spec));
     if (spec.status === "live") {
       // A live spec with no readable blob is a transient store failure
       // (proxy timeout, worker mid-write), not a real state. Returning
@@ -1117,8 +1149,27 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v235: ZecBlock joins the Zcash RPC bench (#3912).
   // v236: bench 006 l1-finality adds Nano.
   // v237: BlockVectra joins benches 282 (rpc-cost) and 283 (rpc-free-tier) (#3871).
-  // v238: HyperPodium joins bench 030 (#3913).
-  ["bench-unfiltered-v238", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v238: privacy reset. Benches 301, 306, 307 and 308 leave the repo
+  //       (never served on production); their dev-only entries go with them.
+  // v239: benches 320 monero-routes and 321 zcash-shielded-routes arrive
+  //       (dev-only), 17 routes between them, kind, bucket and tier tabs.
+  // v240: the privacy benches are split into nine (320 to 328): buy and
+  //       sell XMR, buy shielded and sell ZEC, Orchard support, XMR and ZEC
+  //       depth, wrapped premium, XMR swap liquidity. 320 and 321 renamed
+  //       (never served on production). All dev-only.
+  // v241: four more privacy benches, 329 to 332 (XMR and ZEC route uptime,
+  //       largest trade under 1%), all dev-only.
+  // v242: the privacy benches' access tier reads "Exchange account (KYC)"
+  //       and their methodology explains the two tiers. All dev-only.
+  // v243: benches 333 and 334 (XMR and ZEC swap quote API latency), dev-only.
+  // v244: privacy benches: plain-text hub line, measured answer in the
+  //       meta description, latency success without size refusals.
+  // v245: benches 320 to 334 released to production (out of DEV_ONLY).
+  // v246: BlockVectra joins the BNB Chain public RPC cohort.
+  // v247: bench 030 adds Feel.cash.
+  // v248: BlockVectra joins Gnosis, ZKsync, Linea, Mantle, Monad public RPC cohorts.
+  // v250: bench 030 adds HyperPodium.
+  ["bench-unfiltered-v250", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1534,8 +1585,19 @@ const loadAllBenchmarksCached = unstable_cache(
   // v228: lockstep with bench-unfiltered-v235 (ZecBlock joins Zcash RPC, #3912).
   // v229: lockstep with bench-unfiltered-v236 (bench 006 adds Nano).
   // v230: lockstep with bench-unfiltered-v237 (BlockVectra joins rpc-cost and rpc-free-tier, #3871).
-  // v231: lockstep with bench-unfiltered-v238 (HyperPodium joins bench 030, #3913).
-  ["all-benchmarks-v231", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v231: lockstep with bench-unfiltered-v238 (privacy reset removes 301, 306, 307, 308).
+  // v232: lockstep with bench-unfiltered-v239 (benches 320 and 321 arrive).
+  // v233: lockstep with bench-unfiltered-v240 (privacy benches split into 320-328).
+  // v234: lockstep with bench-unfiltered-v241 (privacy benches 329 to 332).
+  // v235: lockstep with bench-unfiltered-v242 (privacy tier label).
+  // v236: lockstep with bench-unfiltered-v243 (benches 333 and 334).
+  // v237: lockstep with bench-unfiltered-v244.
+  // v238: lockstep with bench-unfiltered-v245 (privacy benches released).
+  // v239: lockstep with bench-unfiltered-v246 (BlockVectra joins BNB Chain public RPC cohort).
+  // v240: lockstep with bench-unfiltered-v247 (bench 030 adds Feel.cash).
+  // v241: lockstep with bench-unfiltered-v248 (BlockVectra joins Gnosis, ZKsync, Linea, Mantle, Monad).
+  // v243: lockstep with bench-unfiltered-v250 (bench 030 adds HyperPodium).
+  ["all-benchmarks-v243", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1622,6 +1684,10 @@ const loadBenchmarkFiltered = unstable_cache(
     if (fromBlob) return slimBenchmarkForCache(overlayEditorial(fromBlob, spec));
     const stored = await benchFromStore(slug, sig);
     if (stored) return slimBenchmarkForCache(overlayEditorial(stored, spec));
+    // liveOnStaging throws on a failed computation (nothing cached) and
+    // returns null on a real draft (cached as no variant).
+    const live = await liveOnStaging(spec, sig);
+    if (live) return slimBenchmarkForCache(overlayEditorial(live, spec));
     return undefined;
   },
   // v4: bumped with bench-unfiltered-v7 (ledgerColumns).
@@ -1859,7 +1925,17 @@ const loadBenchmarkFiltered = unstable_cache(
   // v143: lockstep with bench-unfiltered-v234 (LCX Liberty DEX joins 033 and 304).
   // v144: lockstep with bench-unfiltered-v235 (ZecBlock joins Zcash RPC, #3912).
   // v145: lockstep with bench-unfiltered-v237 (BlockVectra joins rpc-cost and rpc-free-tier, #3871).
-  ["bench-filters-v145", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v146: lockstep with bench-unfiltered-v238 (301 and 306 declared a bucket dimension).
+  // v147: lockstep with bench-unfiltered-v239 (320 and 321 declare kind, bucket and tier).
+  // v148: lockstep with bench-unfiltered-v240 (320-328 declare bucket, tier and kind).
+  // v149: lockstep with bench-unfiltered-v241 (privacy benches 329 to 332, kind and tier tabs).
+  // v150: lockstep with bench-unfiltered-v242 (privacy tier label).
+  // v151: lockstep with bench-unfiltered-v243 (benches 333 and 334).
+  // v152: lockstep with bench-unfiltered-v244.
+  // v153: lockstep with bench-unfiltered-v245 (privacy benches released).
+    // v154: lockstep with bench-unfiltered-v246 (BlockVectra joins BNB Chain public RPC cohort).
+  // v155: lockstep with bench-unfiltered-v248 (BlockVectra joins Gnosis, ZKsync, Linea, Mantle, Monad).
+  ["bench-filters-v155", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
@@ -1912,6 +1988,13 @@ export const loadBenchmark = cache(async function loadBenchmark(
     // wrapper catches that throw and substitutes draft placeholders so
     // the page still renders.
     if (options.fees) return undefined;
+    // Staging live views: the aggregate is not this tab's data. Return
+    // nothing (the variant API then serves the aggregate as it does for an
+    // unpublished tab, and the client keeps retrying a 5xx only), and never
+    // throw to callers such as /compare that have no catch.
+    const specs = await loadSpecs().catch(() => []);
+    const spec = specs.find((s) => s.slug === slug);
+    if (spec && stagingLiveEligible(spec)) return undefined;
     return benchFromSafeAggregate(slug);
   }
 });

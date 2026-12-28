@@ -1,0 +1,3 @@
+GET https://api.poloniex.com/markets/XMR_USDT/orderBook?limit=150
+timestamp_utc: 2026-12-24T00:52:32Z
+http_status: 200

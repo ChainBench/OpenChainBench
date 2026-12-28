@@ -292,8 +292,18 @@ describe("the provider set behind the cache keys", () => {
     // v235/v228/v144, providers-v104.
     // An ADDITION on 2026-12-23: BlockVectra joins benches 282 (rpc-cost) and
     // 283 (rpc-free-tier) (#3871): v237/v230/v145, providers-v106.
-    // An ADDITION on 2026-12-23: HyperPodium joins bench 030 (no dimensions),
-    // new to the site (#3913): v238/v231, providers-v107.
+    // A REMOVAL on 2026-12-24: the privacy reset drops benches 301, 306, 307
+    // and 308, and Maya with them: v238/v231/v146, providers-v107.
+    // An ADDITION on 2026-12-24: benches 320 and 321 (privacy routes) bring
+    // eleven new providers and Maya back: v239/v232/v147, providers-v108.
+    // A SPLIT on 2026-12-24: the privacy benches become nine (320 to 328)
+    // with thirteen more providers: v240/v233/v148, providers-v109.
+    // An ADDITION on 2026-12-28: Feel.cash joins bench 030 (no
+    // dimensions): v247/v240, providers-v114.
+    // An ADDITION on 2026-12-28: BlockVectra joins Gnosis, ZKsync, Linea, Mantle, Monad
+    // public cohorts: v248/v241/v155, providers-v115.
+    // An ADDITION on 2026-12-28: HyperPodium joins bench 030 (no
+    // dimensions): v250/v243, providers-v117.
     expect(
       hash,
       [
@@ -312,6 +322,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("00b72659958cd695");
+    ).toBe("59eb3bf4de3a9b72");
   });
 });

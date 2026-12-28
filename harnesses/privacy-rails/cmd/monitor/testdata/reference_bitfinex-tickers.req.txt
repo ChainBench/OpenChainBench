@@ -1,0 +1,5 @@
+method: GET
+url: https://api-pub.bitfinex.com/v2/tickers?symbols=tXMRUSD,tZECUSD,tBTCUSD,tETHUSD,tSOLUSD
+body: <none>
+timestamp_utc: 2026-12-24T01:55:39Z
+http_status: 200

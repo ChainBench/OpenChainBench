@@ -1,0 +1,3 @@
+GET https://api.gateio.ws/api/v4/spot/order_book?currency_pair=ZEC_USDT&limit=1000
+timestamp_utc: 2026-12-24T00:52:34Z
+http_status: 200

@@ -1,0 +1,7 @@
+method: POST
+url: https://1click.chaindefuser.com/v0/quote
+body: {"dry":true,"swapType":"EXACT_INPUT","slippageTolerance":100,"originAsset":"nep141:zec.omft.near","depositType":"ORIGIN_CHAIN","destinationAsset":"nep141:eth-0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48.omft.near","amount":"141496752","refundTo":"t1g47g7wNA55q5PWYHWb6X5JxzhMqwaknjC","refundType":"ORIGIN_CHAIN","recipient":"0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045","recipientType":"DESTINATION_CHAIN","deadline":"2026-12-24T06:00:00.000Z"}
+timestamp_utc: 2026-12-24T00:59:12Z
+http_status: 201
+curl_exit: 0
+curl_err: 

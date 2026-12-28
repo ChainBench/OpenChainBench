@@ -16,6 +16,7 @@ import { loadBenchHealth, loadDuneUsage, loadHarnessHealth, type BenchHealth, ty
 import { DAILY_SECTIONS, isWindowed, loadTrafficSection, TRAFFIC_SECTIONS, type Traffic } from "@/lib/traffic";
 import { loadAgentTraffic, vercelObsConfigured, type AgentTraffic } from "@/lib/vercel-obs";
 import { loadCosts, type Costs } from "@/lib/costs";
+import { loadPullRequests, type PullRequest } from "@/lib/github";
 import { WINDOWS, type ReportWindow, type WindowKey } from "@/lib/window";
 
 // 15 min by default: 48 queries per pass (28 sections over 7 d plus the 20
@@ -53,6 +54,7 @@ export type Snapshot = {
   agents: AgentTraffic | null;
   /** What OCB costs per day on Vercel and Railway; see lib/costs.ts. */
   costs: Costs | null;
+  pullRequests: PullRequest[] | null;
   status: Record<string, SectionStatus>;
   budget: { used: number; limit: number };
 };
@@ -68,7 +70,7 @@ export type HistoryLine = {
   targetsDown: number;
 };
 
-const EMPTY: Snapshot = { v: 1, refreshedAt: null, posthogConfigured: posthogConfigured(), traffic: {}, traffic24h: {}, benches: null, harness: null, dune: null, agents: null, costs: null, status: {}, budget: { used: 0, limit: HOURLY_BUDGET } };
+const EMPTY: Snapshot = { v: 1, refreshedAt: null, posthogConfigured: posthogConfigured(), traffic: {}, traffic24h: {}, benches: null, harness: null, dune: null, agents: null, costs: null, pullRequests: null, status: {}, budget: { used: 0, limit: HOURLY_BUDGET } };
 
 function clampInt(raw: string | undefined, fallback: number, min: number, max: number): number {
   const n = Number.parseInt(raw ?? "", 10);
@@ -209,6 +211,9 @@ async function doRefresh(reason: string): Promise<RefreshResult> {
   await step("costs", async () => {
     next.costs = await loadCosts(prev.costs);
   });
+  await step("github", async () => {
+    next.pullRequests = await loadPullRequests();
+  });
   if (posthogConfigured()) {
     // The "not configured" note from earlier refreshes must not outlive the fix.
     delete next.status.posthog;
@@ -251,6 +256,7 @@ async function doRefresh(reason: string): Promise<RefreshResult> {
     "posthog",
     "agents",
     "costs",
+    "github",
     ...TRAFFIC_SECTIONS.map((s) => statusKey(s, WINDOWS["7d"])),
     ...TRAFFIC_SECTIONS.filter(isWindowed).map((s) => statusKey(s, WINDOWS["24h"])),
   ]);

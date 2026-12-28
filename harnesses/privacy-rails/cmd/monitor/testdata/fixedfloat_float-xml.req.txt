@@ -1,0 +1,7 @@
+method: GET
+url: https://ff.io/rates/float.xml
+body: <none>
+timestamp_utc: 2026-12-24T00:51:31Z
+http_status: 200
+curl_exit: 0
+curl_err: 

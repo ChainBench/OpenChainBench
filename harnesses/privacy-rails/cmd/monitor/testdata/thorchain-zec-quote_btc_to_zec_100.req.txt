@@ -1,0 +1,7 @@
+method: GET
+url: https://gateway.liquify.com/chain/thorchain_api/thorchain/quote/swap?from_asset=BTC.BTC&to_asset=ZEC.ZEC&amount=213634
+body: <none>
+timestamp_utc: 2026-12-24T00:53:09Z
+http_status: 400
+curl_exit: 0
+curl_err: 

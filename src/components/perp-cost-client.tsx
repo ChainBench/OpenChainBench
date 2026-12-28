@@ -5,6 +5,7 @@ import {
   bps,
   costBreakdown,
   Figure,
+  marginPct,
   movePct,
   pct,
   RankCell,
@@ -472,9 +473,23 @@ export function PerpCostClient({
                       </span>
                     </td>
                     <td className={TD}>
-                      {row.roomPct === null ? "n/a" : pct(row.roomPct, row.roomPct < 1 ? 3 : 2)}
+                      {row.roomPct === null || row.marginLostAtLiquidationPct === null ? (
+                        "n/a"
+                      ) : (
+                        <>
+                          <span className="block whitespace-nowrap">
+                            {pct(row.roomPct, row.roomPct < 1 ? 3 : 2)} of price
+                          </span>
+                          <span className="block whitespace-nowrap text-ink">
+                            at {marginPct(row.marginLostAtLiquidationPct)} margin loss
+                          </span>
+                          {row.venue.feeInTrigger && (
+                            <span className="block text-[10px] text-ink-faint">fees included</span>
+                          )}
+                        </>
+                      )}
                       <span className="block text-[10px] text-ink-faint">
-                        of price · {row.venue.src}
+                        {row.venue.src}
                         {/* Rows read on a different day than the rest carry
                             their own date, so the footer's single date is not
                             quietly claimed for them. */}

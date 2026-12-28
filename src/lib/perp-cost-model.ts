@@ -278,9 +278,9 @@ export const VENUES: readonly Venue[] = [
       terms: {
         takerBps: 1.5,
         minFeeNotionalUsd: 666.667,
-        maintenance: (lev) => 10 / 100 / lev,
+        maintenance: (lev) => 20 / 100 / lev,
         borrowPerHour: { BTC: gainsBorrowing("x1000", "BTC"), ETH: gainsBorrowing("x1000", "ETH") },
-        measuredAt: "2026-12-16",
+        measuredAt: "2026-12-24",
       },
     },
   },
@@ -729,6 +729,7 @@ export type CostRow = {
    * null when the position has no room at all at this leverage.
    */
   roomPct: number | null;
+  marginLostAtLiquidationPct: number | null;
   /** Share of margin the trigger leaves behind, before the closing fee. */
   equityLeftPct: number;
   /** What a flat close costs, in dollars. */
@@ -847,11 +848,13 @@ function costRow(venue: Venue, input: CostInput): CostRow | null {
   const minMargin = minMarginOf(venue);
 
   let roomPct: number | null = null;
+  let marginLostAtLiquidationPct: number | null = null;
   let equityLeftPct = 0;
   if (open) {
     const mm = venue.maintenance(leverage, mx, market);
     const room = (1 / leverage - mm - (venue.feeInTrigger ? 2 * legFee : 0)) * 100;
     roomPct = room > 0 ? room : null;
+    marginLostAtLiquidationPct = roomPct === null ? null : (1 - mm * leverage) * 100;
     if (venue.onLiquidation.kind === "equityReturned" && roomPct !== null) {
       equityLeftPct = Math.max(0, Math.min(1, 1 - (roomPct / 100) * leverage));
     }
@@ -874,6 +877,7 @@ function costRow(venue: Venue, input: CostInput): CostRow | null {
     net: rawGain - cost,
     shareOfGain: rawGain > 0 ? cost / rawGain : 0,
     roomPct,
+    marginLostAtLiquidationPct,
     equityLeftPct,
     flatCost,
     feesIfLiquidated:

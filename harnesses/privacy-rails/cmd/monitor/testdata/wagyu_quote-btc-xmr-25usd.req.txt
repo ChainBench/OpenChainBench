@@ -1,0 +1,7 @@
+method: POST
+url: https://api.wagyu.xyz/v2/swaps/quote
+body: {"fromChainId":20000000000001,"toChainId":0,"fromToken":"bitcoin","toToken":"XMR","fromAmount":"53200"}
+timestamp_utc: 2026-12-24T01:00:06Z
+http_status: 200
+curl_exit: 0
+curl_err: 

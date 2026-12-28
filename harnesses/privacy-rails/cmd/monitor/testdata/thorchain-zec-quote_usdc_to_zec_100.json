@@ -1,0 +1,29 @@
+{
+  "inbound_address": "0x1375a84f38edbefe8dfb6f25f849218bbc9abc13",
+  "inbound_confirmation_blocks": 2,
+  "inbound_confirmation_seconds": 24,
+  "outbound_delay_blocks": 0,
+  "outbound_delay_seconds": 0,
+  "fees": {
+    "asset": "ZEC.ZEC",
+    "affiliate": "0",
+    "outbound": "40735",
+    "liquidity": "28323",
+    "total": "69058",
+    "slippage_bps": 20,
+    "total_bps": 48
+  },
+  "router": "0xD37BbE5744D730a1d98d8DC97c42F0Ca46aD7146",
+  "expiry": 1798074479,
+  "warning": "Do not cache this response. Do not send funds after the expiry. Rapid streaming time is a best-case estimate. Actual execution may take longer due to direction skipping, swap failures, or queue budget limits.",
+  "notes": "Base Asset: Send the inbound_address the asset with the memo encoded in hex in the data field. Tokens: First approve router to spend tokens from user: asset.approve(router, amount). Then call router.depositWithExpiry(inbound_address, asset, amount, memo, expiry). Asset is the token contract address. Amount should be in native asset decimals (eg 1e18 for most tokens). Do not swap to smart contract addresses.",
+  "dust_threshold": "1000",
+  "recommended_min_amount_in": "118058100",
+  "recommended_gas_rate": "15",
+  "gas_rate_units": "gwei",
+  "expected_amount_out": "14080398",
+  "max_streaming_quantity": 1,
+  "streaming_swap_blocks": 1,
+  "streaming_swap_seconds": 6,
+  "total_swap_seconds": 30
+}

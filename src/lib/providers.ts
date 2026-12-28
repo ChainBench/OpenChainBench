@@ -10,7 +10,7 @@
 
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
-import { getBenchmarksSafe } from "@/data/benchmarks";
+import { getBenchmark, getBenchmarksSafe } from "@/data/benchmarks";
 import { loadProvidersFromBlob } from "@/lib/bench-blob";
 import { isHexAddressSlug } from "@/lib/slug-shape";
 import { defaultViewLabel } from "@/lib/bench-view";
@@ -18,7 +18,7 @@ import { raceShareOf } from "@/lib/format";
 
 export { isHexAddressSlug };
 import { loadSpecsUncached } from "@/lib/materialize/load";
-import { REMOVED_BENCH_SLUGS } from "@/lib/removed-benches";
+import { DEV_ONLY_BENCH_SLUGS, IS_PRODUCTION, REMOVED_BENCH_SLUGS } from "@/lib/removed-benches";
 import { citationCandidates, fallbackCandidates } from "@/lib/citation";
 import { readBestPerChain } from "@/lib/per-chain-contract";
 import type { Benchmark, ProviderResult } from "@/types/benchmark";
@@ -247,6 +247,7 @@ const CANONICAL_NAMES: Record<string, string> = {
   // also called with a bare slug (compare hub labels, OG images, search
   // index) where no spec name is in scope, so the map stays the source
   // of truth for these. Casing matches the bench spec `name` fields.
+  "feel-cash": "Feel.cash",
   hyperpodium: "HyperPodium",
   drpc: "dRPC",
   "1rpc": "1RPC",
@@ -1139,9 +1140,23 @@ const buildProvidersCached = unstable_cache(
   //       bench-unfiltered-v236.
   // v106: BlockVectra joins rpc-cost and rpc-free-tier (#3871). Lockstep with
   //       bench-unfiltered-v237.
-  // v107: HyperPodium joins bench 030 and is new to the site (#3913). Lockstep
-  //       with bench-unfiltered-v238.
-  ["providers-v107"],
+  // v107: privacy reset. Maya leaves the site with benches 306 and 307.
+  //       Lockstep with bench-unfiltered-v238.
+  // v108: benches 320 and 321 bring eleven providers new to the site
+  //       (eigenwallet, BasicSwap, RetoSwap, BitcoinVN, ChangeNOW, Exolix,
+  //       Wagyu, Bitfinex, WhiteBIT, HitBTC, Gemini) and Maya back.
+  //       Lockstep with bench-unfiltered-v239.
+  // v109: the privacy split adds Godex, FixedFloat, HTX, Poloniex, MEXC,
+  //       Gate, Coinbase, OKX, KuCoin and four wrapped tokens to the privacy
+  //       benches. Lockstep with bench-unfiltered-v240.
+  // v112: lockstep with bench-unfiltered-v245 (privacy benches released).
+  // v111: lockstep with bench-unfiltered-v243 (benches 333 and 334).
+  // v110: lockstep with bench-unfiltered-v241 (privacy benches 329 to 332).
+  // v113: lockstep with bench-unfiltered-v246 (BlockVectra joins BNB Chain).
+  // v114: lockstep with bench-unfiltered-v247 (bench 030 adds Feel.cash).
+  // v115: lockstep with bench-unfiltered-v248 (BlockVectra joins Gnosis, ZKsync, Linea, Mantle, Monad).
+  // v117: lockstep with bench-unfiltered-v250 (bench 030 adds HyperPodium).
+  ["providers-v117"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).
@@ -1173,13 +1188,52 @@ async function loadProvidersMemoized(): Promise<ProviderProfile[]> {
     const fromBlob = await loadProvidersFromBlob().catch(() => null);
     const profiles =
       fromBlob && fromBlob.length > 0 ? fromBlob : await buildProvidersCached();
-    return confineToThisDeploy(profiles);
+    return confineToThisDeploy(await withStagingBenches(profiles));
   })();
   providersMemo = { at: now, value };
   value.catch(() => {
     providersMemo = null;
   });
   return value;
+}
+
+/**
+ * Staging only: a dev-only bench merged to dev but not yet on main has no
+ * appearance in the worker's providers blob, so its new providers have no
+ * product page and its known providers do not list it. Build the missing
+ * appearances from those benches (their own view, live on staging when no
+ * blob exists, see liveOnStaging in spec.ts) and merge them in. A profile
+ * the blob already has keeps everything it had and only gains the missing
+ * benches. Production never runs this.
+ */
+async function withStagingBenches(profiles: ProviderProfile[]): Promise<ProviderProfile[]> {
+  if (IS_PRODUCTION) return profiles;
+  const covered = new Set(profiles.flatMap((p) => p.appearances.map((a) => a.benchmark.slug)));
+  const specs = await loadSpecsUncached().catch(() => []);
+  const missing = specs.map((s) => s.slug).filter((slug) => DEV_ONLY_BENCH_SLUGS.has(slug) && !covered.has(slug));
+  if (missing.length === 0) return profiles;
+  const benches = (await Promise.all(missing.map((slug) => getBenchmark(slug).catch(() => undefined)))).filter(
+    (b): b is Benchmark => b != null && b.status !== "draft",
+  );
+  if (benches.length === 0) return profiles;
+  const extra = buildProvidersFromBenches(benches);
+  const bySlug = new Map(profiles.map((p) => [p.slug, p]));
+  const out = [...profiles];
+  for (const e of extra) {
+    const have = bySlug.get(e.slug);
+    if (!have) {
+      out.push(e);
+      continue;
+    }
+    const idx = out.indexOf(have);
+    out[idx] = {
+      ...have,
+      appearances: [...have.appearances, ...e.appearances],
+      wins: have.wins + e.wins,
+      categories: [...new Set([...have.categories, ...e.categories])],
+    };
+  }
+  return out;
 }
 
 /** The providers blob is built by the worker from the `dev` checkout, so

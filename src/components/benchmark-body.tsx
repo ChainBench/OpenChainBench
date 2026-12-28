@@ -154,6 +154,11 @@ function variantKey(
 }
 
 const UNPUBLISHED_RETRY_MS = 60_000;
+/** A variant request that failed (5xx, timeout, network) is retried this
+ *  many times, this far apart, before the tab gives up and keeps the
+ *  aggregate. A cold first render can exceed the function's budget. */
+const FAILED_RETRIES = 3;
+const FAILED_RETRY_MS = 5_000;
 
 const FEES_OPTIONS: ChainOption[] = [
   { value: "included", label: "Included" },
@@ -525,6 +530,7 @@ export function BenchmarkBody({
     () => new Set(),
   );
   const [unpublishedRetry, setUnpublishedRetry] = useState(0);
+  const failedTries = useRef<Record<string, number>>({});
   const activeKey = variantKey(effectiveChain, effectiveRegion, effectiveKind, effectiveVenue, effectiveTier, effectiveBucket, effectiveFees);
   const includedKey = variantKey(effectiveChain, effectiveRegion, effectiveKind, effectiveVenue, effectiveTier, effectiveBucket);
   const aggregateBench =
@@ -569,8 +575,16 @@ export function BenchmarkBody({
     }
     if (effectiveFees) qs.set("fees", effectiveFees);
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const retryFailed = () => {
+      if (cancelled) return;
+      const n = failedTries.current[activeKey] ?? 0;
+      if (n >= FAILED_RETRIES) return;
+      failedTries.current[activeKey] = n + 1;
+      retryTimer = setTimeout(() => setUnpublishedRetry((k) => k + 1), FAILED_RETRY_MS);
+    };
     fetch(`/api/bench/${aggregateBench.slug}/variant?${qs.toString()}`)
       .then((r) => {
+        if (!cancelled && r.status >= 500) retryFailed();
         if (!cancelled && r.status === 404 && effectiveFees) {
           setUnpublishedKeys((s) => new Set(s).add(activeKey));
           retryTimer = setTimeout(
@@ -583,7 +597,7 @@ export function BenchmarkBody({
       .then((v: Benchmark | null) => {
         if (!cancelled && v) setVariantMap((m) => ({ ...m, [activeKey]: v }));
       })
-      .catch(() => {});
+      .catch(() => retryFailed());
     return () => {
       cancelled = true;
       clearTimeout(retryTimer);
