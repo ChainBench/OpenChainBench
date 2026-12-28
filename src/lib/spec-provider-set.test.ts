@@ -287,6 +287,9 @@ describe("the provider set behind the cache keys", () => {
     // Avalanche, Scroll; #3872): v233/v226/v142, providers-v102.
     // An ADDITION on 2026-12-23: BlockVectra joins benches 282 (rpc-cost) and
     // 283 (rpc-free-tier) (#3911): v240/v233/v148, providers-v109.
+    // An ADDITION on 2026-12-28: BlockVectra joins the BNB Chain, Gnosis, ZKsync,
+    // Linea, Mantle and Monad benches and Feel.cash joins bench 030:
+    // v242/v235/v150, providers-v111.
     expect(
       hash,
       [
@@ -305,6 +308,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("bca1f0bcd64d3388");
+    ).toBe("07aa4425e65a7e99");
   });
 });

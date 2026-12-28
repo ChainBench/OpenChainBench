@@ -1158,7 +1158,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v241: privacy reset on main: benches 301, 306, 307 and 308 (never on
   //       production) leave the repo; benches 320 to 334 and /privacy-coins arrive,
   //       released to production (release of dev #3935 to #3947).
-  ["bench-unfiltered-v241", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v242: BlockVectra on six RPC benches, Feel.cash on bench 030.
+  ["bench-unfiltered-v242", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1577,7 +1578,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v232: lockstep with bench-unfiltered-v239 (bench 006 adds Nano).
   // v233: lockstep with bench-unfiltered-v240 (BlockVectra joins rpc-cost and rpc-free-tier, #3911).
   // v234: lockstep with bench-unfiltered-v241 (privacy release).
-  ["all-benchmarks-v234", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v235: lockstep with bench-unfiltered-v242 (BlockVectra on six RPC benches, Feel.cash on bench 030).
+  ["all-benchmarks-v235", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1908,7 +1910,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v147: lockstep with bench-unfiltered-v238 (LCX Liberty DEX on 033 and 304, staging only).
   // v148: lockstep with bench-unfiltered-v240 (BlockVectra joins rpc-cost and rpc-free-tier, #3911).
   // v149: lockstep with bench-unfiltered-v241 (privacy benches declare kind, bucket and tier).
-  ["bench-filters-v149", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v150: lockstep with bench-unfiltered-v242 (BlockVectra on six RPC benches).
+  ["bench-filters-v150", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
