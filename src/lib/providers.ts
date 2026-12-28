@@ -277,6 +277,7 @@ const CANONICAL_NAMES: Record<string, string> = {
   // Camel-cased by its own site and docs. titleCaseSlug would render it
   // "Blockmachine" on every surface that titles a product from this table.
   blockmachine: "BlockMachine",
+  blockreq: "BlockReq",
 };
 
 function titleCaseSlug(s: string): string {
@@ -1146,7 +1147,8 @@ const buildProvidersCached = unstable_cache(
   // v110: lockstep with bench-unfiltered-v241 (privacy release: Maya leaves
   //       with 306/307 and the privacy benches bring their routes).
   // v111: lockstep with bench-unfiltered-v242 (BlockVectra on six RPC benches, Feel.cash on bench 030).
-  ["providers-v111"],
+  // v112: lockstep with bench-unfiltered-v243 (BlockReq is new to the site, six RPC pages).
+  ["providers-v112"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).

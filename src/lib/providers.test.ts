@@ -31,6 +31,10 @@ describe("product slug aliases", () => {
   test("case does not matter, the rewrites pass through whatever was linked", () => {
     expect(canonicalize("Tuleep").slug).toBe("tuleep-trade");
   });
+
+  test("BlockReq keeps its casing where only the slug is known", () => {
+    expect(canonicalize("blockreq").name).toBe("BlockReq");
+  });
 });
 
 describe("reserve report issuers", () => {

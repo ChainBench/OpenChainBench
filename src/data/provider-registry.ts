@@ -1339,6 +1339,13 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
     docs: "https://docs.willow.tech",
     twitter: "@willow_protocol",
   },
+  blockreq: {
+    url: "https://blockreq.com",
+    description:
+      "Multi-chain RPC gateway with keyless public trial endpoints (5 requests per second per IP, no SLA). The public path serves the last 10,000 blocks on Ethereum, Base, BNB Chain and Optimism, and the last 1,024 on Arbitrum and Polygon; deeper history needs a key.",
+    docs: "https://blockreq.com/docs",
+    twitter: "@blockreq",
+  },
   au: {
     url: "https://au.cc",
     description:
