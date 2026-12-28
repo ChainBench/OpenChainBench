@@ -437,6 +437,7 @@ const RAW: Record<string, string> = {
   // Willow: the mark from willow.tech/willow-mark.svg, white on its brand
   // green, paths only.
   willow: "/logos/willow.svg",
+  blockreq: "/logos/blockreq.svg",
   // FluxRPC (FluxBeam): the mark they supplied, white background cut to
   // transparent so it sits on both themes, 256px square.
   fluxrpc: "/logos/fluxrpc.png",
