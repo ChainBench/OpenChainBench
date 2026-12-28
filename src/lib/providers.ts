@@ -247,6 +247,7 @@ const CANONICAL_NAMES: Record<string, string> = {
   // also called with a bare slug (compare hub labels, OG images, search
   // index) where no spec name is in scope, so the map stays the source
   // of truth for these. Casing matches the bench spec `name` fields.
+  "feel-cash": "Feel.cash",
   drpc: "dRPC",
   "1rpc": "1RPC",
   meowrpc: "MeowRPC",
@@ -1150,7 +1151,9 @@ const buildProvidersCached = unstable_cache(
   // v112: lockstep with bench-unfiltered-v245 (privacy benches released).
   // v111: lockstep with bench-unfiltered-v243 (benches 333 and 334).
   // v110: lockstep with bench-unfiltered-v241 (privacy benches 329 to 332).
-  ["providers-v113"],
+  // v113: lockstep with bench-unfiltered-v246 (BlockVectra joins BNB Chain).
+  // v114: lockstep with bench-unfiltered-v247 (bench 030 adds Feel.cash).
+  ["providers-v114"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).
