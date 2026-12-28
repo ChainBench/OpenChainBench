@@ -1172,8 +1172,10 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v250: bench 083 ranks providers with zero incidents.
   // v251: privacy benches: unranked rows name their reason, sizes of 0 are not
   //       listed, Maya (ZEC halted) leaves 330 and 334, Exolix footnote.
-  // v252: benches 043, 117, 271 and 272 name their ledger columns.
-  ["bench-unfiltered-v252", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v252: privacy benches 331 and 332: size median over every sample, a median of 0 dropped.
+  // v253: benches 331 and 332: zeros kept as values (quorum), all-zero rows pruned by the ledger.
+  // v254: benches 043, 117, 271 and 272 name their ledger columns.
+  ["bench-unfiltered-v254", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1603,8 +1605,10 @@ const loadAllBenchmarksCached = unstable_cache(
   // v242: lockstep with bench-unfiltered-v249 (BlockReq joins six public RPC cohorts).
   // v243: lockstep with bench-unfiltered-v250 (bench 083 ranks zero incidents).
   // v244: lockstep with bench-unfiltered-v251 (privacy labels).
-  // v245: lockstep with bench-unfiltered-v252 (ledger columns).
-  ["all-benchmarks-v245", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v245: lockstep with bench-unfiltered-v252 (size median).
+  // v246: lockstep with bench-unfiltered-v253 (size median).
+  // v247: lockstep with bench-unfiltered-v254 (ledger columns).
+  ["all-benchmarks-v247", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1945,8 +1949,10 @@ const loadBenchmarkFiltered = unstable_cache(
   // v156: lockstep with bench-unfiltered-v249 (BlockReq joins six public RPC cohorts).
   // v157: lockstep with bench-unfiltered-v250 (bench 083 ranks zero incidents).
   // v158: lockstep with bench-unfiltered-v251 (privacy labels).
-  // v159: lockstep with bench-unfiltered-v252 (ledger columns).
-  ["bench-filters-v159", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v159: lockstep with bench-unfiltered-v252 (size median).
+  // v160: lockstep with bench-unfiltered-v253 (size median).
+  // v161: lockstep with bench-unfiltered-v254 (ledger columns).
+  ["bench-filters-v161", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
