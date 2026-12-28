@@ -298,8 +298,12 @@ describe("the provider set behind the cache keys", () => {
     // eleven new providers and Maya back: v239/v232/v147, providers-v108.
     // A SPLIT on 2026-12-24: the privacy benches become nine (320 to 328)
     // with thirteen more providers: v240/v233/v148, providers-v109.
-    // An ADDITION on 2026-12-25: BlockVectra joins the public cohorts of
-    // Sonic and Berachain RPC benches: v246/v239/v154, providers-v113.
+    // An ADDITION on 2026-12-28: Feel.cash joins bench 030 (no
+    // dimensions): v247/v240, providers-v114.
+    // An ADDITION on 2026-12-28: BlockVectra joins Gnosis, ZKsync, Linea, Mantle, Monad
+    // public cohorts: v248/v241/v155, providers-v115.
+    // An ADDITION on 2026-12-28: BlockVectra joins the public Sonic and
+    // Berachain cohorts: v249/v242/v156, providers-v116.
     expect(
       hash,
       [
@@ -318,6 +322,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("925d157e8f85108b");
+    ).toBe("3b65ff663e3fd1dc");
   });
 });

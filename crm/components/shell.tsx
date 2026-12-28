@@ -16,6 +16,10 @@ const NAV: { group: string; items: NavItem[] }[] = [
   },
   { group: "Conversion", items: [{ href: "/actions", label: "Actions" }] },
   {
+    group: "Community",
+    items: [{ href: "/contributors", label: "Contributors" }],
+  },
+  {
     group: "Operations",
     items: [
       { href: "/health", label: "Data health" },

@@ -147,3 +147,27 @@ providers:
           p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="gnosis-official", chain="gnosis", region="sgp"})
           series: avg_over_time(rpc_latency_milliseconds{provider="gnosis-official", chain="gnosis", region="sgp"}[1h])
 
+
+  - slug: blockvectra
+    name: BlockVectra
+    endpoint: https://api.blockvectra.com/v1/gnosis_mainnet/public
+    tag: BlockVectra keyless public Gnosis endpoint (3 req/s per IP, balances and contract state for about the last 100 blocks, pruned)
+    formula: "50th percentile over 24h of client-side round-trip latency (ms) for a single `eth_getBlockByNumber(\"latest\", false)` POST sent every 60s from 3 regions (us-east + eu-west + sgp) to BlockVectra's no-key Gnosis endpoint."
+    queries:
+      p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="blockvectra", chain="gnosis"})
+      p90: avg(ocb:rpc_latency_milliseconds:p90_24h{provider="blockvectra", chain="gnosis"})
+      p99: avg(ocb:rpc_latency_milliseconds:p99_24h{provider="blockvectra", chain="gnosis"})
+      mean: avg(ocb:rpc_latency_milliseconds:mean_24h{provider="blockvectra", chain="gnosis"})
+      success: sum(ocb:rpc_call:ok_rate_24h{provider="blockvectra", chain="gnosis"}) / sum(ocb:rpc_call:rate_24h{provider="blockvectra", chain="gnosis"})
+      sample_size: sum(ocb:rpc_call:increase_24h{provider="blockvectra", chain="gnosis"})
+      series: avg(avg_over_time(rpc_latency_milliseconds{provider="blockvectra", chain="gnosis"}[1h]))
+      regions:
+        - region: us-east
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="blockvectra", chain="gnosis", region="us-east"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="blockvectra", chain="gnosis", region="us-east"}[1h])
+        - region: eu-west
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="blockvectra", chain="gnosis", region="eu-west"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="blockvectra", chain="gnosis", region="eu-west"}[1h])
+        - region: ap-southeast
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="blockvectra", chain="gnosis", region="sgp"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="blockvectra", chain="gnosis", region="sgp"}[1h])
