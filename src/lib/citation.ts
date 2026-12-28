@@ -40,7 +40,9 @@ function unmeasuredCount(b: Benchmark): number {
   return displayResults(b.results).filter((r) => !r.unrankedLabel && r.successRate == null && !clears(r)).length;
 }
 
-export function fallbackCandidates(b: Benchmark): ProviderResult[] {
+export function fallbackCandidates(
+  b: Pick<Benchmark, "results" | "expectedN">,
+): ProviderResult[] {
   const clears = clearsSuccessFloor(b);
   return displayResults(b.results).filter((r) => !r.unrankedLabel && (r.successRate != null || clears(r)));
 }
@@ -60,6 +62,19 @@ export function rankedSlugs(b: Benchmark): Set<string> {
 
 export function rankedFirst<T extends { slug: string }>(rows: T[], ranked: Set<string>): T[] {
   return [...rows.filter((r) => ranked.has(r.slug)), ...rows.filter((r) => !ranked.has(r.slug))];
+}
+
+export function measuredRows(
+  b: Pick<Benchmark, "results" | "expectedN" | "zeroIsAValue">,
+): ProviderResult[] {
+  const zeroAllowed = new Set(
+    b.zeroIsAValue
+      ? fallbackCandidates(b).filter((r) => r.dataConfidence !== "insufficient")
+      : [],
+  );
+  return b.results.filter(
+    (r) => Number.isFinite(r?.ms?.p50) && (r.ms.p50 !== 0 || zeroAllowed.has(r)),
+  );
 }
 
 const CURRENTLY_UNAVAILABLE = "currently unavailable";

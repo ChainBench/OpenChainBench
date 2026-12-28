@@ -1164,7 +1164,9 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   //       listed, Maya (ZEC halted) leaves 330 and 334, Exolix footnote.
   // v245: privacy benches 331 and 332: size median over every sample, a median of 0 dropped.
   // v246: benches 331 and 332: zeros kept as values (quorum), all-zero rows pruned by the ledger.
-  ["bench-unfiltered-v246", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v247: bench 083 ranks providers with zero incidents.
+  // v248: benches 043, 117, 271 and 272 name their ledger columns.
+  ["bench-unfiltered-v248", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1588,7 +1590,9 @@ const loadAllBenchmarksCached = unstable_cache(
   // v237: lockstep with bench-unfiltered-v244 (privacy labels).
   // v238: lockstep with bench-unfiltered-v245 (size median).
   // v239: lockstep with bench-unfiltered-v246 (size median).
-  ["all-benchmarks-v239", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v240: lockstep with bench-unfiltered-v247 (bench 083 ranks providers with zero incidents).
+  // v241: lockstep with bench-unfiltered-v248 (benches 043, 117, 271 and 272 name their ledger columns).
+  ["all-benchmarks-v241", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1924,7 +1928,9 @@ const loadBenchmarkFiltered = unstable_cache(
   // v152: lockstep with bench-unfiltered-v244 (privacy labels).
   // v153: lockstep with bench-unfiltered-v245 (size median).
   // v154: lockstep with bench-unfiltered-v246 (size median).
-  ["bench-filters-v154", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v155: lockstep with bench-unfiltered-v247 (bench 083 ranks providers with zero incidents).
+  // v156: lockstep with bench-unfiltered-v248 (benches 043, 117, 271 and 272 name their ledger columns).
+  ["bench-filters-v156", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 

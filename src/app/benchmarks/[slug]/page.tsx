@@ -1071,6 +1071,8 @@ export default async function BenchmarkPage({
                       metricPanels: benchmark.metricPanels,
                       results: benchmark.results,
                       higherIsBetter: benchmark.higherIsBetter,
+                      zeroIsAValue: benchmark.zeroIsAValue,
+                      expectedN: benchmark.expectedN,
                       panelMainLabel: benchmark.panelMainLabel,
                       metric: benchmark.metric,
                     }}
