@@ -1154,7 +1154,8 @@ const buildProvidersCached = unstable_cache(
   // v113: lockstep with bench-unfiltered-v246 (BlockVectra joins BNB Chain).
   // v114: lockstep with bench-unfiltered-v247 (bench 030 adds Feel.cash).
   // v115: lockstep with bench-unfiltered-v248 (BlockVectra joins Gnosis, ZKsync, Linea, Mantle, Monad).
-  ["providers-v115"],
+  // v116: lockstep with bench-unfiltered-v249 (BlockReq is new to the site, six RPC pages).
+  ["providers-v116"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).
