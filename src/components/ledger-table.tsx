@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { rateDecimals, successTitle } from "@/lib/sample-precision";
 import { rowHref } from "@/lib/row-link";
-import { barScale, crossesZero, deltaFromField, fieldMean, sortableValue } from "@/lib/ledger-value";
+import { barScale, compareMissingLast, crossesZero, deltaFromField, fieldMean, sortableValue } from "@/lib/ledger-value";
 
 import Link from "next/link";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -204,7 +204,7 @@ export function LedgerTable({
   // repurposed headline slots; panel columns read the panel's values map
   // (null when the provider returned no data for that metric this cycle).
   const colValue = (r: ProviderResult, col: LedgerColumn): number | null => {
-    if (col.slot) return r.ms[col.slot];
+    if (col.slot) return r.ms[col.slot] ?? null;
     const v = panelById.get(col.panel ?? "")?.values[r.slug];
     return v != null && Number.isFinite(v) ? v : null;
   };
@@ -293,32 +293,27 @@ export function LedgerTable({
   // seriesByProvider when the reader switches metric, so coverage isn't
   // lost — only the noisy ledger rows are pruned.
 
-  // Map a sort key to a comparable scalar (or string for "name"). Numbers
-  // missing for a row sort to -Infinity / +Infinity depending on direction
-  // so empty cells consistently land at the bottom.
   const pickSortValue = (
     r: ProviderResult,
     k: SortKey,
-  ): number | string => {
+  ): number | string | null => {
     if (k === "name") return r.name.toLowerCase();
     if (k === "value") {
       const v = pickValueOrNull(r);
-      return v != null && Number.isFinite(v) ? v : -Infinity;
+      return v != null && Number.isFinite(v) ? v : null;
     }
     if (k === "p50") return r.ms.p50;
     if (k === "p90") return r.ms.p90;
     if (k === "p99") return r.ms.p99;
-    if (k === "mean") return r.ms.mean;
+    if (k === "mean") return r.ms.mean ?? null;
     if (k === "delta") return deltaForSort(r);
-    if (k === "success") return r.successRate ?? -Infinity;
-    if (k === "errors") return errorCount(r) ?? -Infinity;
-    if (k === "slot_p50") return r.slots?.p50 ?? Infinity;
+    if (k === "success") return r.successRate ?? null;
+    if (k === "errors") return errorCount(r) ?? null;
+    if (k === "slot_p50") return r.slots?.p50 ?? null;
     if (k.startsWith("col_")) {
       const idx = Number(k.slice(4));
       const col = customCols?.[idx];
-      if (!col) return -Infinity;
-      const v = colValueW(r, col);
-      return v != null ? v : -Infinity;
+      return col ? colValueW(r, col) : null;
     }
     return 0;
   };
@@ -401,8 +396,8 @@ export function LedgerTable({
   const fieldInputs = rankableRows.filter((r) => ranked.has(r.slug)).map((r) => pickValueOrNull(r));
   const fieldCrossesZero = crossesZero(fieldInputs);
   const fieldMeanRaw = fieldCrossesZero ? 0 : fieldMean(fieldInputs);
-  const deltaForSort = (r: ProviderResult): number =>
-    deltaFromField(pickValueOrNull(r), fieldMeanRaw) ?? -Infinity;
+  const deltaForSort = (r: ProviderResult): number | null =>
+    deltaFromField(pickValueOrNull(r), fieldMeanRaw);
   const deltaSortable = fieldMeanRaw !== 0;
   const sortableKeys = new Set<SortKey>([
     "name",
@@ -427,15 +422,11 @@ export function LedgerTable({
         const bv = pickValue(b);
         return higherIsBetter ? bv - av : av - bv;
       }
-      const av = pickSortValue(a, activeSortKey);
-      const bv = pickSortValue(b, activeSortKey);
-      const dir = sortDir === "asc" ? 1 : -1;
-      if (typeof av === "string" && typeof bv === "string") {
-        return av.localeCompare(bv) * dir;
-      }
-      const na = typeof av === "number" ? av : 0;
-      const nb = typeof bv === "number" ? bv : 0;
-      return (na - nb) * dir;
+      return compareMissingLast(
+        pickSortValue(a, activeSortKey),
+        pickSortValue(b, activeSortKey),
+        sortDir,
+      );
     });
   const sortedAll = rankedFirst(shownRows, ranked);
   const sorted = topN == null ? sortedAll : sortedAll.slice(0, topN);

@@ -22,8 +22,8 @@ export function fmtAsOfUtc(iso: string): string | null {
   )} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
 }
 
-export function fmtUnit(value: number, unit: string): string {
-  if (!Number.isFinite(value)) return "-";
+export function fmtUnit(value: number | undefined, unit: string): string {
+  if (value === undefined || !Number.isFinite(value)) return "-";
   if (unit === "pct") return formatPercent(value);
   if (unit === "bps") {
     // Legacy: bps stored. Convert to percent for display.
