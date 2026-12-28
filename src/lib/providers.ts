@@ -277,6 +277,7 @@ const CANONICAL_NAMES: Record<string, string> = {
   // Camel-cased by its own site and docs. titleCaseSlug would render it
   // "Blockmachine" on every surface that titles a product from this table.
   blockmachine: "BlockMachine",
+  blockreq: "BlockReq",
 };
 
 function titleCaseSlug(s: string): string {
