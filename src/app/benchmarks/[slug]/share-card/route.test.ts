@@ -152,6 +152,107 @@ test("a p99 caption too long for one line of its column takes two", async () => 
   expect(colorsBetweenBars(image, 12)).toEqual([DARK.paper]);
 }, RENDER_TIMEOUT_MS);
 
+const USD_REVENUE: LedgerColumn = { label: "Revenue", slot: "p50" };
+const WHOLE = { left: 0, right: 1200, top: 0, bottom: 630 };
+
+function changedRows(a: Pixels, b: Pixels): number[] {
+  return Array.from({ length: 630 }, (_, y) => y).filter(
+    (y) => !sameArea(a, b, { left: 0, right: 1200, top: y, bottom: y + 1 }),
+  );
+}
+
+test("a p99 label too long for one line of its column leaves its value readable", async () => {
+  const withP99 = (p99: number) =>
+    darkCard("ranking", {
+      unit: "count",
+      ledgerColumns: [
+        { label: "Free allowance", slot: "p50" },
+        { label: "Most generous workload", slot: "p99" },
+      ],
+      results: rows(12, 50).map((r) => ({ ...r, ms: { ...r.ms, p99 } })),
+    });
+  const image = await withP99(362);
+  const valueRows = changedRows(image, await withP99(471));
+
+  expect(valueRows.length).toBeGreaterThanOrEqual(7);
+  expect(colorsBetweenBars(image, 12)).toEqual([DARK.paper]);
+}, RENDER_TIMEOUT_MS);
+
+test.each([
+  ["one line", 12, "p99"],
+  ["two lines", 12, "p99 $100k"],
+  ["three lines", 12, "Most generous workload"],
+  ["one line, wide bars", 3, "p99"],
+])("the tallest value stays clear of the subtitle: caption on %s", async (_, count, label) => {
+  const withText = (metric: string, tallest: number) =>
+    darkCard("ranking", {
+      metric,
+      unit: "bp",
+      ledgerColumns: [
+        { label: "p50", slot: "p50" },
+        { label, slot: "p99" },
+      ],
+      results: rows(count, 50).map((r, i) => ({
+        ...r,
+        ms: { ...r.ms, p50: i === 0 ? tallest : r.ms.p50, p99: 3.62 },
+      })),
+    });
+  const image = await withText("nnnnnnnn", 88.8);
+  const subtitle = changedRows(image, await withText("uuuuuuuu", 88.8));
+  const value = changedRows(image, await withText("nnnnnnnn", 88.9));
+
+  expect(value[0] - subtitle[subtitle.length - 1]).toBeGreaterThanOrEqual(8);
+}, RENDER_TIMEOUT_MS);
+
+test("a sixteen-letter name fits a twelve-bar ranking", async () => {
+  const results = rows(12, 50).map((r) => ({ ...r, ms: { ...r.ms, p99: 80 } }));
+  results[0] = { ...results[0], name: "Validation Cloud" };
+  const image = await darkCard("ranking", { results });
+
+  const nameRow = { top: 415, bottom: 442 };
+  const name = colors(image, { ...nameRow, left: 1070, right: 1149 });
+  const clippingEdge = colors(image, { ...nameRow, left: 1149, right: 1155 });
+  expect(Math.max(...name.map(brightness))).toBeGreaterThan(150);
+  expect(new Set(clippingEdge)).toEqual(new Set([DARK.paper]));
+}, RENDER_TIMEOUT_MS);
+
+test("a bench with one figure per product prints no p99", async () => {
+  const single = { results: rows(2, 50) };
+  const unnamed = await darkCard("ranking", single);
+  const withoutP99 = await darkCard("ranking", { ...single, ledgerColumns: [USD_REVENUE] });
+
+  expect(sameArea(unnamed, withoutP99, WHOLE)).toBe(true);
+}, RENDER_TIMEOUT_MS);
+
+test.each(["ranking", "leaderboard", "headline", "compare"])(
+  "the %s card says p50 only where the bench's headline column is one",
+  async (template) => {
+    const withHeadline = (label: string) =>
+      darkCard(template, {
+        unit: "usd",
+        higherIsBetter: true,
+        ledgerColumns: [{ label, slot: "p50" }],
+        results: rows(2, 50).map((r) => ({ ...r, ms: { ...r.ms, p99: 80 } })),
+      });
+    const revenue = await withHeadline("Revenue");
+    const volume = await withHeadline("Volume");
+    const percentile = await withHeadline("Warm price p50");
+    const median = await withHeadline("Median gap");
+
+    expect(sameArea(revenue, volume, WHOLE)).toBe(true);
+    expect(sameArea(revenue, percentile, WHOLE)).toBe(false);
+    expect(sameArea(percentile, median, WHOLE)).toBe(true);
+  },
+  RENDER_TIMEOUT_MS,
+);
+
+test("the headline card names the best of the field by the bench's direction", async () => {
+  const leader = (higherIsBetter: boolean) =>
+    darkCard("headline", { higherIsBetter, results: rows(1, 50) });
+
+  expect(sameArea(await leader(true), await leader(false), WHOLE)).toBe(false);
+}, RENDER_TIMEOUT_MS);
+
 test.each(["Phantom", "GOOGLx"])("%s leaves its logo whole", async (name) => {
   const results = rows(12, 50).map((r) => ({
     ...r,
