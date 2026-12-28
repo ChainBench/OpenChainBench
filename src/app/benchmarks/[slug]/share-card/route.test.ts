@@ -1,7 +1,7 @@
 import { afterAll, expect, mock, test } from "bun:test";
 import { perpFeesBoard, perpFeesRow } from "@/test/benchmark";
 import { decodePng, type Pixels } from "@/test/png";
-import type { Benchmark } from "@/types/benchmark";
+import type { Benchmark, LedgerColumn } from "@/types/benchmark";
 
 const LONG_TITLE =
   "Perp DEX liquidation rate: 30 days of liquidated notional over 30 days of traded notional, live";
@@ -24,18 +24,27 @@ afterAll(() => mock.restore());
 
 const { GET } = await import("./route");
 
-async function card(theme: "light" | "dark", template = "leaderboard"): Promise<Buffer> {
+async function card(
+  theme: "light" | "dark",
+  template = "leaderboard",
+  view = "",
+): Promise<Buffer> {
+  const query = `template=${template}&theme=${theme}&view=${view}`;
   const res = await GET(
-    new Request(`http://localhost/share-card?template=${template}&theme=${theme}`),
+    new Request(`http://localhost/share-card?${query}`),
     { params: Promise.resolve({ slug: "perp-fees" }) },
   );
   expect(res.status).toBe(200);
   return Buffer.from(await res.arrayBuffer());
 }
 
-async function darkCard(template: string, over: Partial<Benchmark>): Promise<Pixels> {
+async function darkCard(
+  template: string,
+  over: Partial<Benchmark>,
+  view?: string,
+): Promise<Pixels> {
   board = perpFeesBoard(over);
-  return decodePng(await card("dark", template));
+  return decodePng(await card("dark", template, view));
 }
 
 function rows(count: number, p50: number) {
@@ -61,6 +70,16 @@ function sameArea(a: Pixels, b: Pixels, area: Parameters<typeof colors>[1]): boo
 
 function brightness(color: string): number {
   return Math.max(...[1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16)));
+}
+
+function colorsBetweenBars(image: Pixels, bars: number): string[] {
+  const gap = 14;
+  const pitch = (CONTENT_WIDTH + gap) / bars;
+  const gaps = Array.from({ length: bars - 1 }, (_, i) => {
+    const middle = Math.round(CONTENT_LEFT + pitch * (i + 1) - gap / 2);
+    return colors(image, { left: middle, right: middle + 1, top: 170, bottom: 560 });
+  });
+  return [...new Set(gaps.flat())];
 }
 
 test("cards rendered at the same time keep their own theme", async () => {
@@ -111,14 +130,101 @@ test("values and p99 captions of twelve bars stay in their column", async () => 
   const results = rows(12, 6854.68).map((r) => ({ ...r, ms: { ...r.ms, p99: 8751.32 } }));
   const image = await darkCard("ranking", { unit: "usd", results });
 
-  const gap = 14;
-  const pitch = (CONTENT_WIDTH + gap) / results.length;
-  const gaps = results.slice(1).flatMap((_, i) => {
-    const middle = Math.round(CONTENT_LEFT + pitch * (i + 1) - gap / 2);
-    return colors(image, { left: middle, right: middle + 1, top: 170, bottom: 560 });
-  });
-  expect(new Set(gaps)).toEqual(new Set([DARK.paper]));
+  expect(colorsBetweenBars(image, results.length)).toEqual([DARK.paper]);
 }, RENDER_TIMEOUT_MS);
+
+test("a p99 caption too long for one line of its column takes two", async () => {
+  const withP99 = (p99: number) =>
+    darkCard("ranking", {
+      unit: "bp",
+      ledgerColumns: [
+        { label: "Cost $100k", slot: "p50" },
+        { label: "p99 $100k", slot: "p99" },
+      ],
+      results: rows(12, 50).map((r) => ({ ...r, ms: { ...r.ms, p99 } })),
+    });
+  const image = await withP99(3.62);
+  const other = await withP99(4.71);
+
+  const underNames = { left: 0, right: 1200, top: 440, bottom: 560 };
+  expect(sameArea(image, other, underNames)).toBe(false);
+  expect(colorsBetweenBars(image, 12)).toEqual([DARK.paper]);
+}, RENDER_TIMEOUT_MS);
+
+test.each(["Phantom", "GOOGLx"])("%s leaves its logo whole", async (name) => {
+  const results = rows(12, 50).map((r) => ({
+    ...r,
+    name,
+    ms: { ...r.ms, p99: 80 },
+  }));
+  const image = await darkCard("ranking", { results });
+
+  const inked = (x: number) =>
+    colors(image, { left: x, right: x + 1, top: 415, bottom: 442 }).some((c) => c !== DARK.paper);
+  let logoLeft = CONTENT_LEFT;
+  while (!inked(logoLeft)) logoLeft++;
+  let logoRight = logoLeft;
+  while (inked(logoRight)) logoRight++;
+  expect(logoRight - logoLeft).toBeGreaterThanOrEqual(17);
+}, RENDER_TIMEOUT_MS);
+
+test.each(["ranking", "headline", "compare"])(
+  "the %s card captions the p99 slot the way the bench's table does",
+  async (template) => {
+    const withColumn = (column: LedgerColumn | null, p99 = 37) =>
+      darkCard(template, {
+        unit: "usd",
+        ledgerColumns: [{ label: "Revenue", slot: "p50" }, ...(column ? [column] : [])],
+        results: rows(2, 50).map((r) => ({ ...r, ms: { ...r.ms, p99 } })),
+      });
+    const whole = { left: 0, right: 1200, top: 0, bottom: 630 };
+    const perUser = await withColumn({ label: "$ / user", slot: "p99" });
+    const percentile = await withColumn({ label: "p99", slot: "p99" });
+    const count = await withColumn({ label: "$ / user", slot: "p99", unit: "count" });
+    const unnamed = await withColumn(null);
+    const unnamedOther = await withColumn(null, 99);
+
+    expect(sameArea(perUser, percentile, whole)).toBe(false);
+    expect(sameArea(perUser, count, whole)).toBe(false);
+    expect(sameArea(unnamed, unnamedOther, whole)).toBe(true);
+  },
+  RENDER_TIMEOUT_MS,
+);
+
+test.each([
+  ["ranking", "a named p99 column", [{ label: "$ / user", slot: "p99" }]],
+  ["headline", "a named p99 column", [{ label: "$ / user", slot: "p99" }]],
+  ["compare", "a named p99 column", [{ label: "$ / user", slot: "p99" }]],
+  ["compare", "no ledger columns", undefined],
+] satisfies [string, string, LedgerColumn[] | undefined][])(
+  "the %s card of a metric panel leaves out the main metric's p99, with %s",
+  async (template, _, ledgerColumns) => {
+    const withP99 = (p99: number) =>
+      darkCard(
+        template,
+        {
+          unit: "usd",
+          ledgerColumns,
+          metricPanels: [
+            {
+              id: "effective_fee",
+              label: "Effective fee",
+              metric: "effective_fee",
+              unit: "bps",
+              higherIsBetter: false,
+              values: { v1: 4, v2: 5 },
+            },
+          ],
+          results: rows(2, 50).map((r) => ({ ...r, ms: { ...r.ms, p99 } })),
+        },
+        "effective_fee",
+      );
+    const whole = { left: 0, right: 1200, top: 0, bottom: 630 };
+
+    expect(sameArea(await withP99(37), await withP99(99), whole)).toBe(true);
+  },
+  RENDER_TIMEOUT_MS,
+);
 
 test.each([
   ["a black mark", "lighter"],
