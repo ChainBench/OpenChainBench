@@ -115,6 +115,8 @@ function compareLabel(b: Benchmark, delta: number): string {
 export const runtime = "nodejs";
 
 const SIZE = { width: 1200, height: 630 };
+const PADDING_X = 56;
+const CONTENT_WIDTH = SIZE.width - 2 * PADDING_X;
 // Successful renders are keyed by the full URL (template, dims, theme,
 // providers) and the data behind them refreshes every 5 min, so the CDN
 // can hold each variant for an hour. Without this header every preview
@@ -164,12 +166,18 @@ function getLogoDataUrl() {
 // PublicNode .avif) both fell into the unsupported bucket so all 5
 // templates 500'd. Restrict the data-URL path to the safe formats; the
 // unsafe ones fall through to the initials chip which is deterministic.
-const MIME: Record<string, string> = {
-  ".png": "image/png",
-  ".jpeg": "image/jpeg",
-  ".jpg": "image/jpeg",
-  ".svg": "image/svg+xml",
-};
+const RASTER_SIGNATURES = [
+  { mime: "image/png", bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47]) },
+  { mime: "image/jpeg", bytes: Buffer.from([0xff, 0xd8, 0xff]) },
+];
+
+function logoMime(path: string, file: Buffer): string | null {
+  if (extname(path).toLowerCase() === ".svg") return "image/svg+xml";
+  const match = RASTER_SIGNATURES.find(({ bytes }) =>
+    file.subarray(0, bytes.length).equals(bytes),
+  );
+  return match?.mime ?? null;
+}
 
 const _providerLogoCache = new Map<string, string | null>();
 /** Returns a data URL for the registered logo file, or null if missing
@@ -182,15 +190,10 @@ function getProviderLogoDataUrl(slug: string): string | null {
     _providerLogoCache.set(slug, null);
     return null;
   }
-  const mime = MIME[extname(rel).toLowerCase()];
-  if (!mime) {
-    // Unsupported format (.webp / .avif). Fall back to initials chip.
-    _providerLogoCache.set(slug, null);
-    return null;
-  }
   try {
     const buf = readFileSync(join(process.cwd(), "public", rel));
-    const url = `data:${mime};base64,${buf.toString("base64")}`;
+    const mime = logoMime(rel, buf);
+    const url = mime ? `data:${mime};base64,${buf.toString("base64")}` : null;
     _providerLogoCache.set(slug, url);
     return url;
   } catch {
@@ -522,7 +525,7 @@ function CardShell({
           display: "flex",
           flexDirection: "column",
           flex: 1,
-          padding: "32px 56px 24px",
+          padding: `32px ${PADDING_X}px 24px`,
           gap: 18,
         }}
       >
@@ -768,6 +771,13 @@ function chartTitleSize(title: string, largest: number): number {
   return largest;
 }
 
+const EM_PER_CHARACTER = 0.55;
+
+function fittingFontSize(labels: string[], width: number, largest: number): number {
+  const longest = Math.max(1, ...labels.map((label) => label.length));
+  return Math.min(largest, Math.floor(width / (longest * EM_PER_CHARACTER)));
+}
+
 // ─── Ranking · vertical bars ───────────────────────────────────────────
 async function renderRanking(
   benchmark: Benchmark,
@@ -787,10 +797,18 @@ async function renderRanking(
   // the long names (StellarExpert, WalletExplorer, …) collide.
   const dense = count >= 7;
   const titleSize = chartTitleSize(benchmark.title, dense ? 44 : 56);
-  const valueSize = dense ? 22 : 26;
   const nameSize = dense ? 15 : 18;
-  const captionSize = dense ? 11 : 12;
   const barGap = dense ? 14 : 22;
+  const columnWidth = (CONTENT_WIDTH - barGap * (count - 1)) / Math.max(1, count);
+  const valueSize = fittingFontSize(
+    sorted.map((r) => fmtUnit(r.ms.p50, benchmark.unit)),
+    columnWidth,
+    dense ? 22 : 26,
+  );
+  const captions = sorted.map((r) =>
+    gauge ? "" : `p99 ${fmtUnit(r.ms.p99, benchmark.unit)}`,
+  );
+  const captionSize = fittingFontSize(captions, columnWidth, dense ? 11 : 12);
   // Tallest bar reserves enough space ABOVE for its value label and BELOW
   // for the name + p99 caption. 220px keeps everything inside the 630px
   // ImageResponse canvas regardless of how the title wraps.
@@ -843,7 +861,7 @@ async function renderRanking(
               height: chartHeight + 100,
             }}
           >
-            {sorted.map((r) => {
+            {sorted.map((r, i) => {
               // Dense rosters give each column ~80 px; a name past
               // 7 characters (SynFutures) clipped mid-word.
               const longName = dense && compactProviderName(r.name).length > 7;
@@ -922,10 +940,10 @@ async function renderRanking(
                       fontSize: captionSize,
                       color: INK_FAINT,
                       fontFamily: "monospace",
-                      letterSpacing: "0.08em",
+                      whiteSpace: "nowrap",
                     }}
                   >
-                    {gauge ? "" : `p99 ${fmtUnit(r.ms.p99, benchmark.unit)}`}
+                    {captions[i]}
                   </div>
                 </div>
               );
@@ -1254,53 +1272,6 @@ async function renderSnapshot(
               position: "relative",
             }}
           >
-            {/* Y-axis labels */}
-            <div
-              style={{
-                position: "absolute",
-                left: 8,
-                top: 6,
-                display: "flex",
-                fontSize: 11,
-                fontFamily: "monospace",
-                color: INK_FAINT,
-                letterSpacing: "0.06em",
-              }}
-            >
-              max {fmtUnit(max, benchmark.unit)}
-            </div>
-            <div
-              style={{
-                position: "absolute",
-                left: 8,
-                bottom: 6,
-                display: "flex",
-                fontSize: 11,
-                fontFamily: "monospace",
-                color: INK_FAINT,
-                letterSpacing: "0.06em",
-              }}
-            >
-              min {fmtUnit(rawMin, benchmark.unit)}
-            </div>
-            {useLog && (
-              <div
-                style={{
-                  position: "absolute",
-                  right: 10,
-                  top: 6,
-                  display: "flex",
-                  fontSize: 10,
-                  fontFamily: "monospace",
-                  color: INK_FAINT,
-                  letterSpacing: "0.1em",
-                  textTransform: "uppercase",
-                }}
-              >
-                log scale
-              </div>
-            )}
-
             <svg
               width={chartW}
               height={chartH}
@@ -1334,6 +1305,59 @@ async function renderSnapshot(
                 );
               })}
             </svg>
+
+            {/* Y-axis labels */}
+            <div
+              style={{
+                position: "absolute",
+                background: PAPER_SOFT,
+                padding: "0 4px",
+                left: 8,
+                top: 6,
+                display: "flex",
+                fontSize: 11,
+                fontFamily: "monospace",
+                color: INK_FAINT,
+                letterSpacing: "0.06em",
+              }}
+            >
+              max {fmtUnit(max, benchmark.unit)}
+            </div>
+            <div
+              style={{
+                position: "absolute",
+                background: PAPER_SOFT,
+                padding: "0 4px",
+                left: 8,
+                bottom: 6,
+                display: "flex",
+                fontSize: 11,
+                fontFamily: "monospace",
+                color: INK_FAINT,
+                letterSpacing: "0.06em",
+              }}
+            >
+              min {fmtUnit(rawMin, benchmark.unit)}
+            </div>
+            {useLog && (
+              <div
+                style={{
+                  position: "absolute",
+                  background: PAPER_SOFT,
+                  padding: "0 4px",
+                  right: 10,
+                  top: 6,
+                  display: "flex",
+                  fontSize: 10,
+                  fontFamily: "monospace",
+                  color: INK_FAINT,
+                  letterSpacing: "0.1em",
+                  textTransform: "uppercase",
+                }}
+              >
+                log scale
+              </div>
+            )}
           </div>
 
           {/* Legend */}
