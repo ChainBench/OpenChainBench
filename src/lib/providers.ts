@@ -251,6 +251,7 @@ const CANONICAL_NAMES: Record<string, string> = {
   drpc: "dRPC",
   "1rpc": "1RPC",
   meowrpc: "MeowRPC",
+  blockvectra: "BlockVectra",
   usdc: "USDC",
   usdt: "USDT",
   pyusd: "Paxos PYUSD",
