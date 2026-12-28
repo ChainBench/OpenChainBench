@@ -132,6 +132,11 @@ metric_panels:
     higher_is_better: true
     description: "Fraction of 5-minute cycles in which the venue's visible book successfully absorbed $1M of buy notional for the selected asset. 100% = always filled; oracle-priced venues always fill. A low number means the book is too thin to reliably absorb large orders."
 
+ledger_columns:
+  - { label: "$1M / $1k", slot: p50 }
+  - { label: "$100k / $1k", slot: p90 }
+  - { label: "$10k / $1k", slot: p99 }
+
 providers:
   - slug: gains
     name: Gains

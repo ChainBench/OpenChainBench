@@ -79,6 +79,11 @@ faq:
 
 dimensions: {}
 
+ledger_columns:
+  - { label: "ETH stddev 24h", slot: p50 }
+  - { label: "BTC", slot: p90 }
+  - { label: "SOL", slot: p99 }
+
 providers:
   - slug: hyperliquid
     name: Hyperliquid

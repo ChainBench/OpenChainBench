@@ -14,7 +14,9 @@ import { chipBackground, chipTextColor, initials } from "@/lib/brand";
 import type { Benchmark, ProviderResult } from "@/types/benchmark";
 import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { SLUG_RE } from "@/lib/slug";
+import { isMedianHeadline } from "@/lib/value-window";
 import { scopeFromParams, venueScopeLabel } from "@/lib/venue-type-filter";
+import { isNegativeField } from "@/lib/views";
 
 function byP50(b: Benchmark) {
   return b.higherIsBetter
@@ -54,13 +56,18 @@ function isGaugeBench(b: Benchmark): boolean {
 
 function readsP50(b: Benchmark): boolean {
   if (isGaugeBench(b)) return false;
-  if (!b.ledgerColumns) return true;
+  if (!b.ledgerColumns) return isMedianHeadline(b);
   const headline = b.ledgerColumns.find((c) => c.slot === "p50");
   return headline !== undefined && /\b(p50|median)\b/i.test(headline.label);
 }
 
 function fieldBest(b: Benchmark): string {
   return b.higherIsBetter ? "field max" : "field min";
+}
+
+function longestBarValue(rows: ProviderResult[]): number {
+  const values = rows.map((r) => r.ms.p50);
+  return (isNegativeField(rows) ? Math.min(...values) : Math.max(...values)) || 1;
 }
 
 type Caption = { label: string; value: string };
@@ -834,7 +841,7 @@ async function renderRanking(
   // Leaderboard template handles large rosters with its MAX_ROWS cap.
   const MAX_BARS = 12;
   const sorted = sortByP50(benchmark).slice(0, MAX_BARS);
-  const maxP50 = Math.max(...sorted.map((r) => r.ms.p50)) || 1;
+  const longestBar = longestBarValue(sorted);
   const count = sorted.length;
   // Scale type sizes down when the bench has many providers, otherwise
   // the long names (StellarExpert, WalletExplorer, …) collide.
@@ -845,7 +852,7 @@ async function renderRanking(
   const barGap = dense ? 14 : 22;
   const columnWidth = (CONTENT_WIDTH - barGap * (count - 1)) / Math.max(1, count);
   const fullSizeNameLength = Math.min(
-    LONGEST_FULL_SIZE_NAME,
+    dense ? LONGEST_FULL_SIZE_NAME : Infinity,
     Math.floor(
       (columnWidth - nameLogoSize - NAME_LOGO_GAP) / (nameSize * NAME_EM_PER_CHARACTER),
     ),
@@ -867,8 +874,9 @@ async function renderRanking(
   const tallestBar =
     TALLEST_BAR -
     Math.ceil(extraCaptionLines * captions.size * CAPTION_LINE_HEIGHT);
-  const longNameWidth =
-    columnWidth * LONG_NAME_COLUMN_SHARE - nameLogoSize - NAME_LOGO_GAP;
+  const longNameShare = dense ? LONG_NAME_COLUMN_SHARE : 1;
+  const longNameWidth = columnWidth * longNameShare - nameLogoSize - NAME_LOGO_GAP;
+  const largestLongName = dense ? Math.round(nameSize * 0.75) : nameSize;
 
   return ogResponse(
     (
@@ -919,12 +927,12 @@ async function renderRanking(
           >
             {sorted.map((r, i) => {
               const name = compactProviderName(r.name);
-              const longName = dense && name.length > fullSizeNameLength;
+              const longName = name.length > fullSizeNameLength;
               const longNameSize = Math.max(
                 SMALLEST_TEXT,
-                fittingFontSize([name], longNameWidth, Math.round(nameSize * 0.75)),
+                fittingFontSize([name], longNameWidth, largestLongName),
               );
-              const heightPx = Math.max(28, (r.ms.p50 / maxP50) * tallestBar);
+              const heightPx = Math.max(28, (r.ms.p50 / longestBar) * tallestBar);
               const color = colors.get(r.slug) ?? INK_SOFT;
               return (
                 <div
@@ -979,7 +987,7 @@ async function renderRanking(
                       color: INK,
                       marginTop: 6,
                       whiteSpace: "nowrap",
-                      maxWidth: longName ? `${LONG_NAME_COLUMN_SHARE * 100}%` : "100%",
+                      maxWidth: longName ? `${longNameShare * 100}%` : "100%",
                       overflow: "hidden",
                     }}
                   >
@@ -1030,7 +1038,7 @@ async function renderLeaderboard(
   const MAX_ROWS = 9;
   const sorted = allSorted.slice(0, MAX_ROWS);
   const truncatedCount = Math.max(0, allSorted.length - sorted.length);
-  const maxP50 = Math.max(...sorted.map((r) => r.ms.p50)) || 1;
+  const longestBar = longestBarValue(sorted);
   const subtitleLB = `${readsP50(benchmark) ? "Ranked by p50" : "Ranked"} · ${benchmark.metric}.`;
   // Scale down type + spacing when the roster is dense OR the title is
   // long, otherwise a 2-line 50pt title collides with the row list in
@@ -1093,7 +1101,7 @@ async function renderLeaderboard(
           >
             {sorted.map((r, i) => {
               const color = colors.get(r.slug) ?? INK_SOFT;
-              const widthPct = Math.max(8, (r.ms.p50 / maxP50) * 100);
+              const widthPct = Math.max(8, (r.ms.p50 / longestBar) * 100);
               return (
                 <div
                   key={r.slug}
