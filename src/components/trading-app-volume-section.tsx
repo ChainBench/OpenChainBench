@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { ProviderLogo } from "@/components/provider-logo";
+import { TradingAppLink } from "@/components/trading-app-link";
 import { TrendSparkline } from "@/components/trend-sparkline";
 import { ChainBar } from "@/components/chain-bar";
 import { TradingAppVolumeChart, type TradingAppLine } from "@/components/trading-app-volume-chart";
 import { brandColor } from "@/lib/brand";
+import { getProviderSlugs } from "@/lib/providers";
 import { lineColor } from "@/lib/series-colors";
 import { chainColor } from "@/lib/trading-app-history";
 import {
@@ -44,6 +46,7 @@ export async function TradingAppVolumeSection({
   const totals = cohortTotals(stats);
   const me = focus ? stats.find((s) => s.app.slug === focus) : null;
   if (focus && !me) return null;
+  const productSlugs = await getProviderSlugs();
 
   // Chart lines: top 6 by last-day volume; on a product page the app
   // itself is always in and drawn on top.
@@ -139,10 +142,7 @@ export async function TradingAppVolumeSection({
                           {s.app.name}
                         </span>
                       ) : (
-                        <Link href={`/products/${s.app.slug}#trading-app`} className="inline-flex items-center gap-2 group">
-                          <ProviderLogo slug={s.app.slug} name={s.app.name} size={18} />
-                          <span className="font-medium text-ink group-hover:underline underline-offset-2">{s.app.name}</span>
-                        </Link>
+                        <TradingAppLink slug={s.app.slug} name={s.app.name} productSlugs={productSlugs} />
                       )}
                       <span className="text-[9px] uppercase tracking-[0.12em] text-ink-faint">{s.app.kind === "bot" ? "bot" : "app"}</span>
                     </span>

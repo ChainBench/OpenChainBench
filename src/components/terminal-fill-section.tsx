@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ProviderLogo } from "@/components/provider-logo";
+import { TradingAppLink } from "@/components/trading-app-link";
 import { getProviderSlugs } from "@/lib/providers";
-import { servedProductSlug } from "@/lib/served-products";
 import {
   fmtBps,
   getTerminalFills,
@@ -100,8 +100,6 @@ export async function TerminalFillSection({
               const mine = focus === t.slug;
               const rank = ranked.findIndex((p) => p.slug === t.slug) + 1;
               const pub = t.healthy && !!t.loss;
-              const product = t.product || productOf(t.slug);
-              const productPage = servedProductSlug(product, productSlugs);
               return (
                 <tr key={t.slug} className={mine ? "bg-paper-soft/70" : "hover:bg-paper-soft/40 transition-colors"}>
                   <td className="py-2.5 pr-3 whitespace-nowrap">
@@ -114,16 +112,8 @@ export async function TerminalFillSection({
                           <ProviderLogo slug={t.slug} name={t.name} size={18} />
                           {t.name}
                         </span>
-                      ) : productPage ? (
-                        <Link href={`/products/${productPage}#trading-app`} className="inline-flex items-center gap-2 group">
-                          <ProviderLogo slug={product} name={t.name} size={18} />
-                          <span className="font-medium text-ink group-hover:underline underline-offset-2">{t.name}</span>
-                        </Link>
                       ) : (
-                        <span className="inline-flex items-center gap-2 font-medium text-ink">
-                          <ProviderLogo slug={product} name={t.name} size={18} />
-                          {t.name}
-                        </span>
+                        <TradingAppLink slug={t.product || productOf(t.slug)} name={t.name} productSlugs={productSlugs} />
                       )}
                       {isXchain(t.slug) || !t.name.toLowerCase().endsWith(t.kind) ? (
                         <span className="text-[9px] uppercase tracking-[0.12em] text-ink-faint">{isXchain(t.slug) ? xchainLabel(t.slug) : t.kind}</span>
