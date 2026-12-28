@@ -8,27 +8,13 @@ import { logoPath } from "@/lib/logo-manifest";
 import { matchesChainSlug } from "@/lib/chain-aliases";
 import { feesFilter } from "@/lib/fees-filter";
 import { rankedRows } from "@/lib/stats";
+import { measuredRows } from "@/lib/citation";
 import { chipFill } from "@/lib/logo-chip";
 import { chipBackground, chipTextColor, initials } from "@/lib/brand";
 import type { Benchmark, ProviderResult } from "@/types/benchmark";
 import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { SLUG_RE } from "@/lib/slug";
 import { scopeFromParams, venueScopeLabel } from "@/lib/venue-type-filter";
-
-/** Best → worst, depending on whether higher numbers are better. Drops
- *  rows with missing `ms` or non-positive p50, mirroring /api/stat. Those
- *  zero-value placeholders blow up the bar layout (NaN heights from a
- *  divide-by-zero maxP50, ratios > 1) which makes Satori reject the JSX
- *  with an opaque "Spread syntax" error mid-stream. */
-function measuredRows(b: Benchmark): ProviderResult[] {
-  return b.results.filter(
-    (r): r is ProviderResult =>
-      !!r &&
-      !!r.ms &&
-      Number.isFinite(r.ms.p50) &&
-      r.ms.p50 !== 0,
-  );
-}
 
 function byP50(b: Benchmark) {
   return b.higherIsBetter
@@ -107,6 +93,7 @@ function compactProviderName(name: string): string {
  *  - Coverage / count (higher is better): a covers more, b "covers less".
  */
 function compareLabel(b: Benchmark, delta: number): string {
+  if (delta === 0) return "Tied at";
   // "bp" is the basis-point unit that prints basis points; "bps" is the
   // legacy one that converts to percent. Both are costs.
   const isCost = b.unit === "pct" || b.unit === "bps" || b.unit === "bp";
@@ -676,6 +663,7 @@ export async function GET(
         unit: activePanel.unit ?? rawBenchmark.unit,
         higherIsBetter: activePanel.higherIsBetter,
         ledgerColumns: [],
+        zeroIsAValue: false,
         results: rawBenchmark.results
           .filter(
             (r) =>
@@ -1239,7 +1227,10 @@ async function renderSnapshot(
 
   const chartW = 1086;
   const chartH = 280;
-  const all = seriesList.flatMap((s) => s.values).filter((v) => v > 0);
+  const zeroRanked = seriesList.some((s) => s.p50 === 0);
+  const all = seriesList
+    .flatMap((s) => s.values)
+    .filter((v) => v > 0 || (zeroRanked && v === 0));
   const rawMin = all.length ? Math.min(...all) : 0;
   const max = all.length ? Math.max(...all) : 1;
   // Log-scale when the roster spans more than one order of magnitude
@@ -1457,6 +1448,14 @@ async function renderSnapshot(
   );
 }
 
+function leadOver(sorted: ProviderResult[], unit: string): string {
+  const shown = sorted.map((r) => fmtUnit(r.ms.p50, unit));
+  const behind = shown.filter((value) => value !== shown[0]).length;
+  const tied = shown.length - behind - 1;
+  const ahead = `ahead of ${behind} other product${behind === 1 ? "" : "s"}`;
+  return tied > 0 ? `tied with ${tied} · ${ahead}` : ahead;
+}
+
 // ─── Headline · big-number poster ──────────────────────────────────────
 async function renderHeadline(
   benchmark: Benchmark,
@@ -1567,7 +1566,7 @@ async function renderHeadline(
             }}
           >
             {isFastest
-              ? `ahead of ${Math.max(0, sorted.length - 1)} other product${sorted.length === 2 ? "" : "s"}`
+              ? leadOver(sorted, benchmark.unit)
               : `${rank > 0 ? `${rank} of ${sorted.length} providers` : (winner?.unrankedLabel ?? "Not ranked")} · field min ${winner && sorted[0] ? fmtUnit(sorted[0].ms.p50, benchmark.unit) : "-"}`}
             {winnerCaption && ` · ${winnerCaption.label} ${winnerCaption.value}`}
           </div>
@@ -1601,7 +1600,8 @@ async function renderCompare(
 
 
   const delta = b.ms.p50 - a.ms.p50;
-  const deltaPct = a.ms.p50 !== 0 ? (delta / a.ms.p50) * 100 : 0;
+  const deltaPct =
+    a.ms.p50 !== 0 && delta !== 0 ? (delta / a.ms.p50) * 100 : null;
 
   return ogResponse(
     (
@@ -1698,20 +1698,22 @@ async function renderCompare(
                   letterSpacing: "-0.02em",
                 }}
               >
-                {fmtUnit(Math.abs(delta), benchmark.unit)}
+                {fmtUnit(delta === 0 ? a.ms.p50 : Math.abs(delta), benchmark.unit)}
               </div>
-              <div
-                style={{
-                  display: "flex",
-                  fontSize: 13,
-                  color: INK_MUTED,
-                  fontFamily: "monospace",
-                  letterSpacing: "0.04em",
-                }}
-              >
-                {deltaPct >= 0 ? "+" : "−"}
-                {Math.abs(deltaPct).toFixed(0)}%
-              </div>
+              {deltaPct !== null && (
+                <div
+                  style={{
+                    display: "flex",
+                    fontSize: 13,
+                    color: INK_MUTED,
+                    fontFamily: "monospace",
+                    letterSpacing: "0.04em",
+                  }}
+                >
+                  {deltaPct >= 0 ? "+" : "−"}
+                  {Math.abs(deltaPct).toFixed(0)}%
+                </div>
+              )}
             </div>
             {/* Right */}
             <ComparePane
