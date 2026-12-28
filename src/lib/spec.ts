@@ -1159,7 +1159,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   //       production) leave the repo; benches 320 to 334 and /privacy-coins arrive,
   //       released to production (release of dev #3935 to #3947).
   // v242: BlockVectra on six RPC benches, Feel.cash on bench 030.
-  ["bench-unfiltered-v242", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v243: BlockReq joins Ethereum, Base, Arbitrum, BNB Chain, Polygon, Optimism public RPC cohorts.
+  ["bench-unfiltered-v243", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1579,7 +1580,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v233: lockstep with bench-unfiltered-v240 (BlockVectra joins rpc-cost and rpc-free-tier, #3911).
   // v234: lockstep with bench-unfiltered-v241 (privacy release).
   // v235: lockstep with bench-unfiltered-v242 (BlockVectra on six RPC benches, Feel.cash on bench 030).
-  ["all-benchmarks-v235", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v236: lockstep with bench-unfiltered-v243 (BlockReq joins six public RPC cohorts).
+  ["all-benchmarks-v236", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1911,7 +1913,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v148: lockstep with bench-unfiltered-v240 (BlockVectra joins rpc-cost and rpc-free-tier, #3911).
   // v149: lockstep with bench-unfiltered-v241 (privacy benches declare kind, bucket and tier).
   // v150: lockstep with bench-unfiltered-v242 (BlockVectra on six RPC benches).
-  ["bench-filters-v150", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v151: lockstep with bench-unfiltered-v243 (BlockReq joins six public RPC cohorts).
+  ["bench-filters-v151", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
