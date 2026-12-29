@@ -78,6 +78,9 @@ faq:
   - q: "Why are Vest, SynFutures and KiloEx missing?"
     a: "Vest publishes no open interest on its API; SynFutures and KiloEx are read through CoinGecko, which carries volume only. Without a denominator the ratio would be undefined, so those venues are left out rather than shown at zero."
 
+ledger_columns:
+  - { label: "Volume / OI 24h", slot: p50 }
+
 providers:
   - slug: hyperliquid
     name: Hyperliquid

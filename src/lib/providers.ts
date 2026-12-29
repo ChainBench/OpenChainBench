@@ -251,6 +251,7 @@ const CANONICAL_NAMES: Record<string, string> = {
   drpc: "dRPC",
   "1rpc": "1RPC",
   meowrpc: "MeowRPC",
+  blockvectra: "BlockVectra",
   usdc: "USDC",
   usdt: "USDT",
   pyusd: "Paxos PYUSD",
@@ -277,7 +278,11 @@ const CANONICAL_NAMES: Record<string, string> = {
   // Camel-cased by its own site and docs. titleCaseSlug would render it
   // "Blockmachine" on every surface that titles a product from this table.
   blockmachine: "BlockMachine",
+  blockreq: "BlockReq",
 };
+
+const lookup = (table: Record<string, string>, key: string): string | undefined =>
+  Object.hasOwn(table, key) ? table[key] : undefined;
 
 function titleCaseSlug(s: string): string {
   return s
@@ -289,8 +294,8 @@ function titleCaseSlug(s: string): string {
 /** Resolves a slug to its canonical (slug, display name) pair. */
 export function canonicalize(slug: string): { slug: string; name: string } {
   const lc = slug.toLowerCase();
-  const canon = PRODUCT_ALIASES[lc] ?? lc;
-  return { slug: canon, name: CANONICAL_NAMES[canon] ?? titleCaseSlug(canon) };
+  const canon = lookup(PRODUCT_ALIASES, lc) ?? lc;
+  return { slug: canon, name: lookup(CANONICAL_NAMES, canon) ?? titleCaseSlug(canon) };
 }
 
 /** Display name for a profile, in priority order:
@@ -306,7 +311,7 @@ function profileDisplayName(
   canonSlug: string,
   r: ProviderResult,
 ): string {
-  const override = CANONICAL_NAMES[canonSlug];
+  const override = lookup(CANONICAL_NAMES, canonSlug);
   if (override) return override;
   if (r.slug.toLowerCase() === canonSlug && r.name) return r.name;
   return titleCaseSlug(canonSlug);
@@ -1154,8 +1159,11 @@ const buildProvidersCached = unstable_cache(
   // v113: lockstep with bench-unfiltered-v246 (BlockVectra joins BNB Chain).
   // v114: lockstep with bench-unfiltered-v247 (bench 030 adds Feel.cash).
   // v115: lockstep with bench-unfiltered-v248 (BlockVectra joins Gnosis, ZKsync, Linea, Mantle, Monad).
-  // v116: lockstep with bench-unfiltered-v249 (BlockVectra joins the Sonic and Berachain public RPC cohorts).
-  ["providers-v116"],
+  // v116: lockstep with bench-unfiltered-v249 (BlockReq is new to the site, six RPC pages).
+  // v117: lockstep with bench-unfiltered-v250 (bench 083 ranks zero incidents).
+  // v118: lockstep with bench-unfiltered-v251 (Maya leaves 330 and 334).
+  // v119: lockstep with bench-unfiltered-v255 (BlockVectra joins the Sonic and Berachain public RPC cohorts).
+  ["providers-v119"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).

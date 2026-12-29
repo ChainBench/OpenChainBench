@@ -302,8 +302,10 @@ describe("the provider set behind the cache keys", () => {
     // dimensions): v247/v240, providers-v114.
     // An ADDITION on 2026-12-28: BlockVectra joins Gnosis, ZKsync, Linea, Mantle, Monad
     // public cohorts: v248/v241/v155, providers-v115.
-    // An ADDITION on 2026-12-28: BlockVectra joins the public Sonic and
-    // Berachain cohorts: v249/v242/v156, providers-v116.
+    // An ARRIVAL on 2026-12-28: BlockReq joins the Ethereum, Base, Arbitrum, BNB Chain,
+    // Polygon, Optimism public cohorts: v249/v242/v156, providers-v116.
+    // An ADDITION on 2026-12-29: BlockVectra joins the public Sonic and
+    // Berachain cohorts: v255/v248/v162, providers-v119.
     expect(
       hash,
       [
@@ -322,6 +324,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("3b65ff663e3fd1dc");
+    ).toBe("d9d92196ac007e32");
   });
 });

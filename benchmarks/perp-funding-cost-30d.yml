@@ -17,7 +17,7 @@ disclaimer: |
   the hours measured in the trailing 30 days (average x 30). A venue
   ranks only with 576 of the 720 hours (24 days) behind that average;
   under the floor the row is provisional, unranked, and shows its day
-  count (the venues added on 2026-09-22 and 2026-09-23 start there).
+  count.
   Funding is signed: on a month where shorts paid longs the figure is
   negative and "cheapest" means "was paid the most".
 seo_intro: |
@@ -46,14 +46,13 @@ abstract: |
   ranks only with 576 of them (24 days), because a total over fewer days
   would rank on coverage rather than on cost. Under that floor the row
   is provisional and unranked, with its day count: a month at the rate
-  of the days measured, which the sample-health badge flags until 15
-  days and the provisional label until 24.
+  of the days measured.
 methodology:
   - "Source series: perp_venue_funding_24h_bps{venue,asset} from the perp-cohort-stats harness (each venue's own rate endpoint where the harness reads one: Kalshi, Vest, StandX, ApeX, Polymarket, Extended, edgeX, Pacifica, Aster, and Lighter since 2026-09-23, whose window before that date is the Mobula series for the same venue, identical at the switch; the Mobula funding aggregator for Hyperliquid and the CEX rows), sampled every 60 seconds and read here on an hourly grid ([30d:1h])."
   - "30d cost = avg_over_time(series[30d:1h]) x 30: the average daily cost over the hours measured in the window, times a month. A venue is ranked only with 576 hourly samples (24 days) behind that average; under the floor the figure is a month at the rate of the days measured and the row carries its day count. 7d cost is avg_over_time(series[7d:1h]) x 7 (mean column)."
   - "Columns: p50 = ETH 30d, p90 = BTC 30d, p99 = SOL 30d, mean = ETH 7d. The column labels are inherited from the latency template; the values are signed bps."
   - "Sign: positive means the long paid funding to shorts; negative means shorts paid longs. Lower ranks first, so on a month where shorts paid, the venue that paid longs the most is first."
-  - "Sample health: expected_n is 720 (a month of hourly samples). A venue ranks only with 576 of them (24 days, 80 percent of the grid, which absorbs harness restarts): the figure does not move with coverage, but an average over a few days is not a month's evidence. Under the floor the row is unranked and shows its day count. A feed that stops loses its hours: the harness drops a rate nobody refreshed for five minutes rather than repeat it. Venues added on 2026-09-22 and 23 start under the floor."
+  - "Sample health: expected_n is 720 (a month of hourly samples). A venue ranks only with 576 of them (24 days, 80 percent of the grid, which absorbs harness restarts): the figure does not move with coverage, but an average over a few days is not a month's evidence. Under the floor the row is unranked and shows its day count. A feed that stops loses its hours: the harness drops a rate nobody refreshed for five minutes rather than repeat it."
   - "Interval normalisation is the venue's: Hyperliquid, Vest, StandX and ApeX settle hourly, Kalshi every 8 hours (three settlements a day), the CEX rows per their own schedule; every row is expressed as cost per 24h before integrating."
   - "This page does not replace perp-funding (bench 036), which ranks the rate right now; it ranks what the last month cost."
   - "A dormant market reads as an expensive one over thirty days. Coinbase International settled its last funding on 1 October 2026 and reports zero notional on 24h, daily and 30 day volume, so the feed kept relaying that final rate: 9.36 bps a day on ETH for twenty of these thirty days, ranking it last at 227 bps against 91 for the next worst. It left the cohort on 21 October. Freshness checks stayed green, because they read a refresh timestamp and a repeated value advances one."
@@ -61,7 +60,7 @@ findings:
   - "{{best_name}} was the cheapest venue to hold an ETH long over the trailing 30 days, {{best_p50}} of funding for the month at its average daily rate; {{worst_name}} cost {{worst_p50}}."
   - "{{name:hyperliquid}} at {{p50:hyperliquid}} for the month, {{name:lighter}} at {{p50:lighter}}: the two largest onchain books against the CEX reference of {{name:binance}} at {{p50:binance}} and {{name:bybit}} at {{p50:bybit}}."
   - "{{name:okx}} {{p50:okx}}, {{name:kraken}} {{p50:kraken}}, {{name:bitget}} {{p50:bitget}}: the spread between CEX books over a month is itself several basis points, the carry a cross-venue position collects."
-  - "Rows with a low-sample badge (the venues that joined on 2026-09-22 and 2026-09-23) show a month at the average daily cost of the days measured since they joined, with the day count on the row; they take a rank once 24 days are behind the average, in mid-October."
+  - "Rows marked Provisional have fewer than 24 days of funding rates in the last 30; they take a rank once 24 days are measured."
 source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/perp-cohort-stats
 prometheus:
   window: 30d
@@ -76,8 +75,14 @@ faq:
     a: "For a long of constant notional held the whole window on a venue with a full month measured, yes, to the precision of a per-minute sample of the quoted rate. A position opened mid-window, resized, or held on a venue that settles funding in discrete 8-hour steps (Kalshi) pays the settlements it was open for; the bench does not model entries and exits. A rate no source refreshed for five minutes is dropped, not repeated, so hours the harness could not read leave the average (at most five minutes of a last value can precede a gap, ten on edgeX and ApeX, which read a ticker cache)."
   - q: "Why are CEXs on a perp DEX bench?"
     a: "Because the reference a carry trader compares a DEX against is Binance, Bybit or OKX. The CEX rows come from the same Mobula funding feed the perp-funding bench uses (so does Hyperliquid's); the other DEX rows and Kalshi come from each venue's own API."
-  - q: "Why do Kalshi, Vest, StandX and ApeX show a low-sample badge?"
-    a: "They joined the cohort on 2026-09-22 (Extended, edgeX, Pacifica, Aster and Lighter RH on 2026-09-23). Their figure is a month at the average daily cost of the days measured since then; the sample count on the row says how many hours are behind it. The badge goes at 15 days (half a month of samples), the provisional label and the rank come at 576 hours, 24 days."
+  - q: "Why is a venue marked Provisional?"
+    a: "It has fewer than 24 days of funding rates in the last 30. It takes a rank once 24 days are measured."
+
+ledger_columns:
+  - { label: "ETH hold 30d", slot: p50 }
+  - { label: "BTC", slot: p90 }
+  - { label: "SOL", slot: p99 }
+  - { label: "ETH hold 7d", slot: mean }
 
 providers:
   - slug: hyperliquid

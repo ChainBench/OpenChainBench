@@ -2,6 +2,7 @@ import Link from "next/link";
 import { isExpiredRpcPage } from "@/lib/provider-filters";
 import { isDevOnlyRoute } from "@/lib/removed-benches";
 import { fetchRpcHub, NON_CHAIN_RPC_SLUGS } from "@/lib/rpc-hub-stats";
+import { chainHrefs } from "@/lib/row-link";
 import { loadSitemapBlob } from "@/lib/sitemap-blob";
 import { getSpecs } from "@/lib/spec";
 import { RpcHubTabs } from "@/components/rpc-hub-tabs";
@@ -76,6 +77,11 @@ export default async function RpcHubPage() {
     .filter((s) => s.slug.endsWith("-rpc-ws"))
     .filter((s) => !indexable || indexable.has(s.slug));
   const linkableSlugs = [...rpcSpecs, ...wsSpecs].map((s) => s.slug);
+  const chainHubs = chainHrefs(
+    [snapshot, snapshot?.keyed, snapshot?.keyedCold, snapshot?.websocket].flatMap(
+      (cohort) => cohort?.chains.map((c) => c.chain) ?? [],
+    ),
+  );
   // Chains whose page carries the API-key cohort (tier dimension): named
   // in the intro so the "<chain> rpc provider" searcher sees Alchemy,
   // Chainstack, GetBlock and Quicknode are measured too, behind the selector.
@@ -237,7 +243,7 @@ export default async function RpcHubPage() {
           <h2 className="label-mono text-ink-muted mb-3">
             Lowest 24h median per chain and region, public and private cohorts
           </h2>
-          <RpcHubTabs snapshot={snapshot} linkableSlugs={linkableSlugs} />
+          <RpcHubTabs snapshot={snapshot} linkableSlugs={linkableSlugs} chainHubs={chainHubs} />
 
           {/* Every indexable chain page as a plain link: the leaderboard
               above renders 40 rows before "Show all", this nav is what a

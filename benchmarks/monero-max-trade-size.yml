@@ -12,7 +12,7 @@ metric: "Largest trade under 1% cost"
 unit: usd
 higher_is_better: true
 row_noun: { one: route, many: routes }
-zero_is_a_value: true
+zero_is_a_value: false
 ledger_reliability: false
 
 dimensions:
@@ -47,7 +47,8 @@ abstract: |
   Quote routes are only asked four amounts ($25, $100, $1,000, $10,000), so
   their figure is the largest of those under 1 percent: a lower bound, never
   an estimate above what was quoted. A route with an unpublished fee or a
-  displayed rate only gets no size.
+  displayed rate gets no size, and so does a route that costs more than 1
+  percent at every probed amount: neither is listed.
 
 methodology:
   - "Part of the privacy coins section of OpenChainBench, with a Monero page and a shielded Zcash page that gather every route, KPI and bench; the switch at the top of this page leads to them."

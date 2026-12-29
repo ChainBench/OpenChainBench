@@ -1,5 +1,5 @@
 import { isRegion } from "@/lib/brand";
-import { canonicalize } from "@/lib/providers";
+import { servedProductSlug } from "@/lib/served-products";
 import type { Benchmark, ProviderResult } from "@/types/benchmark";
 
 const TOP_RESULTS = 5;
@@ -10,12 +10,11 @@ export function answerTopResults(
   bench: Pick<Benchmark, "results" | "higherIsBetter">,
   productSlugs: readonly string[],
 ): AnswerTopResult[] {
-  const servedProducts = new Set(productSlugs.map((slug) => slug.toLowerCase()));
   return bench.results
     .filter((r) => !isRegion(r.slug))
     .filter((r) => r.ms.p50 !== 0 || r.ms.p99 !== 0)
-    .map((result) => ({ result, productSlug: canonicalize(result.slug).slug }))
-    .filter(({ productSlug }) => servedProducts.has(productSlug))
+    .map((result) => ({ result, productSlug: servedProductSlug(result.slug, productSlugs) }))
+    .filter((r): r is AnswerTopResult => r.productSlug !== null)
     .sort((a, b) =>
       bench.higherIsBetter
         ? b.result.ms.p50 - a.result.ms.p50

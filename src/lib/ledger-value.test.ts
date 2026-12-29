@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { barScale, fieldMean, sortableValue } from "@/lib/ledger-value";
+import { barScale, compareMissingLast, fieldMean, sortableValue } from "@/lib/ledger-value";
 
 /**
  * The case these exist for, in full, because it is the reason bench 311 was
@@ -65,6 +65,21 @@ describe("fieldMean", () => {
     // every delta NaN, which renders as nothing at all and looks like a data
     // outage rather than a bug.
     expect(fieldMean([10, 20, Number.POSITIVE_INFINITY])).toBe(15);
+  });
+});
+
+describe("compareMissingLast", () => {
+  it.each([
+    ["asc", [-3, 0, 12, null, null]],
+    ["desc", [12, 0, -3, null, null]],
+  ] as const)("keeps missing values last in %s order", (direction, expected) => {
+    const sorted = [null, 12, -3, null, 0].sort((a, b) => compareMissingLast(a, b, direction));
+    expect(sorted).toEqual([...expected]);
+  });
+
+  it("orders names both ways", () => {
+    expect(compareMissingLast("aster", "vest", "asc")).toBeLessThan(0);
+    expect(compareMissingLast("aster", "vest", "desc")).toBeGreaterThan(0);
   });
 });
 

@@ -154,6 +154,7 @@ providers:
   - slug: thorchain
     name: "THORChain"
     tier: no-account
+    unranked: "Transparent only"
     tag: "Cross-chain AMM, pays transparent ZEC only"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="thorchain",asset="ZEC",kind="buy"}[24h]))
@@ -168,6 +169,7 @@ providers:
   - slug: changenow
     name: "ChangeNOW"
     tier: no-account
+    unranked: "Transparent only"
     tag: "Instant exchange, refuses shielded ZEC addresses"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="changenow",asset="ZEC",kind="buy"}[24h]))
@@ -182,6 +184,7 @@ providers:
   - slug: godex
     name: "Godex"
     tier: no-account
+    unranked: "Transparent only"
     tag: "Instant exchange, fixed rate, withdrawal fee to confirm"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="godex",asset="ZEC",kind="buy"}[24h]))
@@ -196,6 +199,7 @@ providers:
   - slug: fixedfloat
     name: "FixedFloat"
     tier: no-account
+    unranked: "Displayed rate"
     tag: "Displayed rate from its public feed, indicative"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="fixedfloat",asset="ZEC",kind="buy"}[24h]))
@@ -210,6 +214,7 @@ providers:
   - slug: maya
     name: "Maya Protocol"
     tier: no-account
+    unranked: "Transparent only"
     tag: "Cross-chain AMM, ZEC trading halted"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="maya",asset="ZEC",kind="buy"}[24h]))
@@ -224,6 +229,7 @@ providers:
   - slug: gemini
     name: "Gemini"
     tier: account
+    unranked: "Fee unpublished"
     tag: "Withdraws ZEC to shielded addresses"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="gemini",asset="ZEC",kind="buy"}[24h]))
@@ -238,6 +244,7 @@ providers:
   - slug: binance
     name: "Binance"
     tier: account
+    unranked: "Shielded unverified"
     tag: "Order book, deepest ZEC book"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="binance",asset="ZEC",kind="buy"}[24h]))
@@ -252,6 +259,7 @@ providers:
   - slug: kraken
     name: "Kraken"
     tier: account
+    unranked: "Transparent only"
     tag: "Order book, transparent ZEC withdrawals only"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="kraken",asset="ZEC",kind="buy"}[24h]))
@@ -266,6 +274,7 @@ providers:
   - slug: bitget
     name: "Bitget"
     tier: account
+    unranked: "Shielded unverified"
     tag: "Order book against USDT"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="bitget",asset="ZEC",kind="buy"}[24h]))
@@ -280,6 +289,7 @@ providers:
   - slug: whitebit
     name: "WhiteBIT"
     tier: account
+    unranked: "Shielded unverified"
     tag: "Order book against USDT"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="whitebit",asset="ZEC",kind="buy"}[24h]))
@@ -294,6 +304,7 @@ providers:
   - slug: bitfinex
     name: "Bitfinex"
     tier: account
+    unranked: "Shielded unverified"
     tag: "Order book, 0% taker fee"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="bitfinex",asset="ZEC",kind="buy"}[24h]))
@@ -308,6 +319,7 @@ providers:
   - slug: hitbtc
     name: "HitBTC"
     tier: account
+    unranked: "Transparent only"
     tag: "Order book, transparent ZEC withdrawals only"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="hitbtc",asset="ZEC",kind="buy"}[24h]))
@@ -322,6 +334,7 @@ providers:
   - slug: htx
     name: "HTX"
     tier: account
+    unranked: "Shielded unverified"
     tag: "Order book, taker fee to confirm"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="htx",asset="ZEC",kind="buy"}[24h]))
@@ -336,6 +349,7 @@ providers:
   - slug: mexc
     name: "MEXC"
     tier: account
+    unranked: "Shielded unverified"
     tag: "Order book, ZEC withdrawal fee to confirm"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="mexc",asset="ZEC",kind="buy"}[24h]))
@@ -350,6 +364,7 @@ providers:
   - slug: gate
     name: "Gate"
     tier: account
+    unranked: "Shielded unverified"
     tag: "Order book, ZEC withdrawal fee to confirm"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="gate",asset="ZEC",kind="buy"}[24h]))
@@ -364,6 +379,7 @@ providers:
   - slug: coinbase
     name: "Coinbase"
     tier: account
+    unranked: "Transparent only"
     tag: "Order book, fees to confirm, transparent ZEC"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="coinbase",asset="ZEC",kind="buy"}[24h]))
@@ -378,6 +394,7 @@ providers:
   - slug: okx
     name: "OKX"
     tier: account
+    unranked: "Shielded unverified"
     tag: "Order book, fees to confirm"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="okx",asset="ZEC",kind="buy"}[24h]))
@@ -392,6 +409,7 @@ providers:
   - slug: kucoin
     name: "KuCoin"
     tier: account
+    unranked: "Transparent only"
     tag: "Order book, taker fee to confirm, transparent ZEC"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="kucoin",asset="ZEC",kind="buy"}[24h]))
@@ -406,6 +424,7 @@ providers:
   - slug: poloniex
     name: "Poloniex"
     tier: account
+    unranked: "Shielded unverified"
     tag: "Order book, fees to confirm"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="poloniex",asset="ZEC",kind="buy"}[24h]))

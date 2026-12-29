@@ -296,7 +296,7 @@ func chains() []Chain {
 				{Slug: "arc-quicknode", Name: "Quicknode (Arc endpoint)", URL: envDefault("RPC_URL_ARC_QUICKNODE", "https://rpc.quicknode.mainnet.arc.io")},
 			},
 		},
-		// ─── Ethereum mainnet (12 providers) ────────────────────────
+		// ─── Ethereum mainnet (13 providers) ────────────────────────
 		{
 			Slug: "ethereum",
 			Name: "Ethereum",
@@ -318,9 +318,10 @@ func chains() []Chain {
 				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_ETHEREUM_BLOCKVECTRA", "https://api.blockvectra.com/v1/eth_mainnet/public")},
 				{Slug: "thyme", Name: "Thyme Gate", URL: envDefault("RPC_URL_ETHEREUM_THYME", "https://ethereum-mainnet.rpc.thyme.sh/public")},
 				{Slug: "willow", Name: "Willow", URL: envDefault("RPC_URL_ETHEREUM_WILLOW", "https://api.willow.tech/v1/rpc/1/public")},
+				{Slug: "blockreq", Name: "BlockReq", URL: envDefault("RPC_URL_ETHEREUM_BLOCKREQ", "https://ethereum-rpc.blockreq.com/v1/rpc/public")},
 			},
 		},
-		// ─── Polygon PoS (4 providers) ──────────────────────────────
+		// ─── Polygon PoS (6 providers) ──────────────────────────────
 		//
 		// Nodies removed 2026-10-11: polygon-pokt.nodies.app now answers HTTP
 		// 403 "The network of this endpoint requires a paid subscription plan",
@@ -338,9 +339,10 @@ func chains() []Chain {
 				{Slug: "tenderly", Name: "Tenderly Gateway", URL: envDefault("RPC_URL_POLYGON_TENDERLY", "https://gateway.tenderly.co/public/polygon")},
 				{Slug: "thyme", Name: "Thyme Gate", URL: envDefault("RPC_URL_POLYGON_THYME", "https://polygon-mainnet.rpc.thyme.sh/public")},
 				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_POLYGON_BLOCKVECTRA", "https://api.blockvectra.com/v1/polygon_mainnet/public")},
+				{Slug: "blockreq", Name: "BlockReq", URL: envDefault("RPC_URL_POLYGON_BLOCKREQ", "https://polygon-bor-rpc.blockreq.com/v1/rpc/public")},
 			},
 		},
-		// ─── Arbitrum One (8 providers) ─────────────────────────────
+		// ─── Arbitrum One (9 providers) ─────────────────────────────
 		{
 			Slug: "arbitrum",
 			Name: "Arbitrum One",
@@ -353,9 +355,10 @@ func chains() []Chain {
 				{Slug: "arbitrum-official", Name: "Arbitrum Official", URL: envDefault("RPC_URL_ARBITRUM_OFFICIAL", "https://arb1.arbitrum.io/rpc")},
 				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_ARBITRUM_BLOCKVECTRA", "https://api.blockvectra.com/v1/arb_mainnet/public")},
 				{Slug: "willow", Name: "Willow", URL: envDefault("RPC_URL_ARBITRUM_WILLOW", "https://api.willow.tech/v1/rpc/42161/public")},
+				{Slug: "blockreq", Name: "BlockReq", URL: envDefault("RPC_URL_ARBITRUM_BLOCKREQ", "https://arbitrum-one-rpc.blockreq.com/v1/rpc/public")},
 			},
 		},
-		// ─── Optimism (8 providers) ─────────────────────────────────
+		// ─── Optimism (9 providers) ─────────────────────────────────
 		{
 			Slug: "optimism",
 			Name: "Optimism",
@@ -368,9 +371,10 @@ func chains() []Chain {
 				{Slug: "thyme", Name: "Thyme Gate", URL: envDefault("RPC_URL_OPTIMISM_THYME", "https://optimism-mainnet.rpc.thyme.sh/public")},
 				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_OPTIMISM_BLOCKVECTRA", "https://api.blockvectra.com/v1/op_mainnet/public")},
 				{Slug: "willow", Name: "Willow", URL: envDefault("RPC_URL_OPTIMISM_WILLOW", "https://api.willow.tech/v1/rpc/10/public")},
+				{Slug: "blockreq", Name: "BlockReq", URL: envDefault("RPC_URL_OPTIMISM_BLOCKREQ", "https://optimism-rpc.blockreq.com/v1/rpc/public")},
 			},
 		},
-		// ─── Base (7 providers) ─────────────────────────────────────
+		// ─── Base (9 providers) ─────────────────────────────────────
 		{
 			Slug: "base",
 			Name: "Base",
@@ -383,9 +387,10 @@ func chains() []Chain {
 				{Slug: "bloxroute", Name: "bloXroute", URL: envDefault("RPC_URL_BASE_BLOXROUTE", "https://base.rpc.blxrbdn.com")},
 				{Slug: "willow", Name: "Willow", URL: envDefault("RPC_URL_BASE_WILLOW", "https://api.willow.tech/v1/rpc/8453/public")},
 				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_BASE_BLOCKVECTRA", "https://api.blockvectra.com/v1/base_mainnet/public")},
+				{Slug: "blockreq", Name: "BlockReq", URL: envDefault("RPC_URL_BASE_BLOCKREQ", "https://base-rpc.blockreq.com/v1/rpc/public")},
 			},
 		},
-		// ─── BNB Chain (5 providers) ────────────────────────────────
+		// ─── BNB Chain (8 providers) ────────────────────────────────
 		//
 		// Removed 2026-10-11. Nodies: bsc-pokt.nodies.app answers HTTP 403,
 		// paid plan required, 0 percent ok over 24h. dRPC: bsc.drpc.org
@@ -404,6 +409,7 @@ func chains() []Chain {
 				{Slug: "nownodes", Name: "NOWNodes", URL: envDefault("RPC_URL_BNB_NOWNODES", "https://public-bsc.nownodes.io")},
 				{Slug: "thyme", Name: "Thyme Gate", URL: envDefault("RPC_URL_BNB_THYME", "https://bnb-mainnet.rpc.thyme.sh/public")},
 				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_BNB_BLOCKVECTRA", "https://api.blockvectra.com/v1/bsc_mainnet/public")},
+				{Slug: "blockreq", Name: "BlockReq", URL: envDefault("RPC_URL_BNB_BLOCKREQ", "https://bsc-rpc.blockreq.com/v1/rpc/public")},
 			},
 		},
 		// ─── Avalanche C-Chain (6 providers) ────────────────────────

@@ -33,6 +33,17 @@ export function sortableValue(
   return higherIsBetter ? 0 : Number.POSITIVE_INFINITY;
 }
 
+export function compareMissingLast(
+  a: number | string | null,
+  b: number | string | null,
+  direction: "asc" | "desc",
+): number {
+  if (a == null || b == null) return Number(a == null) - Number(b == null);
+  const sign = direction === "asc" ? 1 : -1;
+  if (typeof a === "string" && typeof b === "string") return a.localeCompare(b) * sign;
+  return (Number(a) - Number(b)) * sign;
+}
+
 /** Mean over the rows that have a value.
  *
  *  Counting an absence as zero does not only misplace that row: the field
