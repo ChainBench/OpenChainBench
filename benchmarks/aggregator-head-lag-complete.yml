@@ -169,8 +169,8 @@ providers:
 
   - slug: metastreams
     name: Metastreams
-    tag: WebSocket `spot.fastSwaps` stream
-    formula: "Share of the last 24 h of scored bench-pool trades on which Metastreams' WebSocket stream (spot.fastSwaps) delivered a complete, corroborated report before every other feed. One winner per trade, the earliest complete report."
+    tag: WebSocket `spot.swaps` stream
+    formula: "Share of the last 24 h of scored bench-pool trades on which Metastreams' WebSocket stream (spot.swaps) delivered a complete, corroborated report before every other feed. One winner per trade, the earliest complete report."
     queries:
       p50: avg by (aggregator) (head_lag_complete_first_share_pct{aggregator="metastreams"})
       success: clamp_max(avg by (aggregator) (count_over_time(head_lag_complete_first_share_pct{aggregator="metastreams"}[24h]) / 2880), 1)

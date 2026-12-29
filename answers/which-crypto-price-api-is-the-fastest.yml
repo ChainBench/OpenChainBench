@@ -13,7 +13,7 @@ methodology: |
 
 limitations:
   - "A share of wins is not a speed ratio. A feed first on 3 percent of trades can trail the leader by a few milliseconds or by seconds; the share says who arrived first, not by how much."
-  - "Shares are per chain. A feed's share on Base says nothing about Solana, and the race is only between the feeds that index that chain: Metastreams does not index Base, OKX and Birdeye do not index Robinhood Chain."
+  - "Shares are per chain. A feed's share on Base says nothing about Solana, and the race is only between the feeds that index that chain: OKX and Birdeye do not index Robinhood Chain."
   - "REST pollers (GeckoTerminal) are not in the race: they are not matched to a trade by transaction hash at the moment it lands, so they cannot be credited with a first."
   - "The bench pools are one high-activity pool per chain. Delivery on a thinly traded pool or a long tail token can diverge from what is measured here."
 

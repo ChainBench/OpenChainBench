@@ -38,9 +38,9 @@ func TestMetastreamsHandleTradeRacesHash(t *testing.T) {
 		data  string
 		want  string
 	}{
-		{"fastSwaps txHash", "bnb",
+		{"swaps txHash", "bnb",
 			`{"chain":"bsc","txHash":"` + evm + `"}`, strings.ToLower(evm)},
-		{"fastSwaps removed", "robinhood",
+		{"swaps removed", "robinhood",
 			`{"chain":"robinhood","txHash":"` + evm + `","removed":true}`, ""},
 		{"both hash fields", "bnb",
 			`{"chain":"bsc","transactionHash":"` + evm + `","txHash":"` + evm + `"}`, strings.ToLower(evm)},
@@ -55,7 +55,7 @@ func TestMetastreamsHandleTradeRacesHash(t *testing.T) {
 			race, pending = newTestBook(), &pendingQueue{}
 			t.Cleanup(func() { race, pending = savedRace, savedPending })
 
-			raw := `{"type":"update","channel":"spot.fastSwaps","data":` + tc.data + `}`
+			raw := `{"type":"update","channel":"spot.swaps","data":` + tc.data + `}`
 			_, trade, ok := metastreamsFrameTrade([]byte(raw), "eu-west")
 			if !ok {
 				t.Fatal("frame did not decode")

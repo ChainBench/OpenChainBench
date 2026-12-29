@@ -18,26 +18,8 @@ import (
 // Metastreams head lag monitor
 // ============================================================================
 //
-// Metastreams' trade channels take a `pools` filter, so unlike OKX and
-// Birdeye the subscription is scoped to the bench pool itself and everything
-// that arrives should be a bench trade. It is not in tokenScopedAggregators.
-//
-// One socket, one subscription per chain: the documented stream limits are
-// per key (20 subscriptions), and one connection carrying three is how their
-// own quickstart is written. The key buys a token from the connect call, behind
-// Cloudflare; the token opens the socket on the direct stream, past it. A 404
-// there means no direct route, and the key opens the proxied stream instead.
-//
-// Three of the four bench chains. Metastreams does not index Base (its chains
-// are solana, bsc, robinhood and elysium), and all three it does are
-// raceChains, so the headline is our own receive time against the first
-// feed. Its spot.trades `timestamp` is the block time in whole SECONDS (every
-// frame measured on 2026-11-17 ends in 000), so providerLag is computed for
-// completeness and must never become a headline.
-//
-// Never through our proxy (proxy.go), connect call included, like every other
-// WebSocket in this bench: the proxy is for the scraping paths, and a proxy hop
-// on one feed only would be a handicap no other feed carries.
+// One subscription per bench pool, on the direct stream; if the connect call returns
+// 404, on the proxied one. Never through our proxy (proxy.go).
 const (
 	metastreamsConnectURL  = "https://api.metastreams.io/v1/stream/connect"
 	metastreamsProxiedURL  = "wss://api.metastreams.io/v1/stream"
@@ -58,18 +40,19 @@ var metastreamsChains = []struct {
 	Pool      string
 	Channel   string
 }{
-	{ChainName: "solana", Slug: "solana", Pool: "7qbRF6YsyGuLUVs6Y1q64bdVrfe4ZcUUz1JRdoVNUJnm", Channel: "spot.fastSwaps"},
+	{ChainName: "solana", Slug: "solana", Pool: "7qbRF6YsyGuLUVs6Y1q64bdVrfe4ZcUUz1JRdoVNUJnm", Channel: "spot.swaps"},
 	// "bsc", not "bnb", on their side.
-	{ChainName: "bnb", Slug: "bsc", Pool: "0x172fcd41e0913e95784454622d1c3724f546f849", Channel: "spot.fastSwaps"},
-	{ChainName: "robinhood", Slug: "robinhood", Pool: "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a", Channel: "spot.fastSwaps"},
+	{ChainName: "bnb", Slug: "bsc", Pool: "0x172fcd41e0913e95784454622d1c3724f546f849", Channel: "spot.swaps"},
+	{ChainName: "base", Slug: "base", Pool: "0xd0b53d9277642d899df5c87a3966a349a798f224", Channel: "spot.swaps"},
+	{ChainName: "robinhood", Slug: "robinhood", Pool: "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a", Channel: "spot.swaps"},
 }
 
 type metastreamsTrade struct {
 	Chain           string          `json:"chain"`
 	TransactionHash string          `json:"transactionHash"`
 	Timestamp       int64           `json:"timestamp"` // spot.trades: ms, block time rounded to the second
-	TxHash          string          `json:"txHash"`    // spot.fastSwaps' name for transactionHash
-	Removed         bool            `json:"removed"`   // spot.fastSwaps re-sends a reorged-out swap with this set
+	TxHash          string          `json:"txHash"`    // spot.swaps' name for transactionHash
+	Removed         bool            `json:"removed"`   // spot.swaps re-sends a reorged-out swap with this set
 	Dex             flexString      `json:"dex"`
 	Sender          flexString      `json:"sender"`
 	Trade           json.RawMessage `json:"trade"`
