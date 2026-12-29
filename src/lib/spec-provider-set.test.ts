@@ -304,6 +304,9 @@ describe("the provider set behind the cache keys", () => {
     // public cohorts: v248/v241/v155, providers-v115.
     // An ARRIVAL on 2026-12-28: BlockReq joins the Ethereum, Base, Arbitrum, BNB Chain,
     // Polygon, Optimism public cohorts: v249/v242/v156, providers-v116.
+    // An ARRIVAL on 2026-12-29: bench 335 nano-rpc adds four Nano node
+    // operators, new to the site (region dimension): v255/v248/v162,
+    // providers-v119.
     expect(
       hash,
       [
@@ -322,6 +325,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("fbf18725c176ed2a");
+    ).toBe("c40e58ac2f987f7d");
   });
 });

@@ -1175,7 +1175,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v252: privacy benches 331 and 332: size median over every sample, a median of 0 dropped.
   // v253: benches 331 and 332: zeros kept as values (quorum), all-zero rows pruned by the ledger.
   // v254: benches 043, 117, 271 and 272 name their ledger columns.
-  ["bench-unfiltered-v254", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v255: bench 335 nano-rpc arrives with four Nano node operators.
+  ["bench-unfiltered-v255", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1608,7 +1609,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v245: lockstep with bench-unfiltered-v252 (size median).
   // v246: lockstep with bench-unfiltered-v253 (size median).
   // v247: lockstep with bench-unfiltered-v254 (ledger columns).
-  ["all-benchmarks-v247", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v248: lockstep with bench-unfiltered-v255 (bench 335 nano-rpc).
+  ["all-benchmarks-v248", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1952,7 +1954,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v159: lockstep with bench-unfiltered-v252 (size median).
   // v160: lockstep with bench-unfiltered-v253 (size median).
   // v161: lockstep with bench-unfiltered-v254 (ledger columns).
-  ["bench-filters-v161", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v162: lockstep with bench-unfiltered-v255 (bench 335 nano-rpc, region dimension).
+  ["bench-filters-v162", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
