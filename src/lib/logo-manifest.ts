@@ -1150,6 +1150,11 @@ const ALIASES: Record<string, string> = {
   "cheqd-official": "cheqd",
   "icon-solidwallet": "icon",
   "icon-community": "icon",
+  // Nano public node operators (bench 335) → nano chain logo
+  natrium: "nano",
+  rainstorm: "nano",
+  nanoslo: "nano",
+  bitrequest: "nano",
 
   // Non-EVM wave-3 (benches 222-231) — provider-official aliases to chain slug
   "ecadinfra": "tezos",

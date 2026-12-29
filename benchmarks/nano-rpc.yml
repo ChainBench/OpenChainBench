@@ -1,0 +1,148 @@
+# OpenChainBench. Bench No 335
+
+slug: nano-rpc
+number: "335"
+title: "Nano RPC endpoints: free public URLs by latency"
+seo_title: "Nano (XNO) RPC endpoints: free public URLs by latency"
+seo_description: "{{best_name}} leads free Nano RPC at {{best_p50}} (block_count p50, 24h). URLs for all {{count}} no-key endpoints, probed every 60 s."
+subtitle: HTTP round-trip latency for block_count against every free, no-key public Nano node RPC, audited every 60 seconds from 3 regions.
+
+category: RPCs
+status: live
+metric: RPC latency
+unit: ms
+higher_is_better: false
+
+seo_intro: |
+  Nano (XNO) is a feeless payment network built as a block lattice: every account has its own chain, and blocks are confirmed by Open Representative Voting, usually in well under a second. Nodes expose an HTTP RPC where each call is a JSON body with an `action` field. There is no global block height, so the probe reads the node's cemented (confirmed) block count from `block_count`. Free public endpoints are available without an API key from Natrium, Rainstorm, NanOslo and Bitrequest. Every provider was live-verified with consecutive keyless block_count probes at launch.
+
+abstract: |
+  Nano: {{count}} free public RPC endpoints answering `block_count` every 60 seconds from us-east, eu-west and Singapore, ranked by 24h median. {{best_name}} leads at {{best_p50}}.
+  We measure the round-trip latency of a single node RPC call (`{"action":"block_count"}`) against every no-key public Nano node that sustains continuous probing: {{count}} providers live today, every 60 seconds, from us-east, eu-west and Singapore. The cemented count stands in for a block height. The harness classifies every response (ok / http_err / jsonrpc_err / stale / timeout) with a Nano-scaled staleness gap (1,000 cemented blocks behind the highest count seen across providers). The cross-chain view lives on the parent rpc-capabilities benchmark; this page is the Nano-scoped answer with per-region breakdowns as a first-class dimension.
+
+methodology:
+  - "Cadence: every 60 seconds per provider, from each of 3 probe regions (us-east Virginia, eu-west Amsterdam, sgp Singapore). Headline p50/p90/p99 aggregate across all 3 regions via Prometheus avg(quantile_over_time(...)); per-region breakdowns are first-class on this page via the region tabs."
+  - "Payload: {\"action\":\"block_count\"}. Plain HTTP POST. Nano's node RPC has no JSON-RPC envelope; a failed call answers HTTP 200 with an `error` field, classified jsonrpc_err. The `cemented` field (decimal string) is read as the height."
+  - "Staleness: Nano has no global chain height. The cemented count grows with every confirmed block on any account, about 0.5 per second when the network is quiet and much faster in bursts. A response more than 1,000 cemented blocks behind the highest count seen on any provider is classified stale; synced nodes measured at launch sat within 20 blocks of each other."
+  - "Latency measurement, call-result classification (`ok`, `http_err`, `jsonrpc_err`, `stale`, `timeout`) and the archive-depth audit follow the cluster method documented on [rpc-capabilities](https://openchainbench.com/benchmarks/rpc-capabilities#methodology); this page is the Nano-scoped view of the same harness, with the same exclusion rules."
+  - "Chain scope: every query on this page is pinned to chain=nano. Provider coverage today: {{count}} no-key endpoints."
+
+faq:
+  - q: "Which Nano nodes work without an API key?"
+    a: "{{declared_count}} endpoints are probed on this chain, each listed with its URL, 24h median and success rate in the endpoints table on this page. Every listed endpoint was live-verified with a block_count POST returning a cemented count before inclusion."
+  - q: "Why is there no block height for Nano?"
+    a: "Nano is a block lattice: each account has its own chain of blocks, so there is no single chain tip. A node's cemented block count, the number of blocks it has confirmed across all accounts, is the closest equivalent and rises on every synced node at the same pace."
+  - q: "Can these endpoints generate proof of work?"
+    a: "Usually not. Most public Nano nodes refuse the work_generate action, so wallets compute proof of work locally or use a dedicated work server. This benchmark only measures read latency."
+
+source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/rpc-capabilities
+
+prometheus:
+  window: 24h
+  freshness_metric: rpc_latency_milliseconds
+
+rank_matrix_query: avg by (provider, region) (ocb:rpc_latency_milliseconds:p50_24h{chain="nano"})
+
+dimensions:
+  region:
+    - { value: all,     label: All regions }
+    - { value: us-east, label: US-East }
+    - { value: eu-west, label: EU-West }
+    - { value: sgp,     label: Singapore }
+
+providers:
+  - slug: natrium
+    name: Natrium
+    endpoint: https://app.natrium.io/api
+    tag: Public node RPC behind the Natrium wallet, no API key required
+    formula: "50th percentile over 24h of client-side round-trip latency (ms) for a block_count POST sent every 60s from 3 regions to app.natrium.io/api."
+    queries:
+      p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="natrium", chain="nano"})
+      p90: avg(ocb:rpc_latency_milliseconds:p90_24h{provider="natrium", chain="nano"})
+      p99: avg(ocb:rpc_latency_milliseconds:p99_24h{provider="natrium", chain="nano"})
+      mean: avg(ocb:rpc_latency_milliseconds:mean_24h{provider="natrium", chain="nano"})
+      success: sum(ocb:rpc_call:ok_rate_24h{provider="natrium", chain="nano"}) / sum(ocb:rpc_call:rate_24h{provider="natrium", chain="nano"})
+      sample_size: sum(ocb:rpc_call:increase_24h{provider="natrium", chain="nano"})
+      series: avg(avg_over_time(rpc_latency_milliseconds{provider="natrium", chain="nano"}[1h]))
+      regions:
+        - region: us-east
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="natrium", chain="nano", region="us-east"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="natrium", chain="nano", region="us-east"}[1h])
+        - region: eu-west
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="natrium", chain="nano", region="eu-west"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="natrium", chain="nano", region="eu-west"}[1h])
+        - region: ap-southeast
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="natrium", chain="nano", region="sgp"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="natrium", chain="nano", region="sgp"}[1h])
+
+  - slug: rainstorm
+    name: Rainstorm
+    endpoint: https://rainstorm.city/api
+    tag: Rainstorm community public Nano node RPC, no API key required (5,000 requests a day per client)
+    formula: "50th percentile over 24h of client-side round-trip latency (ms) for a block_count POST sent every 60s from 3 regions to rainstorm.city/api."
+    queries:
+      p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="rainstorm", chain="nano"})
+      p90: avg(ocb:rpc_latency_milliseconds:p90_24h{provider="rainstorm", chain="nano"})
+      p99: avg(ocb:rpc_latency_milliseconds:p99_24h{provider="rainstorm", chain="nano"})
+      mean: avg(ocb:rpc_latency_milliseconds:mean_24h{provider="rainstorm", chain="nano"})
+      success: sum(ocb:rpc_call:ok_rate_24h{provider="rainstorm", chain="nano"}) / sum(ocb:rpc_call:rate_24h{provider="rainstorm", chain="nano"})
+      sample_size: sum(ocb:rpc_call:increase_24h{provider="rainstorm", chain="nano"})
+      series: avg(avg_over_time(rpc_latency_milliseconds{provider="rainstorm", chain="nano"}[1h]))
+      regions:
+        - region: us-east
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="rainstorm", chain="nano", region="us-east"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="rainstorm", chain="nano", region="us-east"}[1h])
+        - region: eu-west
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="rainstorm", chain="nano", region="eu-west"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="rainstorm", chain="nano", region="eu-west"}[1h])
+        - region: ap-southeast
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="rainstorm", chain="nano", region="sgp"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="rainstorm", chain="nano", region="sgp"}[1h])
+
+  - slug: nanoslo
+    name: NanOslo
+    endpoint: https://nanoslo.0x.no/proxy
+    tag: NanOslo community public Nano node RPC proxy, no API key required (5,000 requests a day per client)
+    formula: "50th percentile over 24h of client-side round-trip latency (ms) for a block_count POST sent every 60s from 3 regions to nanoslo.0x.no/proxy."
+    queries:
+      p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="nanoslo", chain="nano"})
+      p90: avg(ocb:rpc_latency_milliseconds:p90_24h{provider="nanoslo", chain="nano"})
+      p99: avg(ocb:rpc_latency_milliseconds:p99_24h{provider="nanoslo", chain="nano"})
+      mean: avg(ocb:rpc_latency_milliseconds:mean_24h{provider="nanoslo", chain="nano"})
+      success: sum(ocb:rpc_call:ok_rate_24h{provider="nanoslo", chain="nano"}) / sum(ocb:rpc_call:rate_24h{provider="nanoslo", chain="nano"})
+      sample_size: sum(ocb:rpc_call:increase_24h{provider="nanoslo", chain="nano"})
+      series: avg(avg_over_time(rpc_latency_milliseconds{provider="nanoslo", chain="nano"}[1h]))
+      regions:
+        - region: us-east
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="nanoslo", chain="nano", region="us-east"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="nanoslo", chain="nano", region="us-east"}[1h])
+        - region: eu-west
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="nanoslo", chain="nano", region="eu-west"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="nanoslo", chain="nano", region="eu-west"}[1h])
+        - region: ap-southeast
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="nanoslo", chain="nano", region="sgp"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="nanoslo", chain="nano", region="sgp"}[1h])
+
+  - slug: bitrequest
+    name: Bitrequest
+    endpoint: https://www.bitrequest.app:8020
+    tag: Public Nano node RPC run by the Bitrequest point-of-sale app, no API key required (5,000 requests a day per client)
+    formula: "50th percentile over 24h of client-side round-trip latency (ms) for a block_count POST sent every 60s from 3 regions to www.bitrequest.app:8020."
+    queries:
+      p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="bitrequest", chain="nano"})
+      p90: avg(ocb:rpc_latency_milliseconds:p90_24h{provider="bitrequest", chain="nano"})
+      p99: avg(ocb:rpc_latency_milliseconds:p99_24h{provider="bitrequest", chain="nano"})
+      mean: avg(ocb:rpc_latency_milliseconds:mean_24h{provider="bitrequest", chain="nano"})
+      success: sum(ocb:rpc_call:ok_rate_24h{provider="bitrequest", chain="nano"}) / sum(ocb:rpc_call:rate_24h{provider="bitrequest", chain="nano"})
+      sample_size: sum(ocb:rpc_call:increase_24h{provider="bitrequest", chain="nano"})
+      series: avg(avg_over_time(rpc_latency_milliseconds{provider="bitrequest", chain="nano"}[1h]))
+      regions:
+        - region: us-east
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="bitrequest", chain="nano", region="us-east"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="bitrequest", chain="nano", region="us-east"}[1h])
+        - region: eu-west
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="bitrequest", chain="nano", region="eu-west"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="bitrequest", chain="nano", region="eu-west"}[1h])
+        - region: ap-southeast
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="bitrequest", chain="nano", region="sgp"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="bitrequest", chain="nano", region="sgp"}[1h])

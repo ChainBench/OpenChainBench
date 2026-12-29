@@ -123,6 +123,13 @@ const (
 	// iconStaleBlockGap: ICON produces one block every ~2 s,
 	// so 150 blocks ≈ 5 min.
 	iconStaleBlockGap uint64 = 150
+	// nanoStaleBlockGap: Nano has no chain height; the probe reads the
+	// node's cemented block count, which grows with every confirmed block
+	// on any account (about 0.5 per second when quiet, far more in bursts).
+	// 1000 blocks is about 30 min at the quiet rate and still clear of the
+	// 60 s probe stagger during a burst; synced nodes sit within a few
+	// dozen blocks of each other.
+	nanoStaleBlockGap uint64 = 1000
 )
 
 // chainTips tracks the highest block seen for each chain across all
@@ -361,6 +368,8 @@ func probeOne(ctx context.Context, c Chain, p Provider) {
 			block, result, latency, err = callVeChainBlock(probeCtx, p.URL)
 		case "icon":
 			block, result, latency, err = callICONBlock(probeCtx, p.URL)
+		case "nano":
+			block, result, latency, err = callNanoBlockCount(probeCtx, p.URL)
 		default:
 			block, hash, result, latency, err = callLatestBlock(probeCtx, p.URL)
 		}
@@ -420,6 +429,8 @@ func probeOne(ctx context.Context, c Chain, p Provider) {
 				gap = veChainStaleBlockGap
 			case "icon":
 				gap = iconStaleBlockGap
+			case "nano":
+				gap = nanoStaleBlockGap
 			}
 			// Per-chain override wins over the Kind default (config.go).
 			if c.StaleGap > 0 {
@@ -445,7 +456,8 @@ func probeOne(ctx context.Context, c Chain, p Provider) {
 		case "solana", "polkadot", "cosmos", "starknet", "stellar",
 			"sui", "aptos", "xrpl", "algorand", "gram",
 			"near", "flow", "hedera", "ckb", "multiversx", "neo",
-			"tezos", "antelope", "waves", "vechain", "icon", "dogecoin", "zcash", "bitcoin-cash", "litecoin":
+			"tezos", "antelope", "waves", "vechain", "icon", "dogecoin", "zcash", "bitcoin-cash", "litecoin",
+			"nano":
 			// no consensus participation
 		default:
 			if result == "ok" || result == "stale" {
@@ -1599,6 +1611,64 @@ func callICONBlock(ctx context.Context, url string) (height uint64, result strin
 		return 0, "jsonrpc_err", latencyMs, fmt.Errorf("icon block missing height")
 	}
 	return uint64(blk.Result.Height), "ok", latencyMs, nil
+}
+
+// nanoBlockCount is the Nano node RPC response for block_count. Counts are
+// decimal strings; a failed call answers {"error": "..."} with HTTP 200.
+type nanoBlockCount struct {
+	Count    string `json:"count"`
+	Cemented string `json:"cemented"`
+	Error    string `json:"error"`
+}
+
+// callNanoBlockCount probes a Nano node via the block_count RPC action
+// (POST {"action":"block_count"}). Nano is a block lattice with one chain per
+// account and no global height, so the cemented (confirmed) block count
+// stands in for it. Staleness uses nanoStaleBlockGap in probeOne.
+func callNanoBlockCount(ctx context.Context, url string) (cemented uint64, result string, latencyMs float64, err error) {
+	body := []byte(`{"action":"block_count"}`)
+	req, _ := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "OpenChainBench/1.0 (+https://openchainbench.com)")
+	client := &http.Client{Timeout: probeTimeout}
+
+	start := time.Now()
+	resp, err := client.Do(req)
+	latencyMs = float64(time.Since(start).Nanoseconds()) / 1e6
+
+	if err != nil {
+		if ctx.Err() != nil || strings.Contains(err.Error(), "deadline exceeded") || strings.Contains(err.Error(), "Timeout") {
+			return 0, "timeout", latencyMs, err
+		}
+		return 0, "http_err", latencyMs, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != 200 {
+		_, _ = io.Copy(io.Discard, resp.Body)
+		return 0, "http_err", latencyMs, fmt.Errorf("status %d", resp.StatusCode)
+	}
+
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxProbeResponseBytes))
+	if err != nil {
+		return 0, "http_err", latencyMs, err
+	}
+	return parseNanoBlockCount(raw, latencyMs)
+}
+
+func parseNanoBlockCount(raw []byte, latencyMs float64) (uint64, string, float64, error) {
+	var r nanoBlockCount
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return 0, "http_err", latencyMs, err
+	}
+	if r.Error != "" {
+		return 0, "jsonrpc_err", latencyMs, fmt.Errorf("nano error: %s", r.Error[:min(len(r.Error), 80)])
+	}
+	n, err := strconv.ParseUint(r.Cemented, 10, 64)
+	if err != nil || n == 0 {
+		return 0, "jsonrpc_err", latencyMs, fmt.Errorf("nano block_count missing cemented: %q", r.Cemented[:min(len(r.Cemented), 40)])
+	}
+	return n, "ok", latencyMs, nil
 }
 
 // callNeoBlockCount probes a NEO N3 node via getblockcount JSON-RPC.
