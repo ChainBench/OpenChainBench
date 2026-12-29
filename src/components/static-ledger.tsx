@@ -31,7 +31,13 @@ export function StaticLedger({
    *  declared-and-present filter. Omitted means no claim. */
   regionCount?: number;
 }) {
-  const rows = rankResults(displayResults(benchmark.results), benchmark.higherIsBetter);
+  // Same pruning as the interactive ledger (ledger-table.tsx): an all-zero
+  // row is a missing figure unless the bench says 0 is an answer. Without
+  // it the server table printed "$0" rows the live table hides (benches 331
+  // and 332, where 0 means above 1% at every probed amount).
+  const nonZero = (r: (typeof benchmark.results)[number]) =>
+    benchmark.zeroIsAValue || r.ms.p50 !== 0 || r.ms.p90 !== 0 || r.ms.p99 !== 0 || (r.ms.mean ?? 0) !== 0;
+  const rows = rankResults(displayResults(benchmark.results).filter(nonZero), benchmark.higherIsBetter);
   if (rows.length === 0) return null;
   const chain = rpcChainLabel(benchmark);
   const pausedOn = isStaleBench(benchmark) && benchmark.lastRunAt ? benchmark.lastRunAt.slice(0, 10) : null;
