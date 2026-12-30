@@ -31,6 +31,7 @@ Layer 1 (the EVM rollups on the L2 tab are listed in `config.go`; they use the E
 | aptos | Aptos | `/v1/estimate_gas_price` (3 tiers) × 63 gas units |
 | near | NEAR | `gas_price` × transfer gas from `EXPERIMENTAL_protocol_config` (cached 1 h) |
 | icp | ICP | ledger transfer fee from Rosetta `/construction/metadata` (10000 e8s) |
+| nano | Nano | no protocol fee: 0 raw, reported while `block_count` from a node returns a cemented count |
 
 ## Environment
 

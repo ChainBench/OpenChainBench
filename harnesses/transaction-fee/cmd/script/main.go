@@ -120,12 +120,14 @@ func runChainLoop(ch ChainConfig, interval time.Duration) {
 			return
 		}
 		price := getPrice(ch.MobulaSlug)
-		if price <= 0 {
+		if price <= 0 && !allZeroFee(samples) {
 			fmt.Printf("[%s] missing USD price for %s, skipping emit\n", ch.Slug, ch.MobulaSlug)
 			healthOK.WithLabelValues(ch.Slug, ch.Layer).Set(0)
 			return
 		}
-		priceUSDGauge.WithLabelValues(ch.Slug, ch.Layer).Set(price)
+		if price > 0 {
+			priceUSDGauge.WithLabelValues(ch.Slug, ch.Layer).Set(price)
+		}
 		for _, s := range samples {
 			feeNativeGauge.WithLabelValues(ch.Slug, s.Tier, ch.Layer).Set(s.NativeFee)
 			usd := s.UsdFee
@@ -181,6 +183,8 @@ func nativeToUSD(ch ChainConfig, native, priceUSD float64) float64 {
 		decimals = 24 // yoctoNEAR
 	case KindICP:
 		decimals = 8 // e8s
+	case KindNano:
+		decimals = 30 // raw
 	default:
 		decimals = 18
 	}
@@ -235,6 +239,21 @@ type Fetcher interface {
 
 // getFetcher picks the right fetcher implementation for a chain.
 // Wired up by per-chain files via init() registering into this map.
+// allZeroFee reports whether every sample is a zero fee (Nano). Zero native
+// units are $0 at any price, so such a row is emitted even while the price
+// lookup is failing; any non-zero fee still needs a price.
+func allZeroFee(samples []FeeSample) bool {
+	if len(samples) == 0 {
+		return false
+	}
+	for _, s := range samples {
+		if s.NativeFee != 0 || s.UsdFee != 0 {
+			return false
+		}
+	}
+	return true
+}
+
 var fetcherRegistry = map[ChainKind]Fetcher{}
 
 func registerFetcher(k ChainKind, f Fetcher) {
