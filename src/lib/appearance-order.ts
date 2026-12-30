@@ -12,6 +12,10 @@ export function hasFigure({ rank, unrankedCohort, zeroIsAValue, result }: Measur
   return (rank > 0 || shownUnranked) && (result.ms.p50 !== 0 || zeroIsAValue === true);
 }
 
+export function isRankedWithFigure(appearance: Measured): boolean {
+  return appearance.rank > 0 && hasFigure(appearance);
+}
+
 export function orderByShownRank<T extends Standing & Measured & { benchmark: { title: string } }>(
   appearances: readonly T[],
   offPinStanding: (appearance: T) => Standing | undefined,

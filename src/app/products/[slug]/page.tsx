@@ -15,10 +15,6 @@ function livingAppearances<T extends { benchmark: { slug: string } }>(xs: T[]): 
     (a) => !REMOVED_BENCH_SLUGS.has(a.benchmark.slug) && !isDevOnlyBench(a.benchmark.slug),
   );
 }
-
-function appearanceKey(a: { benchmark: { slug: string }; tier?: string }): string {
-  return a.tier ? `${a.benchmark.slug}#${a.tier}` : a.benchmark.slug;
-}
 import { notFound, permanentRedirect } from "next/navigation";
 import { isPrivacyBench } from "@/components/privacy-coins/bench-switch";
 import Link from "next/link";
@@ -65,7 +61,7 @@ import { getTradingAppHistory } from "@/lib/trading-app-history";
 import { fetchBridgeHub } from "@/lib/bridge-hub-stats";
 import { OutboundLink } from "@/components/outbound-link";
 import { noFigureLabel, noRankLabel } from "@/lib/no-figure-label";
-import { hasFigure, orderByShownRank } from "@/lib/appearance-order";
+import { hasFigure, isRankedWithFigure, orderByShownRank } from "@/lib/appearance-order";
 import { offPinCoverage } from "@/lib/off-pin-coverage";
 import { loadOffPinView, type OffPinView } from "@/lib/off-pin-view";
 import { WalletVendorPricing, walletVendorHeadline, fmtWalletBill } from "@/components/wallet-vendor-pricing";
@@ -75,6 +71,10 @@ import { PaymasterVendorPricing, paymasterVendorHeadline, fmtPaymasterBill } fro
 /** The benches whose figure is a published price, not a measurement. */
 const PRICING_BENCHES = ["wallet-cost", "server-wallet-cost", "paymaster-cost"];
 import { fmtCostUSD } from "@/lib/cost-cell";
+
+function appearanceKey(a: { benchmark: { slug: string }; tier?: string }): string {
+  return a.tier ? `${a.benchmark.slug}#${a.tier}` : a.benchmark.slug;
+}
 
 /** "first to push on 62% of its blocks": a race bench's share of wins in
  *  prose. The share panel's label names the race. */
@@ -281,7 +281,7 @@ export async function generateMetadata({
   // "As of" belongs in the page body (TL;DR, JSON-LD dateModified), not
   // in 22 characters of the snippet.
   const metaRanked = [...appearances]
-    .filter((a) => a.rank > 0 && a.result.ms.p50 !== 0)
+    .filter(isRankedWithFigure)
     // Tie-break on the size of the field a rank was earned in (#1 of 6
     // before #1 of 2), then the title; the alphabetical break opened
     // PublicNode's snippet with Akash and Arbitrum Nova (audit 2026-09-21).
@@ -704,11 +704,7 @@ export default async function ProviderPage({
   // and made every /products/* page look near-duplicate to Bing (SEO audit
   // 2026-07-05: only 2 of ~5000 pages indexed). Each sentence is derived
   // from live measurements — no editorial claim.
-  // A published price of $0 is a value (Circle bills a 20-wallet bot
-  // nothing), not a missing measurement.
-  const rankedAppearances = sorted.filter(
-    (a) => a.rank > 0 && (a.result.ms.p50 !== 0 || PRICING_BENCHES.includes(a.benchmark.slug)),
-  );
+  const rankedAppearances = sorted.filter(isRankedWithFigure);
   const topLines: string[] = [];
   for (const a of rankedAppearances.slice(0, 4)) {
     // A published price whole, as the rows below print it ($51,299, not
@@ -1412,7 +1408,7 @@ export default async function ProviderPage({
             // No figure on the pinned chain but measured on other tabs: say so.
             const offPin = hasData || pinView ? null : offPinCoverage(a.benchmark, a.result.slug);
             return (
-              <li key={a.tier ? `${a.benchmark.slug}#tier=${a.tier}` : a.benchmark.slug}>
+              <li key={appearanceKey(a)}>
                 <RowLink
                   href={
                     canLink(a.benchmark.slug)

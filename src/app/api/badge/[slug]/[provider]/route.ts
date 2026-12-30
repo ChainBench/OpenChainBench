@@ -37,6 +37,7 @@ import { defaultViewLabel } from "@/lib/bench-view";
 import { fmtUnit } from "@/lib/format";
 import { resolveBadgeScope } from "@/lib/badge-scope";
 import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
+import { sharedRank } from "@/lib/shared-rank";
 import { PROVIDER_RE, SLUG_RE } from "@/lib/slug";
 import { matchesChainSlug } from "@/lib/chain-aliases";
 import type { Benchmark } from "@/types/benchmark";
@@ -60,11 +61,14 @@ const W_MIN = 300;
 const W_MAX = 760;
 
 function rankOf(
-  results: { slug: string; ms: { p50: number } }[],
+  { results, higherIsBetter, zeroIsAValue }: Benchmark,
   providerSlug: string,
-  higherIsBetter: boolean,
 ): { rank: number; total: number; value: number } | null {
-  const live = results.filter((r) => r.ms.p50 > 0);
+  const live = results.filter(
+    (r) =>
+      r.ms.p50 > 0 ||
+      (zeroIsAValue && r.ms.p50 === 0 && !r.unrankedLabel && r.availability !== "unavailable"),
+  );
   if (live.length === 0) return null;
   const sorted = [...live].sort((a, b) =>
     higherIsBetter ? b.ms.p50 - a.ms.p50 : a.ms.p50 - b.ms.p50,
@@ -73,7 +77,11 @@ function rankOf(
     (r) => r.slug.toLowerCase() === providerSlug.toLowerCase(),
   );
   if (idx === -1) return null;
-  return { rank: idx + 1, total: sorted.length, value: sorted[idx].ms.p50 };
+  return {
+    rank: sharedRank(sorted.map((r) => r.ms.p50), idx),
+    total: sorted.length,
+    value: sorted[idx].ms.p50,
+  };
 }
 
 /**
@@ -94,7 +102,11 @@ function rankOfCell(
   const lower = providerSlug.toLowerCase();
   const idx = cell.findIndex((e) => e.slug.toLowerCase() === lower);
   if (idx === -1) return null;
-  return { rank: idx + 1, total: cell.length, value: cell[idx].p50 };
+  return {
+    rank: sharedRank(cell.map((e) => e.p50), idx),
+    total: cell.length,
+    value: cell[idx].p50,
+  };
 }
 
 function valueSuffix(b: Pick<Benchmark, "unit" | "valueKind">): string {
@@ -250,7 +262,7 @@ export async function GET(
   const r =
     scope.serve === "cell"
       ? scope.rank
-      : rankOf(b.results, provider, b.higherIsBetter);
+      : rankOf(b, provider);
   if (!r) return placeholderSvg(b.title);
 
   // Colour signals rank. green for #1, dark ink for everyone else.

@@ -15,6 +15,7 @@ import { loadProvidersFromBlob } from "@/lib/bench-blob";
 import { isHexAddressSlug } from "@/lib/slug-shape";
 import { defaultViewLabel } from "@/lib/bench-view";
 import { raceShareOf } from "@/lib/format";
+import { sharedRank } from "@/lib/shared-rank";
 
 export { isHexAddressSlug };
 import { loadSpecsUncached } from "@/lib/materialize/load";
@@ -467,6 +468,11 @@ export function rankProviders(b: Benchmark): ProviderResult[] {
   );
 }
 
+function sharedRanksBySlug(ranked: ProviderResult[]): Map<string, number> {
+  const values = ranked.map((r) => r.ms.p50);
+  return new Map(ranked.map((r, idx) => [r.slug.toLowerCase(), sharedRank(values, idx)]));
+}
+
 /**
  * Compute per-chain leadership for a bench. Bench must declare
  * `dimensions.chain` and have a non-empty `bestPerChain` for anything to be
@@ -547,8 +553,7 @@ export function buildProvidersFromBenches(benches: Benchmark[]): ProviderProfile
     // doesn't disappear when an upstream harness is temporarily down
     // (which would otherwise hide ~80% of products locally).
     const ranked = b.status === "live" ? rankProviders(b) : [];
-    const rankBySlug = new Map<string, number>();
-    ranked.forEach((r, idx) => rankBySlug.set(r.slug.toLowerCase(), idx));
+    const rankBySlug = sharedRanksBySlug(ranked);
     const total = ranked.length;
 
     // Per-chain ranks (soft signal — see rankPerChainForBench notes).
@@ -566,8 +571,8 @@ export function buildProvidersFromBenches(benches: Benchmark[]): ProviderProfile
       // Ranking is per-bench, so look up the rank by the result's own
       // slug (the bench knows it under its original name), not the
       // canonical key.
-      const idx = rankBySlug.get(r.slug.toLowerCase());
-      const isRanked = idx !== undefined;
+      const rank = rankBySlug.get(r.slug.toLowerCase()) ?? 0;
+      const isRanked = rank > 0;
       // Collect per-chain rank for this provider on this bench (if any).
       const rankPerChain: Record<string, { rank: number; totalRanked: number }> = {};
       for (const [chain, perProvider] of Object.entries(perChainRanks)) {
@@ -593,7 +598,7 @@ export function buildProvidersFromBenches(benches: Benchmark[]): ProviderProfile
         for (const entry of Object.values(rankPerChain)) {
           if (entry.rank === 1) winsEarned += 1;
         }
-      } else if (isRanked && idx === 0) {
+      } else if (rank === 1) {
         winsEarned = 1;
       }
 
@@ -619,7 +624,7 @@ export function buildProvidersFromBenches(benches: Benchmark[]): ProviderProfile
           cellRanks: b.cellRanks,
         },
         result: r,
-        rank: isRanked ? (idx as number) + 1 : 0,
+        rank,
         totalRanked: total,
         ...(hasPerChain ? { rankPerChain } : {}),
         ...(isRanked && b.zeroIsAValue ? { zeroIsAValue: true } : {}),
@@ -689,15 +694,13 @@ export function buildProvidersFromBenches(benches: Benchmark[]): ProviderProfile
         b.dimensions?.tier?.find((t) => t.value === tier)?.ranked === false;
       const cohortRanked =
         b.status === "live" && !unrankedCohort ? rankProviders({ ...b, results: rows }) : [];
-      const cohortRankBySlug = new Map<string, number>();
-      cohortRanked.forEach((r, idx) => cohortRankBySlug.set(r.slug.toLowerCase(), idx));
+      const cohortRankBySlug = sharedRanksBySlug(cohortRanked);
       for (const r of rows) {
         const canon = canonicalize(r.slug);
         const key = canon.slug;
         const existing = byKey.get(key);
-        const idx = cohortRankBySlug.get(r.slug.toLowerCase());
-        const isRanked = idx !== undefined;
-        const winsEarned = isRanked && idx === 0 ? 1 : 0;
+        const rank = cohortRankBySlug.get(r.slug.toLowerCase()) ?? 0;
+        const winsEarned = rank === 1 ? 1 : 0;
         const appearance: ProviderAppearance = {
           benchmark: {
             slug: b.slug,
@@ -720,7 +723,7 @@ export function buildProvidersFromBenches(benches: Benchmark[]): ProviderProfile
             cellRanks: b.cellRanks,
           },
           result: r,
-          rank: isRanked ? (idx as number) + 1 : 0,
+          rank,
           totalRanked: cohortRanked.length,
           tier,
           ...(unrankedCohort ? { unrankedCohort: true } : {}),
