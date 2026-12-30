@@ -3,7 +3,8 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { getProviderRegistry } from "@/data/provider-registry";
 import { logoPath } from "@/lib/logo-manifest";
-import { canonicalize } from "./providers";
+import { perpFeesBoard, perpFeesRow } from "@/test/benchmark";
+import { buildProvidersFromBenches, canonicalize } from "./providers";
 
 // The 2026-09-22 SEO audit: /hyperliquid/tuleep 308s to /products/tuleep,
 // which 404s, because the builder leaderboard publishes a short slug while
@@ -59,5 +60,35 @@ describe("reserve report issuers", () => {
     const entry = getProviderRegistry(slug);
     expect(entry?.url).toStartWith("https://");
     expect(entry?.description).toBeTruthy();
+  });
+});
+
+describe("buildProvidersFromBenches", () => {
+  const zero = { ...perpFeesRow("hyperliquid", undefined, 0), availability: "live" as const };
+  test.each([
+    ["a ranked zero is a value on a bench that counts 0", true, zero, true],
+    ["a ranked zero stays missing data elsewhere", false, zero, undefined],
+    ["an unranked row's placeholder zero stays missing data", true, { ...zero, unrankedLabel: "Not sold here" }, undefined],
+  ])("%s", (_, zeroIsAValue, row, expected) => {
+    const board = perpFeesBoard({ zeroIsAValue, results: [row, perpFeesRow("lighter")] });
+
+    const profile = buildProvidersFromBenches([board]).find((p) => p.slug === "hyperliquid");
+
+    expect(profile?.appearances[0].zeroIsAValue).toBe(expected);
+  });
+
+  const costs = { gains: 5, gmx: 5, lighter: 7 };
+  const rows = Object.entries(costs).map(([slug, p50]) => perpFeesRow(slug, undefined, p50));
+  test.each([
+    ["the headline cohort", { results: rows }],
+    ["a tier cohort", { results: [], tierResults: { keyed: rows } }],
+  ])("equal values share a rank and a win in %s", (_, over) => {
+    const profiles = buildProvidersFromBenches([perpFeesBoard(over)]);
+
+    const standing = Object.keys(costs).map((slug) => {
+      const profile = profiles.find((p) => p.slug === slug);
+      return [profile?.appearances[0].rank, profile?.wins];
+    });
+    expect(standing).toEqual([[1, 1], [1, 1], [3, 0]]);
   });
 });

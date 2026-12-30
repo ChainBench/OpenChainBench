@@ -116,16 +116,16 @@ func variationalMid(base *variationalQuote) (float64, error) {
 	if bid <= 0 || ask <= 0 {
 		return 0, errMalformedBook
 	}
-	if bid > ask {
-		return 0, errCrossedBook
-	}
-	return (bid + ask) / 2, nil
+	return bookMid(bid, ask)
 }
 
 func variationalSpreadBps(q *variationalQuote, mid float64) (float64, error) {
 	ask := float64(q.Ask)
 	if ask <= 0 {
 		return 0, errMalformedBook
+	}
+	if ask < mid {
+		return 0, fmt.Errorf("%w: ask %.4f below mid %.4f", errCrossedBook, ask, mid)
 	}
 	return (ask - mid) / mid * bpsPerUnit, nil
 }
@@ -145,6 +145,10 @@ func applyVariationalTiers(
 			continue
 		}
 		spread, err := variationalSpreadBps(q, mid)
+		if errors.Is(err, errCrossedBook) {
+			s.SkippedTiers = append(s.SkippedTiers, notionalLabel(n))
+			continue
+		}
 		if err != nil {
 			return err
 		}

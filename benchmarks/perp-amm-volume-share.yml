@@ -68,7 +68,7 @@ faq:
   - q: "How does this differ from perp-volume-share?"
     a: "perp-volume-share covers the full cohort including orderbook venues (Hyperliquid, dYdX, Lighter, GRVT etc.). This bench isolates AMM-style venues so the comparison is within a single execution model."
   - q: "Why not include Variational?"
-    a: "Variational's public API (api.variational.io) fails to resolve. No authenticated or public alternative endpoint currently provides rolling 24h volume. The venue will be added once a reliable source becomes available."
+    a: "This benchmark does not read Variational's volume yet. Variational publishes a rolling 24h volume on its public stats endpoint, the one the perp-fees benchmark reads its quotes from, so the venue can be added."
   - q: "Why not include Drift or Jupiter Perps?"
     a: "Drift's public REST surface is currently blocked for automated probes and its API domain does not resolve. Jupiter Perps stats API (perps-stats.jup.ag) is suspended. Both are parked pending a working public endpoint."
   - q: "Why is SynFutures data sourced from CoinGecko instead of a direct API?"

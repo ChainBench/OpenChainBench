@@ -1,6 +1,7 @@
 import { loadBenchmark } from "@/lib/spec";
 import { rankProviders } from "@/lib/providers";
 import { raceShareOf } from "@/lib/format";
+import { sharedRank } from "@/lib/shared-rank";
 import { offPinCoverage } from "@/lib/off-pin-coverage";
 import type { Benchmark, ProviderResult } from "@/types/benchmark";
 
@@ -33,7 +34,7 @@ export function pickOffPinView(
     if (idx < 0) continue;
     const view: OffPinView = {
       chainLabel: label,
-      rank: idx + 1,
+      rank: sharedRank(ranked.map((r) => r.ms.p50), idx),
       totalRanked: ranked.length,
       result: ranked[idx],
       ...(raceShareOf(bench, ranked[idx].slug) ? { raceShare: raceShareOf(bench, ranked[idx].slug)! } : {}),
