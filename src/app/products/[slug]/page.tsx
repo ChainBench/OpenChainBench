@@ -65,7 +65,7 @@ import { getTradingAppHistory } from "@/lib/trading-app-history";
 import { fetchBridgeHub } from "@/lib/bridge-hub-stats";
 import { OutboundLink } from "@/components/outbound-link";
 import { noFigureLabel, noRankLabel } from "@/lib/no-figure-label";
-import { orderByShownRank } from "@/lib/appearance-order";
+import { hasFigure, orderByShownRank } from "@/lib/appearance-order";
 import { offPinCoverage } from "@/lib/off-pin-coverage";
 import { loadOffPinView, type OffPinView } from "@/lib/off-pin-view";
 import { WalletVendorPricing, walletVendorHeadline, fmtWalletBill } from "@/components/wallet-vendor-pricing";
@@ -1367,16 +1367,7 @@ export default async function ProviderPage({
         <ol className="mt-4 divide-y divide-rule border-y border-rule">
           {sorted.map((a) => {
             const catColor = CATEGORY_COLOR[a.benchmark.category];
-            // An unranked cohort (bench 282's free public endpoints) has a
-            // figure and no rank; on a bench where 0 is a value, $0 is that
-            // figure, not missing data.
-            const hasData =
-              // A spec-unranked row (Serialized and Metastreams on bench 305,
-              // "On-chain DEX price") has a figure and no rank, like an
-              // unranked cohort: it read "data warming up" with live data.
-              (a.rank > 0 ||
-                ((a.unrankedCohort === true || !!a.result.unrankedLabel) && a.result.availability !== "unavailable")) &&
-              (a.result.ms.p50 !== 0 || a.zeroIsAValue === true);
+            const hasData = hasFigure(a);
             const pinView = hasData
               ? null
               : offPinViews.get(appearanceKey(a)) ?? null;
