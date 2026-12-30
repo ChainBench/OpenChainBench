@@ -53,8 +53,11 @@ func runPolymarketWS(ctx context.Context, st *venueState) {
 // wsSession returns true if the session got at least one data frame.
 func wsSession(ctx context.Context, st *venueState, token string) bool {
 	dialStart := time.Now()
+	// Direct dial: the default client would take HTTP(S)_PROXY from the
+	// environment, and that proxy answered 402 (lapsed account, 2026-12).
 	c, _, err := websocket.Dial(ctx, polymarketWSURL, &websocket.DialOptions{
 		HTTPHeader: http.Header{"User-Agent": {userAgent}},
+		HTTPClient: &http.Client{Transport: makeTransport(false)},
 	})
 	if err != nil {
 		log.Printf("[ws][polymarket] dial failed: %v", err)

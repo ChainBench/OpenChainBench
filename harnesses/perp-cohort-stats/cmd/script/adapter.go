@@ -128,7 +128,6 @@ const (
 	// failing from reading as Gains failing on the error counters.
 	srcNovaNative       = "nova_native"
 	srcSynFuturesNative = "synfutures_native"
-	srcKiloExNative     = "kiloex_native"
 	srcOrderlyNative    = "orderly_native"
 	srcBackpackNative   = "backpack_native"
 	srcOndoNative       = "ondo_native"
@@ -197,8 +196,6 @@ func priorityMap(venue, metric string) []string {
 			return []string{srcPolymarketNative}
 		case "synfutures":
 			return []string{srcSynFuturesNative}
-		case "kiloex":
-			return []string{srcKiloExNative}
 		case "orderly":
 			return []string{srcOrderlyNative}
 		case "backpack":
@@ -577,7 +574,6 @@ func NewRouter(cfg *Config, now func() time.Time) *Router {
 		NewGainsNativeSource(),
 		NewNovaNativeSource(),
 		NewSynFuturesNativeSource(),
-		NewKiloExNativeSource(),
 		NewOrderlyNativeSource(),
 		NewBackpackNativeSource(),
 		NewPapertradeNativeSource(),

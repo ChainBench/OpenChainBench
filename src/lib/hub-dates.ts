@@ -39,7 +39,6 @@ export const HUB_PUBLISHED: Record<string, string> = {
   "/trading-apps": "2026-08-15",
   "/rwa": "2026-09-23",
   "/capital": "2026-09-25",
-  "/trading-agents": "2026-10-06",
   "/tools": "2026-10-13",
 };
 

@@ -273,9 +273,16 @@ func TestUnexplainedZeroFeeIsWithheldNotCrowned(t *testing.T) {
 	if got := testutil.ToFloat64(feeColumnOK.WithLabelValues("bnb")); got != 1 {
 		t.Fatalf("precondition: the bnb fee column must read healthy, got %v", got)
 	}
-	if n := testutil.CollectAndCount(feeRatePct); n != 3 {
-		// axiom/solana under two aliases, gmgn/bnb under one. Axiom on bnb: none.
-		t.Errorf("expected 3 take-rate series, got %d", n)
+	if n := testutil.CollectAndCount(feeRatePct); n != 4 {
+		// axiom/solana, axiom/all (Solana is all of its usable fee volume:
+		// coverage 66.7%), gmgn/bnb, and gmgn/all: gmgn has no Solana cell,
+		// and its cross-chain total used to be deleted with that missing
+		// cell (the bug behind basedbot on benches 206 and 207). Axiom on
+		// bnb: none.
+		t.Errorf("expected 4 take-rate series, got %d", n)
+	}
+	if got := testutil.ToFloat64(feeRatePct.WithLabelValues("gmgn", "all")); math.Abs(got-1.05) > 1e-9 {
+		t.Errorf("gmgn all-chains take rate = %v, want its bnb rate 1.05", got)
 	}
 	if got := testutil.ToFloat64(feeWithheld.WithLabelValues("axiom", "bnb")); got != 1 {
 		t.Errorf("axiom on bnb must be flagged withheld, got %v", got)
@@ -425,5 +432,41 @@ func TestImplausibleTakeRateIsWithheldOnThePerChainCellToo(t *testing.T) {
 	}
 	if got := testutil.ToFloat64(feeRatePct.WithLabelValues("gmgn", "base")); math.Abs(got-0.9966) > 1e-3 {
 		t.Errorf("gmgn base rate must be about 1%%, got %v", got)
+	}
+}
+
+// A platform with no activity on the headline chain (basedbot has none on
+// Solana) still has a cross-chain day. Dropping its Solana cell must not take
+// the `all` totals and health with it: that is what read it as unresponsive
+// on benches 206 and 207. Only the wallet metrics, copied from the headline
+// chain, leave `all`.
+func TestHeadlineAbsentPlatformKeepsCrossChainTotals(t *testing.T) {
+	resetAll()
+	now := time.Now()
+	d := day(now, 1)
+	publish([]sample{
+		mk("axiom", "solana", d, 1000, 10, 5, 4),
+		mk("basedbot", "base", d, 300, 3, 1, 2),
+		mk("basedbot", "bnb", d, 200, 2, 1, 1),
+	}, []string{"axiom", "basedbot"}, 2, now)
+
+	if got := testutil.ToFloat64(volumeUSD.WithLabelValues("basedbot", "all")); got != 500 {
+		t.Fatalf("all volume = %v, want 500", got)
+	}
+	if got := testutil.ToFloat64(txns.WithLabelValues("basedbot", "all")); got != 5 {
+		t.Fatalf("all txns = %v, want 5", got)
+	}
+	if got := testutil.ToFloat64(health.WithLabelValues("basedbot", "all")); got != 1 {
+		t.Fatalf("all health = %v, want 1", got)
+	}
+	if got := testutil.ToFloat64(dataDayUnix.WithLabelValues("basedbot", "all")); got != d {
+		t.Fatalf("all data day = %v, want %v", got, d)
+	}
+	if got := testutil.ToFloat64(health.WithLabelValues("basedbot", "solana")); got != 0 {
+		t.Fatalf("solana health = %v, want 0", got)
+	}
+	if n := testutil.CollectAndCount(wallets, "terminal_wallets"); n != 4 {
+		// axiom solana+all, basedbot base+bnb; no basedbot `all` wallets.
+		t.Fatalf("wallet series = %d, want 4", n)
 	}
 }

@@ -91,6 +91,7 @@ export function middleware(req: NextRequest) {
 // src/middleware.test.ts. Keep sorted by section, one path per line.
 export const config = {
   matcher: [
+    "/benchmarks/trading-agent-alpha",
     "/benchmarks/sui-rpc",
     "/benchmarks/interlay-rpc",
     "/benchmarks/warden-rpc",

@@ -1182,7 +1182,10 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v259: eleven chain RPC benches retire (sui, interlay, warden, stride, lisk, tac,
   //       moonriver, moonbeam, nolus, archway, etherlink) and sixteen keep their
   //       rows minus one dead provider each.
-  ["bench-unfiltered-v259", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v260: non-RPC cleanup: bebop v3, vest v3, head-lag per-provider samples,
+  //       basedbot cross-chain totals, kiloex, socket, 4 archived chains
+  //       out of 273, bench 284 retired.
+  ["bench-unfiltered-v260", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1620,7 +1623,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v250: lockstep with bench-unfiltered-v257 (bench 007 Variational).
   // v251: lockstep with bench-unfiltered-v258 (bench 335 nano-rpc).
   // v252: lockstep with bench-unfiltered-v259 (dead RPC providers and benches).
-  ["all-benchmarks-v252", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v253: lockstep with bench-unfiltered-v260 (non-RPC cleanup).
+  ["all-benchmarks-v253", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1969,7 +1973,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v164: lockstep with bench-unfiltered-v257 (bench 007 Variational).
   // v165: lockstep with bench-unfiltered-v258 (bench 335 nano-rpc).
   // v166: lockstep with bench-unfiltered-v259 (dead RPC providers and benches).
-  ["bench-filters-v166", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v167: lockstep with bench-unfiltered-v260 (non-RPC cleanup).
+  ["bench-filters-v167", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 

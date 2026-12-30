@@ -212,7 +212,26 @@ func pairGauges() []*prometheus.GaugeVec {
 // cohort read until 2026-09-27 froze on 2026-08-25 and was republished for 32
 // days with nothing in the metrics saying so.
 func dropPair(platform, chain string) {
+	dropPairKeepingTotals(platform, chain, false)
+}
+
+// dropPairKeepingTotals is dropPair for a platform that did publish on other
+// chains this cycle. The headline chain doubles as the `all` alias, and the
+// `all` slice of the summable metrics (volume, transactions, average trade,
+// fees, take rate) is a cross-chain total written before the drop loop. A
+// platform absent from the headline chain only (basedbot has no Solana
+// activity) used to lose those totals and its `all` health with the Solana
+// cell, so benches 206 and 207 read it as unresponsive. With keepTotals the
+// `all` alias loses only what was copied from the headline chain: the wallet
+// metrics, which have no honest cross-chain total.
+func dropPairKeepingTotals(platform, chain string, keepTotals bool) {
 	for _, alias := range aliasesFor(chain) {
+		if keepTotals && alias == aggregateChain {
+			wallets.DeleteLabelValues(platform, alias)
+			tradesPerWallet.DeleteLabelValues(platform, alias)
+			volumePerWalletUSD.DeleteLabelValues(platform, alias)
+			continue
+		}
 		for _, g := range pairGauges() {
 			g.DeleteLabelValues(platform, alias)
 		}
@@ -303,6 +322,9 @@ func publish(samples []sample, roster []string, maxAgeDays int, now time.Time) (
 		// precisely because part of it could not be measured.
 		feeVol float64
 		feeOK  bool
+		// day is the latest data day among the platform's chains, the `all`
+		// slice's own day once it no longer borrows the headline chain's.
+		day float64
 	}
 	tot := map[string]*totals{}
 
@@ -380,6 +402,9 @@ func publish(samples []sample, roster []string, maxAgeDays int, now time.Time) (
 		}
 		t.vol += s.Volume
 		t.tx += s.Txns
+		if s.DayUnix > t.day {
+			t.day = s.DayUnix
+		}
 		if feeUsable {
 			t.fee += s.Fees
 			t.feeVol += s.Volume
@@ -427,6 +452,7 @@ func publish(samples []sample, roster []string, maxAgeDays int, now time.Time) (
 			}
 		}
 		health.WithLabelValues(p, aggregateChain).Set(1)
+		dataDayUnix.WithLabelValues(p, aggregateChain).Set(t.day)
 	}
 
 	for chain := range chainSet {
@@ -444,7 +470,8 @@ func publish(samples []sample, roster []string, maxAgeDays int, now time.Time) (
 	for _, p := range roster {
 		for chain := range chainSet {
 			if !seen[p+"|"+chain] {
-				dropPair(p, chain)
+				t := tot[p]
+				dropPairKeepingTotals(p, chain, t != nil && t.vol > 0 && t.tx > 0)
 			}
 		}
 		chainBreadth.WithLabelValues(p).Set(float64(breadth[p]))
