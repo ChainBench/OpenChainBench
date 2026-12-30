@@ -819,6 +819,7 @@ export const SpecSchema = z
                 "rejects a selector pasted onto an expression. Put a `{...}` on " +
                 "the selector the slug belongs to.",
             ),
+          series: z.string().min(1).max(400).includes("{").optional(),
           /** The PromQL label that holds each provider's slug. Defaults to
            *  "builder"; other benches may use "provider", "venue", etc. */
           label_key: z.string().min(1).max(40).default("builder"),
