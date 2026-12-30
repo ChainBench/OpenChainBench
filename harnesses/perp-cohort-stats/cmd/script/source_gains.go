@@ -217,7 +217,7 @@ func gainsGroupClass(group string) (string, bool) {
 	// HYPE at the 1000x tier. Without it Nova's whole breadth read is
 	// withheld for one unknown group (see the unknown-group guard in
 	// markets()), which is the right default and the wrong outcome here.
-	case group == "crypto", group == "altcoins", group == "crypto-degen",
+	case strings.HasPrefix(group, "crypto"), group == "altcoins",
 		group == "hype-1000":
 		return classCrypto, true
 	case strings.HasPrefix(group, "forex"):

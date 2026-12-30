@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"math"
+	"slices"
 	"testing"
 	"time"
 )
@@ -83,6 +84,24 @@ func TestGainsMarkets_DelistedAndClasses(t *testing.T) {
 		if got[k] != v {
 			t.Fatalf("%s: got %q want %q (all: %v)", k, got[k], v, got)
 		}
+	}
+}
+
+func TestGainsMarkets_LadderGroupsAreCrypto(t *testing.T) {
+	var tv gainsTradingVariables
+	body := `{"groups":[{"name":"crypto-degen-ladder"},{"name":"crypto-top-ladder"},{"name":"indices"}],
+	  "pairs":[{"from":"BTCDEGEN","to":"USD","groupIndex":"0"},{"from":"BTC1000","to":"USD","groupIndex":"1"},{"from":"SPY","to":"USD","groupIndex":"2"}],
+	  "pairInfos":{"maxLeverages":[0,0,0]}}`
+	if err := json.Unmarshal([]byte(body), &tv); err != nil {
+		t.Fatal(err)
+	}
+	markets, unknown := gainsMarkets(tv)
+	if len(unknown) != 0 {
+		t.Fatalf("unknown groups: %v", unknown)
+	}
+	want := []gainsMarket{{"BTCDEGEN", classCrypto}, {"BTC1000", classCrypto}, {"SPY", classIndices}}
+	if !slices.Equal(markets, want) {
+		t.Fatalf("got %v want %v", markets, want)
 	}
 }
 
