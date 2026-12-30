@@ -227,6 +227,10 @@ export function unitSuffix(unit: string, value?: number): string {
   return " ms";
 }
 
+export function fmtSignedPct(value: number): string {
+  return `${value > 0 ? "+" : ""}${fmtUnit(value, "pct")}`;
+}
+
 /** Just the formatted number (no unit). used by BigNumber where the unit
  * is rendered separately for typography. */
 export function fmtValue(value: number, unit: string): string {
@@ -330,4 +334,12 @@ export function fmtHeadline(
       : "first";
   }
   return fmtUnit(value, bench.unit);
+}
+
+const PRICE_DIGITS = 6;
+
+export function fmtPriceUsd(value: number): string {
+  return `$${value.toLocaleString("en-US", {
+    maximumSignificantDigits: PRICE_DIGITS,
+  })}`;
 }
