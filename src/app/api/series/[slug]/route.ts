@@ -7,7 +7,7 @@ import {
   filterSig,
   injectLabels,
   loadSpecsUncached,
-  panelMetricQuery,
+  panelSeriesQuery,
   publishesPanelOnView,
   specToBenchmark,
   withFeesRemoved,
@@ -117,7 +117,7 @@ const getSeriesMapCached = unstable_cache(
         // injected explicitly. Omitting them pooled every chain into one
         // line while the head-lag view beside it moved per chain.
         const dims = dimensionLabels({ chain, region, kind, bucket, venue, tier });
-        const scoped = panelMetricQuery(panel, dims);
+        const scoped = panelSeriesQuery(panel, dims);
         const result: Record<string, (number | null)[]> = {};
         await Promise.all(
           spec.providers.map(async (p) => {
@@ -174,7 +174,7 @@ const getSeriesMapCached = unstable_cache(
           const sel = `${labelKey}="${escapePromLabelValue(p.slug)}"`;
           // Same raw spec, same reason as the 7d/30d path above.
           const dims = dimensionLabels({ chain, region, kind, bucket, venue, tier });
-          q = panelMetricQuery(panel, dims).replace("{", `{${sel},`);
+          q = panelSeriesQuery(panel, dims).replace("{", `{${sel},`);
         } else {
           const raw = p.queries?.series;
           q = raw && injectLabels(raw, seriesLabels);
