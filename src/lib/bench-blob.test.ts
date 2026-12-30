@@ -14,7 +14,7 @@ describe("providers wire format", () => {
     const profiles: ProviderProfile[] = [
       { slug: "a", name: "A", wins: 1, categories: ["RPCs"], appearances: [
         { benchmark: bench("x"), result, rank: 1, totalRanked: 3 },
-        { benchmark: bench("y"), result, rank: 2, totalRanked: 3 },
+        { benchmark: bench("y"), result, rank: 2, totalRanked: 3, zeroIsAValue: true },
       ] },
       { slug: "b", name: "B", wins: 0, categories: ["RPCs"], appearances: [
         { benchmark: bench("x"), result, rank: 2, totalRanked: 3 },

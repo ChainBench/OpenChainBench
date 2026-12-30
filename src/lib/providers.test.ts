@@ -76,4 +76,19 @@ describe("buildProvidersFromBenches", () => {
 
     expect(profile?.appearances[0].zeroIsAValue).toBe(expected);
   });
+
+  const costs = { gains: 5, gmx: 5, lighter: 7 };
+  const rows = Object.entries(costs).map(([slug, p50]) => perpFeesRow(slug, undefined, p50));
+  test.each([
+    ["the headline cohort", { results: rows }],
+    ["a tier cohort", { results: [], tierResults: { keyed: rows } }],
+  ])("equal values share a rank and a win in %s", (_, over) => {
+    const profiles = buildProvidersFromBenches([perpFeesBoard(over)]);
+
+    const standing = Object.keys(costs).map((slug) => {
+      const profile = profiles.find((p) => p.slug === slug);
+      return [profile?.appearances[0].rank, profile?.wins];
+    });
+    expect(standing).toEqual([[1, 1], [1, 1], [3, 0]]);
+  });
 });

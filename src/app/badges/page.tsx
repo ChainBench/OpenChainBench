@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getBenchmarksSafe } from "@/data/benchmarks";
 import { BadgesCatalog, type BadgePair } from "@/components/badges-catalog";
 import { pageMetadata } from "@/lib/page-metadata";
+import { sharedRank } from "@/lib/shared-rank";
 import { safeJsonLd, buildBreadcrumbJsonLd } from "@/lib/jsonld";
 import { SITE } from "@/data/site";
 import type { Benchmark } from "@/types/benchmark";
@@ -95,6 +96,7 @@ export default async function BadgesPage() {
     const sorted = [...livePr].sort((a, c) =>
       b.higherIsBetter ? c.ms.p50 - a.ms.p50 : a.ms.p50 - c.ms.p50,
     );
+    const values = sorted.map((r) => r.ms.p50);
     sorted.forEach((r, idx) => {
       pairs.push({
         benchSlug: b.slug,
@@ -102,7 +104,7 @@ export default async function BadgesPage() {
         benchCategory: b.category,
         providerSlug: r.slug,
         providerName: r.name,
-        rank: idx + 1,
+        rank: sharedRank(values, idx),
         total: sorted.length,
         dimensions: scopable,
       });
