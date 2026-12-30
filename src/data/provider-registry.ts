@@ -3725,7 +3725,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   },
   nanoslo: {
     description:
-      "NanOslo community public Nano node RPC proxy at nanoslo.0x.no/proxy. Keyless, 5,000 requests a day per client.",
+      "NanOslo community public Nano node RPC proxy at nanoslo.0x.no/proxy. Keyless, rate-limited per client.",
   },
   bitrequest: {
     url: "https://bitrequest.io",
