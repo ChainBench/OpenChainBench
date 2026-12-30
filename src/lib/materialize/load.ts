@@ -1702,10 +1702,8 @@ async function tryLoadLive(
       await Promise.all(
         spec.providers.map(async (p) => {
           const sel = `${panel.label_key}="${escapePromLabelValue(p.slug)}"`;
-          const q = panel.metric.includes("{")
-            ? panel.metric.replace("{", `{${sel},`)
-            : `${panel.metric}{${sel}}`;
-          const seriesQ = panel.series?.replace("{", `{${sel},`) ?? q;
+          const q = panelMetricQuery(panel, {}).replace("{", `{${sel},`);
+          const seriesQ = panelSeriesQuery(panel, {}).replace("{", `{${sel},`);
           const [v, s24, s7, s30] = await Promise.all([
             prom.scalar(q),
             prom.series(seriesQ, winSec, 72),

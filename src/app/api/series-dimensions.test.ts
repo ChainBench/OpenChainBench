@@ -95,6 +95,32 @@ describe("series beyond 24h follow the market and the bucket", () => {
   });
 });
 
+describe("a size panel beyond 24h", () => {
+  beforeEach(() => {
+    const perpFees = perpFeesBoard({
+      results: [perpFeesRow("lighter", undefined, 3)],
+      dimensions: { chain: [{ value: "ETH", label: "ETH" }, { value: "SOL", label: "SOL" }] },
+    });
+    mockSeriesSources(() => perpFees, () => null);
+  });
+
+  test.each([
+    ["7d", "", "ETH"],
+    ["7d", "&chain=sol", "SOL"],
+    ["90d", "", "ETH"],
+    ["1y", "", "ETH"],
+    ["90d", "&chain=sol", "SOL"],
+  ])("%s%s charts the raw gauge on %s", async (range, selection, chain) => {
+    const res = await callSeries("perp-fees", `range=${range}&raw=1&panel=all_in_1m${selection}`);
+
+    expect(res.status).toBe(200);
+    expect(promQueries).toContain(
+      `avg(perp_fees_all_in_bps_tier{venue="lighter",notional="1000000",chain="${chain}"})`,
+    );
+    expect(promQueries.filter((q) => !q.includes(`chain="${chain}"`))).toEqual([]);
+  });
+});
+
 describe("series edge cache", () => {
   test.each([
     ["24h", "public, s-maxage=300, stale-while-revalidate=900"],

@@ -175,7 +175,8 @@ export async function fetchPerpAssetPagesFresh(): Promise<PerpAssetPagesSnapshot
     { f24: f24a, f7: f7a, f30: f30a, n30: n30a },
     { f24: f24b, f7: f7b, f30: f30b, n30: n30b },
   ];
-  if (f24a.length === 0 || allIn.length === 0 || f30a.length === 0 || f7a.length === 0) return null;
+  const required = [f24a, f7a, f30a, n30a, allIn, taker, tier100k, fill100k];
+  if (required.some((block) => block.length === 0)) return null;
 
   const assets: PerpAssetCode[] = ["ETH", "BTC", "SOL"];
   const out = {} as Record<PerpAssetCode, PerpAssetPageData>;
