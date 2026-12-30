@@ -3713,6 +3713,25 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
     description:
       "iconblockchain.xyz community-operated public ICON RPC node. Keyless icx_getLastBlock endpoint.",
   },
+  // ─── Nano providers (bench 335) ──────────────────────────────────────
+  natrium: {
+    url: "https://natrium.io",
+    description:
+      "Natrium is an open-source Nano wallet. Its backend exposes a keyless public Nano node RPC at app.natrium.io/api.",
+  },
+  rainstorm: {
+    description:
+      "Rainstorm community public Nano node RPC at rainstorm.city/api. Keyless, 5,000 requests a day per client.",
+  },
+  nanoslo: {
+    description:
+      "NanOslo community public Nano node RPC proxy at nanoslo.0x.no/proxy. Keyless, rate-limited per client.",
+  },
+  bitrequest: {
+    url: "https://bitrequest.io",
+    description:
+      "Bitrequest is a crypto point-of-sale app. It runs a keyless public Nano node RPC at www.bitrequest.app:8020.",
+  },
   // ─── Union providers (bench 253) ─────────────────────────────────────
   "nodes-guru": {
     url: "https://nodes.guru",

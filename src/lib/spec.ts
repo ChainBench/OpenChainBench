@@ -1178,7 +1178,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v255: benches 331 and 332: p90, p99 and mean follow a median of 0, so the row is pruned.
   // v256: BlockVectra joins the Sonic and Berachain public RPC cohorts.
   // v257: bench 007 serves Variational on production.
-  ["bench-unfiltered-v257", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v258: bench 335 nano-rpc arrives with four Nano node operators.
+  ["bench-unfiltered-v258", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1614,7 +1615,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v248: lockstep with bench-unfiltered-v255 (size median).
   // v249: lockstep with bench-unfiltered-v256 (BlockVectra joins the Sonic and Berachain public RPC cohorts).
   // v250: lockstep with bench-unfiltered-v257 (bench 007 Variational).
-  ["all-benchmarks-v250", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v251: lockstep with bench-unfiltered-v258 (bench 335 nano-rpc).
+  ["all-benchmarks-v251", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1961,7 +1963,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v162: lockstep with bench-unfiltered-v255 (size median).
   // v163: lockstep with bench-unfiltered-v256 (BlockVectra joins the Sonic and Berachain public RPC cohorts).
   // v164: lockstep with bench-unfiltered-v257 (bench 007 Variational).
-  ["bench-filters-v164", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v165: lockstep with bench-unfiltered-v258 (bench 335 nano-rpc).
+  ["bench-filters-v165", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
