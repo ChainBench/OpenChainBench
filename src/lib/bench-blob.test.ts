@@ -34,13 +34,15 @@ describe("providers wire format", () => {
 });
 
 describe("loadBenchViewFromBlob outside production", () => {
-  const publicBoard = perpFeesBoard({ results: [perpFeesRow("hyperliquid", "dex")] });
+  const STAGED = "evm-quote-latency";
+  const publicBoard = perpFeesBoard({ slug: STAGED, results: [perpFeesRow("kyberswap", "dex")] });
   const stagingBoard = perpFeesBoard({
-    results: [perpFeesRow("variational", "dex"), perpFeesRow("hyperliquid", "dex")],
+    slug: STAGED,
+    results: [perpFeesRow("lcx", "dex"), perpFeesRow("kyberswap", "dex")],
   });
   const blobs = new Map<string, unknown>();
   const variant = (sig: string, b: Benchmark) =>
-    blobs.set(`/variants/perp-fees/${encodeURIComponent(sig)}.json`, { v: 1, builtAt: 1, slug: "perp-fees", sig, bench: b });
+    blobs.set(`/variants/${STAGED}/${encodeURIComponent(sig)}.json`, { v: 1, builtAt: 1, slug: STAGED, sig, bench: b });
   const rows = (b: Benchmark | null) => b?.results.map((r) => r.slug);
   let server: ReturnType<typeof Bun.serve>;
 
@@ -59,18 +61,18 @@ describe("loadBenchViewFromBlob outside production", () => {
   beforeEach(() => {
     process.env.AGGREGATE_BLOB_BASE_URL = `http://127.0.0.1:${server.port}`;
     blobs.clear();
-    blobs.set("/benches/perp-fees.json", { v: 1, builtAt: 1, slug: "perp-fees", bench: publicBoard });
+    blobs.set(`/benches/${STAGED}.json`, { v: 1, builtAt: 1, slug: STAGED, bench: publicBoard });
     variant("staging", stagingBoard);
   });
 
   afterAll(() => server.stop(true));
 
   test("the board reads the staging blob", async () => {
-    expect(rows(await loadBenchViewFromBlob("perp-fees", ""))).toEqual(["variational", "hyperliquid"]);
+    expect(rows(await loadBenchViewFromBlob(STAGED, ""))).toEqual(["lcx", "kyberswap"]);
   });
 
   test("the board falls back to the public blob", async () => {
-    blobs.delete("/variants/perp-fees/staging.json");
-    expect(rows(await loadBenchViewFromBlob("perp-fees", ""))).toEqual(["hyperliquid"]);
+    blobs.delete(`/variants/${STAGED}/staging.json`);
+    expect(rows(await loadBenchViewFromBlob(STAGED, ""))).toEqual(["kyberswap"]);
   });
 });

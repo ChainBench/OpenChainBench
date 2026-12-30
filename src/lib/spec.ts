@@ -1164,7 +1164,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v248: benches 043, 117, 271 and 272 name their ledger columns.
   // v249: bench 317 drops Nova x500 and Nova BTC x1000.
   // v250: benches 331 and 332: p90, p99 and mean follow a median of 0, so the row is pruned.
-  ["bench-unfiltered-v250", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v251: bench 007 serves Variational on production.
+  ["bench-unfiltered-v251", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1592,7 +1593,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v241: lockstep with bench-unfiltered-v248 (benches 043, 117, 271 and 272 name their ledger columns).
   // v242: lockstep with bench-unfiltered-v249 (bench 317 drops Nova).
   // v243: lockstep with bench-unfiltered-v250 (size median).
-  ["all-benchmarks-v243", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v244: lockstep with bench-unfiltered-v251 (bench 007 Variational).
+  ["all-benchmarks-v244", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1932,7 +1934,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v156: lockstep with bench-unfiltered-v248 (benches 043, 117, 271 and 272 name their ledger columns).
   // v157: lockstep with bench-unfiltered-v249 (bench 317 drops Nova).
   // v158: lockstep with bench-unfiltered-v250 (size median).
-  ["bench-filters-v158", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v159: lockstep with bench-unfiltered-v251 (bench 007 Variational).
+  ["bench-filters-v159", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
