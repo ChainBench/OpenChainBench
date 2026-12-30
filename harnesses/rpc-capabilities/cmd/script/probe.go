@@ -129,6 +129,8 @@ const (
 	// 1000 blocks is about 30 min at the quiet rate and still clear of the
 	// 60 s probe stagger during a burst; synced nodes sit within a few
 	// dozen blocks of each other.
+	// Trade-off: a frozen node can stay "ok" for about 30 min when the
+	// network is quiet; the nano-rpc page states this.
 	nanoStaleBlockGap uint64 = 1000
 )
 
@@ -1625,6 +1627,10 @@ type nanoBlockCount struct {
 // (POST {"action":"block_count"}). Nano is a block lattice with one chain per
 // account and no global height, so the cemented (confirmed) block count
 // stands in for it. Staleness uses nanoStaleBlockGap in probeOne.
+// Rainstorm, NanOslo and Bitrequest answer block_count from a caching proxy
+// in front of the node, so their latency is the proxy's round trip; the page
+// methodology says so (account_info would not give a global height for the
+// stale check).
 func callNanoBlockCount(ctx context.Context, url string) (cemented uint64, result string, latencyMs float64, err error) {
 	body := []byte(`{"action":"block_count"}`)
 	req, _ := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
