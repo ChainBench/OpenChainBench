@@ -14,8 +14,6 @@ import (
 
 const (
 	gainsCarryCollateral  = "USDC"
-	gainsDegenGroup       = "crypto-degen"
-	gainsDegenSuffix      = "DEGEN"
 	gainsQuote            = "USD"
 	gainsDelistedLeverage = 1000
 	gainsTokenScale       = 1e18
@@ -29,12 +27,16 @@ const (
 	gainsSecondsPerYear   = 365 * 24 * 60 * 60
 )
 
-func gainsCrypto(group string) bool {
+func gainsCryptoBase(group, from string) (string, bool) {
 	switch group {
-	case "crypto", "altcoins", gainsDegenGroup:
-		return true
+	case "crypto", "altcoins":
+		return from, true
+	case "crypto-degen", "crypto-degen-ladder":
+		return strings.TrimSuffix(from, "DEGEN"), true
+	case "crypto-top-ladder":
+		return strings.TrimSuffix(from, "1000"), true
 	default:
-		return false
+		return "", false
 	}
 }
 
@@ -53,19 +55,21 @@ func (*Gains) Name() string { return "gains" }
 func (*Gains) Kind() snapshot.VenueKind { return snapshot.VenueKindDex }
 
 type gainsTradingVariables struct {
-	LastRefreshed time.Time `json:"lastRefreshed"`
-	Pairs         []struct {
-		From       string `json:"from"`
-		To         string `json:"to"`
-		GroupIndex string `json:"groupIndex"`
-	} `json:"pairs"`
-	Groups []struct {
+	LastRefreshed time.Time   `json:"lastRefreshed"`
+	Pairs         []gainsPair `json:"pairs"`
+	Groups        []struct {
 		Name string `json:"name"`
 	} `json:"groups"`
 	PairInfos struct {
 		MaxLeverages []json.Number `json:"maxLeverages"`
 	} `json:"pairInfos"`
 	Collaterals []gainsCollateral `json:"collaterals"`
+}
+
+type gainsPair struct {
+	From       string `json:"from"`
+	To         string `json:"to"`
+	GroupIndex string `json:"groupIndex"`
 }
 
 type gainsCollateral struct {
@@ -133,6 +137,7 @@ func (g *Gains) Markets(ctx context.Context) ([]snapshot.Market, error) {
 	if err := getJSON(ctx, g.client, g.baseURL+"/trading-variables", &tv); err != nil {
 		return nil, err
 	}
+	tv.Pairs = withoutTrailingBlanks(tv.Pairs)
 	var charts gainsCharts
 	if err := getJSON(ctx, g.client, g.pricingURL+"/charts", &charts); err != nil {
 		return nil, err
@@ -151,6 +156,14 @@ func (g *Gains) Markets(ctx context.Context) ([]snapshot.Market, error) {
 		}
 	}
 	return markets, nil
+}
+
+func withoutTrailingBlanks(pairs []gainsPair) []gainsPair {
+	n := len(pairs)
+	for n > 0 && pairs[n-1].From == "" && pairs[n-1].To == "" {
+		n--
+	}
+	return pairs[:n]
 }
 
 func (tv gainsTradingVariables) check(prices int) error {
@@ -187,12 +200,9 @@ func (g *Gains) market(
 	if err != nil {
 		return snapshot.Market{}, false, err
 	}
-	if p.To != gainsQuote || !gainsCrypto(group) || close == nil || tv.delisted(i) {
+	base, crypto := gainsCryptoBase(group, p.From)
+	if p.To != gainsQuote || !crypto || close == nil || tv.delisted(i) {
 		return snapshot.Market{}, false, nil
-	}
-	base := p.From
-	if group == gainsDegenGroup {
-		base = strings.TrimSuffix(base, gainsDegenSuffix)
 	}
 	m, ok := newMarket(listing{venue: g.Name(), venueSymbol: venueSymbol, base: base},
 		contractPrices{mark: *close})
