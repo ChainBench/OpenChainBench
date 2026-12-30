@@ -5,7 +5,7 @@ number: "007"
 title: "Cheapest perp exchange, DEX or CEX: live all-in cost from $1k to $1M on ETH, BTC and SOL"
 seo_title: "Cheapest perp DEX or CEX: {{best_name}} at {{best_p50}} all in"
 seo_description: "{{best_name}} leads at {{best_p50}} all-in (24h avg): taker fee plus spread plus impact on ETH, BTC and SOL from $1k to $1M, {{ranked_count}} of {{count}} DEX and CEX venues live."
-subtitle: "All-in cost in basis points to open a long on ETH, BTC and SOL at $1k, where fees decide, $100k, where impact appears, and $1M, where book depth takes over. Taker fee plus half-spread plus impact across {{count}} venues: books read live, fees read live where published. Perp DEXes such as Lighter and Hyperliquid, and the Binance, Bybit, OKX, Bitget, MEXC, Gate and KuCoin perp books."
+subtitle: "All-in cost in basis points to open a long on ETH, BTC and SOL at $1k, where fees decide, $100k, where impact appears, and $1M, where price impact takes over. Taker fee plus half-spread plus impact across {{count}} venues: books read live, fees read live where published. Perp DEXes such as Lighter and Hyperliquid, and the Binance, Bybit, OKX, Bitget, MEXC, Gate and KuCoin perp books."
 category: Trading
 status: live
 metric: All-in cost
@@ -34,7 +34,8 @@ seo_intro: |
   answer, so the board is complemented by two panels that rerun the
   exact same measurement at $100,000 and $1,000,000 of notional. Small
   orders reward the lowest fee schedule; a $1M market order rewards the
-  deepest book, and the ranking visibly flips between the two.
+  lowest price impact, from a deep book or from a venue that prices
+  without one, and the ranking visibly flips between the two.
 
 abstract: |
   We measure the live all-in cost of opening a $1000 ETH long 10x perp
@@ -116,9 +117,9 @@ prometheus:
 
 faq:
   - q: "Which perp venue is cheapest for a $1M market order?"
-    a: "The venue with the deepest book, not the one with the lowest fee schedule. At $1,000,000 of notional the price impact from walking the book dwarfs the taker fee, so zero fee venues can lose to a 4 bps venue whose book absorbs the size better. The $1M panel on this page reruns the exact same measurement at that size, and the ranking regularly differs from the $1000 headline board. A venue that shows no data there means its visible book filled $1M on fewer than 90% of the readings of the last 24 hours, which is a depth signal in itself."
+    a: "The venue with the lowest price impact at that size, not the one with the lowest fee schedule. At $1,000,000 of notional the price impact from walking the book dwarfs the taker fee, so zero fee venues can lose to a 4 bps venue whose book absorbs the size better. A venue needs no book to rank high there: GMX v2 and Gains price the impact on-chain, and Variational's liquidity provider quotes it. The $1M panel on this page reruns the exact same measurement at that size, and the ranking regularly differs from the $1000 headline board. A venue that shows no data there means its visible book filled $1M on fewer than 90% of the readings of the last 24 hours, which is a depth signal in itself."
   - q: "Why does the ranking change with order size?"
-    a: "Two cost components move in opposite directions. The taker fee is a flat percentage, identical at any size. Price impact grows with size because a bigger order eats deeper into the book. Small orders are fee dominated, so zero fee venues win. Large orders are depth dominated, so the deepest book wins. The board at $1000 and the panels at $100k and $1M show all three regimes live."
+    a: "Two cost components move in opposite directions. The taker fee is a flat percentage, identical at any size. Price impact grows with size because a bigger order eats deeper into the book. Small orders are fee dominated, so zero fee venues win. Large orders are impact dominated, so a deep book wins, or a venue without a book that charges little for size. The board at $1000 and the panels at $100k and $1M show all three regimes live."
   - q: "What is the cheapest perpetual futures exchange right now?"
     a: "{{best_name}} currently leads the leaderboard at {{best_p50}} all-in (24 h average) for opening a $1000 ETH long 10x position. The leaderboard re-sorts every five minutes against fresh Prometheus samples, so the answer reflects the last 24 hours of order books read from each venue's public API, with the documented base taker tier where a venue publishes no fee."
   - q: "Are perp DEXes cheaper than Binance, Bybit or OKX?"
@@ -454,7 +455,7 @@ metric_panels:
     label_key: venue
     unit: bps
     fees: included
-    description: "All-in opening cost at $1,000,000 notional, 24h average. At this size book depth decides the ranking and fees matter less. A venue whose visible book absorbs $1M on fewer than 90% of the readings shows no data, which is itself a depth signal."
+    description: "All-in opening cost at $1,000,000 notional, 24h average. At this size price impact decides the ranking and fees matter less. A venue whose visible book absorbs $1M on fewer than 90% of the readings shows no data, which is itself a depth signal."
   - id: spread_impact_100k
     label: Spread + impact at $100k
     metric: avg(avg_over_time(perp_fees_spread_bps_tier{notional="100000"}[24h]) and on(venue, chain) count_over_time(perp_fees_spread_bps_tier{notional="100000"}[24h]) >= on(venue, chain) 0.9 * count_over_time(perp_fees_spread_bps{}[24h]))
