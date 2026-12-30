@@ -56,16 +56,16 @@ describe("dev-only providers on production", () => {
 describe("withoutDevOnlyProviders", () => {
   test("drops a hidden provider's row, note and footnote", () => {
     const spec = {
-      slug: "perp-fees",
-      providers: [{ slug: "variational" }, { slug: "lighter" }],
-      provider_notes: { variational: "note", lighter: "note" },
-      provider_footnotes: { variational: "footnote", lighter: "footnote" },
+      slug: "evm-quote-latency",
+      providers: [{ slug: "lcx" }, { slug: "kyberswap" }],
+      provider_notes: { lcx: "note", kyberswap: "note" },
+      provider_footnotes: { lcx: "footnote", kyberswap: "footnote" },
     } as unknown as Spec;
 
     const shown = withoutDevOnlyProviders(spec);
 
-    expect(shown.providers.map((p) => p.slug)).toEqual(["lighter"]);
-    expect(Object.keys(shown.provider_notes ?? {})).toEqual(["lighter"]);
-    expect(Object.keys(shown.provider_footnotes ?? {})).toEqual(["lighter"]);
+    expect(shown.providers.map((p) => p.slug)).toEqual(["kyberswap"]);
+    expect(Object.keys(shown.provider_notes ?? {})).toEqual(["kyberswap"]);
+    expect(Object.keys(shown.provider_footnotes ?? {})).toEqual(["kyberswap"]);
   });
 });
