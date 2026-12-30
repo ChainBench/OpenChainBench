@@ -296,6 +296,13 @@ export function withoutDevOnlyProviders(spec: Spec): Spec {
 }
 
 export const REMOVED_BENCH_SLUGS = new Set([
+  // Bench 284 trading-agent-alpha, retired 2026-12-30: the Recall
+  // competitions API it read is gone since 2026-10-29 (DNS for
+  // api.competitions.recall.network no longer resolves; the last pass
+  // completed 2026-10-26, when the arena already had no active round). The
+  // /trading-agents hub read only this bench and goes with it (301 to
+  // /benchmarks in next.config.ts).
+  "trading-agent-alpha",
   // Eleven chain RPC benches retired 2026-12-30: every keyless provider is
   // dead, or a single one is left, which compares nothing. Each endpoint was
   // re-probed by hand on the day with one head-height request (the probe was

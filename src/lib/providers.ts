@@ -1171,7 +1171,9 @@ const buildProvidersCached = unstable_cache(
   // v121: lockstep with bench-unfiltered-v258 (four Nano node operators).
   // v122: eleven RPC benches retire and sixteen lose a dead provider, so
   //       those appearances go. Lockstep with bench-unfiltered-v259.
-  ["providers-v122"],
+  // v123: lockstep with bench-unfiltered-v260 (kiloex, socket, four chains
+  //       and bench 284 leave).
+  ["providers-v123"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).

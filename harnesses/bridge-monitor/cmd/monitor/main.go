@@ -74,8 +74,6 @@ func main() {
 	squidBridge := NewSquidBridge(config.SquidIntegratorID)
 	log.Println("✅ Squid bridge initialized (public integrator ID)")
 
-	socketBridge := NewSocketBridge(config.SocketAPIKey)
-	log.Println("✅ Socket bridge initialized (public demo key)")
 
 	// Initialize wallet manager
 	walletManager, err := NewWalletManager(config)
@@ -251,7 +249,7 @@ func main() {
 	}
 
 	// Run quote tests immediately on startup (all routes)
-	runQuoteTests(mobulaBridge, relayBridge, debridgeBridge, lifiBridge, acrossBridge, nearIntentsBridge, squidBridge, socketBridge, allRoutes, config.MonitorRegion, solAddress, evmAddress)
+	runQuoteTests(mobulaBridge, relayBridge, debridgeBridge, lifiBridge, acrossBridge, nearIntentsBridge, squidBridge, allRoutes, config.MonitorRegion, solAddress, evmAddress)
 
 	// If in dry-run mode, run a single dry-run test
 	if config.ExecutionMode == "dry-run" && executor != nil {
@@ -307,7 +305,7 @@ func main() {
 			done := make(chan struct{})
 			go func() {
 				defer close(done)
-				runQuoteTests(mobulaBridge, relayBridge, debridgeBridge, lifiBridge, acrossBridge, nearIntentsBridge, squidBridge, socketBridge, GetTestRoutes(), config.MonitorRegion, solAddress, evmAddress)
+				runQuoteTests(mobulaBridge, relayBridge, debridgeBridge, lifiBridge, acrossBridge, nearIntentsBridge, squidBridge, GetTestRoutes(), config.MonitorRegion, solAddress, evmAddress)
 			}()
 			select {
 			case <-done:
@@ -716,7 +714,6 @@ func runQuoteTests(
 	acrossBridge *AcrossBridge,
 	nearIntentsBridge *NearIntentsBridge,
 	squidBridge *SquidBridge,
-	socketBridge *SocketBridge,
 	routes []TestRoute, region, solAddress, evmAddress string,
 ) {
 	timestamp := time.Now().Format("2006-01-02 15:04:05")
@@ -768,10 +765,9 @@ func runQuoteTests(
 			squidBridge.TestRoute(route, amount, amountUsd, rawUnits, region, solAddress, evmAddress)
 			time.Sleep(500 * time.Millisecond)
 
-			// Socket Protocol (Bungee): EVM-only aggregator (Base/Arb).
-			// Returns best-output route across Across, Stargate, CCTP, etc.
-			socketBridge.TestRoute(route, amount, amountUsd, rawUnits, region, solAddress, evmAddress)
-			time.Sleep(500 * time.Millisecond)
+			// Socket (Bungee) left on 2026-12-30: api.socket.tech/v2/quote
+			// answers 410 "This API has been retired", and its v3 needs a
+			// per-integration API key and affiliate id with no public one.
 
 			// Mayan Finance: Solana-EVM only. TestRoute returns early for pure
 
