@@ -9,9 +9,9 @@ const TIER_SPREAD = 5;
 
 function sampleFor(query: string): number | null {
   if (query.includes("perp_fees_health")) return 1;
-  if (query.includes("count_over_time")) return 288;
   if (query.includes("perp_fees_spread_bps_tier")) return TIER_SPREAD;
   if (query.includes("perp_fees_all_in_bps_tier")) return TIER;
+  if (query.includes("count_over_time")) return 288;
   if (query.includes("perp_fees_spread_bps")) return SPREAD;
   if (query.includes("perp_fees_all_in_bps")) return ALL_IN;
   return null;
@@ -19,6 +19,7 @@ function sampleFor(query: string): number | null {
 
 let server: ReturnType<typeof Bun.serve>;
 let queries: string[] = [];
+let chartQueries: string[] = [];
 let perpFees: Spec;
 let view: NonNullable<Spec["fees_removed"]>;
 const previousUrl = process.env.PROMETHEUS_URL;
@@ -32,6 +33,7 @@ beforeAll(async () => {
       const query = url.searchParams.get("query") ?? "";
       queries.push(query);
       if (url.pathname === "/api/v1/query_range") {
+        chartQueries.push(query);
         return Response.json({
           status: "success",
           data: { resultType: "matrix", result: [] },
@@ -65,6 +67,7 @@ afterAll(() => {
 
 beforeEach(() => {
   queries = [];
+  chartQueries = [];
 });
 
 describe("perp-fees with trading fees removed", () => {
@@ -107,5 +110,26 @@ describe("perp-fees with trading fees removed", () => {
     ]);
     expect(b.metricPanels?.[0]?.values.lighter).toBe(TIER);
     expect(b.feesRemovable).toBe(true);
+  });
+});
+
+describe("perp-fees size views", () => {
+  test.each([
+    ["included", "perp_fees_all_in_bps"],
+    ["removed", "perp_fees_spread_bps"],
+  ] as const)("fees %s: 24h average over filled tiers, raw chart", async (fees, gauge) => {
+    const b = await specToBenchmark(perpFees, { fees, chain: "BTC" });
+
+    const tier = `${gauge}_tier{venue="lighter",notional="1000000",chain="BTC"}`;
+    const anyVenue = `${gauge}_tier{notional="1000000",chain="BTC"}`;
+    expect(queries).toContain(
+      `avg(avg_over_time(${tier}[24h]) and on(venue, chain) ` +
+        `count_over_time(${anyVenue}[24h]) >= on(venue, chain) ` +
+        `0.9 * count_over_time(${gauge}{chain="BTC"}[24h]))`,
+    );
+    expect(new Set(chartQueries.filter((q) => q.includes(tier)))).toEqual(
+      new Set([`avg(${tier})`]),
+    );
+    expect(b.metricPanels?.map((p) => p.carry)).toEqual([false, false]);
   });
 });

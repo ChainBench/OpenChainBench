@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { dimensionLabels, panelMetricQuery } from "@/lib/materialize/load";
+import { dimensionLabels, panelMetricQuery, panelSeriesQuery } from "@/lib/materialize/load";
 
 /**
  * A metric panel's query has to carry the reader's chain and region, and for a
@@ -90,5 +90,14 @@ describe("dimensionLabels", () => {
 
   test("an empty filter set yields no labels", () => {
     expect(dimensionLabels({})).toEqual({});
+  });
+});
+
+describe("panelSeriesQuery", () => {
+  test.each([
+    ["its own series", { metric: "avg_over_time(cost{}[24h])", series: "avg(cost{})" }, 'avg(cost{chain="ETH"})'],
+    ["the metric without one", { metric: "cost" }, 'cost{chain="ETH"}'],
+  ])("charts %s", (_, panel, query) => {
+    expect(panelSeriesQuery(panel, { chain: "ETH" })).toBe(query);
   });
 });

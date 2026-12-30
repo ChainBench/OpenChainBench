@@ -1185,6 +1185,7 @@ function applyDimensionsToSpec(spec: Spec, labels: Record<string, string>): Spec
     metric_panels: spec.metric_panels?.map((panel) => ({
       ...panel,
       metric: panelMetricQuery(panel, labels),
+      series: panel.series && panelSeriesQuery(panel, labels),
     })),
     providers: spec.providers.map((p) => ({
       ...p,
@@ -1270,6 +1271,13 @@ export function panelMetricQuery(
     panel.metric.includes("{") ? panel.metric : `${panel.metric}{}`,
     panelLabels,
   );
+}
+
+export function panelSeriesQuery(
+  panel: { metric: string; series?: string; ignore_dimensions?: string[] },
+  labels: Record<string, string>,
+): string {
+  return panelMetricQuery({ ...panel, metric: panel.series ?? panel.metric }, labels);
 }
 
 export function injectLabels(query: string, labels: Record<string, string>): string {
@@ -1695,11 +1703,12 @@ async function tryLoadLive(
           const q = panel.metric.includes("{")
             ? panel.metric.replace("{", `{${sel},`)
             : `${panel.metric}{${sel}}`;
+          const seriesQ = panel.series?.replace("{", `{${sel},`) ?? q;
           const [v, s24, s7, s30] = await Promise.all([
             prom.scalar(q),
-            prom.series(q, winSec, 72),
-            prom.series(q, sevenDaysSec, 84),
-            prom.series(q, thirtyDaysSec, 60),
+            prom.series(seriesQ, winSec, 72),
+            prom.series(seriesQ, sevenDaysSec, 84),
+            prom.series(seriesQ, thirtyDaysSec, 60),
           ]);
           if (v != null && Number.isFinite(v)) values[p.slug] = v;
           if (s24 && s24.length > 0) seriesByProvider[p.slug] = s24;
