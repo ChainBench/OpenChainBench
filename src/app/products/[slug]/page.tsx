@@ -15,6 +15,10 @@ function livingAppearances<T extends { benchmark: { slug: string } }>(xs: T[]): 
     (a) => !REMOVED_BENCH_SLUGS.has(a.benchmark.slug) && !isDevOnlyBench(a.benchmark.slug),
   );
 }
+
+function appearanceKey(a: { benchmark: { slug: string }; tier?: string }): string {
+  return a.tier ? `${a.benchmark.slug}#${a.tier}` : a.benchmark.slug;
+}
 import { notFound, permanentRedirect } from "next/navigation";
 import { isPrivacyBench } from "@/components/privacy-coins/bench-switch";
 import Link from "next/link";
@@ -61,6 +65,7 @@ import { getTradingAppHistory } from "@/lib/trading-app-history";
 import { fetchBridgeHub } from "@/lib/bridge-hub-stats";
 import { OutboundLink } from "@/components/outbound-link";
 import { noFigureLabel, noRankLabel } from "@/lib/no-figure-label";
+import { orderByShownRank } from "@/lib/appearance-order";
 import { offPinCoverage } from "@/lib/off-pin-coverage";
 import { loadOffPinView, type OffPinView } from "@/lib/off-pin-view";
 import { WalletVendorPricing, walletVendorHeadline, fmtWalletBill } from "@/components/wallet-vendor-pricing";
@@ -680,24 +685,19 @@ export default async function ProviderPage({
   // title does ("Privy Benchmark" under "Privy wallet pricing 2026", SEO
   // audit 2026-10-30).
   const pricingPage = living.length > 0 && living.every((a) => PRICING_BENCHES.includes(a.benchmark.slug));
-  const sorted = [...living].sort((a, b) => {
-    if (a.rank !== b.rank) return a.rank - b.rank;
-    // Larger field first (see metaRanked), then the title.
-    if (a.totalRanked !== b.totalRanked) return b.totalRanked - a.totalRanked;
-    return a.benchmark.title.localeCompare(b.benchmark.title);
-  });
   // A row with no figure on its bench's pinned chain borrows its row on the
   // chain tab where it ranks best (off-pin-view.ts), instead of reading
   // "data warming up" for a chain it does not serve.
   const offPinViews = new Map<string, OffPinView>();
   await Promise.all(
-    sorted
+    living
       .filter((a) => a.rank === 0 && a.benchmark.pinnedChain)
       .map(async (a) => {
         const v = await loadOffPinView(a.benchmark, a.result.slug).catch(() => null);
-        if (v) offPinViews.set(a.tier ? `${a.benchmark.slug}#${a.tier}` : a.benchmark.slug, v);
+        if (v) offPinViews.set(appearanceKey(a), v);
       }),
   );
+  const sorted = orderByShownRank(living, (a) => offPinViews.get(appearanceKey(a)));
 
   // Data-driven prose summary of the provider's OCB standing. Replaces the
   // identical templated intro paragraph that used to sit above the fold
@@ -1379,7 +1379,7 @@ export default async function ProviderPage({
               (a.result.ms.p50 !== 0 || a.zeroIsAValue === true);
             const pinView = hasData
               ? null
-              : offPinViews.get(a.tier ? `${a.benchmark.slug}#${a.tier}` : a.benchmark.slug) ?? null;
+              : offPinViews.get(appearanceKey(a)) ?? null;
             // A published price prints whole, to the cent when it has cents:
             // fmtUnit compacts $51,299 to "$51.3K" beside the table's
             // $51,299, and would print CDP $49,975 and Lit $50,000 alike.
