@@ -1179,7 +1179,10 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v256: BlockVectra joins the Sonic and Berachain public RPC cohorts.
   // v257: bench 007 serves Variational on production.
   // v258: bench 335 nano-rpc arrives with four Nano node operators.
-  ["bench-unfiltered-v258", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v259: eleven chain RPC benches retire (sui, interlay, warden, stride, lisk, tac,
+  //       moonriver, moonbeam, nolus, archway, etherlink) and sixteen keep their
+  //       rows minus one dead provider each.
+  ["bench-unfiltered-v259", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1616,7 +1619,8 @@ const loadAllBenchmarksCached = unstable_cache(
   // v249: lockstep with bench-unfiltered-v256 (BlockVectra joins the Sonic and Berachain public RPC cohorts).
   // v250: lockstep with bench-unfiltered-v257 (bench 007 Variational).
   // v251: lockstep with bench-unfiltered-v258 (bench 335 nano-rpc).
-  ["all-benchmarks-v251", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v252: lockstep with bench-unfiltered-v259 (dead RPC providers and benches).
+  ["all-benchmarks-v252", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1964,7 +1968,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v163: lockstep with bench-unfiltered-v256 (BlockVectra joins the Sonic and Berachain public RPC cohorts).
   // v164: lockstep with bench-unfiltered-v257 (bench 007 Variational).
   // v165: lockstep with bench-unfiltered-v258 (bench 335 nano-rpc).
-  ["bench-filters-v165", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v166: lockstep with bench-unfiltered-v259 (dead RPC providers and benches).
+  ["bench-filters-v166", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 

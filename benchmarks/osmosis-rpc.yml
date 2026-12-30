@@ -25,7 +25,8 @@ seo_intro: |
   seconds from three regions, latency measured client-side at
   millisecond precision, per-region breakdowns first class. Provider
   cohort at launch: Osmosis Foundation's `rpc.osmosis.zone`, Polkachu,
-  PublicNode (Allnodes), Imperator and LavenderFive. Lava, OnFinality,
+  PublicNode (Allnodes) and LavenderFive (Imperator, also at launch, was
+  removed on 2026-12-30: its endpoint now redirects in a loop). Lava, OnFinality,
   Numia, AutoStake, BlockApsis, WhisperNode, Enigma-Validator,
   StakeTown and reece.sh were audited alongside and excluded (Lava
   403 on the public osmosis endpoint, OnFinality osmosis public
@@ -48,7 +49,7 @@ methodology:
 
 faq:
   - q: "Which Osmosis RPCs work without an API key?"
-    a: "{{declared_count}} endpoints are probed on this chain: Osmosis Foundation's `rpc.osmosis.zone`, Polkachu (`osmosis-rpc.polkachu.com`), PublicNode / Allnodes (`osmosis-rpc.publicnode.com`), Imperator (`rpc-osmosis.imperator.co`) and LavenderFive (`rpc.lavenderfive.com/osmosis`). Every listed endpoint was live-verified with a `status` POST returning a parsable decimal `sync_info.latest_block_height` before inclusion. Excluded by the audit: Lava's `osmosis.tendermintrpc.lava.build` returned 403 without a key, OnFinality's public osmosis gateway kept timing out at probe cadence, Numia rejected without an API key (401), Ankr and Chainstack require paid Cosmos tiers, and several community-run endpoints (BlockApsis, WhisperNode, Enigma-Validator, StakeTown, reece.sh) returned connect errors during the sweep."
+    a: "{{declared_count}} endpoints are probed on this chain: Osmosis Foundation's `rpc.osmosis.zone`, Polkachu (`osmosis-rpc.polkachu.com`), PublicNode / Allnodes (`osmosis-rpc.publicnode.com`) and LavenderFive (`rpc.lavenderfive.com/osmosis`). Every listed endpoint was live-verified with a `status` POST returning a parsable decimal `sync_info.latest_block_height` before inclusion. Imperator (`rpc-osmosis.imperator.co`) was removed on 2026-12-30: it redirects in a loop. Excluded by the audit: Lava's `osmosis.tendermintrpc.lava.build` returned 403 without a key, OnFinality's public osmosis gateway kept timing out at probe cadence, Numia rejected without an API key (401), Ankr and Chainstack require paid Cosmos tiers, and several community-run endpoints (BlockApsis, WhisperNode, Enigma-Validator, StakeTown, reece.sh) returned connect errors during the sweep."
   - q: "Why is the probe `status` and not `abci_info` or `block`?"
     a: "Two reasons. First, Tendermint `status` returns `sync_info.latest_block_height` on every Cosmos SDK chain in a shape the cluster's cross-provider tip machinery understands without a chain-specific code path. Second, `abci_info` returns application-level metadata that a polite CDN can synthesise without touching the underlying node, defeating the point of a latency probe on the RPC path; `block` requires a height parameter and would either bias toward providers with a fast archive path or duplicate the head-block work `status` already does. `status` forces the endpoint to actually read the head from the consensus engine, which is what integrators care about."
   - q: "Why is there no archive-depth or hash-quorum column for Osmosis?"
@@ -144,30 +145,6 @@ providers:
         - region: ap-southeast
           p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="publicnode", chain="osmosis", region="sgp"})
           series: avg_over_time(rpc_latency_milliseconds{provider="publicnode", chain="osmosis", region="sgp"}[1h])
-
-  - slug: imperator
-    name: Imperator
-    endpoint: https://rpc-osmosis.imperator.co
-    tag: Cosmos-native infra provider, IBC + Osmosis ecosystem focus
-    formula: "50th percentile over 24h of client-side round-trip latency (ms) for a single Tendermint `status` POST sent every 60s from 3 regions (us-east + eu-west + sgp) to Imperator's no-key Osmosis RPC endpoint."
-    queries:
-      p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="imperator", chain="osmosis"})
-      p90: avg(ocb:rpc_latency_milliseconds:p90_24h{provider="imperator", chain="osmosis"})
-      p99: avg(ocb:rpc_latency_milliseconds:p99_24h{provider="imperator", chain="osmosis"})
-      mean: avg(ocb:rpc_latency_milliseconds:mean_24h{provider="imperator", chain="osmosis"})
-      success: sum(ocb:rpc_call:ok_rate_24h{provider="imperator", chain="osmosis"}) / sum(ocb:rpc_call:rate_24h{provider="imperator", chain="osmosis"})
-      sample_size: sum(ocb:rpc_call:increase_24h{provider="imperator", chain="osmosis"})
-      series: avg(avg_over_time(rpc_latency_milliseconds{provider="imperator", chain="osmosis"}[1h]))
-      regions:
-        - region: us-east
-          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="imperator", chain="osmosis", region="us-east"})
-          series: avg_over_time(rpc_latency_milliseconds{provider="imperator", chain="osmosis", region="us-east"}[1h])
-        - region: eu-west
-          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="imperator", chain="osmosis", region="eu-west"})
-          series: avg_over_time(rpc_latency_milliseconds{provider="imperator", chain="osmosis", region="eu-west"}[1h])
-        - region: ap-southeast
-          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="imperator", chain="osmosis", region="sgp"})
-          series: avg_over_time(rpc_latency_milliseconds{provider="imperator", chain="osmosis", region="sgp"}[1h])
 
   - slug: lavenderfive
     name: LavenderFive
