@@ -1782,6 +1782,18 @@ func chains() []Chain {
 				{Slug: "iconblockchain", Name: "iconblockchain.xyz", URL: envDefault("RPC_URL_ICON_ICONBLOCKCHAIN", "https://api.iconblockchain.xyz")},
 			},
 		},
+		// Nano (XNO) — node RPC block_count (cemented count), block lattice with no global height. 4 keyless providers, verified 2026-12-29.
+		{
+			Slug: "nano",
+			Name: "Nano",
+			Kind: "nano",
+			Providers: []Provider{
+				{Slug: "natrium", Name: "Natrium", URL: envDefault("RPC_URL_NANO_NATRIUM", "https://app.natrium.io/api")},
+				{Slug: "rainstorm", Name: "Rainstorm", URL: envDefault("RPC_URL_NANO_RAINSTORM", "https://rainstorm.city/api")},
+				{Slug: "nanoslo", Name: "NanOslo", URL: envDefault("RPC_URL_NANO_NANOSLO", "https://nanoslo.0x.no/proxy")},
+				{Slug: "bitrequest", Name: "Bitrequest", URL: envDefault("RPC_URL_NANO_BITREQUEST", "https://www.bitrequest.app:8020")},
+			},
+		},
 		// 2026-08-18 wave-8. WAX gaming blockchain (Antelope) — REST GET /v1/chain/get_info, ~0.5 s/block. 3 keyless providers.
 		{
 			Slug: "wax",

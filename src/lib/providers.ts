@@ -1157,7 +1157,8 @@ const buildProvidersCached = unstable_cache(
   // v116: Variational gains a bench 007 appearance on production.
   //       Lockstep with bench-unfiltered-v251.
   // v117: lockstep with bench-unfiltered-v252 (BlockVectra joins the Sonic and Berachain public RPC cohorts).
-  ["providers-v117"],
+  // v118: lockstep with bench-unfiltered-v253 (four Nano node operators).
+  ["providers-v118"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).
