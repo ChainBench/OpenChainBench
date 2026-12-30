@@ -14,7 +14,7 @@ unit: ms
 higher_is_better: false
 
 seo_intro: |
-  Katana is an EVM L2 (chain 747474) aimed at DeFi, reachable through {{count}} keyless endpoints. The 2026-10-07 sweep found the widest usable roster of any chain added that day alongside 0G and TAC: the Katana official RPC (rpc.katana.network), a Tenderly gateway (katana.gateway.tenderly.co), dRPC (katana.drpc.org) and Thirdweb (747474.rpc.thirdweb.com). All four returned chain id 0xb67d2 on the audit. Carrying both a managed gateway and a routing pool is unusual at this size, and it makes the per-region comparison worth reading: a managed gateway and a routing pool answer the same call very differently depending on where the request starts.
+  Katana is an EVM L2 (chain 747474) aimed at DeFi, reachable through {{count}} keyless endpoints. The 2026-10-07 sweep found the widest usable roster of any chain added that day alongside 0G and TAC: the Katana official RPC (rpc.katana.network), dRPC (katana.drpc.org) and Thirdweb (747474.rpc.thirdweb.com), plus a Tenderly gateway that was removed on 2026-12-30 when its Katana route started answering 404.
 
 abstract: |
   Katana: {{count}} free public RPC endpoints answering `eth_getBlockByNumber` every 60 seconds from us-east, eu-west and Singapore, ranked by 24h median. {{best_name}} leads at {{best_p50}}; the chain-official endpoint measures {{p50:katana-official}}.
@@ -29,11 +29,9 @@ methodology:
 
 faq:
   - q: "Which Katana RPCs work without an API key?"
-    a: "{{declared_count}} endpoints are probed on this chain: Katana (rpc.katana.network), Tenderly (katana.gateway.tenderly.co), dRPC (katana.drpc.org), Thirdweb (747474.rpc.thirdweb.com). Every listed endpoint was live-verified with a `eth_getBlockByNumber` call returning a parsable response before inclusion."
+    a: "{{declared_count}} endpoints are probed on this chain: Katana (rpc.katana.network), dRPC (katana.drpc.org), Thirdweb (747474.rpc.thirdweb.com). Every listed endpoint was live-verified with a `eth_getBlockByNumber` call returning a parsable response before inclusion."
   - q: "How is Katana RPC latency measured here, technically?"
     a: "One identical `eth_getBlockByNumber` call every 60 seconds against each provider from each of 3 regions, using the same plain HTTP client the rest of the RPC cluster uses. Wall-clock round-trip is recorded at millisecond precision; p50/p90/p99 are computed via Prometheus `quantile_over_time` over 24 hours. Responses are classified (`ok` / `http_err` / `jsonrpc_err` / `stale` / `timeout`) so an endpoint stuck on an old head or returning errors behind HTTP 200 is never ranked as fastest."
-  - q: "Why does Katana have both a Tenderly gateway and dRPC?"
-    a: "They are different shapes of infrastructure answering the same call. Tenderly fronts its own nodes behind a managed gateway; dRPC routes to a pool of third-party nodes. Both are keyless on Katana, which is rare, and the region tabs are where the difference shows: a managed gateway tends to hold a tighter distribution while a routing pool can win on median from one origin and lose badly from another."
 
 source: https://github.com/ChainBench/OpenChainBench/tree/main/harnesses/rpc-capabilities
 
@@ -74,30 +72,6 @@ providers:
         - region: ap-southeast
           p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="katana-official", chain="katana", region="sgp"})
           series: avg_over_time(rpc_latency_milliseconds{provider="katana-official", chain="katana", region="sgp"}[1h])
-
-  - slug: tenderly
-    name: Tenderly
-    endpoint: https://katana.gateway.tenderly.co
-    tag: Tenderly managed public gateway for Katana
-    formula: "50th percentile over 24h of client-side round-trip latency (ms) for a single `eth_getBlockByNumber(\"latest\", false)` POST sent every 60s from 3 regions (us-east + eu-west + sgp) to Tenderly's no-key katana RPC endpoint."
-    queries:
-      p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="tenderly", chain="katana"})
-      p90: avg(ocb:rpc_latency_milliseconds:p90_24h{provider="tenderly", chain="katana"})
-      p99: avg(ocb:rpc_latency_milliseconds:p99_24h{provider="tenderly", chain="katana"})
-      mean: avg(ocb:rpc_latency_milliseconds:mean_24h{provider="tenderly", chain="katana"})
-      success: sum(ocb:rpc_call:ok_rate_24h{provider="tenderly", chain="katana"}) / sum(ocb:rpc_call:rate_24h{provider="tenderly", chain="katana"})
-      sample_size: sum(ocb:rpc_call:increase_24h{provider="tenderly", chain="katana"})
-      series: avg(avg_over_time(rpc_latency_milliseconds{provider="tenderly", chain="katana"}[1h]))
-      regions:
-        - region: us-east
-          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="tenderly", chain="katana", region="us-east"})
-          series: avg_over_time(rpc_latency_milliseconds{provider="tenderly", chain="katana", region="us-east"}[1h])
-        - region: eu-west
-          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="tenderly", chain="katana", region="eu-west"})
-          series: avg_over_time(rpc_latency_milliseconds{provider="tenderly", chain="katana", region="eu-west"}[1h])
-        - region: ap-southeast
-          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="tenderly", chain="katana", region="sgp"})
-          series: avg_over_time(rpc_latency_milliseconds{provider="tenderly", chain="katana", region="sgp"}[1h])
 
   - slug: drpc
     name: dRPC
