@@ -27,7 +27,8 @@ seo_intro: |
   not, walk the orderbook for $1000 of buy-side
   notional to compute spread plus impact where a book exists (GMX and
   Gains are oracle priced, so their spread and impact come from each
-  protocol's on-chain pricing), and sum the two into a single basis-point
+  protocol's on-chain pricing; on Variational they come from the price its
+  liquidity provider quotes), and sum the two into a single basis-point
   figure refreshed every five minutes. Hyperliquid vs
   Lighter vs Binance vs Bybit is then a one-number comparison, not a
   spreadsheet of fee schedules. Size changes the
