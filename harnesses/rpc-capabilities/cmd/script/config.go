@@ -470,6 +470,7 @@ func chains() []Chain {
 				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_SONIC_DRPC", "https://sonic.drpc.org")},
 				{Slug: "tenderly", Name: "Tenderly Gateway", URL: envDefault("RPC_URL_SONIC_TENDERLY", "https://gateway.tenderly.co/public/sonic")},
 				{Slug: "sonic-official", Name: "Sonic Labs Official", URL: envDefault("RPC_URL_SONIC_OFFICIAL", "https://rpc.soniclabs.com")},
+				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_SONIC_BLOCKVECTRA", "https://api.blockvectra.com/v1/sonic_mainnet/public")},
 			},
 		},
 		// ─── Gnosis (6 providers) ───────────────────────────────────
@@ -494,7 +495,7 @@ func chains() []Chain {
 				{Slug: "onfinality", Name: "OnFinality", URL: envDefault("RPC_URL_MOONBEAM_ONFINALITY", "https://moonbeam.api.onfinality.io/public")},
 			},
 		},
-		// ─── Berachain (4 providers) ────────────────────────────────
+		// ─── Berachain (5 providers) ────────────────────────────────
 		{
 			Slug: "berachain",
 			Name: "Berachain",
@@ -503,6 +504,7 @@ func chains() []Chain {
 				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_BERACHAIN_DRPC", "https://berachain.drpc.org")},
 				{Slug: "tenderly", Name: "Tenderly Gateway", URL: envDefault("RPC_URL_BERACHAIN_TENDERLY", "https://gateway.tenderly.co/public/berachain")},
 				{Slug: "berachain-official", Name: "Berachain Official", URL: envDefault("RPC_URL_BERACHAIN_OFFICIAL", "https://rpc.berachain.com")},
+				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_BERACHAIN_BLOCKVECTRA", "https://api.blockvectra.com/v1/berachain_mainnet/public")},
 			},
 		},
 		// ─── zkSync Era (4 providers) ───────────────────────────────

@@ -1330,7 +1330,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   blockvectra: {
     url: "https://blockvectra.com",
     description:
-      "RPC gateway with keyless public endpoints (3 requests per second per IP, 1,000-block history window). Listed on the Ink, Unichain, Fraxtal, Katana, Ethereum, Arbitrum, Optimism, Boba and World Chain RPC pages.",
+      "RPC gateway with keyless public endpoints (3 requests per second per IP). Balances and contract state go back 1,000 blocks on most chains, and about 100 on Sonic, Gnosis and Mantle.",
   },
   willow: {
     url: "https://willow.tech",
