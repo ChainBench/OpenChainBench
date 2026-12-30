@@ -13,7 +13,7 @@ import {
   withFeesRemoved,
 } from "@/lib/materialize/load";
 import { feesFilter } from "@/lib/fees-filter";
-import type { FeesView } from "@/lib/spec-schema";
+import type { FeesView, Spec } from "@/lib/spec-schema";
 import type { BenchmarkFilters } from "@/lib/materialize/load";
 import { readMaterialized } from "@/lib/materialize/store";
 import { loadSnapshotViewFromBlob } from "@/lib/bench-blob";
@@ -26,6 +26,13 @@ import { Prometheus } from "@/lib/prometheus";
 
 function escapePromLabelValue(v: string): string {
   return v.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+}
+
+function scopeLabels(spec: Spec, selected: BenchmarkFilters): Record<string, string> {
+  return dimensionLabels({
+    ...spec.aggregate_filters,
+    ...Object.fromEntries(Object.entries(selected).filter(([, value]) => value)),
+  });
 }
 
 // Dedicated cache for the (slug, range, chain, region, kind, venue) →
@@ -112,12 +119,10 @@ const getSeriesMapCached = unstable_cache(
         const windowSec = range === "7d" ? 7 * 86_400 : 30 * 86_400;
         const numPoints = range === "7d" ? 84 : 60;
         const labelKey = panel.label_key ?? "builder";
-        // The spec here is the raw one off disk, never through
-        // applyDimensionsToSpec, so the reader's chain/region have to be
-        // injected explicitly. Omitting them pooled every chain into one
-        // line while the head-lag view beside it moved per chain.
-        const dims = dimensionLabels({ chain, region, kind, bucket, venue, tier });
-        const scoped = panelSeriesQuery(panel, dims);
+        const scoped = panelSeriesQuery(
+          panel,
+          scopeLabels(spec, { chain, region, kind, bucket, venue }),
+        );
         const result: Record<string, (number | null)[]> = {};
         await Promise.all(
           spec.providers.map(async (p) => {
@@ -156,12 +161,7 @@ const getSeriesMapCached = unstable_cache(
     const numPoints = range === "90d" ? 360 : 480;
 
     const viewSpec = fees === "removed" ? withFeesRemoved(spec) : spec;
-    const seriesLabels = dimensionLabels({
-      ...(spec.aggregate_filters ?? {}),
-      ...Object.fromEntries(
-        Object.entries({ chain, region, kind, bucket, venue }).filter(([, v]) => v),
-      ),
-    });
+    const seriesLabels = scopeLabels(spec, { chain, region, kind, bucket, venue });
     const result: Record<string, (number | null)[]> = {};
     await Promise.all(
       viewSpec.providers.map(async (p) => {
@@ -172,9 +172,7 @@ const getSeriesMapCached = unstable_cache(
           if (!publishesPanelOnView(panel, { chain, fees })) return;
           const labelKey = panel.label_key ?? "builder";
           const sel = `${labelKey}="${escapePromLabelValue(p.slug)}"`;
-          // Same raw spec, same reason as the 7d/30d path above.
-          const dims = dimensionLabels({ chain, region, kind, bucket, venue, tier });
-          q = panelSeriesQuery(panel, dims).replace("{", `{${sel},`);
+          q = panelSeriesQuery(panel, seriesLabels).replace("{", `{${sel},`);
         } else {
           const raw = p.queries?.series;
           q = raw && injectLabels(raw, seriesLabels);
@@ -191,7 +189,7 @@ const getSeriesMapCached = unstable_cache(
   // v10: panel series carry the reader's chain/region. Entries written
   // before this hold one cross-chain average under a per-chain key.
   // v11: entries keyed by the fees view.
-  ["series-by-range-v12", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  ["series-by-range-v13", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 

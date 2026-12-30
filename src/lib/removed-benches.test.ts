@@ -7,43 +7,34 @@ const productionView = `
   const { loadSpecsUncached } = await import("@/lib/materialize/load");
   const { stagingBlobSig } = await import("@/lib/removed-benches");
   const specs = await loadSpecsUncached();
-  const out = ["evm-quote-latency", "evm-quote-output", "perp-fees"].map((slug) => {
-    const spec = specs.find((s) => s.slug === slug);
-    return {
-      slug,
-      providers: spec?.providers.map((p) => p.slug) ?? [],
-      stagingRead: stagingBlobSig(slug, ""),
-    };
-  });
+  const out = specs.map(({ slug, providers }) => ({
+    slug,
+    providers: providers.map((p) => p.slug),
+    stagingRead: stagingBlobSig(slug, ""),
+  }));
   console.log(JSON.stringify(out));
 `;
 
-describe("dev-only providers on production", () => {
-  test("LCX is hidden, Variational is served and no staging blob is read", async () => {
-    const specs = await loadSpecsUncached();
-    for (const [slug, hidden] of DEV_ONLY_PROVIDERS) {
-      const spec = specs.find((s) => s.slug === slug);
-      expect(spec?.providers.some((p) => hidden.has(p.slug))).toBe(true);
-    }
+type ProductionView = { slug: string; providers: string[]; stagingRead: string | null };
 
+describe("dev-only providers on production", () => {
+  test("they are hidden, Variational is served and no staging blob is read", async () => {
     const run = Bun.spawnSync([process.execPath, "-e", productionView], {
       env: { ...process.env, VERCEL_ENV: "production" },
       cwd: process.cwd(),
     });
     expect(run.exitCode).toBe(0);
-    const views = JSON.parse(run.stdout.toString()) as {
-      slug: string;
-      providers: string[];
-      stagingRead: string | null;
-    }[];
+    const views: ProductionView[] = JSON.parse(run.stdout.toString());
+    const served = new Map(views.map((view) => [view.slug, view.providers]));
 
-    const [latency, output, perpFees] = views;
-    for (const board of [latency, output]) {
-      expect(board.providers).toContain("kyberswap");
-      expect(board.providers).not.toContain("lcx");
+    const specs = await loadSpecsUncached();
+    for (const [slug, hidden] of DEV_ONLY_PROVIDERS) {
+      const declared = specs.find((s) => s.slug === slug)?.providers.map((p) => p.slug) ?? [];
+      expect(declared.some((p) => hidden.has(p))).toBe(true);
+      expect(served.get(slug)).toEqual(declared.filter((p) => !hidden.has(p)));
     }
-    expect(perpFees.providers).toContain("variational");
-    expect(views.map((view) => view.stagingRead)).toEqual([null, null, null]);
+    expect(served.get("perp-fees")).toContain("variational");
+    expect(views.filter((view) => view.stagingRead !== null)).toEqual([]);
   });
 });
 

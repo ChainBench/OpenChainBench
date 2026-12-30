@@ -115,16 +115,18 @@ describe("perp-fees with trading fees removed", () => {
 
 describe("perp-fees size views", () => {
   test.each([
-    ["included", "perp_fees_all_in_bps"],
-    ["removed", "perp_fees_spread_bps"],
-  ] as const)("fees %s: 24h average over filled tiers, raw chart", async (fees, gauge) => {
+    ["included", "perp_fees_all_in_bps", "100000"],
+    ["included", "perp_fees_all_in_bps", "1000000"],
+    ["removed", "perp_fees_spread_bps", "100000"],
+    ["removed", "perp_fees_spread_bps", "1000000"],
+  ] as const)("fees %s, %s at $%s: 24h average over filled tiers, raw chart", async (fees, gauge, notional) => {
     const b = await specToBenchmark(perpFees, { fees, chain: "BTC" });
 
-    const tier = `${gauge}_tier{venue="lighter",notional="1000000",chain="BTC"}`;
-    const anyVenue = `${gauge}_tier{notional="1000000",chain="BTC"}`;
+    const tier = `${gauge}_tier{venue="lighter",notional="${notional}",chain="BTC"}`;
+    const anyVenue = `${gauge}_tier{notional="${notional}",chain="BTC"}`;
     expect(queries).toContain(
-      `avg(avg_over_time(${tier}[24h]) and on(venue, chain) ` +
-        `count_over_time(${anyVenue}[24h]) >= on(venue, chain) ` +
+      `avg(avg_over_time(${tier}[24h]) and ignoring(notional) ` +
+        `count_over_time(${anyVenue}[24h]) >= ignoring(notional) ` +
         `0.9 * count_over_time(${gauge}{chain="BTC"}[24h]))`,
     );
     expect(new Set(chartQueries.filter((q) => q.includes(tier)))).toEqual(

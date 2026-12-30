@@ -5,7 +5,7 @@ number: "007"
 title: "Cheapest perp exchange, DEX or CEX: live all-in cost from $1k to $1M on ETH, BTC and SOL"
 seo_title: "Cheapest perp DEX or CEX: {{best_name}} at {{best_p50}} all in"
 seo_description: "{{best_name}} leads at {{best_p50}} all-in (24h avg): taker fee plus spread plus impact on ETH, BTC and SOL from $1k to $1M, {{ranked_count}} of {{count}} DEX and CEX venues live."
-subtitle: "All-in cost in basis points to open a long on ETH, BTC and SOL at $1k, where fees decide, $100k, where impact appears, and $1M, where price impact takes over. Taker fee plus half-spread plus impact across {{count}} venues: books read live, fees read live where published. Perp DEXes such as Lighter and Hyperliquid, and the Binance, Bybit, OKX, Bitget, MEXC, Gate and KuCoin perp books."
+subtitle: "All-in cost in basis points to open a long on ETH, BTC and SOL at $1k, where fees decide, $100k, where impact appears, and $1M, where price impact weighs most. Taker fee plus half-spread plus impact across {{count}} venues: books read live, fees read live where published. Perp DEXes such as Lighter and Hyperliquid, and the Binance, Bybit, OKX, Bitget, MEXC, Gate and KuCoin perp books."
 category: Trading
 status: live
 metric: All-in cost
@@ -84,7 +84,7 @@ methodology:
   - "All-in formula: `all_in_bps = taker_fee_bps + spread_bps`. Both components emitted as separate metrics for transparency."
   - "Trading fees, Removed: the board reads `spread_bps` alone (half-spread plus impact at $1,000) and the $100k and $1M panels subtract each venue's taker fee from the tier."
   - "Notional tiers: the same measurement runs at $1,000, $10,000, $100,000 and $1,000,000 by rewalking the already fetched book, published to `perp_fees_all_in_bps_tier{venue, chain, notional}` and, fee excluded, `perp_fees_spread_bps_tier`. The headline `perp_fees_all_in_bps` stays defined at $1,000. A tier the book cannot fill is skipped and counted in `perp_fees_tier_skipped_total`, never extrapolated. GMX v2 and Gains are quoted on-chain at each size, Variational at every size but $10,000."
-  - "$100k and $1M views: the 24h average of the tier, shown only for a venue whose book filled it on at least 90% of its readings. The charts plot each reading."
+  - "$100k and $1M views: the 24h average of the tier, ranked only for a venue priced at that size on at least 90% of its readings. The charts plot each reading, ranked or not."
   - "Book depth for the $1M tier: Lighter is walked on its top 100 levels, dYdX on the full indexer book, Polymarket on up to 500 levels. Hyperliquid returns its 20 best raw levels; when those cannot absorb the tier the harness refetches with nSigFigs=5, the finest price aggregation the API offers, which extends coverage with negligible price rounding."
   - "Failures (5xx, timeouts, rate limits) leave the previous gauge in place and increment a per-venue `fetch_errors_total` counter. The page falls back to the last successful sample. A Variational quote older than 15 minutes is not a failure of that kind: the reading is cleared."
 
@@ -118,9 +118,9 @@ prometheus:
 
 faq:
   - q: "Which perp venue is cheapest for a $1M market order?"
-    a: "The venue with the lowest price impact at that size, not the one with the lowest fee schedule. At $1,000,000 of notional the price impact from walking the book dwarfs the taker fee, so zero fee venues can lose to a 4 bps venue whose book absorbs the size better. A venue needs no book to rank high there: GMX v2 and Gains price the impact on-chain, and Variational's liquidity provider quotes it. The $1M panel on this page reruns the exact same measurement at that size, and the ranking regularly differs from the $1000 headline board. A venue that shows no data there means its visible book filled $1M on fewer than 90% of the readings of the last 24 hours, which is a depth signal in itself."
+    a: "The venue with the lowest price impact at that size, not the one with the lowest fee schedule. At $1,000,000 of notional the price impact adds to the taker fee and can exceed it, so a zero fee venue can lose to a 4 bps venue whose book absorbs the size better. A venue needs no book to rank high there: GMX v2 and Gains price the impact on-chain, and Variational's liquidity provider quotes it. The $1M panel on this page reruns the exact same measurement at that size, and the ranking regularly differs from the $1000 headline board. A venue without a figure there was priced at $1M on fewer than 90% of its readings of the last 24 hours: its visible book was too thin, or its quote at that size was missing. The chart still plots the readings it has."
   - q: "Why does the ranking change with order size?"
-    a: "Two cost components move in opposite directions. The taker fee is a flat percentage, identical at any size. Price impact grows with size because a bigger order eats deeper into the book. Small orders are fee dominated, so zero fee venues win. Large orders are impact dominated, so a deep book wins, or a venue without a book that charges little for size. The board at $1000 and the panels at $100k and $1M show all three regimes live."
+    a: "Two cost components move in opposite directions. The taker fee is a flat percentage, identical at any size. Price impact grows with size because a bigger order eats deeper into the book. Small orders are fee dominated, so zero fee venues win. On large orders the impact weighs more, so a deep book gains ground, and so does a venue without a book that charges little for size. The board at $1000 and the panels at $100k and $1M show the three sizes live."
   - q: "What is the cheapest perpetual futures exchange right now?"
     a: "{{best_name}} currently leads the leaderboard at {{best_p50}} all-in (24 h average) for opening a $1000 ETH long 10x position. The leaderboard re-sorts every five minutes against fresh Prometheus samples, so the answer reflects the last 24 hours of order books read from each venue's public API, with the documented base taker tier where a venue publishes no fee."
   - q: "Are perp DEXes cheaper than Binance, Bybit or OKX?"
@@ -441,7 +441,7 @@ panel_main_label: All-in at $1k
 metric_panels:
   - id: all_in_100k
     label: All-in at $100k
-    metric: avg(avg_over_time(perp_fees_all_in_bps_tier{notional="100000"}[24h]) and on(venue, chain) count_over_time(perp_fees_all_in_bps_tier{notional="100000"}[24h]) >= on(venue, chain) 0.9 * count_over_time(perp_fees_all_in_bps{}[24h]))
+    metric: avg(avg_over_time(perp_fees_all_in_bps_tier{notional="100000"}[24h]) and ignoring(notional) count_over_time(perp_fees_all_in_bps_tier{notional="100000"}[24h]) >= ignoring(notional) 0.9 * count_over_time(perp_fees_all_in_bps{}[24h]))
     series: avg(perp_fees_all_in_bps_tier{notional="100000"})
     carry: false
     label_key: venue
@@ -450,16 +450,16 @@ metric_panels:
     description: "All-in opening cost at $100,000 notional, 24h average. Same formula as the headline (taker fee plus spread plus impact); price impact starts separating the books here and the zero fee lead narrows."
   - id: all_in_1m
     label: All-in at $1M
-    metric: avg(avg_over_time(perp_fees_all_in_bps_tier{notional="1000000"}[24h]) and on(venue, chain) count_over_time(perp_fees_all_in_bps_tier{notional="1000000"}[24h]) >= on(venue, chain) 0.9 * count_over_time(perp_fees_all_in_bps{}[24h]))
+    metric: avg(avg_over_time(perp_fees_all_in_bps_tier{notional="1000000"}[24h]) and ignoring(notional) count_over_time(perp_fees_all_in_bps_tier{notional="1000000"}[24h]) >= ignoring(notional) 0.9 * count_over_time(perp_fees_all_in_bps{}[24h]))
     series: avg(perp_fees_all_in_bps_tier{notional="1000000"})
     carry: false
     label_key: venue
     unit: bps
     fees: included
-    description: "All-in opening cost at $1,000,000 notional, 24h average. At this size price impact decides the ranking and fees matter less. A venue whose visible book absorbs $1M on fewer than 90% of the readings shows no data, which is itself a depth signal."
+    description: "All-in opening cost at $1,000,000 notional, 24h average. Price impact weighs more here than at $1k. A venue priced at $1M on fewer than 90% of its readings, because its book is too thin or its quote is missing, is left out of the ranking; the chart still plots the readings it has."
   - id: spread_impact_100k
     label: Spread + impact at $100k
-    metric: avg(avg_over_time(perp_fees_spread_bps_tier{notional="100000"}[24h]) and on(venue, chain) count_over_time(perp_fees_spread_bps_tier{notional="100000"}[24h]) >= on(venue, chain) 0.9 * count_over_time(perp_fees_spread_bps{}[24h]))
+    metric: avg(avg_over_time(perp_fees_spread_bps_tier{notional="100000"}[24h]) and ignoring(notional) count_over_time(perp_fees_spread_bps_tier{notional="100000"}[24h]) >= ignoring(notional) 0.9 * count_over_time(perp_fees_spread_bps{}[24h]))
     series: avg(perp_fees_spread_bps_tier{notional="100000"})
     carry: false
     label_key: venue
@@ -468,13 +468,13 @@ metric_panels:
     description: "Half-spread plus price impact of a $100,000 market buy, taker fee removed, 24h average."
   - id: spread_impact_1m
     label: Spread + impact at $1M
-    metric: avg(avg_over_time(perp_fees_spread_bps_tier{notional="1000000"}[24h]) and on(venue, chain) count_over_time(perp_fees_spread_bps_tier{notional="1000000"}[24h]) >= on(venue, chain) 0.9 * count_over_time(perp_fees_spread_bps{}[24h]))
+    metric: avg(avg_over_time(perp_fees_spread_bps_tier{notional="1000000"}[24h]) and ignoring(notional) count_over_time(perp_fees_spread_bps_tier{notional="1000000"}[24h]) >= ignoring(notional) 0.9 * count_over_time(perp_fees_spread_bps{}[24h]))
     series: avg(perp_fees_spread_bps_tier{notional="1000000"})
     carry: false
     label_key: venue
     unit: bps
     fees: removed
-    description: "Half-spread plus price impact of a $1,000,000 market buy, taker fee removed, 24h average. A venue whose visible book absorbs $1M on fewer than 90% of the readings shows no data."
+    description: "Half-spread plus price impact of a $1,000,000 market buy, taker fee removed, 24h average. A venue priced at $1M on fewer than 90% of its readings, because its book is too thin or its quote is missing, is left out of the ranking; the chart still plots the readings it has."
 
 fees_removed:
   metric: Spread + impact
