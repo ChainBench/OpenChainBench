@@ -23,6 +23,13 @@ type bookLevel struct {
 	Sz float64
 }
 
+func bookMid(bestBid, bestAsk float64) (float64, error) {
+	if bestAsk < bestBid {
+		return 0, fmt.Errorf("%w: bid %.4f above ask %.4f", errCrossedBook, bestBid, bestAsk)
+	}
+	return (bestBid + bestAsk) / 2, nil
+}
+
 // walkBookForNotional walks the ask side until $notional has been matched
 // and returns the size-weighted effective price: partial fill on the
 // crossing level, error when the book runs out before the notional.

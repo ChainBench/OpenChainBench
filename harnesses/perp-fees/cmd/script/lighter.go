@@ -44,14 +44,14 @@ type lighterOrders struct {
 	} `json:"bids"`
 }
 
-func fetchLighter(v VenueConfig) PerpSample {
+func fetchLighter(v VenueConfig, base string) PerpSample {
 	s := PerpSample{Venue: v.Slug, Asset: v.Asset, At: time.Now().UTC().Format(time.RFC3339)}
 	start := time.Now()
 	client := &http.Client{Timeout: 8 * time.Second}
 
 	// 1) Markets — find ETH market and read fee + funding
 	var markets lighterMarketDetails
-	if err := lighterGet(client, lighterBase+"/orderBookDetails", &markets); err != nil {
+	if err := lighterGet(client, base+"/orderBookDetails", &markets); err != nil {
 		s.Err = fmt.Sprintf("markets: %v", err)
 		s.FetchLatencyMs = time.Since(start).Milliseconds()
 		return s
@@ -76,19 +76,20 @@ func fetchLighter(v VenueConfig) PerpSample {
 
 	// 2) Orderbook for that market
 	var book lighterOrders
-	if err := lighterGet(client, fmt.Sprintf("%s/orderBookOrders?market_id=%d&limit=100", lighterBase, marketID), &book); err != nil {
+	if err := lighterGet(client, fmt.Sprintf("%s/orderBookOrders?market_id=%d&limit=100", base, marketID), &book); err != nil {
 		s.Err = fmt.Sprintf("orderbook: %v", err)
 		s.FetchLatencyMs = time.Since(start).Milliseconds()
 		return s
 	}
 	if len(book.Bids) == 0 || len(book.Asks) == 0 {
-		s.Err = "empty_orderbook"
-		s.FetchLatencyMs = time.Since(start).Milliseconds()
-		return s
+		return s.failed(start, errEmptyOrderbook)
 	}
 	bestBid, _ := strconv.ParseFloat(book.Bids[0].Price, 64)
 	bestAsk, _ := strconv.ParseFloat(book.Asks[0].Price, 64)
-	mid := (bestBid + bestAsk) / 2
+	mid, err := bookMid(bestBid, bestAsk)
+	if err != nil {
+		return s.failed(start, err)
+	}
 	s.MidPrice = mid
 
 	// Walk asks
@@ -100,9 +101,7 @@ func fetchLighter(v VenueConfig) PerpSample {
 	}
 	effective, err := walkBookForNotional(levels, v.NotionalUSD)
 	if err != nil {
-		s.Err = fmt.Sprintf("walk: %v", err)
-		s.FetchLatencyMs = time.Since(start).Milliseconds()
-		return s
+		return s.failed(start, fmt.Errorf("walk: %w", err))
 	}
 	s.SpreadBps = (effective - mid) / mid * 10000
 
