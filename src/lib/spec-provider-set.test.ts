@@ -297,6 +297,8 @@ describe("the provider set behind the cache keys", () => {
     // Polygon and Optimism public cohorts: v243/v236/v151, providers-v112.
     // An ADDITION on 2026-12-30: BlockVectra joins the public Sonic and
     // Berachain cohorts: v252/v245/v160, providers-v117.
+    // An ARRIVAL on 2026-12-30: bench 335 nano-rpc adds four Nano node
+    // operators, new to the site: v253/v246/v161, providers-v118.
     expect(
       hash,
       [
@@ -315,6 +317,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("8a39336e619c7ee8");
+    ).toBe("1166f0441699602b");
   });
 });

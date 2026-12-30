@@ -236,6 +236,12 @@ const BRANDS: Record<string, Brand> = {
   "icon-community":   { color: "#1A9CBB" },   // ICON Community slightly darker teal
   iconblockchain:     { color: "#0D7A9E" },   // iconblockchain.xyz dark cyan
 
+  // ─── Nano providers (bench 335) ───
+  natrium:    { color: "#4A90E2" },   // Natrium wallet blue
+  rainstorm:  { color: "#1F6FB2" },   // nano blue, darker
+  nanoslo:    { color: "#5BB8F0" },   // nano blue, lighter
+  bitrequest: { color: "#0F5C8C" },   // nano blue, deep
+
   // ─── Bitcoin Cash chain + providers (bench 244) ───
   "bitcoin-cash": { color: "#0AC18E" },           // bch official green
   bitcore:      { color: "#1A1D21", dark: true }, // bitpay dark
