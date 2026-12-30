@@ -1153,7 +1153,9 @@ const buildProvidersCached = unstable_cache(
   // v114: lockstep with bench-unfiltered-v247 (bench 083 ranks providers with zero incidents).
   // v115: bench 317 drops Nova x500 and Nova BTC x1000. Lockstep with
   //       bench-unfiltered-v249.
-  ["providers-v115"],
+  // v116: Variational gains a bench 007 appearance on production.
+  //       Lockstep with bench-unfiltered-v251.
+  ["providers-v116"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).

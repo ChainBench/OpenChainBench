@@ -131,6 +131,12 @@ func TestFetchVariational_Outcomes(t *testing.T) {
 		{"crossed base quote", "ETH", func(l *variationalListing) {
 			l.Quotes.Base = &variationalQuote{Bid: l.Quotes.Base.Ask + 1, Ask: l.Quotes.Base.Ask}
 		}, variationalFrameTime, errTypeOther},
+		{"$1k ask below the base mid", "ETH", func(l *variationalListing) {
+			l.Quotes.Size1k = &variationalQuote{Bid: l.Quotes.Base.Bid - 2, Ask: l.Quotes.Base.Bid - 1}
+		}, variationalFrameTime, errTypeOther},
+		{"$1M ask below the base mid", "ETH", func(l *variationalListing) {
+			l.Quotes.Size1m = &variationalQuote{Bid: l.Quotes.Base.Bid - 2, Ask: l.Quotes.Base.Bid - 1}
+		}, variationalFrameTime, errTypeOther},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
