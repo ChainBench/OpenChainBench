@@ -127,6 +127,9 @@ func variationalSpreadBps(q *variationalQuote, mid float64) (float64, error) {
 	if ask <= 0 {
 		return 0, errMalformedBook
 	}
+	if ask < mid {
+		return 0, errCrossedBook
+	}
 	return (ask - mid) / mid * bpsPerUnit, nil
 }
 
