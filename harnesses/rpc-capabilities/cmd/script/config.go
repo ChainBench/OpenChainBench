@@ -145,7 +145,6 @@ func chains() []Chain {
 				{Slug: "osmosis-official", Name: "Osmosis Foundation", URL: envDefault("RPC_URL_OSMOSIS_OFFICIAL", "https://rpc.osmosis.zone")},
 				{Slug: "polkachu", Name: "Polkachu", URL: envDefault("RPC_URL_OSMOSIS_POLKACHU", "https://osmosis-rpc.polkachu.com")},
 				{Slug: "publicnode", Name: "PublicNode", URL: envDefault("RPC_URL_OSMOSIS_PUBLICNODE", "https://osmosis-rpc.publicnode.com")},
-				{Slug: "imperator", Name: "Imperator", URL: envDefault("RPC_URL_OSMOSIS_IMPERATOR", "https://rpc-osmosis.imperator.co")},
 				{Slug: "lavenderfive", Name: "LavenderFive", URL: envDefault("RPC_URL_OSMOSIS_LAVENDERFIVE", "https://rpc.lavenderfive.com:443/osmosis")},
 			},
 		},
@@ -216,7 +215,6 @@ func chains() []Chain {
 				{Slug: "publicnode", Name: "PublicNode", URL: envDefault("RPC_URL_SOLANA_PUBLICNODE", "https://solana-rpc.publicnode.com")},
 				{Slug: "rpcnode", Name: "RpcNode", URL: envDefault("RPC_URL_SOLANA_RPCNODE", "https://public-solana-mainnet.rpcnode.dev")},
 				{Slug: "leorpc", Name: "LeoRPC", URL: envDefault("RPC_URL_SOLANA_LEORPC", "https://solana.leorpc.com/?api_key=FREE")},
-				{Slug: "solanavibestation", Name: "Solana Vibe Station", URL: envDefault("RPC_URL_SOLANA_SVS", "https://public.rpc.solanavibestation.com")},
 				{Slug: "carbium", Name: "Carbium", URL: envDefault("RPC_URL_SOLANA_CARBIUM", "https://services.carbium.sh")},
 			},
 		},
@@ -350,7 +348,6 @@ func chains() []Chain {
 				{Slug: "publicnode", Name: "PublicNode", URL: envDefault("RPC_URL_ARBITRUM_PUBLICNODE", "https://arbitrum-one-rpc.publicnode.com")},
 				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_ARBITRUM_DRPC", "https://arbitrum.drpc.org")},
 				{Slug: "meowrpc", Name: "MeowRPC", URL: envDefault("RPC_URL_ARBITRUM_MEOWRPC", "https://arbitrum.meowrpc.com")},
-				{Slug: "tenderly", Name: "Tenderly Gateway", URL: envDefault("RPC_URL_ARBITRUM_TENDERLY", "https://gateway.tenderly.co/public/arbitrum")},
 				{Slug: "nodies", Name: "Nodies (POKT)", URL: envDefault("RPC_URL_ARBITRUM_NODIES", "https://arb-pokt.nodies.app")},
 				{Slug: "arbitrum-official", Name: "Arbitrum Official", URL: envDefault("RPC_URL_ARBITRUM_OFFICIAL", "https://arb1.arbitrum.io/rpc")},
 				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_ARBITRUM_BLOCKVECTRA", "https://api.blockvectra.com/v1/arb_mainnet/public")},
@@ -368,7 +365,6 @@ func chains() []Chain {
 				{Slug: "tenderly", Name: "Tenderly Gateway", URL: envDefault("RPC_URL_OPTIMISM_TENDERLY", "https://gateway.tenderly.co/public/optimism")},
 				{Slug: "nodies", Name: "Nodies (POKT)", URL: envDefault("RPC_URL_OPTIMISM_NODIES", "https://op-pokt.nodies.app")},
 				{Slug: "optimism-official", Name: "Optimism Official", URL: envDefault("RPC_URL_OPTIMISM_OFFICIAL", "https://mainnet.optimism.io")},
-				{Slug: "thyme", Name: "Thyme Gate", URL: envDefault("RPC_URL_OPTIMISM_THYME", "https://optimism-mainnet.rpc.thyme.sh/public")},
 				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_OPTIMISM_BLOCKVECTRA", "https://api.blockvectra.com/v1/op_mainnet/public")},
 				{Slug: "willow", Name: "Willow", URL: envDefault("RPC_URL_OPTIMISM_WILLOW", "https://api.willow.tech/v1/rpc/10/public")},
 				{Slug: "blockreq", Name: "BlockReq", URL: envDefault("RPC_URL_OPTIMISM_BLOCKREQ", "https://optimism-rpc.blockreq.com/v1/rpc/public")},
@@ -407,7 +403,6 @@ func chains() []Chain {
 				{Slug: "binance", Name: "Binance Official", URL: envDefault("RPC_URL_BNB_OFFICIAL", "https://bsc-dataseed1.binance.org")},
 				{Slug: "bloxroute", Name: "bloXroute", URL: envDefault("RPC_URL_BNB_BLOXROUTE", "https://bsc.rpc.blxrbdn.com")},
 				{Slug: "nownodes", Name: "NOWNodes", URL: envDefault("RPC_URL_BNB_NOWNODES", "https://public-bsc.nownodes.io")},
-				{Slug: "thyme", Name: "Thyme Gate", URL: envDefault("RPC_URL_BNB_THYME", "https://bnb-mainnet.rpc.thyme.sh/public")},
 				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_BNB_BLOCKVECTRA", "https://api.blockvectra.com/v1/bsc_mainnet/public")},
 				{Slug: "blockreq", Name: "BlockReq", URL: envDefault("RPC_URL_BNB_BLOCKREQ", "https://bsc-rpc.blockreq.com/v1/rpc/public")},
 			},
@@ -483,16 +478,6 @@ func chains() []Chain {
 				{Slug: "tenderly", Name: "Tenderly Gateway", URL: envDefault("RPC_URL_GNOSIS_TENDERLY", "https://gateway.tenderly.co/public/gnosis")},
 				{Slug: "gnosis-official", Name: "Gnosis Official", URL: envDefault("RPC_URL_GNOSIS_OFFICIAL", "https://rpc.gnosischain.com")},
 				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_GNOSIS_BLOCKVECTRA", "https://api.blockvectra.com/v1/gnosis_mainnet/public")},
-			},
-		},
-		// ─── Moonbeam (5 providers) ─────────────────────────────────
-		// Note: 1RPC uses the token code `glmr` (`/moonbeam` 400s).
-		{
-			Slug: "moonbeam",
-			Name: "Moonbeam",
-			Providers: []Provider{
-				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_MOONBEAM_DRPC", "https://moonbeam.drpc.org")},
-				{Slug: "onfinality", Name: "OnFinality", URL: envDefault("RPC_URL_MOONBEAM_ONFINALITY", "https://moonbeam.api.onfinality.io/public")},
 			},
 		},
 		// ─── Berachain (5 providers) ────────────────────────────────
@@ -616,7 +601,6 @@ func chains() []Chain {
 			Providers: []Provider{
 				{Slug: "worldchain-official", Name: "World Chain", URL: envDefault("RPC_URL_WORLDCHAIN_OFFICIAL", "https://worldchain-mainnet.g.alchemy.com/public")},
 				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_WORLDCHAIN_DRPC", "https://worldchain.drpc.org")},
-				{Slug: "tenderly", Name: "Tenderly Gateway", URL: envDefault("RPC_URL_WORLDCHAIN_TENDERLY", "https://worldchain-mainnet.gateway.tenderly.co")},
 				{Slug: "blockvectra", Name: "BlockVectra", URL: envDefault("RPC_URL_WORLDCHAIN_BLOCKVECTRA", "https://api.blockvectra.com/v1/world_mainnet/public")},
 			},
 		},
@@ -651,7 +635,6 @@ func chains() []Chain {
 			Providers: []Provider{
 				{Slug: "opbnb-official", Name: "BNB Chain Team", URL: envDefault("RPC_URL_OPBNB_OFFICIAL", "https://opbnb-mainnet-rpc.bnbchain.org")},
 				{Slug: "publicnode", Name: "PublicNode", URL: envDefault("RPC_URL_OPBNB_PUBLICNODE", "https://opbnb-rpc.publicnode.com")},
-				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_OPBNB_DRPC", "https://opbnb.drpc.org")},
 			},
 		},
 		// ─── Sei EVM (bench 108) — added 2026-07-26. Cosmos SDK L1 with
@@ -791,22 +774,6 @@ func chains() []Chain {
 				{Slug: "apechain-official", Name: "ApeChain", URL: envDefault("RPC_URL_APECHAIN_OFFICIAL", "https://rpc.apechain.com/http")},
 				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_APECHAIN_DRPC", "https://apechain.drpc.org")},
 				{Slug: "thirdweb", Name: "Thirdweb", URL: envDefault("RPC_URL_APECHAIN_THIRDWEB", "https://apechain.rpc.thirdweb.com")},
-				{Slug: "tenderly", Name: "Tenderly", URL: envDefault("RPC_URL_APECHAIN_TENDERLY", "https://gateway.tenderly.co/public/apechain")},
-			},
-		},
-		// 2026-08-02 audit. Lisk OP Stack L2 (chain 1135). 3 clean keyless
-		// providers. Live-verified: lisk-official (rpc.api.lisk.com),
-		// drpc (lisk.drpc.org), thirdweb (lisk.rpc.thirdweb.com). Excluded:
-		// Blast API (no lisk route), Alchemy (key required), Infura (no lisk
-		// route), Quicknode (key required).
-		{
-			Slug: "lisk",
-			Name: "Lisk",
-			Providers: []Provider{
-				{Slug: "lisk-official", Name: "Lisk", URL: envDefault("RPC_URL_LISK_OFFICIAL", "https://rpc.api.lisk.com")},
-				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_LISK_DRPC", "https://lisk.drpc.org")},
-				{Slug: "thirdweb", Name: "Thirdweb", URL: envDefault("RPC_URL_LISK_THIRDWEB", "https://lisk.rpc.thirdweb.com")},
-				{Slug: "tenderly", Name: "Tenderly", URL: envDefault("RPC_URL_LISK_TENDERLY", "https://gateway.tenderly.co/public/lisk")},
 			},
 		},
 		// 2026-08-02 audit. Cyber Network OP Stack L2 (chain 7560). 3 clean
@@ -873,7 +840,6 @@ func chains() []Chain {
 			Name: "Story",
 			Providers: []Provider{
 				{Slug: "story-official", Name: "Story Foundation", URL: envDefault("RPC_URL_STORY_OFFICIAL", "https://mainnet.storyrpc.io")},
-				{Slug: "ankr", Name: "Ankr", URL: envDefault("RPC_URL_STORY_ANKR", "https://rpc.ankr.com/story_mainnet")},
 				{Slug: "stakely", Name: "Stakely", URL: envDefault("RPC_URL_STORY_STAKELY", "https://story-json-rpc.stakely.io")},
 				{Slug: "publicnode", Name: "PublicNode", URL: envDefault("RPC_URL_STORY_PUBLICNODE", "https://story-rpc.publicnode.com")},
 			},
@@ -890,21 +856,6 @@ func chains() []Chain {
 				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_MORPH_DRPC", "https://morph.drpc.org")},
 				{Slug: "thirdweb", Name: "Thirdweb", URL: envDefault("RPC_URL_MORPH_THIRDWEB", "https://2818.rpc.thirdweb.com")},
 				{Slug: "morph-quicknode", Name: "Quicknode", URL: envDefault("RPC_URL_MORPH_QUICKNODE", "https://rpc-quicknode.morph.network")},
-			},
-		},
-		// 2026-08-03 audit. Moonriver Kusama parachain (chain 1285). 3 clean
-		// keyless providers: moonriver-official (rpc.api.moonriver.moonbeam.network),
-		// publicnode (moonriver-rpc.publicnode.com), onfinality
-		// (moonriver.api.onfinality.io/public). Excluded: UnitedBloc
-		// (moonriver.unitedbloc.com DNS dead), Ankr (key required for
-		// moonriver), drpc (no moonriver route).
-		{
-			Slug: "moonriver",
-			Name: "Moonriver",
-			Providers: []Provider{
-				{Slug: "onfinality", Name: "OnFinality", URL: envDefault("RPC_URL_MOONRIVER_ONFINALITY", "https://moonriver.api.onfinality.io/public")},
-				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_MOONRIVER_DRPC", "https://moonriver.drpc.org")},
-				{Slug: "unitedbloc", Name: "UnitedBloc", URL: envDefault("RPC_URL_MOONRIVER_UNITEDBLOC", "https://moonriver.unitedbloc.com")},
 			},
 		},
 		// 2026-08-03 audit. Hemi BTC+ETH hybrid OP Stack L2 (chain 43111). 3 clean
@@ -981,7 +932,6 @@ func chains() []Chain {
 				{Slug: "core-official", Name: "Core DAO", URL: envDefault("RPC_URL_CORE_OFFICIAL", "https://rpc.coredao.org")},
 				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_CORE_DRPC", "https://core.drpc.org")},
 				{Slug: "thirdweb", Name: "Thirdweb", URL: envDefault("RPC_URL_CORE_THIRDWEB", "https://1116.rpc.thirdweb.com")},
-				{Slug: "ankr", Name: "Ankr", URL: envDefault("RPC_URL_CORE_ANKR", "https://rpc.ankr.com/core")},
 			},
 		},
 		// 2026-08-04 audit. Fuse Network community DeFi chain (chain 122). 3 clean keyless
@@ -1163,16 +1113,6 @@ func chains() []Chain {
 				{Slug: "ecostake", Name: "EcoStake", URL: envDefault("RPC_URL_AKASH_ECOSTAKE", "https://rpc.cosmos.directory/akash")},
 			},
 		},
-		// Stride — liquid staking zone (stride-1). 3 keyless providers.
-		{
-			Slug: "stride",
-			Name: "Stride",
-			Kind: "cosmos",
-			Providers: []Provider{
-				{Slug: "polkachu", Name: "Polkachu", URL: envDefault("RPC_URL_STRIDE_POLKACHU", "https://stride-rpc.polkachu.com")},
-				{Slug: "lavenderfive", Name: "LavenderFive", URL: envDefault("RPC_URL_STRIDE_LAVENDERFIVE", "https://rpc.lavenderfive.com:443/stride")},
-			},
-		},
 		// Juno — CosmWasm smart contract hub (juno-1). 4 keyless providers.
 		{
 			Slug: "juno",
@@ -1211,26 +1151,6 @@ func chains() []Chain {
 			Providers: []Provider{
 				{Slug: "publicnode", Name: "PublicNode", URL: envDefault("RPC_URL_COREUM_PUBLICNODE", "https://coreum-rpc.publicnode.com")},
 				{Slug: "coreum-official", Name: "Coreum Foundation", URL: envDefault("RPC_URL_COREUM_OFFICIAL", "https://full-node.mainnet-1.coreum.dev:26657")},
-			},
-		},
-		// Nolus — DeFi lease protocol (pirin-1). 2 keyless providers.
-		{
-			Slug: "nolus",
-			Name: "Nolus",
-			Kind: "cosmos",
-			Providers: []Provider{
-				{Slug: "polkachu", Name: "Polkachu", URL: envDefault("RPC_URL_NOLUS_POLKACHU", "https://nolus-rpc.polkachu.com")},
-				{Slug: "stakewolle", Name: "Stakewolle", URL: envDefault("RPC_URL_NOLUS_STAKEWOLLE", "https://public.stakewolle.com/cosmos/nolus/rpc/")}, // 2026-10-19 replacement sweep
-			},
-		},
-		// Archway — developer-rewards CosmWasm (archway-1). 4 keyless providers.
-		{
-			Slug: "archway",
-			Name: "Archway",
-			Kind: "cosmos",
-			Providers: []Provider{
-				{Slug: "lavenderfive", Name: "LavenderFive", URL: envDefault("RPC_URL_ARCHWAY_LAVENDERFIVE", "https://rpc.lavenderfive.com:443/archway")},
-				{Slug: "archway-official", Name: "Archway Foundation", URL: envDefault("RPC_URL_ARCHWAY_OFFICIAL", "https://rpc.mainnet.archway.io")},
 			},
 		},
 		// Nibiru — CosmWasm + EVM chain (cataclysm-1). 3 keyless providers.
@@ -1293,15 +1213,6 @@ func chains() []Chain {
 				{Slug: "publicnode", Name: "PublicNode", URL: envDefault("RPC_URL_HAQQ_PUBLICNODE", "https://haqq-evm-rpc.publicnode.com")},
 				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_HAQQ_DRPC", "https://haqq.drpc.org")},
 				{Slug: "haqq-official", Name: "HAQQ Foundation", URL: envDefault("RPC_URL_HAQQ_OFFICIAL", "https://rpc.eth.haqq.network")},
-			},
-		},
-		// Etherlink — Tezos EVM L2 (chain 42793). 2 keyless providers.
-		{
-			Slug: "etherlink",
-			Name: "Etherlink",
-			Providers: []Provider{
-				{Slug: "etherlink-official", Name: "Etherlink Foundation", URL: envDefault("RPC_URL_ETHERLINK_OFFICIAL", "https://node.mainnet.etherlink.com")},
-				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_ETHERLINK_DRPC", "https://etherlink.drpc.org")},
 			},
 		},
 		// Chiliz — Sports fan token EVM (chain 88888). 3 keyless providers.
@@ -1378,16 +1289,6 @@ func chains() []Chain {
 			Providers: []Provider{
 				{Slug: "publicnode", Name: "PublicNode", URL: envDefault("RPC_URL_PULSECHAIN_PUBLICNODE", "https://pulsechain-rpc.publicnode.com")},
 				{Slug: "pulsechain-official", Name: "PulseChain Foundation", URL: envDefault("RPC_URL_PULSECHAIN_OFFICIAL", "https://rpc.pulsechain.com")},
-				{Slug: "g4mm4", Name: "G4MM4", URL: envDefault("RPC_URL_PULSECHAIN_G4MM4", "https://rpc-pulsechain.g4mm4.io")},
-			},
-		},
-		// Warden Protocol — Intent-based EVM L1. 2 keyless providers.
-		{
-			Slug: "warden",
-			Name: "Warden Protocol",
-			Providers: []Provider{
-				{Slug: "publicnode", Name: "PublicNode", URL: envDefault("RPC_URL_WARDEN_PUBLICNODE", "https://warden-evm-rpc.publicnode.com")},
-				{Slug: "warden-official", Name: "Warden Foundation", URL: envDefault("RPC_URL_WARDEN_OFFICIAL", "https://evm.wardenprotocol.org")},
 			},
 		},
 		// Oraichain — AI-focused Cosmos SDK chain. 2 keyless providers.
@@ -1438,18 +1339,6 @@ func chains() []Chain {
 				{Slug: "lightsail", Name: "Lightsail Network", URL: envDefault("RPC_URL_STELLAR_LIGHTSAIL", "https://rpc.lightsail.network/")},
 			},
 		},
-		// Sui — Mysticeti DAG-BFT, sui_getLatestCheckpointSequenceNumber, ~3 s checkpoint. 5 keyless providers.
-		{
-			Slug: "sui",
-			Name: "Sui",
-			Kind: "sui",
-			Providers: []Provider{
-				{Slug: "publicnode", Name: "PublicNode", URL: envDefault("RPC_URL_SUI_PUBLICNODE", "https://sui-rpc.publicnode.com")},
-				{Slug: "blockvision", Name: "BlockVision", URL: envDefault("RPC_URL_SUI_BLOCKVISION", "https://sui-mainnet-endpoint.blockvision.org")},
-				{Slug: "suiet", Name: "Suiet", URL: envDefault("RPC_URL_SUI_SUIET", "https://mainnet.suiet.app")},
-				{Slug: "onfinality", Name: "OnFinality", URL: envDefault("RPC_URL_SUI_ONFINALITY", "https://sui.api.onfinality.io/public")},
-			},
-		},
 		// Aptos — Move VM, REST GET /v1/ block_height probe, ~1 block/s. 2 verified-free providers.
 		{
 			Slug: "aptos",
@@ -1458,7 +1347,6 @@ func chains() []Chain {
 			Providers: []Provider{
 				{Slug: "aptoslabs", Name: "Aptos Labs", URL: envDefault("RPC_URL_APTOS_APTOSLABS", "https://api.mainnet.aptoslabs.com/v1/")},
 				{Slug: "aptos-fullnode", Name: "Aptos Labs (Fullnode)", URL: envDefault("RPC_URL_APTOS_FULLNODE", "https://fullnode.mainnet.aptoslabs.com/v1/")},
-				{Slug: "rpcnode", Name: "RpcNode", URL: envDefault("RPC_URL_APTOS_RPCNODE", "https://public-apt-mainnet.rpcnode.dev/v1/")},
 			},
 		},
 		// XRP Ledger — ledger_current JSON-RPC probe, ~3-4 s ledger close. 3 keyless providers.
@@ -1555,7 +1443,6 @@ func chains() []Chain {
 			Kind: "bitcoin",
 			Providers: []Provider{
 				{Slug: "publicnode", Name: "PublicNode", URL: envDefault("RPC_URL_BTC_PUBLICNODE", "https://bitcoin-rpc.publicnode.com")},
-				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_BTC_DRPC", "https://bitcoin.drpc.org")},
 				{Slug: "rpcnode", Name: "RpcNode", URL: envDefault("RPC_URL_BTC_RPCNODE", "https://public-bitcoin-mainnet.rpcnode.dev")},
 				{Slug: "nownodes", Name: "NOWNodes", URL: envDefault("RPC_URL_BTC_NOWNODES", "https://public-btc.nownodes.io")},
 			},
@@ -1590,15 +1477,6 @@ func chains() []Chain {
 				{Slug: "dwellir", Name: "Dwellir", URL: envDefault("RPC_URL_ACALA_DWELLIR", "https://acala-rpc.n.dwellir.com")},
 				{Slug: "acala-rpc0", Name: "Acala (RPC-0)", URL: envDefault("RPC_URL_ACALA_RPC0", "https://acala-rpc-0.aca-api.network")},
 				{Slug: "acala-rpc2", Name: "Acala (RPC-2)", URL: envDefault("RPC_URL_ACALA_RPC2", "https://acala-rpc-2.aca-api.network")},
-			},
-		},
-		// 2026-08-27 wave-10. Interlay — Polkadot parachain, chain_getHeader. Only official node has live HTTP RPC.
-		{
-			Slug: "interlay",
-			Name: "Interlay",
-			Kind: "polkadot",
-			Providers: []Provider{
-				{Slug: "interlay-official", Name: "Interlay", URL: envDefault("RPC_URL_INTERLAY_OFFICIAL", "https://api.interlay.io/parachain")},
 			},
 		},
 		// 2026-08-28 wave-11. Chihuahua — Cosmos SDK, Tendermint /status. Official node + Polkachu + Validatus.
@@ -1640,7 +1518,6 @@ func chains() []Chain {
 			Kind: "cosmos",
 			Providers: []Provider{
 				{Slug: "mantrachain-official", Name: "MANTRA", URL: envDefault("RPC_URL_MANTRA_OFFICIAL", "https://rpc.mantrachain.io")},
-				{Slug: "itrocket", Name: "ITRocket", URL: envDefault("RPC_URL_MANTRA_ITROCKET", "https://mantra-mainnet-rpc.itrocket.net:443")},
 				{Slug: "polkachu", Name: "Polkachu", URL: envDefault("RPC_URL_MANTRA_POLKACHU", "https://mantra-rpc.polkachu.com:443")},
 			},
 		},
@@ -1652,7 +1529,6 @@ func chains() []Chain {
 			Providers: []Provider{
 				{Slug: "band-official", Name: "Band Protocol", URL: envDefault("RPC_URL_BAND_OFFICIAL", "http://rpc.laozi1.bandchain.org:80")},
 				{Slug: "highstakes", Name: "High Stakes", URL: envDefault("RPC_URL_BAND_HIGHSTAKES", "https://bandprotocol-rpc.highstakes.ch")},
-				{Slug: "stakewolle", Name: "Stakewolle", URL: envDefault("RPC_URL_BAND_STAKEWOLLE", "https://public.stakewolle.com/cosmos/bandchain/rpc/")}, // trailing slash: the proxy 404s a POST without it,
 			},
 		},
 		// 2026-08-29 wave-13. cheqd — Cosmos SDK (cheqd-mainnet-1), Tendermint /status. Official + PublicNode + NodeStake.
@@ -1831,7 +1707,6 @@ func chains() []Chain {
 			Name: "Katana",
 			Providers: []Provider{
 				{Slug: "katana-official", Name: "Katana", URL: envDefault("RPC_URL_KATANA_KATANA_OFFICIAL", "https://rpc.katana.network")},
-				{Slug: "tenderly", Name: "Tenderly", URL: envDefault("RPC_URL_KATANA_TENDERLY", "https://katana.gateway.tenderly.co")},
 				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_KATANA_DRPC", "https://katana.drpc.org")},
 				{Slug: "thirdweb", Name: "Thirdweb", URL: envDefault("RPC_URL_KATANA_THIRDWEB", "https://747474.rpc.thirdweb.com")},
 				{Slug: "conduit", Name: "Conduit", URL: envDefault("RPC_URL_KATANA_CONDUIT", "https://rpc.katanarpc.com")},
@@ -1867,17 +1742,6 @@ func chains() []Chain {
 				{Slug: "neox-official-1", Name: "Bane Labs", URL: envDefault("RPC_URL_NEOX_NEOX_OFFICIAL_1", "https://mainnet-1.rpc.banelabs.org")},
 				{Slug: "neox-official-2", Name: "Bane Labs (secondary)", URL: envDefault("RPC_URL_NEOX_NEOX_OFFICIAL_2", "https://mainnet-2.rpc.banelabs.org")},
 				{Slug: "thirdweb", Name: "Thirdweb", URL: envDefault("RPC_URL_NEOX_THIRDWEB", "https://47763.rpc.thirdweb.com")},
-			},
-		},
-		// 2026-10-07 chain-hunt sweep. TAC (chain 239), the TON-adjacent EVM L1. 4 clean keyless providers. Its Cosmos side is a separate surface and is not probed here; this is the EVM JSON-RPC.
-		{
-			Slug: "tac",
-			Name: "TAC",
-			Providers: []Provider{
-				{Slug: "tac-official", Name: "TAC", URL: envDefault("RPC_URL_TAC_TAC_OFFICIAL", "https://rpc.tac.build")},
-				{Slug: "ankr", Name: "Ankr", URL: envDefault("RPC_URL_TAC_ANKR", "https://rpc.ankr.com/tac")},
-				{Slug: "drpc", Name: "dRPC", URL: envDefault("RPC_URL_TAC_DRPC", "https://tac.drpc.org")},
-				{Slug: "thirdweb", Name: "Thirdweb", URL: envDefault("RPC_URL_TAC_THIRDWEB", "https://239.rpc.thirdweb.com")},
 			},
 		},
 		// 2026-10-07 chain-hunt sweep. ZIGChain (zigchain-1). 5 live of the 5 the Cosmos registry lists, the widest roster of this sweep. Note for anyone planning a docs PR: ZIGChain/docs has merged ZERO outside PRs, so the best bench here sits behind the least receptive repo.

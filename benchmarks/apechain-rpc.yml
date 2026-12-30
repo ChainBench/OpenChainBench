@@ -14,7 +14,7 @@ unit: ms
 higher_is_better: false
 
 seo_intro: |
-  ApeChain is an Arbitrum Orbit L3 (chain 33139) operated by Yuga Labs / ApeDAO, dedicated to the APE ecosystem, APE gas token, ~250 ms block cadence, settlement onto Arbitrum One. 2026-08-03 re-audit brings the total to {{count}} clean keyless providers: the ApeChain official endpoint (rpc.apechain.com/http), dRPC (apechain.drpc.org), Thirdweb (apechain.rpc.thirdweb.com), and Tenderly Gateway (gateway.tenderly.co/public/apechain). Excluded: Alchemy (key required), Quicknode (key required), Infura (no apechain route).
+  ApeChain is an Arbitrum Orbit L3 (chain 33139) operated by Yuga Labs / ApeDAO, dedicated to the APE ecosystem, APE gas token, ~250 ms block cadence, settlement onto Arbitrum One. 2026-08-03 re-audit brings the total to {{count}} clean keyless providers: the ApeChain official endpoint (rpc.apechain.com/http), dRPC (apechain.drpc.org), and Thirdweb (apechain.rpc.thirdweb.com). Excluded: Tenderly Gateway (its public apechain route answers 404 since 2026-12), Alchemy (key required), Quicknode (key required), Infura (no apechain route).
 
 abstract: |
   ApeChain: {{count}} free public RPC endpoints answering `eth_getBlockByNumber` every 60 seconds from us-east, eu-west and Singapore, ranked by 24h median. {{best_name}} leads at {{best_p50}}; the chain-official endpoint measures {{p50:apechain-official}}.
@@ -28,7 +28,7 @@ methodology:
 
 faq:
   - q: "Which ApeChain RPCs work without an API key?"
-    a: "{{declared_count}} endpoints are probed on this chain: the ApeChain official endpoint (rpc.apechain.com/http), dRPC (apechain.drpc.org), Thirdweb (apechain.rpc.thirdweb.com), and Tenderly Gateway (gateway.tenderly.co/public/apechain). Every listed endpoint was live-verified with a `eth_getBlockByNumber` POST returning a parsable response before inclusion."
+    a: "{{declared_count}} endpoints are probed on this chain: the ApeChain official endpoint (rpc.apechain.com/http), dRPC (apechain.drpc.org), and Thirdweb (apechain.rpc.thirdweb.com). Tenderly Gateway was removed on 2026-12-30 (404). Every listed endpoint was live-verified with a `eth_getBlockByNumber` POST returning a parsable response before inclusion."
   - q: "How is ApeChain RPC latency measured here, technically?"
     a: "One identical `eth_getBlockByNumber(\"latest\", false)` POST every 60 seconds against each provider from each of 3 regions, using the same plain HTTP client the rest of the RPC cluster uses. Wall-clock round-trip is recorded at millisecond precision; p50/p90/p99 are computed via Prometheus `quantile_over_time` over 24 hours. Responses are classified (`ok` / `http_err` / `jsonrpc_err` / `stale` / `timeout`) so an endpoint stuck on an old head or returning errors behind HTTP 200 is never ranked as fastest."
 
@@ -119,27 +119,3 @@ providers:
         - region: ap-southeast
           p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="thirdweb", chain="apechain", region="sgp"})
           series: avg_over_time(rpc_latency_milliseconds{provider="thirdweb", chain="apechain", region="sgp"}[1h])
-
-  - slug: tenderly
-    name: Tenderly
-    endpoint: https://gateway.tenderly.co/public/apechain
-    tag: Tenderly public gateway for ApeChain
-    formula: "50th percentile over 24h of client-side round-trip latency (ms) for a single `eth_getBlockByNumber(\"latest\", false)` POST sent every 60s from 3 regions (us-east + eu-west + sgp) to Tenderly's no-key apechain RPC endpoint."
-    queries:
-      p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="tenderly", chain="apechain"})
-      p90: avg(ocb:rpc_latency_milliseconds:p90_24h{provider="tenderly", chain="apechain"})
-      p99: avg(ocb:rpc_latency_milliseconds:p99_24h{provider="tenderly", chain="apechain"})
-      mean: avg(ocb:rpc_latency_milliseconds:mean_24h{provider="tenderly", chain="apechain"})
-      success: sum(ocb:rpc_call:ok_rate_24h{provider="tenderly", chain="apechain"}) / sum(ocb:rpc_call:rate_24h{provider="tenderly", chain="apechain"})
-      sample_size: sum(ocb:rpc_call:increase_24h{provider="tenderly", chain="apechain"})
-      series: avg(avg_over_time(rpc_latency_milliseconds{provider="tenderly", chain="apechain"}[1h]))
-      regions:
-        - region: us-east
-          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="tenderly", chain="apechain", region="us-east"})
-          series: avg_over_time(rpc_latency_milliseconds{provider="tenderly", chain="apechain", region="us-east"}[1h])
-        - region: eu-west
-          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="tenderly", chain="apechain", region="eu-west"})
-          series: avg_over_time(rpc_latency_milliseconds{provider="tenderly", chain="apechain", region="eu-west"}[1h])
-        - region: ap-southeast
-          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="tenderly", chain="apechain", region="sgp"})
-          series: avg_over_time(rpc_latency_milliseconds{provider="tenderly", chain="apechain", region="sgp"}[1h])

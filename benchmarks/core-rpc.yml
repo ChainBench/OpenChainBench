@@ -14,7 +14,7 @@ unit: ms
 higher_is_better: false
 
 seo_intro: |
-  Core Chain is a Bitcoin-aligned EVM-compatible L1 blockchain (chain 1116) using a hybrid Satoshi Plus consensus that combines Bitcoin PoW mining with delegated PoS, CORE as gas token, ~3 s block cadence, BTC staking via the Self-Custodial Bitcoin Staking protocol. The 2026-08-04 audit confirms {{count}} clean keyless providers: the Core DAO official endpoint (rpc.coredao.org), dRPC (core.drpc.org), Thirdweb (1116.rpc.thirdweb.com), and Ankr (rpc.ankr.com/core). Excluded: Alchemy (no Core route), Quicknode (key required).
+  Core Chain is a Bitcoin-aligned EVM-compatible L1 blockchain (chain 1116) using a hybrid Satoshi Plus consensus that combines Bitcoin PoW mining with delegated PoS, CORE as gas token, ~3 s block cadence, BTC staking via the Self-Custodial Bitcoin Staking protocol. The 2026-08-04 audit confirms {{count}} clean keyless providers: the Core DAO official endpoint (rpc.coredao.org), dRPC (core.drpc.org), and Thirdweb (1116.rpc.thirdweb.com). Excluded: Ankr (403 without a key since 2026-12), Alchemy (no Core route), Quicknode (key required).
 
 abstract: |
   Core Chain: {{count}} free public RPC endpoints answering `eth_getBlockByNumber` every 60 seconds from us-east, eu-west and Singapore, ranked by 24h median. {{best_name}} leads at {{best_p50}}; the chain-official endpoint measures {{p50:core-official}}.
@@ -28,7 +28,7 @@ methodology:
 
 faq:
   - q: "Which Core Chain RPCs work without an API key?"
-    a: "{{declared_count}} endpoints are probed on this chain: Core DAO official (https://rpc.coredao.org), dRPC (https://core.drpc.org), Thirdweb (https://1116.rpc.thirdweb.com), and Ankr (https://rpc.ankr.com/core). Every listed endpoint was live-verified with a `eth_getBlockByNumber` POST returning a parsable response before inclusion."
+    a: "{{declared_count}} endpoints are probed on this chain: Core DAO official (https://rpc.coredao.org), dRPC (https://core.drpc.org), and Thirdweb (https://1116.rpc.thirdweb.com). Ankr was removed on 2026-12-30 (403 without a key). Every listed endpoint was live-verified with a `eth_getBlockByNumber` POST returning a parsable response before inclusion."
   - q: "How is Core Chain RPC latency measured here, technically?"
     a: "One identical `eth_getBlockByNumber(\"latest\", false)` POST every 60 seconds against each provider from each of 3 regions, using the same plain HTTP client the rest of the RPC cluster uses. Wall-clock round-trip is recorded at millisecond precision; p50/p90/p99 are computed via Prometheus `quantile_over_time` over 24 hours. Responses are classified (`ok` / `http_err` / `jsonrpc_err` / `stale` / `timeout`) so an endpoint stuck on an old head or returning errors behind HTTP 200 is never ranked as fastest."
 
@@ -119,27 +119,3 @@ providers:
         - region: ap-southeast
           p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="thirdweb", chain="core", region="sgp"})
           series: avg_over_time(rpc_latency_milliseconds{provider="thirdweb", chain="core", region="sgp"}[1h])
-
-  - slug: ankr
-    name: Ankr
-    endpoint: https://rpc.ankr.com/core
-    tag: Ankr decentralized node provider for Core Chain mainnet
-    formula: "50th percentile over 24h of client-side round-trip latency (ms) for a single `eth_getBlockByNumber(\"latest\", false)` POST sent every 60s from 3 regions (us-east + eu-west + sgp) to Ankr's no-key Core Chain RPC endpoint."
-    queries:
-      p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="ankr", chain="core"})
-      p90: avg(ocb:rpc_latency_milliseconds:p90_24h{provider="ankr", chain="core"})
-      p99: avg(ocb:rpc_latency_milliseconds:p99_24h{provider="ankr", chain="core"})
-      mean: avg(ocb:rpc_latency_milliseconds:mean_24h{provider="ankr", chain="core"})
-      success: sum(ocb:rpc_call:ok_rate_24h{provider="ankr", chain="core"}) / sum(ocb:rpc_call:rate_24h{provider="ankr", chain="core"})
-      sample_size: sum(ocb:rpc_call:increase_24h{provider="ankr", chain="core"})
-      series: avg(avg_over_time(rpc_latency_milliseconds{provider="ankr", chain="core"}[1h]))
-      regions:
-        - region: us-east
-          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="ankr", chain="core", region="us-east"})
-          series: avg_over_time(rpc_latency_milliseconds{provider="ankr", chain="core", region="us-east"}[1h])
-        - region: eu-west
-          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="ankr", chain="core", region="eu-west"})
-          series: avg_over_time(rpc_latency_milliseconds{provider="ankr", chain="core", region="eu-west"}[1h])
-        - region: ap-southeast
-          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="ankr", chain="core", region="sgp"})
-          series: avg_over_time(rpc_latency_milliseconds{provider="ankr", chain="core", region="sgp"}[1h])

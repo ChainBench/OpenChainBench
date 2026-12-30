@@ -94,27 +94,3 @@ providers:
         - region: ap-southeast
           p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="pulsechain-official", chain="pulsechain", region="sgp"})
           series: avg_over_time(rpc_latency_milliseconds{provider="pulsechain-official", chain="pulsechain", region="sgp"}[1h])
-
-  - slug: g4mm4
-    name: G4MM4
-    endpoint: https://rpc-pulsechain.g4mm4.io
-    tag: G4MM4 community public RPC for PulseChain
-    formula: "50th percentile over 24h of client-side round-trip latency (ms) for a single `eth_getBlockByNumber` POST sent every 60s from 3 regions to G4MM4's no-key PulseChain endpoint."
-    queries:
-      p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="g4mm4", chain="pulsechain"})
-      p90: avg(ocb:rpc_latency_milliseconds:p90_24h{provider="g4mm4", chain="pulsechain"})
-      p99: avg(ocb:rpc_latency_milliseconds:p99_24h{provider="g4mm4", chain="pulsechain"})
-      mean: avg(ocb:rpc_latency_milliseconds:mean_24h{provider="g4mm4", chain="pulsechain"})
-      success: sum(ocb:rpc_call:ok_rate_24h{provider="g4mm4", chain="pulsechain"}) / sum(ocb:rpc_call:rate_24h{provider="g4mm4", chain="pulsechain"})
-      sample_size: sum(ocb:rpc_call:increase_24h{provider="g4mm4", chain="pulsechain"})
-      series: avg(avg_over_time(rpc_latency_milliseconds{provider="g4mm4", chain="pulsechain"}[1h]))
-      regions:
-        - region: us-east
-          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="g4mm4", chain="pulsechain", region="us-east"})
-          series: avg_over_time(rpc_latency_milliseconds{provider="g4mm4", chain="pulsechain", region="us-east"}[1h])
-        - region: eu-west
-          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="g4mm4", chain="pulsechain", region="eu-west"})
-          series: avg_over_time(rpc_latency_milliseconds{provider="g4mm4", chain="pulsechain", region="eu-west"}[1h])
-        - region: ap-southeast
-          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="g4mm4", chain="pulsechain", region="sgp"})
-          series: avg_over_time(rpc_latency_milliseconds{provider="g4mm4", chain="pulsechain", region="sgp"}[1h])
