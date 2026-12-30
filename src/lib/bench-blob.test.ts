@@ -35,10 +35,10 @@ describe("providers wire format", () => {
 
 describe("loadBenchViewFromBlob outside production", () => {
   const STAGED = "evm-quote-latency";
-  const publicBoard = perpFeesBoard({ slug: STAGED, results: [perpFeesRow("kyberswap", "dex")] });
+  const publicBoard = perpFeesBoard({ slug: STAGED, results: [perpFeesRow("kyberswap")] });
   const stagingBoard = perpFeesBoard({
     slug: STAGED,
-    results: [perpFeesRow("lcx", "dex"), perpFeesRow("kyberswap", "dex")],
+    results: [perpFeesRow("lcx"), perpFeesRow("kyberswap")],
   });
   const blobs = new Map<string, unknown>();
   const variant = (sig: string, b: Benchmark) =>
