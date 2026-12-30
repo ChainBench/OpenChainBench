@@ -3,7 +3,8 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { getProviderRegistry } from "@/data/provider-registry";
 import { logoPath } from "@/lib/logo-manifest";
-import { canonicalize } from "./providers";
+import { perpFeesBoard, perpFeesRow } from "@/test/benchmark";
+import { buildProvidersFromBenches, canonicalize } from "./providers";
 
 // The 2026-09-22 SEO audit: /hyperliquid/tuleep 308s to /products/tuleep,
 // which 404s, because the builder leaderboard publishes a short slug while
@@ -54,5 +55,20 @@ describe("reserve report issuers", () => {
     const entry = getProviderRegistry(slug);
     expect(entry?.url).toStartWith("https://");
     expect(entry?.description).toBeTruthy();
+  });
+});
+
+describe("buildProvidersFromBenches", () => {
+  const zero = { ...perpFeesRow("hyperliquid", undefined, 0), availability: "live" as const };
+  test.each([
+    ["a ranked zero is a value on a bench that counts 0", true, zero, true],
+    ["a ranked zero stays missing data elsewhere", false, zero, undefined],
+    ["an unranked row's placeholder zero stays missing data", true, { ...zero, unrankedLabel: "Not sold here" }, undefined],
+  ])("%s", (_, zeroIsAValue, row, expected) => {
+    const board = perpFeesBoard({ zeroIsAValue, results: [row, perpFeesRow("lighter")] });
+
+    const profile = buildProvidersFromBenches([board]).find((p) => p.slug === "hyperliquid");
+
+    expect(profile?.appearances[0].zeroIsAValue).toBe(expected);
   });
 });

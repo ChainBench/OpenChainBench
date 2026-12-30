@@ -619,6 +619,7 @@ export function buildProvidersFromBenches(benches: Benchmark[]): ProviderProfile
         rank: isRanked ? (idx as number) + 1 : 0,
         totalRanked: total,
         ...(hasPerChain ? { rankPerChain } : {}),
+        ...(isRanked && b.zeroIsAValue ? { zeroIsAValue: true } : {}),
         ...raceShareField(b, r.slug),
       };
       // Collect chain-leadership tally so the profile can surface
