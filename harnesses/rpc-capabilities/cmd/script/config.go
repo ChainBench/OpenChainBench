@@ -495,7 +495,7 @@ func chains() []Chain {
 				{Slug: "onfinality", Name: "OnFinality", URL: envDefault("RPC_URL_MOONBEAM_ONFINALITY", "https://moonbeam.api.onfinality.io/public")},
 			},
 		},
-		// ─── Berachain (4 providers) ────────────────────────────────
+		// ─── Berachain (5 providers) ────────────────────────────────
 		{
 			Slug: "berachain",
 			Name: "Berachain",

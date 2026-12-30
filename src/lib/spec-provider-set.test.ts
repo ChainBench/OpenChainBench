@@ -305,7 +305,7 @@ describe("the provider set behind the cache keys", () => {
     // An ARRIVAL on 2026-12-28: BlockReq joins the Ethereum, Base, Arbitrum, BNB Chain,
     // Polygon, Optimism public cohorts: v249/v242/v156, providers-v116.
     // An ADDITION on 2026-12-29: BlockVectra joins the public Sonic and
-    // Berachain cohorts: v255/v248/v162, providers-v119.
+    // Berachain cohorts: v256/v249/v163, providers-v119.
     expect(
       hash,
       [
