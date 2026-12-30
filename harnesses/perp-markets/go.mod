@@ -2,7 +2,10 @@ module github.com/mobula/perp-markets
 
 go 1.27
 
-require github.com/prometheus/client_golang v1.25.0
+require (
+	github.com/ChainBench/OpenChainBench/harnesses/kit v0.0.0-20261217102157-356ef09f26b9
+	github.com/prometheus/client_golang v1.25.0
+)
 
 require (
 	github.com/beorn7/perks v1.0.1 // indirect
