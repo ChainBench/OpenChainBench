@@ -11,8 +11,11 @@ import (
 	"time"
 )
 
-// BebopProvider hits api.bebop.xyz/router/<slug>/v1/quote.
-// No-key but requires `source: openchainbench` header.
+// BebopProvider hits api.bebop.xyz/pmm/<slug>/v3/quote. The router
+// /v1/quote endpoint was retired (HTTP 410 "call /pmm/<chain>/v3/quote
+// instead", seen 2026-12-30). No-key but requires `source: openchainbench`.
+// v3 returns the quote at the top level (buyTokens, tx) or an `error`
+// object; errorCode 102 is "insufficient liquidity", a real no-route.
 // RFQ: output is net-of-fees, gasless settlement for the taker.
 // IMPORTANT: Bebop requires EIP-55 checksum on token addresses (lowercase USDT
 // returns errorCode 101). Bebop also rejects native ETH on JAM/PMM executors,
@@ -76,7 +79,9 @@ func (p *BebopProvider) Probe(ctx context.Context, pair TestPair) (Quote, error)
 	q.Set("buy_tokens", tokenOut)
 	q.Set("sell_amounts", pair.AmountWei)
 	q.Set("taker_address", "0xbb663a119193cA68512c351b0fdfDEB9c22Dc416")
-	endpoint := fmt.Sprintf("https://api.bebop.xyz/router/%s/v1/quote?%s", slug, q.Encode())
+	q.Set("gasless", "false")
+	q.Set("approval_type", "Standard")
+	endpoint := fmt.Sprintf("https://api.bebop.xyz/pmm/%s/v3/quote?%s", slug, q.Encode())
 
 	req, _ := http.NewRequestWithContext(ctx, "GET", endpoint, nil)
 	req.Header.Set("source", "openchainbench")
@@ -95,46 +100,76 @@ func (p *BebopProvider) Probe(ctx context.Context, pair TestPair) (Quote, error)
 		return failed(), fmt.Errorf("429")
 	}
 	body, _ := io.ReadAll(resp.Body)
-	// Bebop returns 200 even on error — check the body shape.
+	res := parseBebopV3(body)
+	switch res.kind {
+	case bebopParseError:
+		RecordOtherError(p.Slug(), pair.Chain, p.region, "parse")
+		return failed(), fmt.Errorf("parse")
+	case bebopNoRoute:
+		RecordNoRoute(p.Slug(), pair.Chain, p.region)
+		return failed(), fmt.Errorf("no_route: %s", res.msg)
+	case bebopAPIError:
+		RecordOtherError(p.Slug(), pair.Chain, p.region, "api_error")
+		return failed(), fmt.Errorf("api_error: %s", res.msg)
+	}
+	quote := okQuote(ms, res.amount)
+	// RFQ settlement, so this is the taker's cost to accept the maker's
+	// signed quote rather than the cost of a route search.
+	quote.GasUnits = uintAny(res.gas)
+	quote.GasPriceWei = numAny(res.gasPrice)
+	return quote, nil
+}
+
+type bebopKind int
+
+const (
+	bebopOK bebopKind = iota
+	bebopNoRoute
+	bebopAPIError
+	bebopParseError
+)
+
+type bebopResult struct {
+	kind          bebopKind
+	amount, msg   string
+	gas, gasPrice any
+}
+
+// parseBebopV3 reads a /pmm/<chain>/v3/quote body. Bebop answers 200 for
+// errors too, so the body decides: an `error` object (102 = insufficient
+// liquidity, a no-route; anything else an API error), or the quote with
+// buyTokens at the top level, keyed by the checksummed address.
+func parseBebopV3(body []byte) bebopResult {
 	var r struct {
-		BestPrice string `json:"bestPrice"`
-		Routes    []struct {
-			Type  string `json:"type"`
-			Quote struct {
-				BuyTokens map[string]struct {
-					Amount string `json:"amount"`
-				} `json:"buyTokens"`
-				Tx struct {
-					Gas      any `json:"gas"`
-					GasPrice any `json:"gasPrice"`
-				} `json:"tx"`
-			} `json:"quote"`
-		} `json:"routes"`
-		Errors map[string]any `json:"errors"`
+		BuyTokens map[string]struct {
+			Amount string `json:"amount"`
+		} `json:"buyTokens"`
+		Tx struct {
+			Gas      any `json:"gas"`
+			GasPrice any `json:"gasPrice"`
+		} `json:"tx"`
+		Error *struct {
+			ErrorCode int    `json:"errorCode"`
+			Message   string `json:"message"`
+		} `json:"error"`
 	}
 	if err := json.Unmarshal(body, &r); err != nil {
-		RecordOtherError(p.Slug(), pair.Chain, p.region, "parse")
-		return failed(), err
+		return bebopResult{kind: bebopParseError}
 	}
-	if len(r.Routes) == 0 {
-		RecordNoRoute(p.Slug(), pair.Chain, p.region)
-		return failed(), fmt.Errorf("no_routes")
+	if r.Error != nil {
+		msg := fmt.Sprintf("%d %s", r.Error.ErrorCode, r.Error.Message)
+		if r.Error.ErrorCode == 102 {
+			return bebopResult{kind: bebopNoRoute, msg: msg}
+		}
+		return bebopResult{kind: bebopAPIError, msg: msg}
 	}
-	// Read amount from the first route's buyTokens map (the actual addr key
-	// may differ in case from our request — Bebop checksums it).
 	var amount string
-	for _, v := range r.Routes[0].Quote.BuyTokens {
+	for _, v := range r.BuyTokens {
 		amount = v.Amount
 		break
 	}
 	if amount == "" || amount == "0" {
-		RecordNoRoute(p.Slug(), pair.Chain, p.region)
-		return failed(), fmt.Errorf("zero_out")
+		return bebopResult{kind: bebopNoRoute, msg: "zero_out"}
 	}
-	quote := okQuote(ms, amount)
-	// RFQ settlement, so this is the taker's cost to accept the maker's
-	// signed quote rather than the cost of a route search.
-	quote.GasUnits = uintAny(r.Routes[0].Quote.Tx.Gas)
-	quote.GasPriceWei = numAny(r.Routes[0].Quote.Tx.GasPrice)
-	return quote, nil
+	return bebopResult{kind: bebopOK, amount: amount, gas: r.Tx.Gas, gasPrice: r.Tx.GasPrice}
 }
