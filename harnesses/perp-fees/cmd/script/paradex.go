@@ -54,7 +54,7 @@ type paradexFunding struct {
 	} `json:"results"`
 }
 
-func fetchParadex(v VenueConfig) PerpSample {
+func fetchParadex(v VenueConfig, base string) PerpSample {
 	s := PerpSample{Venue: v.Slug, Asset: v.Asset, At: time.Now().UTC().Format(time.RFC3339)}
 	start := time.Now()
 	client := &http.Client{Timeout: 8 * time.Second}
@@ -63,7 +63,7 @@ func fetchParadex(v VenueConfig) PerpSample {
 	// 1) Taker fee from the market's fee config: the interactive (Retail)
 	//    schedule, the one a UI or interactive-token order pays.
 	var mkts paradexMarkets
-	if err := paradexGet(client, fmt.Sprintf("%s/markets?market=%s", paradexBase, market), &mkts); err != nil {
+	if err := paradexGet(client, fmt.Sprintf("%s/markets?market=%s", base, market), &mkts); err != nil {
 		s.Err = fmt.Sprintf("markets: %v", err)
 		s.FetchLatencyMs = time.Since(start).Milliseconds()
 		return s
@@ -82,19 +82,20 @@ func fetchParadex(v VenueConfig) PerpSample {
 	// 2) Interactive orderbook (max depth 100): API book plus RPI levels,
 	//    what a Retail order crosses.
 	var book paradexBook
-	if err := paradexGet(client, fmt.Sprintf("%s/orderbook/%s/interactive?depth=100", paradexBase, market), &book); err != nil {
+	if err := paradexGet(client, fmt.Sprintf("%s/orderbook/%s/interactive?depth=100", base, market), &book); err != nil {
 		s.Err = fmt.Sprintf("orderbook: %v", err)
 		s.FetchLatencyMs = time.Since(start).Milliseconds()
 		return s
 	}
 	if len(book.Bids) == 0 || len(book.Asks) == 0 {
-		s.Err = "empty_orderbook"
-		s.FetchLatencyMs = time.Since(start).Milliseconds()
-		return s
+		return s.failed(start, errEmptyOrderbook)
 	}
 	bestBid, _ := strconv.ParseFloat(book.Bids[0][0], 64)
 	bestAsk, _ := strconv.ParseFloat(book.Asks[0][0], 64)
-	mid := (bestBid + bestAsk) / 2
+	mid, err := bookMid(bestBid, bestAsk)
+	if err != nil {
+		return s.failed(start, err)
+	}
 	s.MidPrice = mid
 
 	levels := make([]bookLevel, 0, len(book.Asks))
@@ -111,9 +112,7 @@ func fetchParadex(v VenueConfig) PerpSample {
 	const paradexMaxFillRatio = 0.9
 	effective, err := walkBookForNotionalCapped(levels, v.NotionalUSD, paradexMaxFillRatio)
 	if err != nil {
-		s.Err = fmt.Sprintf("walk: %v", err)
-		s.FetchLatencyMs = time.Since(start).Milliseconds()
-		return s
+		return s.failed(start, fmt.Errorf("walk: %w", err))
 	}
 	s.SpreadBps = (effective - mid) / mid * 10000
 	s.AllInBps = s.TakerFeeBps + s.SpreadBps
@@ -121,7 +120,7 @@ func fetchParadex(v VenueConfig) PerpSample {
 
 	// 3) Funding: per 8h period, normalize to per hour.
 	var fund paradexFunding
-	if err := paradexGet(client, fmt.Sprintf("%s/funding/data?market=%s&page_size=1", paradexBase, market), &fund); err == nil && len(fund.Results) > 0 {
+	if err := paradexGet(client, fmt.Sprintf("%s/funding/data?market=%s&page_size=1", base, market), &fund); err == nil && len(fund.Results) > 0 {
 		r, _ := strconv.ParseFloat(fund.Results[0].FundingRate, 64)
 		s.FundingRatePerHrBps = r / 8 * 10000
 	}

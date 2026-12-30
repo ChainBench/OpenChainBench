@@ -134,9 +134,6 @@ func TestFetchVariational_Outcomes(t *testing.T) {
 		{"$1k ask below the base mid", "ETH", func(l *variationalListing) {
 			l.Quotes.Size1k = &variationalQuote{Bid: l.Quotes.Base.Bid - 2, Ask: l.Quotes.Base.Bid - 1}
 		}, variationalFrameTime, errTypeOther},
-		{"$1M ask below the base mid", "ETH", func(l *variationalListing) {
-			l.Quotes.Size1m = &variationalQuote{Bid: l.Quotes.Base.Bid - 2, Ask: l.Quotes.Base.Bid - 1}
-		}, variationalFrameTime, errTypeOther},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -149,6 +146,19 @@ func TestFetchVariational_Outcomes(t *testing.T) {
 				t.Errorf("err=%q type=%q, want type %q", s.Err, s.ErrType, tc.errType)
 			}
 		})
+	}
+}
+
+func TestFetchVariational_CrossedSizeSkipsThatTier(t *testing.T) {
+	frame := frameWith(t, "ETH-PERP", func(l *variationalListing) {
+		l.Quotes.Size1m = &variationalQuote{Bid: l.Quotes.Base.Bid - 2, Ask: l.Quotes.Base.Bid - 1}
+	})
+	s := variationalAt("ETH", frame, variationalFrameTime)
+	if s.Err != "" || math.Abs(s.AllInBps-0.79768) > 1e-4 {
+		t.Fatalf("err=%q all_in=%v, want the $1k reading", s.Err, s.AllInBps)
+	}
+	if len(s.Tiers) != 2 || len(s.SkippedTiers) != 1 || s.SkippedTiers[0] != "1000000" {
+		t.Errorf("tiers=%+v skipped=%v, want $1M skipped only", s.Tiers, s.SkippedTiers)
 	}
 }
 
