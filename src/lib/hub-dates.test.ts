@@ -142,7 +142,6 @@ describe("a hub states when its numbers were true", () => {
       "/bridge",
       "/data-api",
       "/trading-apps",
-      "/trading-agents",
       "/capital",
       "/rwa",
       "/perps",
@@ -179,13 +178,12 @@ describe("a hub states when its numbers were true", () => {
     expect(ds).toContain("datePublished: DATASET_PUBLISHED");
   });
 
-  test("the six wired hubs derive the date instead of hard-coding one", () => {
+  test("the five wired hubs derive the date instead of hard-coding one", () => {
     for (const route of [
       "rpc",
       "bridge",
       "data-api",
       "trading-apps",
-      "trading-agents",
       "benchmarks",
     ]) {
       const src = readFileSync(

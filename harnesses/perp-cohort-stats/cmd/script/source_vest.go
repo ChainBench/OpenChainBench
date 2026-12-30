@@ -38,7 +38,10 @@ func NewVestNativeSource() *VestNativeSource {
 
 func (s *VestNativeSource) Name() string { return srcVestNative }
 
-const vestBase = "https://server-prod.hz.vestmarkets.com/v2"
+// v2 on server-prod stopped resolving (lookup: no such host, 2026-12-04);
+// the app now reads the same ticker endpoints from the v3 gateway, fields
+// unchanged (symbol, status, oneHrFundingRate, quoteVolume; checked 2026-12-30).
+const vestBase = "https://api-gateway.hz.vestmarkets.com/v3"
 
 type vestTicker24h struct {
 	Tickers []struct {
