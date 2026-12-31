@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DAY_MS } from "@/lib/days";
 
 const REPOSITORY = "ChainBench/OpenChainBench";
 const TEAM = [
@@ -14,7 +15,6 @@ const TEAM = [
 const PAGE_SIZE = 100;
 const SEARCH_LIMIT = 1000;
 const DELETED_ACCOUNT = "ghost";
-const DAY_MS = 86_400_000;
 export const NEWCOMER_DAYS = 30;
 
 const searchSchema = z.object({

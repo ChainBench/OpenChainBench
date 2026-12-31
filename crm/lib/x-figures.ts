@@ -1,3 +1,4 @@
+import { addDays, DAY_MS } from "@/lib/days";
 import type { XDays } from "@/lib/x-days";
 import { X_COUNTS, type XCount, type XCounts } from "@/lib/x-export";
 
@@ -26,11 +27,6 @@ export const X_FIGURES: readonly XFigureKey[] = [
   "videoViews",
   "mediaViews",
 ];
-
-const DAY_MS = 86_400_000;
-
-const addDays = (day: string, n: number) =>
-  new Date(Date.parse(day) + n * DAY_MS).toISOString().slice(0, 10);
 
 const daysUpTo = (last: string, length: number) =>
   Array.from({ length }, (_, i) => addDays(last, i + 1 - length));
