@@ -144,6 +144,11 @@ Without the variable, or under 32 characters, it answers 503.
 - `onlineSince` is the later of the feed date and the first view measured in
   production, `null` without a view. `Prev` figures are `null` unless the bench
   was online before that period began.
+- PostHog records a view of any address, a "not found" page included. Someone
+  who opens a bench's address before it is live sets `firstViewOn` too early,
+  and a `Prev` figure can then cover only part of its period.
+- Days are UTC. The PostHog project has to be set to UTC as well, or part of
+  today can enter the counts.
 - Nothing else leaves: no path, title, search, referrer or error text.
 
 ## X figures
