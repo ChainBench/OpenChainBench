@@ -12,15 +12,18 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { budget, BudgetExhausted, HOURLY_BUDGET, posthogConfigured, RateLimited } from "@/lib/posthog";
-import { loadBenchHealth, loadDuneUsage, loadHarnessHealth, type BenchHealth, type DuneUsage, type HarnessHealth } from "@/lib/ocb";
+import { loadBenchCopies, loadBenchViews, type BenchCopies, type BenchViews } from "@/lib/bench-audience";
+import { loadBenchHealth, loadDuneUsage, loadHarnessHealth, loadLiveBenches, type BenchHealth, type DuneUsage, type HarnessHealth, type LiveBench } from "@/lib/ocb";
 import { DAILY_SECTIONS, isWindowed, loadTrafficSection, TRAFFIC_SECTIONS, type Traffic } from "@/lib/traffic";
 import { loadAgentTraffic, vercelObsConfigured, type AgentTraffic } from "@/lib/vercel-obs";
 import { loadCosts, type Costs } from "@/lib/costs";
+import { isoDay } from "@/lib/days";
 import { loadPullRequests, type PullRequest } from "@/lib/github";
 import { WINDOWS, type ReportWindow, type WindowKey } from "@/lib/window";
 
-// 15 min by default: 48 queries per pass (28 sections over 7 d plus the 20
-// windowed ones repeated over 24 h), 192 an hour, 8 % of PostHog's
+// 15 min by default: 49 queries per pass (27 sections over 7 d, the 20
+// windowed ones repeated over 24 h, two for the bench audience), 52 on the
+// first pass of a UTC day (3 daily sections), 196 an hour, 8 % of PostHog's
 // organisation budget; the Railway cost does not move with this number, the
 // container is always on and a pass is about 80 s of light CPU.
 export const REFRESH_MINUTES = clampInt(process.env.REFRESH_MINUTES, 15, 5, 24 * 60);
@@ -55,6 +58,9 @@ export type Snapshot = {
   /** What OCB costs per day on Vercel and Railway; see lib/costs.ts. */
   costs: Costs | null;
   pullRequests: PullRequest[] | null;
+  liveBenches: LiveBench[] | null;
+  benchViews: BenchViews | null;
+  benchCopies: BenchCopies | null;
   status: Record<string, SectionStatus>;
   budget: { used: number; limit: number };
 };
@@ -70,7 +76,7 @@ export type HistoryLine = {
   targetsDown: number;
 };
 
-const EMPTY: Snapshot = { v: 1, refreshedAt: null, posthogConfigured: posthogConfigured(), traffic: {}, traffic24h: {}, benches: null, harness: null, dune: null, agents: null, costs: null, pullRequests: null, status: {}, budget: { used: 0, limit: HOURLY_BUDGET } };
+const EMPTY: Snapshot = { v: 1, refreshedAt: null, posthogConfigured: posthogConfigured(), traffic: {}, traffic24h: {}, benches: null, harness: null, dune: null, agents: null, costs: null, pullRequests: null, liveBenches: null, benchViews: null, benchCopies: null, status: {}, budget: { used: 0, limit: HOURLY_BUDGET } };
 
 function clampInt(raw: string | undefined, fallback: number, min: number, max: number): number {
   const n = Number.parseInt(raw ?? "", 10);
@@ -168,6 +174,7 @@ export function refreshSnapshot(reason: string): Promise<RefreshResult> {
 
 async function doRefresh(reason: string): Promise<RefreshResult> {
   const started = Date.now();
+  const countedOn = isoDay(started);
   const prev = await readSnapshot();
   const next: Snapshot = { ...prev, traffic: { ...prev.traffic }, traffic24h: { ...prev.traffic24h }, status: { ...prev.status }, posthogConfigured: posthogConfigured() };
   const ran: string[] = [];
@@ -214,6 +221,9 @@ async function doRefresh(reason: string): Promise<RefreshResult> {
   await step("github", async () => {
     next.pullRequests = await loadPullRequests();
   });
+  await step("liveBenches", async () => {
+    next.liveBenches = await loadLiveBenches();
+  });
   if (posthogConfigured()) {
     // The "not configured" note from earlier refreshes must not outlive the fix.
     delete next.status.posthog;
@@ -229,6 +239,15 @@ async function doRefresh(reason: string): Promise<RefreshResult> {
           Object.assign(next.traffic, await loadTrafficSection(section, WINDOWS["7d"]));
         });
       }
+      await step("benchViews", async () => {
+        if (next.status[statusKey("kiosks", WINDOWS["7d"])]?.error) {
+          throw new Error("the kiosk list failed to load");
+        }
+        next.benchViews = await loadBenchViews(next.liveBenches, countedOn);
+      });
+      await step("benchCopies", async () => {
+        next.benchCopies = await loadBenchCopies(next.liveBenches, countedOn);
+      });
       // The second window repeats only what moves with it.
       for (const section of TRAFFIC_SECTIONS) {
         if (!isWindowed(section)) continue;
@@ -257,6 +276,9 @@ async function doRefresh(reason: string): Promise<RefreshResult> {
     "agents",
     "costs",
     "github",
+    "liveBenches",
+    "benchViews",
+    "benchCopies",
     ...TRAFFIC_SECTIONS.map((s) => statusKey(s, WINDOWS["7d"])),
     ...TRAFFIC_SECTIONS.filter(isWindowed).map((s) => statusKey(s, WINDOWS["24h"])),
   ]);

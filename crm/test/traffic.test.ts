@@ -33,6 +33,18 @@ describe("queries", () => {
     }
   });
 
+  test.each([
+    ["screen\\", "'screen\\\\'"],
+    ["l'ecran", "'l\\'ecran'"],
+  ])("the kiosk id %p stays inside its quotes", (id, literal) => {
+    setKiosks([id, "kiosk-b"]);
+    try {
+      expect(query("totals", W7)).toContain(`NOT IN (${literal}, 'kiosk-b')`);
+    } finally {
+      setKiosks([]);
+    }
+  });
+
   // Nobody found yet, or the section failed: the queries count everyone,
   // which is what this file did before the rule existed.
   test("an unknown kiosk list changes no query", () => {
