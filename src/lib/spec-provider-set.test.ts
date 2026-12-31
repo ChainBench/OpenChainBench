@@ -299,6 +299,8 @@ describe("the provider set behind the cache keys", () => {
     // Berachain cohorts: v252/v245/v160, providers-v117.
     // An ARRIVAL on 2026-12-30: bench 335 nano-rpc adds four Nano node
     // operators, new to the site: v253/v246/v161, providers-v118.
+    // An ADDITION on 2026-12-31: HyperPodium joins bench 030 (no
+    // dimensions): v256/v249, providers-v121.
     expect(
       hash,
       [
@@ -317,6 +319,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("b94f6158dbcbd79b");
+    ).toBe("a0fe0c6c689d0763");
   });
 });
