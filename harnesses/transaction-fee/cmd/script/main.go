@@ -237,8 +237,6 @@ type Fetcher interface {
 	Sample(ch ChainConfig) ([]FeeSample, error)
 }
 
-// getFetcher picks the right fetcher implementation for a chain.
-// Wired up by per-chain files via init() registering into this map.
 // allZeroFee reports whether every sample is a zero fee (Nano). Zero native
 // units are $0 at any price, so such a row is emitted even while the price
 // lookup is failing; any non-zero fee still needs a price.
@@ -254,6 +252,8 @@ func allZeroFee(samples []FeeSample) bool {
 	return true
 }
 
+// getFetcher picks the right fetcher implementation for a chain.
+// Wired up by per-chain files via init() registering into this map.
 var fetcherRegistry = map[ChainKind]Fetcher{}
 
 func registerFetcher(k ChainKind, f Fetcher) {

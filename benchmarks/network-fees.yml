@@ -152,13 +152,14 @@ per_chain_explainer:
   - slug: nano
     h2: "Nano transaction fee"
     body: |
-      Nano native transfer fee is {{p50:nano}} (p50, 24h). Nano is a block lattice: every account has its own chain, and a send is one block that carries the new balance, so the full amount arrives and there is nothing to pay a fee with. The sender's wallet attaches a small proof of work to each block instead, and under load nodes order work by account balance and time since the account's last transaction rather than by a bid. The harness reads block_count from a public node each sample and publishes 0 raw while the node answers with a cemented count.
+      Nano native transfer fee is {{p50:nano}} (p50, 24h). Nano is a block lattice: every account has its own chain, and a send is one block that carries the new balance, so the full amount arrives and there is nothing to pay a fee with. The sender's wallet attaches a small proof of work to each block instead, and under load nodes order work by account balance and time since the account's last transaction rather than by a bid. The harness reads block_count from a public node each sample and publishes 0 raw. When the node does not answer, tx_fee_health for Nano drops to 0 and the last published 0 stays in place, as for every other chain.
 
 category: Blockchains
 status: live
 metric: Native transfer fee USD
 unit: usd
 higher_is_better: false
+zero_is_a_value: true
 row_noun: { one: chain, many: chains }
 
 abstract: |
@@ -189,7 +190,7 @@ methodology:
   - "Algorand. algod /v2/transactions/params: max(min-fee, fee per byte times 250 bytes) for a signed payment. min-fee is 1000 microAlgo and the per byte fee is zero outside congestion. Single tier."
   - "Aptos. /v1/estimate_gas_price (deprioritized, standard, prioritized octas per gas unit) times 63 gas units, the median measured for an aptos_account::transfer of APT to an existing account."
   - "NEAR. gas_price (yoctoNEAR per gas) times the gas a transfer between existing named accounts burns: action receipt creation plus transfer action, send_not_sir plus execution, read from EXPERIMENTAL_protocol_config. Single tier."
-  - "Nano. 0 raw, single tier: the protocol has no fee. The harness reads block_count from a public node (rainstorm.city by default) and reports the row only while the node answers with a cemented count, so tx_fee_health tracks the network. A zero fee is $0 at any price, so the row does not wait on the Mobula price."
+  - "Nano. 0 raw, single tier: the protocol has no fee. The harness reads block_count from a public node (rainstorm.city by default) each sample; tx_fee_health is 1 while it answers with a cemented count and 0 when it does not. As for every other chain, an upstream error leaves the last published 0 in place. A zero fee is $0 at any price, so the row does not wait on the Mobula price."
   - "Internet Computer. The ICP ledger transfer fee from the ICP Rosetta /construction/metadata suggested_fee (10000 e8s, 0.0001 ICP). Cycles are paid by canister developers and are not part of what the sender pays. Single tier."
   - "USD prices. api.mobula.io/api/1/market/multi-data polled every 30 seconds for every native token, by asset slug or by Mobula asset id for tokens that were renamed (Gram) or added later."
   - "Failures. Any upstream error leaves the previous gauge in place, increments tx_fee_fetch_errors_total{chain, error_type}, and sets tx_fee_health{chain} to zero."

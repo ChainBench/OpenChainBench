@@ -12,6 +12,7 @@ import { declaredHeading, notRankedHeading, notRankedReason, rankedFirst, ranked
 import { NotRankedDivider } from "@/components/not-ranked-divider";
 import { buildProviderColors } from "@/lib/series-colors";
 import { ProviderLogo } from "@/components/provider-logo";
+import { isStripRow } from "@/lib/strip-rows";
 
 /**
  * Dedicated view for `count` / coverage benches where p50/p90/p99 are
@@ -62,10 +63,10 @@ export function CountLeaderboard({
   const colors = useMemo(() => buildProviderColors(benchmark.results), [benchmark.results]);
   const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
 
-  // Zero is a real reading on a flow metric and a missing one elsewhere,
-  // so only a bench that actually has negatives keeps its zero rows.
-  const validRanked = byValue.filter((r) =>
-    rankedSet.has(r.slug) && (hasNegative ? Number.isFinite(r.ms.p50) : r.ms.p50 > 0),
+  // Zero is a real reading on a flow metric and on a zero_is_a_value bench,
+  // and a missing one elsewhere (see isStripRow).
+  const validRanked = byValue.filter(
+    (r) => rankedSet.has(r.slug) && isStripRow(r, { hasNegative, zeroIsAValue: benchmark.zeroIsAValue }),
   );
   const leader = validRanked[0];
   const numbered = ranked.filter((r) => rankedSet.has(r.slug)).length;
