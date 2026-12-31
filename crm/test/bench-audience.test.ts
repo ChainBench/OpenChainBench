@@ -156,13 +156,14 @@ describe("figures", () => {
   test("the answer holds the agreed fields and nothing else", async () => {
     await refresh();
     const at = new Date(clock).toISOString();
+    const countedOn = at.slice(0, 10);
     advance(1);
     expect(await audience()).toStrictEqual({
       generatedAt: new Date(clock).toISOString(),
       sources: {
         liveBenches: { state: "ok", at },
-        views: { state: "ok", at },
-        copies: { state: "ok", at },
+        views: { state: "ok", at, countedOn },
+        copies: { state: "ok", at, countedOn },
       },
       benches: [
         {
@@ -241,6 +242,26 @@ describe("figures", () => {
       });
     },
   );
+
+  test("views from before the feed date open no previous period", async () => {
+    const daysAgo = (days: number) =>
+      new Date(clock - days * 24 * HOUR_MS).toISOString();
+    await refresh({
+      feed: feedOf(item("seen", daysAgo(10))),
+      sections: {
+        benchViews: rows(SEEN.with(1, daysAgo(100).slice(0, 10))),
+      },
+    });
+    expect(await benchOf("seen")).toMatchObject({
+      views7d: 5,
+      viewsPrev7d: null,
+      viewsPrev30d: null,
+      visitorsPrev7d: null,
+      visitorsPrev30d: null,
+      copiesPrev7d: null,
+      copiesPrev30d: null,
+    });
+  });
 });
 
 describe("queries", () => {
@@ -251,6 +272,9 @@ describe("queries", () => {
   const prev7 = during("2027-02-24", "2027-03-02");
   const last30 = during("2027-02-08", "2027-03-09");
   const prev30 = during("2027-01-09", "2027-02-07");
+
+  const visit =
+    "tuple(distinct_id, properties.$session_id, properties.$pathname)";
 
   test("full days, one count per visitor and bench", async () => {
     clock = Date.parse("2027-03-10T12:00:00Z");
@@ -263,10 +287,10 @@ describe("queries", () => {
       ["benchViews", [
         "SELECT splitByChar('/', ifNull(properties.$pathname, ''))[3] AS slug,",
         "toString(min(toDate(timestamp))) AS first_view_on,",
-        `countIf(${last7}) AS views_7d,`,
-        `countIf(${prev7}) AS views_prev_7d,`,
-        `countIf(${last30}) AS views_30d,`,
-        `countIf(${prev30}) AS views_prev_30d,`,
+        `uniqIf(${visit}, ${last7}) AS views_7d,`,
+        `uniqIf(${visit}, ${prev7}) AS views_prev_7d,`,
+        `uniqIf(${visit}, ${last30}) AS views_30d,`,
+        `uniqIf(${visit}, ${prev30}) AS views_prev_30d,`,
         `uniqIf(distinct_id, ${last7}) AS visitors_7d,`,
         `uniqIf(distinct_id, ${prev7}) AS visitors_prev_7d,`,
         `uniqIf(distinct_id, ${last30}) AS visitors_30d,`,
@@ -292,6 +316,19 @@ describe("queries", () => {
       ].join(" ")],
     ]);
   });
+
+  test("a refresh over midnight counts views and copies on one day", async () => {
+    clock = Date.parse("2027-04-10T23:59:00Z");
+    setSystemTime(new Date(clock));
+    const acrossMidnight: Answer = () => {
+      advance(0.1);
+      return rows(SEEN)();
+    };
+    await refresh({ sections: { benchViews: acrossMidnight } });
+    const { sources } = await audience();
+    expect(sources.views.countedOn).toBe("2027-04-10");
+    expect(sources.copies.countedOn).toBe("2027-04-10");
+  });
 });
 
 describe("outages", () => {
@@ -300,6 +337,7 @@ describe("outages", () => {
     ["500", status(500)],
     ["429", status(429)],
     ["an unreadable row", unreadable],
+    ["no row at all", rows()],
   ])("views answering %s are unknown, not zero", async (_, failure) => {
     await refresh();
     advance(1);
@@ -317,6 +355,7 @@ describe("outages", () => {
     ["500", status(500)],
     ["429", status(429)],
     ["an unreadable row", rows(["seen", 2, null, 6, 0])],
+    ["no row at all", rows()],
   ])("copies answering %s are unknown, not zero", async (_, failure) => {
     await refresh();
     advance(1);
@@ -411,8 +450,9 @@ describe("outages", () => {
 
   test("before the first refresh nothing is known", async () => {
     const unknown = { state: "unavailable", at: null };
+    const uncounted = { ...unknown, countedOn: null };
     expect(await audience()).toMatchObject({
-      sources: { liveBenches: unknown, views: unknown, copies: unknown },
+      sources: { liveBenches: unknown, views: uncounted, copies: uncounted },
       benches: null,
     });
   });

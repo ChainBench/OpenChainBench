@@ -22,7 +22,8 @@ export const POSTHOG_ORG_LIMIT_PER_HOUR = 2400;
 /**
  * Default local budget. One refresh runs 27 sections for the 7 d window,
  * repeats the 20 windowed ones for 24 h and counts the bench audience with
- * two more, so 49 queries a pass and 196 an hour at the 15 min cadence.
+ * two more, so 49 queries a pass and 196 an hour at the 15 min cadence; the
+ * first pass of a UTC day adds the 3 daily sections.
  * 500 leaves room for the manual refreshes on top (one per 5 min at worst);
  * the scheduled passes sit at 8 % of PostHog's organisation-wide 2,400.
  */

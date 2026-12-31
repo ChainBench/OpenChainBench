@@ -17,14 +17,15 @@ import { loadBenchHealth, loadDuneUsage, loadHarnessHealth, loadLiveBenches, typ
 import { DAILY_SECTIONS, isWindowed, loadTrafficSection, TRAFFIC_SECTIONS, type Traffic } from "@/lib/traffic";
 import { loadAgentTraffic, vercelObsConfigured, type AgentTraffic } from "@/lib/vercel-obs";
 import { loadCosts, type Costs } from "@/lib/costs";
+import { isoDay } from "@/lib/days";
 import { loadPullRequests, type PullRequest } from "@/lib/github";
 import { WINDOWS, type ReportWindow, type WindowKey } from "@/lib/window";
 
 // 15 min by default: 49 queries per pass (27 sections over 7 d, the 20
-// windowed ones repeated over 24 h, two for the bench audience), 196 an
-// hour, 8 % of PostHog's organisation budget; the Railway cost does not
-// move with this number, the container is always on and a pass is about
-// 80 s of light CPU.
+// windowed ones repeated over 24 h, two for the bench audience), 52 on the
+// first pass of a UTC day (3 daily sections), 196 an hour, 8 % of PostHog's
+// organisation budget; the Railway cost does not move with this number, the
+// container is always on and a pass is about 80 s of light CPU.
 export const REFRESH_MINUTES = clampInt(process.env.REFRESH_MINUTES, 15, 5, 24 * 60);
 /** A manual refresh is refused while the last one is younger than this. */
 export const MANUAL_COOLDOWN_MINUTES = 5;
@@ -173,6 +174,7 @@ export function refreshSnapshot(reason: string): Promise<RefreshResult> {
 
 async function doRefresh(reason: string): Promise<RefreshResult> {
   const started = Date.now();
+  const countedOn = isoDay(started);
   const prev = await readSnapshot();
   const next: Snapshot = { ...prev, traffic: { ...prev.traffic }, traffic24h: { ...prev.traffic24h }, status: { ...prev.status }, posthogConfigured: posthogConfigured() };
   const ran: string[] = [];
@@ -241,10 +243,10 @@ async function doRefresh(reason: string): Promise<RefreshResult> {
         if (next.status[statusKey("kiosks", WINDOWS["7d"])]?.error) {
           throw new Error("the kiosk list failed to load");
         }
-        next.benchViews = await loadBenchViews(next.liveBenches);
+        next.benchViews = await loadBenchViews(next.liveBenches, countedOn);
       });
       await step("benchCopies", async () => {
-        next.benchCopies = await loadBenchCopies(next.liveBenches);
+        next.benchCopies = await loadBenchCopies(next.liveBenches, countedOn);
       });
       // The second window repeats only what moves with it.
       for (const section of TRAFFIC_SECTIONS) {
