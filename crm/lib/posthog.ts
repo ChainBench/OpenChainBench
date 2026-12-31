@@ -12,19 +12,19 @@
 import { z } from "zod";
 
 const HOST = (process.env.POSTHOG_HOST ?? "https://us.posthog.com").replace(/\/$/, "");
-const PROJECT_ID = process.env.POSTHOG_PROJECT_ID ?? "";
-const API_KEY = process.env.POSTHOG_PERSONAL_API_KEY ?? "";
+const projectId = () => process.env.POSTHOG_PROJECT_ID ?? "";
+const apiKey = () => process.env.POSTHOG_PERSONAL_API_KEY ?? "";
 const REQUEST_TIMEOUT_MS = 60_000;
 
 /** PostHog's organisation-wide limit on the query endpoint, per hour. */
 export const POSTHOG_ORG_LIMIT_PER_HOUR = 2400;
 
 /**
- * Default local budget. One refresh runs 28 sections for the 7 d window and
- * repeats the 20 windowed ones for 24 h, so 48 queries a pass and 192 an
- * hour at the 15 min cadence. 500 leaves room for the manual refreshes on
- * top (one per 5 min at worst) and still sits at 8 % of PostHog's
- * organisation-wide 2,400.
+ * Default local budget. One refresh runs 27 sections for the 7 d window,
+ * repeats the 20 windowed ones for 24 h and counts the bench audience with
+ * two more, so 49 queries a pass and 196 an hour at the 15 min cadence.
+ * 500 leaves room for the manual refreshes on top (one per 5 min at worst);
+ * the scheduled passes sit at 8 % of PostHog's organisation-wide 2,400.
  */
 export function readBudgetLimit(raw: string | undefined, fallback = 500): number {
   const n = Number.parseInt(raw ?? "", 10);
@@ -35,7 +35,7 @@ export function readBudgetLimit(raw: string | undefined, fallback = 500): number
 export const HOURLY_BUDGET = readBudgetLimit(process.env.POSTHOG_HOURLY_BUDGET);
 
 export function posthogConfigured(): boolean {
-  return API_KEY.length > 0 && PROJECT_ID.length > 0;
+  return apiKey().length > 0 && projectId().length > 0;
 }
 
 const responseSchema = z.object({
@@ -94,9 +94,9 @@ async function queryOnce(name: string, query: string): Promise<HogQLRows> {
   if (wait > 0) throw new BudgetExhausted(wait);
   budget.spend();
   const started = Date.now();
-  const res = await fetch(`${HOST}/api/projects/${PROJECT_ID}/query/`, {
+  const res = await fetch(`${HOST}/api/projects/${projectId()}/query/`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${API_KEY}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey()}` },
     body: JSON.stringify({ query: { kind: "HogQLQuery", query }, name: `ocb-crm:${name}` }),
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     cache: "no-store",

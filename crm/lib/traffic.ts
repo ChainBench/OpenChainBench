@@ -14,7 +14,7 @@ import { num, queryHogQL, str } from "@/lib/posthog";
 import { SITE_HOST } from "@/lib/site";
 import { WINDOWS, type ReportWindow } from "@/lib/window";
 
-const HOST_FILTER = `properties.$host = '${SITE_HOST}'`;
+export const HOST_FILTER = `properties.$host = '${SITE_HOST}'`;
 const PV_ANY = `event = '$pageview' AND ${HOST_FILTER}`;
 
 /**
@@ -56,7 +56,7 @@ export function kioskCount(): number {
 }
 const NOT_KIOSK = (alias = "") =>
   kioskIds.length === 0 ? "1 = 1" : `${alias}distinct_id NOT IN (${kioskIds.map((d) => `'${d.replace(/'/g, "")}'`).join(", ")})`;
-const PV = () => `${PV_ANY} AND ${NOT_KIOSK()}`;
+export const PV = () => `${PV_ANY} AND ${NOT_KIOSK()}`;
 // The site's custom events (src/lib/analytics.ts): outbound_click, copy, search.
 const CUSTOM = `event IN ('outbound_click', 'copy', 'search') AND ${HOST_FILTER}`;
 const PL = () => `event = '$pageleave' AND ${HOST_FILTER} AND ${NOT_KIOSK()}`;

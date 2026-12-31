@@ -18,7 +18,7 @@ export type WeekRow = {
 export type WeekSectionTimes = { weeks?: string | null; weekSessions?: string | null; weekLoyalty?: string | null };
 
 const DAY_MS = 86_400_000;
-const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+export const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 export function weekRows(t: Partial<Pick<Traffic, "weeks" | "weekSessions" | "weekLoyalty">>, at: WeekSectionTimes): WeekRow[] {
   const day = at.weeks?.slice(0, 10);

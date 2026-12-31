@@ -6,6 +6,7 @@ import { COOKIE, isValidSession } from "@/lib/auth";
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (pathname === "/login" || pathname === "/api/login") return NextResponse.next();
+  if (pathname === "/api/bench-audience") return NextResponse.next();
   const ok = await isValidSession(request.cookies.get(COOKIE)?.value);
   if (ok) return NextResponse.next();
   if (pathname.startsWith("/api/")) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
