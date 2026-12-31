@@ -32,8 +32,9 @@ import {
 } from "@/lib/materialize/load";
 import { DEV_ONLY_BENCH_SLUGS, IS_PRODUCTION } from "@/lib/removed-benches";
 import { readMaterialized } from "@/lib/materialize/store";
-import { loadAggregateFromBlob } from "@/lib/aggregate-blob";
+import { loadAggregateFromBlob, slimForStrictAggregate } from "@/lib/aggregate-blob";
 import { loadBenchViewFromBlob } from "@/lib/bench-blob";
+import { hourlyCache } from "@/lib/hourly-cache";
 
 export type { Spec } from "@/lib/spec-schema";
 export type { BenchmarkFilters } from "@/lib/materialize/load";
@@ -1310,6 +1311,42 @@ export async function aggregateBenchmarks(
   return benchmarks.sort((a, b) => a.number.localeCompare(b.number));
 }
 
+export class PartialBenchmarksError extends Error {
+  readonly #benches: Benchmark[];
+  constructor(benches: Benchmark[], missing: number) {
+    super(`${missing} live benches have no data, the list is not shared`);
+    this.name = "PartialBenchmarksError";
+    this.#benches = benches;
+  }
+  get benches(): Benchmark[] {
+    return this.#benches;
+  }
+}
+
+const MAX_MISSING_SHARE = 0.1;
+
+export function requireShareable(benches: Benchmark[]): Benchmark[] {
+  const live = benches.filter((b) => b.editorialStatus === "live");
+  const missing = live.filter((b) => b.status === "draft").length;
+  if (missing > live.length * MAX_MISSING_SHARE) {
+    throw new PartialBenchmarksError(benches, missing);
+  }
+  return benches;
+}
+
+export async function orPartialList(load: () => Promise<Benchmark[]>): Promise<Benchmark[]> {
+  try {
+    return await load();
+  } catch (err) {
+    if (err instanceof PartialBenchmarksError) return err.benches;
+    throw err;
+  }
+}
+
+async function aggregateFullBenchmarks(): Promise<Benchmark[]> {
+  return aggregateBenchmarks(await loadSpecs(), loadBenchmarkUnfilteredCached);
+}
+
 // Aggregator: fan out to N per-bench caches in parallel via
 // Promise.allSettled so a single bench's transient throw doesn't bring
 // down the whole list. See aggregateBenchmarks for the actual logic.
@@ -1317,11 +1354,9 @@ export async function aggregateBenchmarks(
 // across requests with 300s revalidate (the option is on the call below;
 // several API routes size their own edge windows against this number, so
 // the two have to be read together).
-const loadAllBenchmarksCached = unstable_cache(
-  async (): Promise<Benchmark[]> => {
-    const specs = await loadSpecs();
-    return aggregateBenchmarks(specs, loadBenchmarkUnfilteredCached);
-  },
+const loadAllBenchmarksCached = hourlyCache(
+  async (): Promise<Benchmark[]> =>
+    requireShareable((await aggregateFullBenchmarks()).map(slimForStrictAggregate)),
   // v6: aggregate cache. Bumped together with bench-unfiltered-v4 so
   // the per-bench providersPerChain field actually propagates into the
   // benchmark slice the products page reads. Without bumping this, the
@@ -1609,7 +1644,7 @@ const loadAllBenchmarksCached = unstable_cache(
   ["all-benchmarks-v249", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
-export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
+export const loadAllBenchmarks = cache(() => orPartialList(loadAllBenchmarksCached));
 
 /**
  * Safe wrapper for build-time and page-render callers that must produce
@@ -1644,7 +1679,7 @@ const loadAllBenchmarksSafeWithSource = cache(
     }
 
     try {
-      return { benches: await loadAllBenchmarksCached(), sparklineSeries: false };
+      return { benches: await aggregateFullBenchmarks(), sparklineSeries: false };
     } catch (err) {
       if (err instanceof AllBenchmarksDraftError) {
         const specs = await loadSpecs();
