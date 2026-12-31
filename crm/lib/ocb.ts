@@ -10,6 +10,7 @@
  *  - Dune: credits left on the plan and when the period ends.
  */
 import { z } from "zod";
+import { SITE_ORIGIN } from "@/lib/site";
 
 // index.json lists every bench the worker knows with its status; the
 // sitemap blob would not do, the worker drops expired chain RPC benches and
@@ -92,6 +93,34 @@ export async function loadBenchHealth(now = Date.now()): Promise<BenchHealth> {
     byCategory: [...cats.entries()].map(([category, v]) => ({ category, ...v })).sort((a, b) => b.total - a.total),
     attention: rows.filter((r) => r.state !== "fresh").sort((a, b) => (b.ageHours ?? Infinity) - (a.ageHours ?? Infinity)),
   };
+}
+
+const BENCH_URL = `${SITE_ORIGIN}/benchmarks/`;
+const UNDATED_BENCH_DAY = "2025-01-01";
+export const benchSlugSchema = z.string().regex(/^[a-z0-9-]+$/);
+const feedSchema = z.object({
+  items: z.array(z.object({
+    url: z.string()
+      .startsWith(BENCH_URL)
+      .transform((url) => url.slice(BENCH_URL.length))
+      .pipe(benchSlugSchema),
+    date_published: z.iso.datetime().transform((at) => at.slice(0, 10)),
+  })).min(1),
+});
+
+export type LiveBench = { slug: string; publishedOn: string | null };
+
+export async function loadLiveBenches(): Promise<LiveBench[]> {
+  const res = await fetch(`${SITE_ORIGIN}/feed.json`, {
+    signal: AbortSignal.timeout(20_000),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`bench feed ${res.status}`);
+  const feed = feedSchema.parse(await res.json());
+  return feed.items.map(({ url: slug, date_published: publishedOn }) => ({
+    slug,
+    publishedOn: publishedOn === UNDATED_BENCH_DAY ? null : publishedOn,
+  }));
 }
 
 const targetsSchema = z.object({
