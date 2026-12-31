@@ -14,6 +14,7 @@ Where a head and a final block coexist, `lag = T2 − T1`.
 - **Block timestamps, polled every 10 s** (Ethereum, TRON, Monero): `latest.timestamp − finalized.timestamp`. Only valid where finality is far longer than the poll and the timestamp resolution.
 - **Block timestamps, nanoseconds** (NEAR): every header names `last_final_block`; sample = timestamp of the first block naming F − timestamp of F.
 - **Tip height, our clock** (Bitcoin 6 confirmations, Litecoin 12): T1 = first poll where N is the tip, T2 = first poll where the tip is N + depth. Miner-set timestamps are never used.
+- **One node's clock, per block** (Nano): Nano has no chain-wide blocks; each account block is confirmed on its own once representatives holding 67 % of online voting weight have voted for it. T1 = the node's `time` on `new_unconfirmed_block`, T2 = its `time` on the `confirmation` (`active_quorum`) of the same block, both from one node's WebSocket.
 
 ### 2. Already final when it appears: block timestamp to arrival
 
@@ -45,7 +46,15 @@ Stellar (ledger close), Gram (masterchain block), SUI (checkpoint) and Algorand 
 | **SUI** | 500 ms poll, checkpoint timestamps | `graphql.mainnet.sui.io` | checkpoint commit (Mysticeti) | (ts(N) − ts(M)) / (N − M) |
 | **Bitcoin** | 30 s poll, our clock | mempool.space | 6 confirmations | tip first seen → tip − N ≥ 6 |
 | **Litecoin** | 30 s poll, our clock | Tatum public JSON-RPC | 12 confirmations | same as Bitcoin |
+| **Nano** | WS, node clock | `WS_NANO`, `wss://www.blocklattice.io/ws` | `confirmation`, `confirmation_type: active_quorum` (67 % of online voting weight) | node `time` of `new_unconfirmed_block` → node `time` of its confirmation, matched on (account, previous) |
 | **Cardano** | 60 s poll | koios | 15 confirmations | measured, not published on the board |
+
+### Notes on Nano (added 2026-12-22)
+
+- `new_unconfirmed_block` carries the block but not its hash, so the pair is matched on (account, previous), which names one block on an account chain; the confirmation message carries the block too.
+- Only `active_quorum` confirmations are timed: a block confirmed because a later block on its chain was confirmed (`inactive`) had no election of its own. Confirmations of blocks not seen unconfirmed since we connected are skipped, and readings outside 0 to 60 s are dropped.
+- Both ends use the node's own millisecond `time`, so WebSocket delivery cancels out; without a `time` field the arrival clock stands in.
+- Public WebSockets checked on 2026-12-22: `nanoslo.0x.no/websocket` forwards confirmations only (no `new_unconfirmed_block`, options ignored), so it cannot time anything; `blocklattice.io/ws` publishes both. A 120 s run there paired 242 of 242 confirmations: p50 329 ms, p90 370 ms, max 1.3 s.
 
 ### Notes per new chain (added 2026-11-03)
 

@@ -372,9 +372,9 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
     description:
       "Real-time on-chain market data API for spot, perps and prediction markets. REST token endpoints plus a WebSocket stream of trades filtered by chain and pool.",
     longDescription:
-      "Metastreams streams enriched on-chain market data over one WebSocket (wss://api.metastreams.io/v1/stream): a spot.trades channel takes chain and pool filters, so a subscriber receives only the pools it asked for. The REST side (api.metastreams.io/v1/tokens) returns token price, market cap, liquidity, holders, security flags and metadata (logo, description, socials) in one call. Spot coverage is Solana, BNB Chain, Robinhood Chain and Elysium; Base is not indexed. Auth is a Bearer API key.",
+      "Metastreams streams enriched on-chain market data over one WebSocket (wss://api.metastreams.io/v1/stream): a spot.trades channel takes chain and pool filters, so a subscriber receives only the pools it asked for. The REST side (api.metastreams.io/v1/tokens) returns token price, market cap, liquidity, holders, security flags and metadata (logo, description, socials) in one call. Auth is a Bearer API key.",
     docs: "https://docs.metastreams.io",
-    chains: ["solana", "bnb", "robinhood"],
+    chains: ["solana", "bnb", "base", "robinhood"],
     features: [
       "WebSocket spot.trades stream filtered by chain and pool",
       "Token endpoint with price, liquidity, holders, security and metadata",
@@ -2474,6 +2474,12 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
     description:
       "Feel.cash is a stocks app for web, iOS and Android where users can go long or short on companies through stock perpetuals on Hyperliquid. This benchmark covers fills attributed to its builder code.",
     twitter: "@feeldotcash",
+  },
+  hyperpodium: {
+    url: "https://hyperpodium.xyz",
+    description:
+      "HyperPodium is a non-custodial web app for Hyperliquid with a risk-ranked trader leaderboard, bot analysis, copy trading and a trading terminal; the orders it places carry its builder code.",
+    docs: "https://hyperpodium.xyz/docs",
   },
 
   // ─── Perp funding venues (bench № 036) ─────────────────────────────

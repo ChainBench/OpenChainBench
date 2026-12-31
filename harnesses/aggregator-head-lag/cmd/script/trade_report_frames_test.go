@@ -160,7 +160,7 @@ func TestLiveBNBTradeVerdicts(t *testing.T) {
 }
 
 func TestMetastreamsFrame_TradeShapeChange(t *testing.T) {
-	raw := []byte(`{"type":"update","channel":"spot.fastSwaps","data":{"txHash":"` + bnbFixtureHash + `","dex":"pancake_v3","trade":{"price":"449.7","value":["36.2"]}}}`)
+	raw := []byte(`{"type":"update","channel":"spot.swaps","data":{"txHash":"` + bnbFixtureHash + `","dex":"pancake_v3","trade":{"price":"449.7","value":["36.2"]}}}`)
 	_, trade, ok := metastreamsFrameTrade(raw, "frame-fixture-test")
 	if !ok {
 		t.Fatal("frame did not decode")

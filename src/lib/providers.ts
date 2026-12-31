@@ -249,6 +249,7 @@ const CANONICAL_NAMES: Record<string, string> = {
   // index) where no spec name is in scope, so the map stays the source
   // of truth for these. Casing matches the bench spec `name` fields.
   "feel-cash": "Feel.cash",
+  hyperpodium: "HyperPodium",
   drpc: "dRPC",
   "1rpc": "1RPC",
   meowrpc: "MeowRPC",
@@ -1173,9 +1174,10 @@ const buildProvidersCached = unstable_cache(
   //       those appearances go. Lockstep with bench-unfiltered-v259.
   // v123: lockstep with bench-unfiltered-v260 (kiloex, socket, four chains
   //       and bench 284 leave).
-  // v124: lockstep with bench-unfiltered-v261 (Nano gains a bench 031
+  // v124: lockstep with bench-unfiltered-v261 (bench 030 adds HyperPodium).
+  // v125: lockstep with bench-unfiltered-v262 (Nano gains a bench 031
   //       appearance).
-  ["providers-v124"],
+  ["providers-v125"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).
@@ -1191,9 +1193,8 @@ const buildProvidersCached = unstable_cache(
  * chain) from scratch. Fluid compute keeps a function instance alive
  * across many requests, so a 60 s in-memory memo removes nearly all of
  * that CPU even when the data cache cannot hold the value. The blob
- * published by the worker (providers.json, normalized to ~1 MB so the
- * data cache does hold it) is preferred when present: then the instance
- * does no ranking at all, only a parse.
+ * published by the worker (providers.json) is preferred when present: then
+ * the instance does no ranking at all, only a parse.
  */
 const PROVIDERS_MEMO_TTL_MS = 300_000;
 let providersMemo: { at: number; value: Promise<ProviderProfile[]> } | null = null;

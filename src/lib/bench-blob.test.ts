@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { fromProvidersWire, loadBenchViewFromBlob, toProvidersWire } from "./bench-blob";
+import { fromProvidersWire, loadBenchViewFromBlob, slimProvidersWire, toProvidersWire } from "./bench-blob";
 import type { ProviderProfile } from "./providers";
 import { perpFeesBoard, perpFeesRow } from "@/test/benchmark";
 import type { Benchmark } from "@/types/benchmark";
@@ -25,6 +25,16 @@ describe("providers wire format", () => {
     expect(Object.keys(wire.benches).sort()).toEqual(["x", "y"]);
     expect(wire.providers[0].appearances[0]).toEqual({ b: "x", result, rank: 1, totalRanked: 3 });
     expect(fromProvidersWire(wire)).toEqual(profiles);
+  });
+
+  test("the cached index loses only the PromQL of each result", () => {
+    const withQuery = { ...result, formula: "median over 24h", query: "histogram_quantile(0.5, x)" };
+    const profile = (r: typeof result): ProviderProfile => ({
+      slug: "a", name: "A", wins: 1, categories: ["RPCs"],
+      appearances: [{ benchmark: bench("x"), result: r, rank: 1, totalRanked: 3 }],
+    });
+    const cached = JSON.parse(JSON.stringify(slimProvidersWire(toProvidersWire([profile(withQuery)], 0))));
+    expect(fromProvidersWire(cached)).toEqual([profile({ ...result, formula: "median over 24h" })]);
   });
 
   test("drops an appearance whose bench descriptor is missing instead of throwing", () => {

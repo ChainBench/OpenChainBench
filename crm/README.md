@@ -39,12 +39,13 @@ and the section fails instead of showing a partial count.
 PostHog allows **2400 query requests per hour per organisation**, shared by
 every key and every team member. This app never queries in the request path:
 
-- a refresh runs a **fixed list of 19 HogQL queries**, one at a time
-  (`lib/traffic.ts`), and writes a snapshot; pages read the snapshot;
+- a refresh runs a **fixed list of 49 HogQL queries**, 52 on the first pass of
+  each UTC day, one at a time (`lib/traffic.ts`, `lib/bench-audience.ts`), and
+  writes a snapshot; pages read the snapshot;
 - the scheduler (`instrumentation.ts`) refreshes every `REFRESH_MINUTES`
-  (default 15): **76 queries per hour, 3.2 % of the organisation's budget**;
+  (default 15): **196 queries per hour, 8 % of the organisation's budget**;
 - the Refresh button is refused for 5 minutes after any refresh;
-- a local budget (`POSTHOG_HOURLY_BUDGET`, default 300 per rolling hour) is a
+- a local budget (`POSTHOG_HOURLY_BUDGET`, default 500 per rolling hour) is a
   second guard; a 429 or an exhausted budget stops the batch, the sections that
   did not run keep their previous values, and the next scheduled refresh
   retries.
@@ -104,7 +105,7 @@ proof the new build is live.
 
 Variables (Railway service settings): `CRM_PASSWORD`, `CRM_SESSION_SECRET`, `POSTHOG_PERSONAL_API_KEY`,
 `POSTHOG_PROJECT_ID`, `VERCEL_API_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_PROJECT_ID`, optionally
-`DUNE_API_KEY`, `POSTHOG_HOURLY_BUDGET`, `REFRESH_MINUTES`. `SNAPSHOT_DIR=/data` and `PORT`
+`DUNE_API_KEY`, `BENCH_AUDIENCE_TOKEN`, `POSTHOG_HOURLY_BUDGET`, `REFRESH_MINUTES`. `SNAPSHOT_DIR=/data` and `PORT`
 are set on the service.
 
 The three `VERCEL_*` variables feed the bot and agent section, which reads Vercel
@@ -126,6 +127,35 @@ Module state (snapshot cache, refresh mutex, PostHog budget, login counters)
 lives on `globalThis` and the snapshot file is re-read whenever its mtime
 moves: Next bundles `instrumentation.ts` and the routes in different layers,
 and each layer gets its own module instance otherwise.
+
+## Bench audience endpoint
+
+`GET /api/bench-audience` gives a program the audience of every live bench, as
+JSON, from the snapshot. It needs `Authorization: Bearer <BENCH_AUDIENCE_TOKEN>`:
+that token opens no other address, and a CRM session does not open this one.
+Without the variable, or under 32 characters, it answers 503.
+
+- One row per bench of the site's `feed.json`: views, visitors and copies over
+  7 and 30 full days, today left out, and over the same length before
+  (`Prev`). A visitor of several pages of one bench counts once.
+- A view is one address opened in one visit (PostHog session): reloading it or
+  changing its tabs and filters adds nothing. The CRM pages count every page
+  view event, so their figures are higher.
+- `0` means counted and nothing found, `null` means unknown. A source that
+  failed, has no row for any live bench or is older than 24 h is `unavailable`
+  and its figures are `null`; `benches` is `null` when the live list is.
+- `countedOn`, on `views` and `copies`, is the UTC day of the refresh that
+  counted them: the periods end the day before. It is `null` when the source is
+  `unavailable`.
+- `onlineSince` is the later of the feed date and the first view measured in
+  production, `null` without a view. `Prev` figures are `null` unless the bench
+  was online before that period began.
+- PostHog records a view of any address, a "not found" page included. Someone
+  who opens a bench's address before it is live sets `firstViewOn` too early,
+  and a `Prev` figure can then cover only part of its period.
+- Days are UTC. The PostHog project has to be set to UTC as well, or part of
+  today can enter the counts.
+- Nothing else leaves: no path, title, search, referrer or error text.
 
 ## X figures
 
