@@ -1,8 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { COOKIE, isValidSession } from "@/lib/auth";
 
-// Everything except the login page and its POST needs the session cookie.
-// Static assets are excluded by the matcher.
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (pathname === "/login" || pathname === "/api/login") return NextResponse.next();

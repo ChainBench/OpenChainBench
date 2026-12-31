@@ -243,6 +243,57 @@ describe("figures", () => {
   );
 });
 
+describe("queries", () => {
+  const during = (from: string, to: string) =>
+    `toDate(timestamp) >= toDate('${from}') ` +
+    `AND toDate(timestamp) <= toDate('${to}')`;
+  const last7 = during("2027-03-03", "2027-03-09");
+  const prev7 = during("2027-02-24", "2027-03-02");
+  const last30 = during("2027-02-08", "2027-03-09");
+  const prev30 = during("2027-01-09", "2027-02-07");
+
+  test("full days, one count per visitor and bench", async () => {
+    clock = Date.parse("2027-03-10T12:00:00Z");
+    setSystemTime(new Date(clock));
+    await refresh({ sections: { kiosks: rows(["parked-screen"]) } });
+    const sent = queries
+      .filter(({ name }) => name.startsWith("bench"))
+      .map(({ name, query }) => [name, query.replace(/\s+/g, " ").trim()]);
+    expect(sent).toEqual([
+      ["benchViews", [
+        "SELECT splitByChar('/', ifNull(properties.$pathname, ''))[3] AS slug,",
+        "toString(min(toDate(timestamp))) AS first_view_on,",
+        `countIf(${last7}) AS views_7d,`,
+        `countIf(${prev7}) AS views_prev_7d,`,
+        `countIf(${last30}) AS views_30d,`,
+        `countIf(${prev30}) AS views_prev_30d,`,
+        `uniqIf(distinct_id, ${last7}) AS visitors_7d,`,
+        `uniqIf(distinct_id, ${prev7}) AS visitors_prev_7d,`,
+        `uniqIf(distinct_id, ${last30}) AS visitors_30d,`,
+        `uniqIf(distinct_id, ${prev30}) AS visitors_prev_30d`,
+        "FROM events WHERE event = '$pageview'",
+        "AND properties.$host = 'openchainbench.com'",
+        "AND distinct_id NOT IN ('parked-screen')",
+        "AND properties.$pathname LIKE '/benchmarks/%'",
+        "AND slug IN ('seen', 'never-seen')",
+        "GROUP BY slug LIMIT 2",
+      ].join(" ")],
+      ["benchCopies", [
+        "SELECT properties.bench AS slug,",
+        `countIf(${last7}) AS copies_7d,`,
+        `countIf(${prev7}) AS copies_prev_7d,`,
+        `countIf(${last30}) AS copies_30d,`,
+        `countIf(${prev30}) AS copies_prev_30d`,
+        "FROM events WHERE event = 'copy'",
+        "AND properties.$host = 'openchainbench.com'",
+        `AND ${during("2027-01-09", "2027-03-09")}`,
+        "AND slug IN ('seen', 'never-seen')",
+        "GROUP BY slug LIMIT 2",
+      ].join(" ")],
+    ]);
+  });
+});
+
 describe("outages", () => {
   const unreadable = rows(SEEN.with(2, "many"));
   test.each([
@@ -286,6 +337,40 @@ describe("outages", () => {
     expect(sources.views.state).toBe("unavailable");
     expect(sources.copies.state).toBe("unavailable");
     expect(await benchOf("seen")).toMatchObject({ ...NO_VIEWS, ...NO_COPIES });
+  });
+
+  test("without a new refresh everything is unknown after a day", async () => {
+    await refresh();
+    advance(25);
+    const calls = fetched.mock.calls.length;
+    const { sources, benches } = await audience();
+    expect(sources.liveBenches.state).toBe("unavailable");
+    expect(sources.views.state).toBe("unavailable");
+    expect(sources.copies.state).toBe("unavailable");
+    expect(benches).toBeNull();
+    expect(fetched.mock.calls.length).toBe(calls);
+  });
+
+  test("a kiosk list over a day old makes the views unknown", async () => {
+    const slow: Answer = () => {
+      advance(1);
+      return rows()();
+    };
+    await refresh({ sections: { daily: slow } });
+    advance(23.5);
+    const { sources } = await audience();
+    expect(sources.views.state).toBe("unavailable");
+    expect(sources.copies.state).toBe("ok");
+  });
+
+  test("a kiosk list answering 429 makes the views unknown", async () => {
+    await refresh();
+    advance(1);
+    await refresh({ sections: { kiosks: status(429) } });
+    const { sources } = await audience();
+    expect(sources.views.state).toBe("unavailable");
+    expect(sources.copies.state).toBe("ok");
+    expect(await benchOf("seen")).toMatchObject({ ...NO_VIEWS, copies7d: 2 });
   });
 
   test("views counted without the kiosk list stay unavailable", async () => {
@@ -379,18 +464,6 @@ describe("what leaves the CRM", () => {
     expect(readFileSync(file, "utf8")).not.toContain(MARKER);
   });
 
-  test("two queries, limited to the live benches", async () => {
-    await refresh({ sections: { kiosks: rows(["parked-screen"]) } });
-    const own = queries.filter(({ name }) => name.startsWith("bench"));
-    expect(own.map(({ name }) => name)).toEqual(["benchViews", "benchCopies"]);
-    for (const { query } of own) {
-      expect(query).toContain("IN ('seen', 'never-seen')");
-      expect(query).toContain("LIMIT 2");
-      expect(query).toContain("properties.$host = 'openchainbench.com'");
-    }
-    expect(own[0]?.query).toContain("distinct_id NOT IN ('parked-screen')");
-  });
-
   test("a call writes nothing and queries nothing", async () => {
     await refresh();
     const contents = () =>
@@ -407,6 +480,10 @@ describe("what leaves the CRM", () => {
 });
 
 describe("access", () => {
+  test("GET is the only method", () => {
+    expect(Object.keys(route)).toEqual(["GET"]);
+  });
+
   test("the right token gets a private answer", async () => {
     const res = await ask();
     expect(res.status).toBe(200);
