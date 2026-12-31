@@ -3,6 +3,9 @@ import {
   AllBenchmarksDraftError,
   aggregateBenchmarks,
   injectLabels,
+  orPartialList,
+  PartialBenchmarksError,
+  requireShareable,
 } from "./spec";
 import type { Benchmark } from "@/types/benchmark";
 import type { Spec } from "@/lib/spec-schema";
@@ -186,5 +189,31 @@ describe("aggregateBenchmarks (all-draft poisoning regression)", () => {
       expect(err).toBeInstanceOf(AllBenchmarksDraftError);
     }
     expect(threw).toBe(true);
+  });
+});
+
+describe("the shared bench list", () => {
+  const listMissing = (missing: number) =>
+    aggregateBenchmarks(
+      Array.from({ length: 20 }, (_, i) => fakeSpec(`s${i}`)),
+      async (slug) =>
+        Number(slug.slice(1)) < missing ? undefined : fakeLiveBench(slug),
+    );
+
+  test("a list missing one bench in ten is shared", async () => {
+    const benches = await listMissing(2);
+    expect(requireShareable(benches)).toBe(benches);
+  });
+
+  test("a list missing more is answered once and not shared", async () => {
+    const benches = await listMissing(3);
+    expect(() => requireShareable(benches)).toThrow(PartialBenchmarksError);
+    expect(await orPartialList(async () => requireShareable(benches))).toBe(benches);
+  });
+
+  test("a full outage still reaches the caller", async () => {
+    await expect(orPartialList(() => listMissing(20))).rejects.toBeInstanceOf(
+      AllBenchmarksDraftError,
+    );
   });
 });
