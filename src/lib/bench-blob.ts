@@ -18,10 +18,10 @@
 
 import { unstable_cache } from "next/cache";
 import type { Benchmark, BenchIndexEntry } from "@/types/benchmark";
+import { boundedCache } from "@/lib/bounded-cache";
 import type { ProviderAppearance, ProviderProfile } from "@/lib/providers";
 import {
   MAT_SCHEMA_VERSION,
-  STALE_MAX_MS,
   type MaterializedSnapshot,
 } from "@/lib/materialize/schema";
 import { stagingBlobSig } from "@/lib/removed-benches";
@@ -207,14 +207,9 @@ export function slimProvidersWire(wire: ProvidersWire): ProvidersWire {
   };
 }
 
-export function currentProvidersWire(wire: ProvidersWire, now: number): ProvidersWire {
-  if (now - wire.builtAt <= STALE_MAX_MS) return wire;
-  throw new Error(`providers.json was built at ${wire.builtAt}, over ${STALE_MAX_MS} ms ago`);
-}
-
 const PROVIDERS_REVALIDATE_SEC = 900;
 
-const loadProvidersWire = unstable_cache(
+const loadProvidersWire = boundedCache(
   async (): Promise<ProvidersWire> => {
     const res = await fetch(`${baseUrl()}/providers.json`, {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
@@ -236,7 +231,7 @@ const loadProvidersWire = unstable_cache(
  *  index itself from the aggregate. */
 export async function loadProvidersFromBlob(): Promise<ProviderProfile[] | null> {
   try {
-    return fromProvidersWire(currentProvidersWire(await loadProvidersWire(), Date.now()));
+    return fromProvidersWire(await loadProvidersWire());
   } catch (err) {
     console.warn(`[bench-blob] provider index unavailable: ${err instanceof Error ? err.message : err}`);
     return null;

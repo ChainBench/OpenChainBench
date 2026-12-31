@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { inspect } from "node:util";
 import {
   AllBenchmarksDraftError,
   aggregateBenchmarks,
@@ -208,6 +209,7 @@ describe("the shared bench list", () => {
   test("a list missing more is answered once and not shared", async () => {
     const benches = await listMissing(3);
     expect(() => requireShareable(benches)).toThrow(PartialBenchmarksError);
+    expect(inspect(new PartialBenchmarksError(benches, 3))).not.toContain("Bench s0");
     expect(await orPartialList(async () => requireShareable(benches))).toBe(benches);
   });
 

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { currentProvidersWire, fromProvidersWire, loadBenchViewFromBlob, slimProvidersWire, toProvidersWire } from "./bench-blob";
+import { fromProvidersWire, loadBenchViewFromBlob, slimProvidersWire, toProvidersWire } from "./bench-blob";
 import type { ProviderProfile } from "./providers";
 import { perpFeesBoard, perpFeesRow } from "@/test/benchmark";
 import type { Benchmark } from "@/types/benchmark";
@@ -35,14 +35,6 @@ describe("providers wire format", () => {
     });
     const cached = JSON.parse(JSON.stringify(slimProvidersWire(toProvidersWire([profile(withQuery)], 0))));
     expect(fromProvidersWire(cached)).toEqual([profile({ ...result, formula: "median over 24h" })]);
-  });
-
-  test("an index over six hours old is refused", () => {
-    const builtAt = Date.parse("2026-12-10T00:00:00Z");
-    const wire = toProvidersWire([], builtAt);
-    const sixHours = 6 * 3_600_000;
-    expect(currentProvidersWire(wire, builtAt + sixHours)).toBe(wire);
-    expect(() => currentProvidersWire(wire, builtAt + sixHours + 1)).toThrow("providers.json");
   });
 
   test("drops an appearance whose bench descriptor is missing instead of throwing", () => {
