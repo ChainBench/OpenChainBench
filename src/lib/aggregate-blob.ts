@@ -59,6 +59,15 @@ export function slimForBlobAggregate(b: Benchmark): Benchmark {
   };
 }
 
+export function slimForStrictAggregate(b: Benchmark): Benchmark {
+  const slim = slimForBlobAggregate(b);
+  return {
+    ...slim,
+    extras: { ...slim.extras, series24h: {} },
+    perChainExplainer: b.perChainExplainer,
+  };
+}
+
 // On any Vercel deployment (production or preview), use the self-hosted
 // CDN proxy (/api/aggregate on openchainbench.com) so Vercel functions
 // pay ~1 ms (edge cache hit) instead of ~12 s fetching the 7.5 MB blob

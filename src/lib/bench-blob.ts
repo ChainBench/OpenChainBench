@@ -16,6 +16,7 @@
  * path. Never throws.
  */
 
+import { unstable_cache } from "next/cache";
 import type { Benchmark, BenchIndexEntry } from "@/types/benchmark";
 import type { ProviderAppearance, ProviderProfile } from "@/lib/providers";
 import {
@@ -52,11 +53,11 @@ function isBenchEnvelope(x: unknown): x is BenchEnvelope {
   );
 }
 
-async function fetchJson(url: string, revalidateSec = 300): Promise<unknown | null> {
+async function fetchJson(url: string): Promise<unknown | null> {
   try {
     const res = await fetch(url, {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      next: { revalidate: revalidateSec },
+      next: { revalidate: 300 },
     });
     if (!res.ok) return null;
     return await res.json();
@@ -153,9 +154,7 @@ export async function loadBenchViewFromBlob(
  *
  * Wire format v2 is normalized: each bench descriptor appears once under
  * `benches` and every appearance references it by slug. The denormalized
- * profile list repeats the descriptor per provider and weighs ~2.1 MB,
- * above the Next data-cache ceiling; normalized it is ~1 MB, so the
- * fetch is cached like any other blob and the page stays static. Both
+ * profile list repeats the descriptor per provider and weighs more. Both
  * the worker (`toProvidersWire`) and this reader own the format.
  */
 export type ProvidersWire = {
@@ -197,15 +196,45 @@ export function fromProvidersWire(wire: ProvidersWire): ProviderProfile[] {
   }));
 }
 
+export function slimProvidersWire(wire: ProvidersWire): ProvidersWire {
+  return {
+    ...wire,
+    providers: wire.providers.map((p) => ({
+      ...p,
+      appearances: p.appearances.map((a) => ({ ...a, result: { ...a.result, query: undefined } })),
+    })),
+  };
+}
+
+const PROVIDERS_REVALIDATE_SEC = 900;
+
+const loadProvidersWire = unstable_cache(
+  async (): Promise<ProvidersWire> => {
+    const res = await fetch(`${baseUrl()}/providers.json`, {
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error(`providers.json returned ${res.status}`);
+    const raw = (await res.json()) as Partial<ProvidersWire> | null;
+    if (!raw || raw.v !== 2 || typeof raw.benches !== "object" || !Array.isArray(raw.providers)) {
+      throw new Error("providers.json is not a v2 index");
+    }
+    return slimProvidersWire(raw as ProvidersWire);
+  },
+  ["providers-wire-v1"],
+  { revalidate: PROVIDERS_REVALIDATE_SEC },
+);
+
 /** Returns null when the worker has not published the index yet (older
  *  worker build) or the envelope is not v2; the site then builds the
  *  index itself from the aggregate. */
 export async function loadProvidersFromBlob(): Promise<ProviderProfile[] | null> {
-  const raw = (await fetchJson(`${baseUrl()}/providers.json`, 900)) as Partial<ProvidersWire> | null;
-  if (!raw || raw.v !== 2 || typeof raw.benches !== "object" || !Array.isArray(raw.providers)) {
+  try {
+    return fromProvidersWire(await loadProvidersWire());
+  } catch (err) {
+    console.warn(`[bench-blob] provider index unavailable: ${err instanceof Error ? err.message : err}`);
     return null;
   }
-  return fromProvidersWire(raw as ProvidersWire);
 }
 
 /**

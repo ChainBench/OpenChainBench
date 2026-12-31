@@ -32,7 +32,7 @@ import {
 } from "@/lib/materialize/load";
 import { DEV_ONLY_BENCH_SLUGS, IS_PRODUCTION } from "@/lib/removed-benches";
 import { readMaterialized } from "@/lib/materialize/store";
-import { loadAggregateFromBlob } from "@/lib/aggregate-blob";
+import { loadAggregateFromBlob, slimForStrictAggregate } from "@/lib/aggregate-blob";
 import { loadBenchViewFromBlob } from "@/lib/bench-blob";
 
 export type { Spec } from "@/lib/spec-schema";
@@ -1323,6 +1323,10 @@ export async function aggregateBenchmarks(
   return benchmarks.sort((a, b) => a.number.localeCompare(b.number));
 }
 
+async function aggregateFullBenchmarks(): Promise<Benchmark[]> {
+  return aggregateBenchmarks(await loadSpecs(), loadBenchmarkUnfilteredCached);
+}
+
 // Aggregator: fan out to N per-bench caches in parallel via
 // Promise.allSettled so a single bench's transient throw doesn't bring
 // down the whole list. See aggregateBenchmarks for the actual logic.
@@ -1331,10 +1335,7 @@ export async function aggregateBenchmarks(
 // several API routes size their own edge windows against this number, so
 // the two have to be read together).
 const loadAllBenchmarksCached = unstable_cache(
-  async (): Promise<Benchmark[]> => {
-    const specs = await loadSpecs();
-    return aggregateBenchmarks(specs, loadBenchmarkUnfilteredCached);
-  },
+  async (): Promise<Benchmark[]> => (await aggregateFullBenchmarks()).map(slimForStrictAggregate),
   // v6: aggregate cache. Bumped together with bench-unfiltered-v4 so
   // the per-bench providersPerChain field actually propagates into the
   // benchmark slice the products page reads. Without bumping this, the
@@ -1662,7 +1663,7 @@ const loadAllBenchmarksSafeWithSource = cache(
     }
 
     try {
-      return { benches: await loadAllBenchmarksCached(), sparklineSeries: false };
+      return { benches: await aggregateFullBenchmarks(), sparklineSeries: false };
     } catch (err) {
       if (err instanceof AllBenchmarksDraftError) {
         const specs = await loadSpecs();
