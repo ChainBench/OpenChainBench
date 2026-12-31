@@ -1,10 +1,10 @@
 import { z } from "zod";
+import { addDays, DAY_MS, isoDay } from "@/lib/days";
 import { benchSlugSchema, type LiveBench } from "@/lib/ocb";
 import { queryHogQL } from "@/lib/posthog";
+import type { SectionStatus, Snapshot } from "@/lib/snapshot";
 import { HOST_FILTER, PV } from "@/lib/traffic";
-import { isoDay } from "@/lib/weeks";
 
-const DAY_MS = 86_400_000;
 const MAX_SOURCE_AGE_MS = DAY_MS;
 
 const day = z.iso.date();
@@ -82,12 +82,9 @@ const benchAudienceSchema = z.strictObject({
 });
 export type BenchAudience = z.infer<typeof benchAudienceSchema>;
 
-const daysBefore = (from: string, days: number) =>
-  isoDay(Date.parse(from) - days * DAY_MS);
-
 function between(countedOn: string, oldest: number, newest: number): string {
-  const from = daysBefore(countedOn, oldest);
-  const to = daysBefore(countedOn, newest);
+  const from = addDays(countedOn, -oldest);
+  const to = addDays(countedOn, -newest);
   return `toDate(timestamp) >= toDate('${from}') ` +
     `AND toDate(timestamp) <= toDate('${to}')`;
 }
@@ -170,15 +167,12 @@ export async function loadBenchCopies(
   };
 }
 
-type Status = { at: string | null; error: string | null };
-export type AudienceData = {
-  liveBenches: LiveBench[] | null;
-  benchViews: BenchViews | null;
-  benchCopies: BenchCopies | null;
-  status: Record<string, Status>;
-};
+export type AudienceData = Pick<
+  Snapshot,
+  "liveBenches" | "benchViews" | "benchCopies" | "status"
+>;
 
-function isFresh(status: Status | undefined, now: number): boolean {
+function isFresh(status: SectionStatus | undefined, now: number): boolean {
   if (!status?.at || status.error !== null) return false;
   return now - Date.parse(status.at) <= MAX_SOURCE_AGE_MS;
 }
@@ -228,7 +222,7 @@ function withoutPartialPeriods(
   const covers = (countedOn: string | undefined, days: number) =>
     countedOn !== undefined &&
     bench.onlineSince !== null &&
-    bench.onlineSince < daysBefore(countedOn, 2 * days);
+    bench.onlineSince < addDays(countedOn, -2 * days);
   return {
     ...bench,
     ...(!covers(viewsOn, 7) && { viewsPrev7d: null, visitorsPrev7d: null }),
