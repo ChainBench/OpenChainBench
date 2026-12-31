@@ -1,6 +1,6 @@
 import { getBenchmarks } from "@/data/benchmarks";
 import { SITE } from "@/data/site";
-import { AllBenchmarksDraftError } from "@/lib/spec";
+import { AllBenchmarksDraftError, getSpecs, overlayEditorial } from "@/lib/spec";
 import { fmtUnit } from "@/lib/format";
 import { rankingLines, successNote } from "@/lib/markdown-views";
 import {
@@ -55,6 +55,7 @@ export async function GET(req: Request) {
     }
     throw err;
   }
+  const specBySlug = new Map((await getSpecs()).map((s) => [s.slug, s]));
   const now = new Date().toISOString();
 
   const lines: string[] = [];
@@ -122,10 +123,12 @@ export async function GET(req: Request) {
       }
     }
 
-    if (b.methodology.length > 0) {
+    const spec = specBySlug.get(b.slug);
+    const methodology = spec ? overlayEditorial(b, spec).methodology : [];
+    if (methodology.length > 0) {
       lines.push("");
       lines.push(`**Methodology**:`);
-      for (const m of b.methodology) lines.push(`- ${m}`);
+      for (const m of methodology) lines.push(`- ${m}`);
     }
     lines.push("");
   }
