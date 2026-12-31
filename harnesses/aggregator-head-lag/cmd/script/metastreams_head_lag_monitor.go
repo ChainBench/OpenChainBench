@@ -18,26 +18,8 @@ import (
 // Metastreams head lag monitor
 // ============================================================================
 //
-// Metastreams' trade channels take a `pools` filter, so unlike OKX and
-// Birdeye the subscription is scoped to the bench pool itself and everything
-// that arrives should be a bench trade. It is not in tokenScopedAggregators.
-//
-// One socket, one subscription per chain: the documented stream limits are
-// per key (20 subscriptions), and one connection carrying three is how their
-// own quickstart is written. The key buys a token from the connect call, behind
-// Cloudflare; the token opens the socket on the direct stream, past it. A 404
-// there means no direct route, and the key opens the proxied stream instead.
-//
-// Three of the four bench chains. Metastreams does not index Base (its chains
-// are solana, bsc, robinhood and elysium), and all three it does are
-// raceChains, so the headline is our own receive time against the first
-// feed. Its spot.trades `timestamp` is the block time in whole SECONDS (every
-// frame measured on 2026-11-17 ends in 000), so providerLag is computed for
-// completeness and must never become a headline.
-//
-// Never through our proxy (proxy.go), connect call included, like every other
-// WebSocket in this bench: the proxy is for the scraping paths, and a proxy hop
-// on one feed only would be a handicap no other feed carries.
+// One subscription per bench pool, on the direct stream; if the connect call returns
+// 404, on the proxied one. Never through our proxy (proxy.go).
 const (
 	metastreamsConnectURL  = "https://api.metastreams.io/v1/stream/connect"
 	metastreamsProxiedURL  = "wss://api.metastreams.io/v1/stream"
@@ -46,6 +28,7 @@ const (
 	// transactions a minute. A gap this long is a dead subscription.
 	metastreamsFlowTimeout  = 10 * time.Minute
 	metastreamsUnauthGiveUp = 3
+	metastreamsUnsupported  = "UNSUPPORTED_CHAIN"
 )
 
 var errMetastreamsUnauthorized = errors.New("401 from api.metastreams.io: key missing, wrong or revoked; retrying cannot fix it")
@@ -58,18 +41,19 @@ var metastreamsChains = []struct {
 	Pool      string
 	Channel   string
 }{
-	{ChainName: "solana", Slug: "solana", Pool: "7qbRF6YsyGuLUVs6Y1q64bdVrfe4ZcUUz1JRdoVNUJnm", Channel: "spot.fastSwaps"},
+	{ChainName: "solana", Slug: "solana", Pool: "7qbRF6YsyGuLUVs6Y1q64bdVrfe4ZcUUz1JRdoVNUJnm", Channel: "spot.swaps"},
 	// "bsc", not "bnb", on their side.
-	{ChainName: "bnb", Slug: "bsc", Pool: "0x172fcd41e0913e95784454622d1c3724f546f849", Channel: "spot.fastSwaps"},
-	{ChainName: "robinhood", Slug: "robinhood", Pool: "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a", Channel: "spot.fastSwaps"},
+	{ChainName: "bnb", Slug: "bsc", Pool: "0x172fcd41e0913e95784454622d1c3724f546f849", Channel: "spot.swaps"},
+	{ChainName: "base", Slug: "base", Pool: "0xd0b53d9277642d899df5c87a3966a349a798f224", Channel: "spot.swaps"},
+	{ChainName: "robinhood", Slug: "robinhood", Pool: "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a", Channel: "spot.swaps"},
 }
 
 type metastreamsTrade struct {
 	Chain           string          `json:"chain"`
 	TransactionHash string          `json:"transactionHash"`
 	Timestamp       int64           `json:"timestamp"` // spot.trades: ms, block time rounded to the second
-	TxHash          string          `json:"txHash"`    // spot.fastSwaps' name for transactionHash
-	Removed         bool            `json:"removed"`   // spot.fastSwaps re-sends a reorged-out swap with this set
+	TxHash          string          `json:"txHash"`    // spot.swaps' name for transactionHash
+	Removed         bool            `json:"removed"`   // spot.swaps re-sends a reorged-out swap with this set
 	Dex             flexString      `json:"dex"`
 	Sender          flexString      `json:"sender"`
 	Trade           json.RawMessage `json:"trade"`
@@ -129,6 +113,7 @@ func runMetastreamsHeadLagMonitor(config *Config, stopChan <-chan struct{}, wg *
 
 	const baseDelay = 5 * time.Second
 	const maxDelay = 60 * time.Second
+	const healthySession = 2 * time.Minute
 	delay := baseDelay
 	unauth := 0
 	for {
@@ -137,7 +122,11 @@ func runMetastreamsHeadLagMonitor(config *Config, stopChan <-chan struct{}, wg *
 			return
 		default:
 		}
+		started := time.Now()
 		err := metastreamsConnectAndStream(config, stopChan)
+		if time.Since(started) > healthySession {
+			delay = baseDelay
+		}
 		RecordWSConnected("metastreams", config.MonitorRegion, false)
 		select {
 		case <-stopChan:
@@ -238,7 +227,10 @@ func metastreamsConnectAndStream(config *Config, stopChan <-chan struct{}) error
 		return err
 	}
 	defer conn.Close()
+	return metastreamsStream(conn, config, stopChan, metastreamsFlowTimeout, time.Minute)
+}
 
+func metastreamsStream(conn *websocket.Conn, config *Config, stopChan <-chan struct{}, flowTimeout, checkEvery time.Duration) error {
 	for _, c := range metastreamsChains {
 		_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 		if err := conn.WriteJSON(map[string]any{
@@ -265,7 +257,7 @@ func metastreamsConnectAndStream(config *Config, stopChan <-chan struct{}) error
 		lastTrade[c.ChainName] = start
 	}
 	go func() {
-		t := time.NewTicker(time.Minute)
+		t := time.NewTicker(checkEvery)
 		defer t.Stop()
 		for {
 			select {
@@ -277,14 +269,14 @@ func metastreamsConnectAndStream(config *Config, stopChan <-chan struct{}) error
 				lastMu.Lock()
 				var stalled []string
 				for chain, at := range lastTrade {
-					if time.Since(at) > metastreamsFlowTimeout {
+					if time.Since(at) > flowTimeout {
 						stalled = append(stalled, chain)
 					}
 				}
 				lastMu.Unlock()
 				if len(stalled) > 0 {
 					log.Printf("[HEAD-LAG][METASTREAMS] no trade in %v on %v, forcing redial",
-						metastreamsFlowTimeout, stalled)
+						flowTimeout, stalled)
 					for _, chain := range stalled {
 						RecordHeadLagError("metastreams", chain, "flow_stall", config.MonitorRegion)
 						DeleteHeadLagSeries("metastreams", chain, config.MonitorRegion)
@@ -313,6 +305,18 @@ func metastreamsConnectAndStream(config *Config, stopChan <-chan struct{}) error
 		frameType, trade, ok := metastreamsFrameTrade(raw, config.MonitorRegion)
 		if frameType == "error" {
 			log.Printf("[HEAD-LAG][METASTREAMS] error frame: %s", strings.TrimSpace(string(raw)))
+			var rejected struct{ ID, Code string }
+			_ = json.Unmarshal(raw, &rejected)
+			lastMu.Lock()
+			_, watched := lastTrade[rejected.ID]
+			if rejected.Code == metastreamsUnsupported {
+				delete(lastTrade, rejected.ID)
+			}
+			lastMu.Unlock()
+			if watched {
+				RecordHeadLagError("metastreams", rejected.ID, "subscribe_rejected", config.MonitorRegion)
+				DeleteHeadLagSeries("metastreams", rejected.ID, config.MonitorRegion)
+			}
 		}
 		if !ok {
 			continue

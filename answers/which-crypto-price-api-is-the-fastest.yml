@@ -1,7 +1,7 @@
 slug: which-crypto-price-api-is-the-fastest
 question: "Which crypto price API delivers trades first in 2026?"
 short_answer: |
-  {{best_name}} currently reports the most Base trades first, {{best_p50}} of the last 24h, raced per trade against Mobula, Codex, Serialized, OKX and Birdeye by OpenChainBench from 3 regions.
+  {{best_name}} currently reports the most Base trades first, {{best_p50}} of the last 24h, raced per trade against Mobula, Codex, Serialized, OKX, Birdeye and Metastreams by OpenChainBench from 3 regions.
 
 benchmark: aggregator-head-lag
 
@@ -13,7 +13,7 @@ methodology: |
 
 limitations:
   - "A share of wins is not a speed ratio. A feed first on 3 percent of trades can trail the leader by a few milliseconds or by seconds; the share says who arrived first, not by how much."
-  - "Shares are per chain. A feed's share on Base says nothing about Solana, and the race is only between the feeds that index that chain: Metastreams does not index Base, OKX and Birdeye do not index Robinhood Chain."
+  - "Shares are per chain. A feed's share on Base says nothing about Solana, and the race is only between the feeds that index that chain: OKX and Birdeye do not index Robinhood Chain."
   - "REST pollers (GeckoTerminal) are not in the race: they are not matched to a trade by transaction hash at the moment it lands, so they cannot be credited with a first."
   - "The bench pools are one high-activity pool per chain. Delivery on a thinly traded pool or a long tail token can diverge from what is measured here."
 
@@ -36,7 +36,7 @@ related:
   - which-crypto-price-api-is-the-most-accurate
 
 seo_title: "Which crypto price API delivers trades first in 2026?"
-seo_description: "{{best_name}} reports {{best_p50}} of Base trades first (24h) among Mobula, Codex, Serialized, OKX and Birdeye. Raced per trade by OpenChainBench from 3 regions."
+seo_description: "{{best_name}} reports {{best_p50}} of Base trades first (24h) among Mobula, Codex, Serialized, OKX, Birdeye and Metastreams. Raced per trade by OpenChainBench from 3 regions."
 status: live
 
 expert_take: |
