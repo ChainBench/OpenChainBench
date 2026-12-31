@@ -146,7 +146,7 @@ Without the variable, or under 32 characters, it answers 503.
   and its figures are `null`; `benches` is `null` when the live list is.
 - `countedOn`, on `views` and `copies`, is the UTC day of the refresh that
   counted them: the periods end the day before. It is `null` when the source is
-  `unavailable`, and can differ between the two after a failed refresh.
+  `unavailable`.
 - `onlineSince` is the later of the feed date and the first view measured in
   production, `null` without a view. `Prev` figures are `null` unless the bench
   was online before that period began.

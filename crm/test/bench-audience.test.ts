@@ -342,7 +342,12 @@ describe("outages", () => {
     await refresh();
     advance(1);
     await refresh({ sections: { benchViews: failure } });
-    expect((await audience()).sources.views.state).toBe("unavailable");
+    const { sources } = await audience();
+    expect(sources.views).toMatchObject({
+      state: "unavailable",
+      countedOn: null,
+    });
+    expect(sources.copies.countedOn).not.toBeNull();
     expect(await benchOf("seen")).toMatchObject({
       ...NO_VIEWS,
       firstViewOn: null,
@@ -361,8 +366,12 @@ describe("outages", () => {
     advance(1);
     await refresh({ sections: { benchCopies: failure } });
     const { sources } = await audience();
-    expect(sources.copies.state).toBe("unavailable");
+    expect(sources.copies).toMatchObject({
+      state: "unavailable",
+      countedOn: null,
+    });
     expect(sources.views.state).toBe("ok");
+    expect(sources.views.countedOn).not.toBeNull();
     expect(await benchOf("seen")).toMatchObject({ ...NO_COPIES, views7d: 5 });
   });
 
