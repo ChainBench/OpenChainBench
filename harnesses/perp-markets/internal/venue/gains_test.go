@@ -198,6 +198,54 @@ func TestGains_Carry(t *testing.T) {
 	}
 }
 
+func TestGains_LadderGroups(t *testing.T) {
+	t.Parallel()
+	const btcDegen, degenGroup = 5, 11
+	cases := []struct{ group, from string }{
+		{"crypto-degen-ladder", "BTCDEGEN"},
+		{"crypto-top-ladder", "BTC1000"},
+	}
+	for _, c := range cases {
+		t.Run(c.group, func(t *testing.T) {
+			t.Parallel()
+			markets, err := gainsMarketsWith(t, func(tv *gainsTradingVariables) {
+				tv.Groups[degenGroup].Name = c.group
+				tv.Pairs[btcDegen].From = c.from
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			m := bySymbol(t, markets)[c.from+"/USD"]
+			if m.Symbol != "BTC" || m.UnitsPerContract != 1 || !near(m.MarkUsd, 47816.124) {
+				t.Fatalf("%s = %+v, want BTC at its full price", c.from, m)
+			}
+		})
+	}
+}
+
+func TestGains_PairsWithoutPrice(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name    string
+		pair    gainsPair
+		wantErr bool
+	}{
+		{"blank pair is ignored", gainsPair{GroupIndex: "0"}, false},
+		{"named pair fails the read", gainsPair{From: "NEW", To: "USD", GroupIndex: "0"}, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			markets, err := gainsMarketsWith(t, func(tv *gainsTradingVariables) {
+				tv.Pairs = append(tv.Pairs, c.pair, c.pair)
+			})
+			if (err != nil) != c.wantErr || (!c.wantErr && len(markets) != 4) {
+				t.Fatalf("%d markets, err = %v, want error %v", len(markets), err, c.wantErr)
+			}
+		})
+	}
+}
+
 func TestGains_NoUSDCVault(t *testing.T) {
 	t.Parallel()
 	_, err := gainsMarketsWith(t, func(tv *gainsTradingVariables) {

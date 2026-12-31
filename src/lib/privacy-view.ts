@@ -78,7 +78,7 @@ export function largestUnder1Pct(hub: PrivacyHubData | null, asset: string, kind
  *  kept in step with the generator's latency_bench calls. */
 const LATENCY_ROUTES: Record<string, ReadonlySet<string>> = {
   XMR: new Set(["bitcoinvn", "changenow", "exolix", "wagyu", "godex"]),
-  ZEC: new Set(["bitcoinvn", "near-intents", "thorchain", "changenow", "godex", "maya"]),
+  ZEC: new Set(["bitcoinvn", "near-intents", "thorchain", "changenow", "godex"]),
 };
 
 /** Fastest quote API at the median, per asset and side (bench 333 / 334). */

@@ -13,6 +13,19 @@ func TestRecordSample_CEXPublishesNoFunding(t *testing.T) {
 	}
 }
 
+func TestRecordSample_SkippedTierDropsItsReading(t *testing.T) {
+	const venue, tier = "thin-book", "1000000"
+	filled := []TierSample{{Notional: tier, SpreadBps: 3, AllInBps: 5}}
+	recordSample(PerpSample{Venue: venue, Asset: "ETH", Tiers: filled})
+	recordSample(PerpSample{Venue: venue, Asset: "ETH", SkippedTiers: []string{tier}})
+	if allInTierGauge.DeleteLabelValues(venue, "ETH", tier) {
+		t.Error("all-in tier still published after the book stopped filling it")
+	}
+	if spreadTierGauge.DeleteLabelValues(venue, "ETH", tier) {
+		t.Error("spread tier still published after the book stopped filling it")
+	}
+}
+
 func TestRecordSample_ErrorKeepsOrDropsLastReading(t *testing.T) {
 	tests := []struct {
 		errType  string

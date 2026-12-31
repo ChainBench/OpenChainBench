@@ -86,6 +86,12 @@ var unreadableData = []error{
 	errStaleQuote,
 }
 
+func (s PerpSample) failed(start time.Time, err error) PerpSample {
+	s.Err, s.ErrType = err.Error(), cexErrType(err)
+	s.FetchLatencyMs = time.Since(start).Milliseconds()
+	return s
+}
+
 func cexErrType(err error) string {
 	var status *statusError
 	switch {
@@ -159,7 +165,7 @@ func timedFetch(
 	ctx, cancel := context.WithTimeout(context.Background(), cexTimeout)
 	defer cancel()
 	if err := fill(ctx, &s); err != nil {
-		s.Err, s.ErrType = err.Error(), cexErrType(err)
+		return s.failed(start, err)
 	}
 	s.FetchLatencyMs = time.Since(start).Milliseconds()
 	return s
@@ -169,10 +175,10 @@ func applyCEXQuote(s *PerpSample, q cexQuote, notional float64) error {
 	if len(q.asks) == 0 || q.bestBid <= 0 {
 		return errEmptyOrderbook
 	}
-	if q.asks[0].Px < q.bestBid {
-		return fmt.Errorf("%w: bid %.4f above ask %.4f", errCrossedBook, q.bestBid, q.asks[0].Px)
+	mid, err := bookMid(q.bestBid, q.asks[0].Px)
+	if err != nil {
+		return err
 	}
-	mid := (q.bestBid + q.asks[0].Px) / 2
 	effective, err := walkBookForNotional(q.asks, notional)
 	if err != nil {
 		return fmt.Errorf("walk: %w", err)

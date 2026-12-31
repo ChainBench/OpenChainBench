@@ -437,6 +437,7 @@ const RAW: Record<string, string> = {
   // Willow: the mark from willow.tech/willow-mark.svg, white on its brand
   // green, paths only.
   willow: "/logos/willow.svg",
+  blockreq: "/logos/blockreq.svg",
   // FluxRPC (FluxBeam): the mark they supplied, white background cut to
   // transparent so it sits on both themes, 256px square.
   fluxrpc: "/logos/fluxrpc.png",
@@ -1151,6 +1152,11 @@ const ALIASES: Record<string, string> = {
   "cheqd-official": "cheqd",
   "icon-solidwallet": "icon",
   "icon-community": "icon",
+  // Nano public node operators (bench 335) → nano chain logo
+  natrium: "nano",
+  rainstorm: "nano",
+  nanoslo: "nano",
+  bitrequest: "nano",
 
   // Non-EVM wave-3 (benches 222-231) — provider-official aliases to chain slug
   "ecadinfra": "tezos",

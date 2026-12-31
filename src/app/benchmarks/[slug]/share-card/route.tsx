@@ -8,26 +8,15 @@ import { logoPath } from "@/lib/logo-manifest";
 import { matchesChainSlug } from "@/lib/chain-aliases";
 import { feesFilter } from "@/lib/fees-filter";
 import { rankedRows } from "@/lib/stats";
+import { measuredRows } from "@/lib/citation";
+import { chipFill } from "@/lib/logo-chip";
 import { chipBackground, chipTextColor, initials } from "@/lib/brand";
 import type { Benchmark, ProviderResult } from "@/types/benchmark";
 import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { SLUG_RE } from "@/lib/slug";
+import { isMedianHeadline } from "@/lib/value-window";
 import { scopeFromParams, venueScopeLabel } from "@/lib/venue-type-filter";
-
-/** Best → worst, depending on whether higher numbers are better. Drops
- *  rows with missing `ms` or non-positive p50, mirroring /api/stat. Those
- *  zero-value placeholders blow up the bar layout (NaN heights from a
- *  divide-by-zero maxP50, ratios > 1) which makes Satori reject the JSX
- *  with an opaque "Spread syntax" error mid-stream. */
-function measuredRows(b: Benchmark): ProviderResult[] {
-  return b.results.filter(
-    (r): r is ProviderResult =>
-      !!r &&
-      !!r.ms &&
-      Number.isFinite(r.ms.p50) &&
-      r.ms.p50 !== 0,
-  );
-}
+import { isNegativeField } from "@/lib/views";
 
 function byP50(b: Benchmark) {
   return b.higherIsBetter
@@ -56,15 +45,40 @@ function rankLabel(sorted: ProviderResult[], row: ProviderResult): string {
 }
 
 /** True when every ranked row reads one instant gauge (p50 = p90 = p99):
- * valuation multiples, market shares, daily totals. The cards then drop
- * the "by p50" wording and the p99 captions, which would repeat the
- * headline number under every bar. */
+ * valuation multiples, market shares, daily totals. */
 function isGaugeBench(b: Benchmark): boolean {
   const rows = sortByP50(b);
   return (
     rows.length > 0 &&
     rows.every((r) => r.ms.p99 === r.ms.p50 && r.ms.p90 === r.ms.p50)
   );
+}
+
+function readsP50(b: Benchmark): boolean {
+  if (isGaugeBench(b)) return false;
+  if (!b.ledgerColumns) return isMedianHeadline(b);
+  const headline = b.ledgerColumns.find((c) => c.slot === "p50");
+  return headline !== undefined && /\b(p50|median)\b/i.test(headline.label);
+}
+
+function fieldBest(b: Benchmark): string {
+  return b.higherIsBetter ? "field max" : "field min";
+}
+
+function longestBarValue(rows: ProviderResult[]): number {
+  const values = rows.map((r) => r.ms.p50);
+  return (isNegativeField(rows) ? Math.min(...values) : Math.max(...values)) || 1;
+}
+
+type Caption = { label: string; value: string };
+
+function p99Caption(b: Benchmark, row: ProviderResult): Caption | null {
+  if (isGaugeBench(b)) return null;
+  if (!b.ledgerColumns) return { label: "p99", value: fmtUnit(row.ms.p99, b.unit) };
+  const column = b.ledgerColumns.find((c) => c.slot === "p99");
+  return column
+    ? { label: column.label, value: fmtUnit(row.ms.p99, column.unit ?? b.unit) }
+    : null;
 }
 
 /** Compact label for the share-card bar chart. Long multi-word names
@@ -95,6 +109,7 @@ function compactProviderName(name: string): string {
  *  - Coverage / count (higher is better): a covers more, b "covers less".
  */
 function compareLabel(b: Benchmark, delta: number): string {
+  if (delta === 0) return "Tied at";
   // "bp" is the basis-point unit that prints basis points; "bps" is the
   // legacy one that converts to percent. Both are costs.
   const isCost = b.unit === "pct" || b.unit === "bps" || b.unit === "bp";
@@ -114,6 +129,8 @@ function compareLabel(b: Benchmark, delta: number): string {
 export const runtime = "nodejs";
 
 const SIZE = { width: 1200, height: 630 };
+const PADDING_X = 56;
+const CONTENT_WIDTH = SIZE.width - 2 * PADDING_X;
 // Successful renders are keyed by the full URL (template, dims, theme,
 // providers) and the data behind them refreshes every 5 min, so the CDN
 // can hold each variant for an hour. Without this header every preview
@@ -121,20 +138,6 @@ const SIZE = { width: 1200, height: 630 };
 const CARD_HEADERS = {
   "cache-control": "public, s-maxage=3600, stale-while-revalidate=86400",
 };
-
-// Palette is mutable so the GET handler can swap between light and dark
-// per ?theme= query param. Render helpers below reference these by closure
-// so they pick up whichever values are active at render time. Each request
-// reassigns at the top of GET - single-threaded JS event loop per request
-// keeps the swap race-free.
-let PAPER = "#ffffff";
-let PAPER_SOFT = "#f8fafc";
-let INK = "#0f172a";
-let INK_SOFT = "#334155";
-let INK_MUTED = "#64748b";
-let INK_FAINT = "#94a3b8";
-let RULE = "rgba(15, 23, 42, 0.10)";
-let GOOD = "#10b981";
 
 const LIGHT_PALETTE = {
   PAPER: "#ffffff",
@@ -157,17 +160,7 @@ const DARK_PALETTE = {
   GOOD: "#34d399",
 };
 
-function applyTheme(theme: "light" | "dark") {
-  const p = theme === "dark" ? DARK_PALETTE : LIGHT_PALETTE;
-  PAPER = p.PAPER;
-  PAPER_SOFT = p.PAPER_SOFT;
-  INK = p.INK;
-  INK_SOFT = p.INK_SOFT;
-  INK_MUTED = p.INK_MUTED;
-  INK_FAINT = p.INK_FAINT;
-  RULE = p.RULE;
-  GOOD = p.GOOD;
-}
+type Palette = typeof LIGHT_PALETTE;
 
 // ─── Cached assets ─────────────────────────────────────────────────────
 let _logoDataUrl: string | null = null;
@@ -187,12 +180,18 @@ function getLogoDataUrl() {
 // PublicNode .avif) both fell into the unsupported bucket so all 5
 // templates 500'd. Restrict the data-URL path to the safe formats; the
 // unsafe ones fall through to the initials chip which is deterministic.
-const MIME: Record<string, string> = {
-  ".png": "image/png",
-  ".jpeg": "image/jpeg",
-  ".jpg": "image/jpeg",
-  ".svg": "image/svg+xml",
-};
+const RASTER_SIGNATURES = [
+  { mime: "image/png", bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47]) },
+  { mime: "image/jpeg", bytes: Buffer.from([0xff, 0xd8, 0xff]) },
+];
+
+function logoMime(path: string, file: Buffer): string | null {
+  if (extname(path).toLowerCase() === ".svg") return "image/svg+xml";
+  const match = RASTER_SIGNATURES.find(({ bytes }) =>
+    file.subarray(0, bytes.length).equals(bytes),
+  );
+  return match?.mime ?? null;
+}
 
 const _providerLogoCache = new Map<string, string | null>();
 /** Returns a data URL for the registered logo file, or null if missing
@@ -205,15 +204,10 @@ function getProviderLogoDataUrl(slug: string): string | null {
     _providerLogoCache.set(slug, null);
     return null;
   }
-  const mime = MIME[extname(rel).toLowerCase()];
-  if (!mime) {
-    // Unsupported format (.webp / .avif). Fall back to initials chip.
-    _providerLogoCache.set(slug, null);
-    return null;
-  }
   try {
     const buf = readFileSync(join(process.cwd(), "public", rel));
-    const url = `data:${mime};base64,${buf.toString("base64")}`;
+    const mime = logoMime(rel, buf);
+    const url = mime ? `data:${mime};base64,${buf.toString("base64")}` : null;
     _providerLogoCache.set(slug, url);
     return url;
   } catch {
@@ -229,11 +223,14 @@ function CardProviderLogo({
   slug,
   name,
   size,
+  palette,
 }: {
   slug: string;
   name: string;
   size: number;
+  palette: Palette;
 }) {
+  const { PAPER, INK, INK_SOFT } = palette;
   const dataUrl = getProviderLogoDataUrl(slug);
   if (dataUrl) {
     return (
@@ -243,7 +240,7 @@ function CardProviderLogo({
           width: size,
           height: size,
           borderRadius: "50%",
-          background: PAPER,
+          background: chipFill(slug) ?? PAPER,
           overflow: "hidden",
         }}
       >
@@ -302,7 +299,8 @@ function formatTimestamp(iso: string): string {
 }
 
 // ─── Reusable chrome ───────────────────────────────────────────────────
-function Logo({ size = 36 }: { size?: number }) {
+function Logo({ size = 36, palette }: { size?: number; palette: Palette }) {
+  const { INK } = palette;
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -328,7 +326,8 @@ function Logo({ size = 36 }: { size?: number }) {
   );
 }
 
-function LivePill() {
+function LivePill({ palette }: { palette: Palette }) {
+  const { GOOD } = palette;
   return (
     <div
       style={{
@@ -359,7 +358,8 @@ function LivePill() {
   );
 }
 
-function CategoryPill({ children }: { children: string }) {
+function CategoryPill({ children, palette }: { children: string; palette: Palette }) {
+  const { INK_SOFT, RULE } = palette;
   return (
     <div
       style={{
@@ -384,11 +384,14 @@ function CardHeader({
   benchmark,
   showCategory = true,
   chainLabel,
+  palette,
 }: {
   benchmark: Benchmark;
   showCategory?: boolean;
   chainLabel?: string | null;
+  palette: Palette;
 }) {
+  const { INK_MUTED } = palette;
   return (
     <div
       style={{
@@ -397,11 +400,11 @@ function CardHeader({
         justifyContent: "space-between",
       }}
     >
-      <Logo />
+      <Logo palette={palette} />
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <LivePill />
-        {showCategory && <CategoryPill>{benchmark.category}</CategoryPill>}
-        {chainLabel && <ChainPill>{chainLabel}</ChainPill>}
+        <LivePill palette={palette} />
+        {showCategory && <CategoryPill palette={palette}>{benchmark.category}</CategoryPill>}
+        {chainLabel && <ChainPill palette={palette}>{chainLabel}</ChainPill>}
         <div
           style={{
             display: "flex",
@@ -420,7 +423,8 @@ function CardHeader({
   );
 }
 
-function ChainPill({ children }: { children: React.ReactNode }) {
+function ChainPill({ children, palette }: { children: React.ReactNode; palette: Palette }) {
+  const { PAPER_SOFT, INK, INK_FAINT, RULE } = palette;
   return (
     <div
       style={{
@@ -448,10 +452,13 @@ function ChainPill({ children }: { children: React.ReactNode }) {
 function CardFooter({
   benchmark,
   rightText,
+  palette,
 }: {
   benchmark: Benchmark;
   rightText?: string;
+  palette: Palette;
 }) {
+  const { INK, INK_MUTED } = palette;
   return (
     <div
       style={{
@@ -494,6 +501,7 @@ function CardShell({
   rightText,
   showCategory = true,
   chainLabel,
+  palette,
 }: {
   benchmark: Benchmark;
   accentColor?: string;
@@ -501,7 +509,9 @@ function CardShell({
   rightText?: string;
   showCategory?: boolean;
   chainLabel?: string | null;
+  palette: Palette;
 }) {
+  const { PAPER } = palette;
   return (
     <div
       style={{
@@ -529,11 +539,12 @@ function CardShell({
           display: "flex",
           flexDirection: "column",
           flex: 1,
-          padding: "32px 56px 24px",
+          padding: `32px ${PADDING_X}px 24px`,
           gap: 18,
         }}
       >
         <CardHeader
+          palette={palette}
           benchmark={benchmark}
           showCategory={showCategory}
           chainLabel={chainLabel}
@@ -547,7 +558,7 @@ function CardShell({
         >
           {children}
         </div>
-        <CardFooter benchmark={benchmark} rightText={rightText} />
+        <CardFooter palette={palette} benchmark={benchmark} rightText={rightText} />
       </div>
     </div>
   );
@@ -577,7 +588,7 @@ export async function GET(
   // Theme switch - defaults to light. The share-section UI reads the
   // current `<html class="dark">` state and appends `?theme=dark` so the
   // exported PNG matches what the user is looking at.
-  applyTheme(url.searchParams.get("theme") === "dark" ? "dark" : "light");
+  const palette = url.searchParams.get("theme") === "dark" ? DARK_PALETTE : LIGHT_PALETTE;
 
   // Validate `?chain=` against the spec-declared dimension before passing
   // it to the loader - same pattern as the bench detail page.
@@ -667,6 +678,8 @@ export async function GET(
         metric: activePanel.label,
         unit: activePanel.unit ?? rawBenchmark.unit,
         higherIsBetter: activePanel.higherIsBetter,
+        ledgerColumns: [],
+        zeroIsAValue: false,
         results: rawBenchmark.results
           .filter(
             (r) =>
@@ -747,16 +760,16 @@ export async function GET(
   try {
     switch (template) {
       case "snapshot":
-        return await renderSnapshot(filteredSafe, colors, chainLabel);
+        return await renderSnapshot(filteredSafe, colors, palette, chainLabel);
       case "headline":
-        return await renderHeadline(benchmark, colors, headlineProvider, chainLabel);
+        return await renderHeadline(benchmark, colors, palette, headlineProvider, chainLabel);
       case "compare":
-        return await renderCompare(benchmark, colors, compareA, compareB, chainLabel);
+        return await renderCompare(benchmark, colors, palette, compareA, compareB, chainLabel);
       case "leaderboard":
-        return await renderLeaderboard(benchmark, colors, chainLabel);
+        return await renderLeaderboard(benchmark, colors, palette, chainLabel);
       case "ranking":
       default:
-        return await renderRanking(benchmark, colors, chainLabel);
+        return await renderRanking(benchmark, colors, palette, chainLabel);
     }
   } catch (err) {
     const msg = err instanceof Error ? `${err.message}\n${err.stack}` : String(err);
@@ -768,35 +781,106 @@ export async function GET(
   }
 }
 
+function chartTitleSize(title: string, largest: number): number {
+  if (title.length > 95) return 36;
+  if (title.length > 40) return Math.min(largest, 44);
+  return largest;
+}
+
+const EM_PER_CHARACTER = 0.55;
+const SMALLEST_TEXT = 8;
+const CAPTION_LINE_HEIGHT = 1.3;
+const NAME_LOGO_GAP = 6;
+const NAME_EM_PER_CHARACTER = 0.65;
+const LONGEST_FULL_SIZE_NAME = 7;
+const LONG_NAME_COLUMN_SHARE = 1.25;
+const TALLEST_BAR = 200;
+
+function fittingFontSize(labels: string[], width: number, largest: number): number {
+  const longest = Math.max(1, ...labels.map((label) => label.length));
+  return Math.min(largest, Math.floor(width / (longest * EM_PER_CHARACTER)));
+}
+
+function inTwoLines(label: string): string[] {
+  const words = label.split(" ");
+  const breaks = words
+    .slice(1)
+    .map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")]);
+  const longest = (lines: string[]) => Math.max(...lines.map((line) => line.length));
+  return breaks.reduce(
+    (best, lines) => (longest(lines) < longest(best) ? lines : best),
+    [label],
+  );
+}
+
+function fittingCaptions(
+  captions: (Caption | null)[],
+  width: number,
+  largest: number,
+): { size: number; lines: string[][] } {
+  const sized = (lines: string[][]) => ({
+    size: fittingFontSize(lines.flat(), width, largest),
+    lines,
+  });
+  const oneLine = sized(captions.map((c) => (c ? [`${c.label} ${c.value}`] : [])));
+  if (oneLine.size >= SMALLEST_TEXT) return oneLine;
+  const twoLines = sized(captions.map((c) => (c ? [c.label, c.value] : [])));
+  if (twoLines.size >= SMALLEST_TEXT) return twoLines;
+  return sized(captions.map((c) => (c ? [...inTwoLines(c.label), c.value] : [])));
+}
+
 // ─── Ranking · vertical bars ───────────────────────────────────────────
 async function renderRanking(
   benchmark: Benchmark,
   colors: Map<string, string>,
+  palette: Palette,
   chainLabel?: string | null
 ) {
+  const { INK, INK_SOFT, INK_MUTED, INK_FAINT } = palette;
   // Bar chart layout breaks above ~12 bars (1200px / 104 = 11px per bar crashes Satori).
   // Leaderboard template handles large rosters with its MAX_ROWS cap.
   const MAX_BARS = 12;
   const sorted = sortByP50(benchmark).slice(0, MAX_BARS);
-  const maxP50 = Math.max(...sorted.map((r) => r.ms.p50)) || 1;
+  const longestBar = longestBarValue(sorted);
   const count = sorted.length;
-  const gauge = isGaugeBench(benchmark);
   // Scale type sizes down when the bench has many providers, otherwise
   // the long names (StellarExpert, WalletExplorer, …) collide.
   const dense = count >= 7;
-  const titleSize = dense ? 44 : 56;
-  const valueSize = dense ? 22 : 26;
+  const titleSize = chartTitleSize(benchmark.title, dense ? 44 : 56);
   const nameSize = dense ? 15 : 18;
-  const captionSize = dense ? 11 : 12;
+  const nameLogoSize = Math.round(nameSize * 1.15);
   const barGap = dense ? 14 : 22;
-  // Tallest bar reserves enough space ABOVE for its value label and BELOW
-  // for the name + p99 caption. 220px keeps everything inside the 630px
-  // ImageResponse canvas regardless of how the title wraps.
-  const chartHeight = dense ? 200 : 220;
+  const columnWidth = (CONTENT_WIDTH - barGap * (count - 1)) / Math.max(1, count);
+  const fullSizeNameLength = Math.min(
+    dense ? LONGEST_FULL_SIZE_NAME : Infinity,
+    Math.floor(
+      (columnWidth - nameLogoSize - NAME_LOGO_GAP) / (nameSize * NAME_EM_PER_CHARACTER),
+    ),
+  );
+  const valueSize = fittingFontSize(
+    sorted.map((r) => fmtUnit(r.ms.p50, benchmark.unit)),
+    columnWidth,
+    dense ? 22 : 26,
+  );
+  const captions = fittingCaptions(
+    sorted.map((r) => p99Caption(benchmark, r)),
+    columnWidth,
+    dense ? 11 : 12,
+  );
+  const extraCaptionLines = Math.max(
+    0,
+    ...captions.lines.map((lines) => lines.length - 1),
+  );
+  const tallestBar =
+    TALLEST_BAR -
+    Math.ceil(extraCaptionLines * captions.size * CAPTION_LINE_HEIGHT);
+  const longNameShare = dense ? LONG_NAME_COLUMN_SHARE : 1;
+  const longNameWidth = columnWidth * longNameShare - nameLogoSize - NAME_LOGO_GAP;
+  const largestLongName = dense ? Math.round(nameSize * 0.75) : nameSize;
 
   return ogResponse(
     (
-      <CardShell benchmark={benchmark} chainLabel={chainLabel}>
+      <CardShell palette={palette} benchmark={benchmark} chainLabel={chainLabel}>
         <div
           style={{
             display: "flex",
@@ -808,6 +892,7 @@ async function renderRanking(
           <div
             style={{
               display: "flex",
+              flexShrink: 0,
               fontSize: titleSize,
               fontWeight: 700,
               color: INK,
@@ -820,13 +905,14 @@ async function renderRanking(
           <div
             style={{
               display: "flex",
+              flexShrink: 0,
               fontSize: 18,
               color: INK_SOFT,
               lineHeight: 1.3,
               maxWidth: 980,
             }}
           >
-            {gauge ? "Product ranking" : "Product ranking by p50"} · {benchmark.metric}.
+            {readsP50(benchmark) ? "Product ranking by p50" : "Product ranking"} · {benchmark.metric}.
           </div>
 
           <div
@@ -836,14 +922,17 @@ async function renderRanking(
               gap: barGap,
               paddingTop: 40,
               paddingBottom: 12,
-              height: chartHeight + 100,
+              height: dense ? 300 : 320,
             }}
           >
-            {sorted.map((r) => {
-              // Dense rosters give each column ~80 px; a name past
-              // 7 characters (SynFutures) clipped mid-word.
-              const longName = dense && compactProviderName(r.name).length > 7;
-              const heightPx = Math.max(28, (r.ms.p50 / maxP50) * chartHeight);
+            {sorted.map((r, i) => {
+              const name = compactProviderName(r.name);
+              const longName = name.length > fullSizeNameLength;
+              const longNameSize = Math.max(
+                SMALLEST_TEXT,
+                fittingFontSize([name], longNameWidth, largestLongName),
+              );
+              const heightPx = Math.max(28, (r.ms.p50 / longestBar) * tallestBar);
               const color = colors.get(r.slug) ?? INK_SOFT;
               return (
                 <div
@@ -892,35 +981,39 @@ async function renderRanking(
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: 6,
-                      // Dense rosters give each column ~80 px; a name
-                      // past 7 characters (SynFutures) clipped mid-word.
-                      fontSize: longName ? Math.round(nameSize * 0.75) : nameSize,
+                      gap: NAME_LOGO_GAP,
+                      fontSize: longName ? longNameSize : nameSize,
                       fontWeight: 600,
                       color: INK,
                       marginTop: 6,
                       whiteSpace: "nowrap",
-                      maxWidth: longName ? "125%" : "100%",
+                      maxWidth: longName ? `${longNameShare * 100}%` : "100%",
                       overflow: "hidden",
                     }}
                   >
                     <CardProviderLogo
+                      palette={palette}
                       slug={r.slug}
                       name={r.name}
-                      size={Math.round(nameSize * 1.15)}
+                      size={nameLogoSize}
                     />
-                    {compactProviderName(r.name)}
+                    {name}
                   </div>
                   <div
                     style={{
                       display: "flex",
-                      fontSize: captionSize,
+                      flexDirection: "column",
+                      alignItems: "center",
+                      fontSize: captions.size,
+                      lineHeight: CAPTION_LINE_HEIGHT,
                       color: INK_FAINT,
                       fontFamily: "monospace",
-                      letterSpacing: "0.08em",
+                      whiteSpace: "nowrap",
                     }}
                   >
-                    {gauge ? "" : `p99 ${fmtUnit(r.ms.p99, benchmark.unit)}`}
+                    {captions.lines[i].map((line, at) => (
+                      <span key={at}>{line}</span>
+                    ))}
                   </div>
                 </div>
               );
@@ -937,27 +1030,21 @@ async function renderRanking(
 async function renderLeaderboard(
   benchmark: Benchmark,
   colors: Map<string, string>,
+  palette: Palette,
   chainLabel?: string | null
 ) {
+  const { INK, INK_SOFT, INK_MUTED, INK_FAINT } = palette;
   const allSorted = sortByP50(benchmark);
-  // Hard row cap so the last row can't collide with the CardFooter
-  // border in the 630 px canvas. First pass used 10 but Moonbeam (row 10)
-  // still bled into the footer divider on wormhole-vaa-latency (14 chains,
-  // long two-line title). 9 rows + one italic "and N more" line lands
-  // comfortably above the footer even in the worst-case title wrap.
   const MAX_ROWS = 9;
   const sorted = allSorted.slice(0, MAX_ROWS);
   const truncatedCount = Math.max(0, allSorted.length - sorted.length);
-  const maxP50 = Math.max(...sorted.map((r) => r.ms.p50)) || 1;
-  const subtitleLB = `${isGaugeBench(benchmark) ? "Ranked" : "Ranked by p50"} · ${benchmark.metric}.`;
+  const longestBar = longestBarValue(sorted);
+  const subtitleLB = `${readsP50(benchmark) ? "Ranked by p50" : "Ranked"} · ${benchmark.metric}.`;
   // Scale down type + spacing when the roster is dense OR the title is
   // long, otherwise a 2-line 50pt title collides with the row list in
   // the 630px canvas (weekend-drift 11 rows + long title case).
   const count = sorted.length;
   const titleLen = benchmark.title.length;
-  // The "and N more" line counts as an extra row for density — 9 rows +
-  // truncation line overflows the 630px canvas at dense (not veryDense)
-  // sizing, pushing the text on top of the CardFooter border.
   const effectiveCount = count + (truncatedCount > 0 ? 1 : 0);
   const dense = effectiveCount >= 8 || titleLen > 55;
   const veryDense = effectiveCount >= 10 || titleLen > 70;
@@ -966,12 +1053,12 @@ async function renderLeaderboard(
   const nameSize = veryDense ? 18 : dense ? 20 : 24;
   const valueSize = veryDense ? 22 : dense ? 24 : 28;
   const barHeight = veryDense ? 6 : dense ? 7 : 8;
-  const rowGap = veryDense ? 8 : dense ? 10 : 14;
+  const maxRowHeight = veryDense ? 47 : dense ? 52 : 62;
   const logoSize = veryDense ? 22 : dense ? 24 : 28;
 
   return ogResponse(
     (
-      <CardShell benchmark={benchmark} chainLabel={chainLabel}>
+      <CardShell palette={palette} benchmark={benchmark} chainLabel={chainLabel}>
         <div
           style={{
             display: "flex",
@@ -1009,17 +1096,22 @@ async function renderLeaderboard(
               flexDirection: "column",
               flex: 1,
               justifyContent: "flex-start",
-              gap: rowGap,
-              marginTop: 14,
+              marginTop: 10,
             }}
           >
             {sorted.map((r, i) => {
               const color = colors.get(r.slug) ?? INK_SOFT;
-              const widthPct = Math.max(8, (r.ms.p50 / maxP50) * 100);
+              const widthPct = Math.max(8, (r.ms.p50 / longestBar) * 100);
               return (
                 <div
                   key={r.slug}
-                  style={{ display: "flex", alignItems: "center", gap: 20 }}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 20,
+                    flex: "1 1 0",
+                    maxHeight: maxRowHeight,
+                  }}
                 >
                   <div
                     style={{
@@ -1046,6 +1138,7 @@ async function renderLeaderboard(
                         display: "flex",
                         justifyContent: "space-between",
                         alignItems: "center",
+                        lineHeight: 1,
                       }}
                     >
                       <span
@@ -1059,6 +1152,7 @@ async function renderLeaderboard(
                         }}
                       >
                         <CardProviderLogo
+                          palette={palette}
                           slug={r.slug}
                           name={r.name}
                           size={logoSize}
@@ -1115,6 +1209,7 @@ async function renderLeaderboard(
               <div
                 style={{
                   display: "flex",
+                  flexShrink: 0,
                   paddingLeft: 52,
                   paddingTop: 2,
                   fontSize: 14,
@@ -1138,8 +1233,10 @@ async function renderLeaderboard(
 async function renderSnapshot(
   benchmark: Benchmark,
   colors: Map<string, string>,
+  palette: Palette,
   chainLabel?: string | null
 ) {
+  const { PAPER_SOFT, INK, INK_SOFT, INK_FAINT, RULE } = palette;
   // Cap series to avoid unreadable charts and Satori element-count limits
   // on large benches (e.g. hyperliquid-frontends has 104 providers).
   const MAX_SNAPSHOT_SERIES = 16;
@@ -1162,7 +1259,10 @@ async function renderSnapshot(
 
   const chartW = 1086;
   const chartH = 280;
-  const all = seriesList.flatMap((s) => s.values).filter((v) => v > 0);
+  const zeroRanked = seriesList.some((s) => s.p50 === 0);
+  const all = seriesList
+    .flatMap((s) => s.values)
+    .filter((v) => v > 0 || (zeroRanked && v === 0));
   const rawMin = all.length ? Math.min(...all) : 0;
   const max = all.length ? Math.max(...all) : 1;
   // Log-scale when the roster spans more than one order of magnitude
@@ -1187,7 +1287,7 @@ async function renderSnapshot(
 
   return ogResponse(
     (
-      <CardShell benchmark={benchmark} chainLabel={chainLabel}>
+      <CardShell palette={palette} benchmark={benchmark} chainLabel={chainLabel}>
         <div
           style={{
             display: "flex",
@@ -1207,7 +1307,8 @@ async function renderSnapshot(
             style={{
               display: "flex",
               flexDirection: "column",
-              fontSize: 48,
+              flexShrink: 0,
+              fontSize: chartTitleSize(benchmark.title, 48),
               fontWeight: 700,
               color: INK,
               letterSpacing: "-0.02em",
@@ -1221,6 +1322,7 @@ async function renderSnapshot(
             style={{
               display: "flex",
               flexDirection: "column",
+              flexShrink: 0,
               fontSize: 16,
               color: INK_SOFT,
               lineHeight: 1.35,
@@ -1235,60 +1337,14 @@ async function renderSnapshot(
             style={{
               display: "flex",
               marginTop: 18,
-              height: chartH,
+              flex: "1 1 0",
+              maxHeight: chartH,
               background: PAPER_SOFT,
               borderRadius: 6,
               border: `1px solid ${RULE}`,
               position: "relative",
             }}
           >
-            {/* Y-axis labels */}
-            <div
-              style={{
-                position: "absolute",
-                left: 8,
-                top: 6,
-                display: "flex",
-                fontSize: 11,
-                fontFamily: "monospace",
-                color: INK_FAINT,
-                letterSpacing: "0.06em",
-              }}
-            >
-              max {fmtUnit(max, benchmark.unit)}
-            </div>
-            <div
-              style={{
-                position: "absolute",
-                left: 8,
-                bottom: 6,
-                display: "flex",
-                fontSize: 11,
-                fontFamily: "monospace",
-                color: INK_FAINT,
-                letterSpacing: "0.06em",
-              }}
-            >
-              min {fmtUnit(rawMin, benchmark.unit)}
-            </div>
-            {useLog && (
-              <div
-                style={{
-                  position: "absolute",
-                  right: 10,
-                  top: 6,
-                  display: "flex",
-                  fontSize: 10,
-                  fontFamily: "monospace",
-                  color: INK_FAINT,
-                  letterSpacing: "0.1em",
-                  textTransform: "uppercase",
-                }}
-              >
-                log scale
-              </div>
-            )}
-
             <svg
               width={chartW}
               height={chartH}
@@ -1322,6 +1378,59 @@ async function renderSnapshot(
                 );
               })}
             </svg>
+
+            {/* Y-axis labels */}
+            <div
+              style={{
+                position: "absolute",
+                background: PAPER_SOFT,
+                padding: "0 4px",
+                left: 8,
+                top: 6,
+                display: "flex",
+                fontSize: 11,
+                fontFamily: "monospace",
+                color: INK_FAINT,
+                letterSpacing: "0.06em",
+              }}
+            >
+              max {fmtUnit(max, benchmark.unit)}
+            </div>
+            <div
+              style={{
+                position: "absolute",
+                background: PAPER_SOFT,
+                padding: "0 4px",
+                left: 8,
+                bottom: 6,
+                display: "flex",
+                fontSize: 11,
+                fontFamily: "monospace",
+                color: INK_FAINT,
+                letterSpacing: "0.06em",
+              }}
+            >
+              min {fmtUnit(rawMin, benchmark.unit)}
+            </div>
+            {useLog && (
+              <div
+                style={{
+                  position: "absolute",
+                  background: PAPER_SOFT,
+                  padding: "0 4px",
+                  right: 10,
+                  top: 6,
+                  display: "flex",
+                  fontSize: 10,
+                  fontFamily: "monospace",
+                  color: INK_FAINT,
+                  letterSpacing: "0.1em",
+                  textTransform: "uppercase",
+                }}
+              >
+                log scale
+              </div>
+            )}
           </div>
 
           {/* Legend */}
@@ -1329,6 +1438,7 @@ async function renderSnapshot(
             style={{
               display: "flex",
               flexWrap: "wrap",
+              flexShrink: 0,
               gap: 20,
               marginTop: 14,
               fontSize: 16,
@@ -1340,7 +1450,7 @@ async function renderSnapshot(
                 key={s.slug}
                 style={{ display: "flex", alignItems: "center", gap: 8 }}
               >
-                <CardProviderLogo slug={s.slug} name={s.name} size={20} />
+                <CardProviderLogo palette={palette} slug={s.slug} name={s.name} size={20} />
                 <div
                   style={{
                     width: 14,
@@ -1370,16 +1480,27 @@ async function renderSnapshot(
   );
 }
 
+function leadOver(sorted: ProviderResult[], unit: string): string {
+  const shown = sorted.map((r) => fmtUnit(r.ms.p50, unit));
+  const behind = shown.filter((value) => value !== shown[0]).length;
+  const tied = shown.length - behind - 1;
+  const ahead = `ahead of ${behind} other product${behind === 1 ? "" : "s"}`;
+  return tied > 0 ? `tied with ${tied} · ${ahead}` : ahead;
+}
+
 // ─── Headline · big-number poster ──────────────────────────────────────
 async function renderHeadline(
   benchmark: Benchmark,
   colors: Map<string, string>,
+  palette: Palette,
   featured?: Benchmark["results"][number],
   chainLabel?: string | null
 ) {
+  const { INK, INK_SOFT, INK_MUTED, INK_FAINT } = palette;
   const sorted = sortByP50(benchmark);
   const winner = featured ?? sorted[0];
   const winnerColor = colors.get(winner?.slug ?? "") ?? INK;
+  const winnerCaption = winner ? p99Caption(benchmark, winner) : null;
   const rank = winner
     ? sorted.findIndex((r) => r.slug === winner.slug) + 1
     : 0;
@@ -1387,7 +1508,7 @@ async function renderHeadline(
 
   return ogResponse(
     (
-      <CardShell benchmark={benchmark} accentColor={winnerColor} chainLabel={chainLabel}>
+      <CardShell palette={palette} benchmark={benchmark} accentColor={winnerColor} chainLabel={chainLabel}>
         <div
           style={{
             display: "flex",
@@ -1410,10 +1531,9 @@ async function renderHeadline(
           >
             {benchmark.title}
             {isFastest
-              ? " · field min p50"
-              : rank > 0
-                ? ` · rank ${String(rank).padStart(2, "0")} · p50`
-                : " · p50"}
+              ? ` · ${fieldBest(benchmark)}`
+              : rank > 0 && ` · rank ${String(rank).padStart(2, "0")}`}
+            {readsP50(benchmark) && (isFastest ? " p50" : " · p50")}
           </div>
           <div
             style={{
@@ -1457,6 +1577,7 @@ async function renderHeadline(
             by
             {winner && (
               <CardProviderLogo
+                palette={palette}
                 slug={winner.slug}
                 name={winner.name}
                 size={36}
@@ -1476,9 +1597,9 @@ async function renderHeadline(
             }}
           >
             {isFastest
-              ? `ahead of ${Math.max(0, sorted.length - 1)} other product${sorted.length === 2 ? "" : "s"}`
-              : `${rank > 0 ? `${rank} of ${sorted.length} providers` : (winner?.unrankedLabel ?? "Not ranked")} · field min ${winner && sorted[0] ? fmtUnit(sorted[0].ms.p50, benchmark.unit) : "-"}`}
-            {winner && !isGaugeBench(benchmark) && ` · p99 ${fmtUnit(winner.ms.p99, benchmark.unit)}`}
+              ? leadOver(sorted, benchmark.unit)
+              : `${rank > 0 ? `${rank} of ${sorted.length} providers` : (winner?.unrankedLabel ?? "Not ranked")} · ${fieldBest(benchmark)} ${winner && sorted[0] ? fmtUnit(sorted[0].ms.p50, benchmark.unit) : "-"}`}
+            {winnerCaption && ` · ${winnerCaption.label} ${winnerCaption.value}`}
           </div>
         </div>
       </CardShell>
@@ -1491,28 +1612,31 @@ async function renderHeadline(
 async function renderCompare(
   benchmark: Benchmark,
   colors: Map<string, string>,
+  palette: Palette,
   paneA?: Benchmark["results"][number],
   paneB?: Benchmark["results"][number],
   chainLabel?: string | null
 ) {
+  const { PAPER, INK, INK_SOFT, INK_MUTED, INK_FAINT, RULE } = palette;
   const sorted = sortByP50(benchmark);
   const a = paneA ?? sorted[0];
   const b =
     paneB && paneB.slug !== a?.slug
       ? paneB
       : sorted.find((r) => r.slug !== a?.slug);
-  if (!a || !b) return renderHeadline(benchmark, colors, a);
+  if (!a || !b) return renderHeadline(benchmark, colors, palette, a);
 
   const aColor = colors.get(a.slug) ?? INK_SOFT;
   const bColor = colors.get(b.slug) ?? INK_SOFT;
 
 
   const delta = b.ms.p50 - a.ms.p50;
-  const deltaPct = a.ms.p50 !== 0 ? (delta / a.ms.p50) * 100 : 0;
+  const deltaPct =
+    a.ms.p50 !== 0 && delta !== 0 ? (delta / a.ms.p50) * 100 : null;
 
   return ogResponse(
     (
-      <CardShell benchmark={benchmark} chainLabel={chainLabel}>
+      <CardShell palette={palette} benchmark={benchmark} chainLabel={chainLabel}>
         <div
           style={{
             display: "flex",
@@ -1546,15 +1670,16 @@ async function renderCompare(
           >
             {/* Left */}
             <ComparePane
+              palette={palette}
               rankLabel={rankLabel(sorted, a)}
               slug={a.slug}
               name={a.name}
               color={aColor}
               p50={fmtValue(a.ms.p50, benchmark.unit)}
               unit={unitSuffix(benchmark.unit, a.ms.p50).trim()}
-              p99={isGaugeBench(benchmark) ? null : fmtUnit(a.ms.p99, benchmark.unit)}
+              caption={p99Caption(benchmark, a)}
               n={a.sampleSize ?? 0}
-              valueLabel={isGaugeBench(benchmark) ? benchmark.metric : "p50"}
+              valueLabel={readsP50(benchmark) ? "p50" : benchmark.metric}
             />
             {/* Center divider */}
             <div
@@ -1604,32 +1729,35 @@ async function renderCompare(
                   letterSpacing: "-0.02em",
                 }}
               >
-                {fmtUnit(Math.abs(delta), benchmark.unit)}
+                {fmtUnit(delta === 0 ? a.ms.p50 : Math.abs(delta), benchmark.unit)}
               </div>
-              <div
-                style={{
-                  display: "flex",
-                  fontSize: 13,
-                  color: INK_MUTED,
-                  fontFamily: "monospace",
-                  letterSpacing: "0.04em",
-                }}
-              >
-                {deltaPct >= 0 ? "+" : "−"}
-                {Math.abs(deltaPct).toFixed(0)}%
-              </div>
+              {deltaPct !== null && (
+                <div
+                  style={{
+                    display: "flex",
+                    fontSize: 13,
+                    color: INK_MUTED,
+                    fontFamily: "monospace",
+                    letterSpacing: "0.04em",
+                  }}
+                >
+                  {deltaPct >= 0 ? "+" : "−"}
+                  {Math.abs(deltaPct).toFixed(0)}%
+                </div>
+              )}
             </div>
             {/* Right */}
             <ComparePane
+              palette={palette}
               rankLabel={rankLabel(sorted, b)}
               slug={b.slug}
               name={b.name}
               color={bColor}
               p50={fmtValue(b.ms.p50, benchmark.unit)}
               unit={unitSuffix(benchmark.unit, b.ms.p50).trim()}
-              p99={isGaugeBench(benchmark) ? null : fmtUnit(b.ms.p99, benchmark.unit)}
+              caption={p99Caption(benchmark, b)}
               n={b.sampleSize ?? 0}
-              valueLabel={isGaugeBench(benchmark) ? benchmark.metric : "p50"}
+              valueLabel={readsP50(benchmark) ? "p50" : benchmark.metric}
             />
           </div>
         </div>
@@ -1646,9 +1774,10 @@ function ComparePane({
   color,
   p50,
   unit,
-  p99,
+  caption,
   n,
   valueLabel = "p50",
+  palette,
 }: {
   rankLabel: string;
   slug: string;
@@ -1656,12 +1785,12 @@ function ComparePane({
   color: string;
   p50: string;
   unit: string;
-  p99: string | null;
+  caption: Caption | null;
   n: number;
-  /** Caption under the big number: "p50" on latency benches, the metric
-   *  name on gauge benches where p50 is not a percentile of anything. */
   valueLabel?: string;
+  palette: Palette;
 }) {
+  const { INK, INK_SOFT, INK_MUTED, INK_FAINT } = palette;
   return (
     <div
       style={{
@@ -1697,7 +1826,7 @@ function ComparePane({
           lineHeight: 1,
         }}
       >
-        <CardProviderLogo slug={slug} name={name} size={52} />
+        <CardProviderLogo palette={palette} slug={slug} name={name} size={52} />
         {name}
       </div>
       <div
@@ -1746,7 +1875,7 @@ function ComparePane({
           color: INK_SOFT,
         }}
       >
-        {p99 !== null && (
+        {caption && (
           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
             <span
               style={{
@@ -1756,9 +1885,9 @@ function ComparePane({
                 textTransform: "uppercase",
               }}
             >
-              P99
+              {caption.label}
             </span>
-            <span>{p99}</span>
+            <span>{caption.value}</span>
           </div>
         )}
         <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>

@@ -79,7 +79,7 @@ const ProviderResultSchema = z.object({
     p50: z.number(),
     p90: z.number(),
     p99: z.number(),
-    mean: z.number(),
+    mean: z.number().optional(),
   }),
   slots: z.object({ p50: z.number(), p99: z.number() }).optional(),
   successRate: z.number().nullable(),

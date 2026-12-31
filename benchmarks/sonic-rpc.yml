@@ -15,11 +15,11 @@ unit: ms
 higher_is_better: false
 
 seo_intro: |
-  Sonic ties Gnosis for the largest cohort in the long-tail expansion: {{count}} no-key providers, including Sonic Labs' own `rpc.soniclabs.com`. Lava's keyless `sonic.lava.build` answered until 2026; it returns 410 Gone and left the cohort on 2026-10-19. Every provider gets the identical `eth_getBlockByNumber` probe every 60 seconds from us-east, eu-west and Singapore, with stale-head detection against the cross-provider tip.
+  Sonic has {{count}} no-key providers, including Sonic Labs' own `rpc.soniclabs.com`. Lava's keyless `sonic.lava.build` answered until 2026; it returns 410 Gone and left the cohort on 2026-10-19. Every provider gets the identical `eth_getBlockByNumber` probe every 60 seconds from us-east, eu-west and Singapore, with stale-head detection against the cross-provider tip.
 
 abstract: |
   Sonic: {{count}} free public RPC endpoints answering `eth_getBlockByNumber` every 60 seconds from us-east, eu-west and Singapore, ranked by 24h median. {{best_name}} leads at {{best_p50}}; the chain-official endpoint measures {{p50:sonic-official}}.
-  We measure the round-trip latency of a single, identical RPC call (`eth_getBlockByNumber`) against every no-key public Sonic endpoint that sustains continuous probing, {{count}} providers, every 60 seconds, from us-east, eu-west and Singapore. The harness also classifies every response (ok / http_err / jsonrpc_err / stale / timeout) and audits archive depth every 5 minutes, so the leaderboard rewards sustained, honest availability rather than a fast error message. The cross-chain view lives on the parent rpc-capabilities benchmark; this page is the Sonic-scoped answer with per-region breakdowns as a first-class dimension.
+  We measure the round-trip latency of a single, identical RPC call (`eth_getBlockByNumber`) against every no-key public Sonic endpoint that sustains continuous probing, {{count}} providers, every 60 seconds, from us-east, eu-west and Singapore. The harness also classifies every response (ok / http_err / jsonrpc_err / stale / timeout) and audits archive depth every hour, so the leaderboard rewards sustained, honest availability rather than a fast error message. The cross-chain view lives on the parent rpc-capabilities benchmark; this page is the Sonic-scoped answer with per-region breakdowns as a first-class dimension.
 
 methodology:
   - "Cadence: every 60 seconds per provider, from each of 3 probe regions (us-east Virginia, eu-west Amsterdam, sgp Singapore). Headline p50/p90/p99 aggregate across all 3 regions via Prometheus `avg(quantile_over_time(...))`; per-region breakdowns are first-class on this page via the region tabs."
@@ -147,4 +147,28 @@ providers:
         - region: ap-southeast
           p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="sonic-official", chain="sonic", region="sgp"})
           series: avg_over_time(rpc_latency_milliseconds{provider="sonic-official", chain="sonic", region="sgp"}[1h])
+
+  - slug: blockvectra
+    name: BlockVectra
+    endpoint: https://api.blockvectra.com/v1/sonic_mainnet/public
+    tag: BlockVectra keyless public Sonic endpoint (3 req/s per IP, balances and contract state for about the last 100 blocks, pruned)
+    formula: "50th percentile over 24h of client-side round-trip latency (ms) for a single `eth_getBlockByNumber(\"latest\", false)` POST sent every 60s from 3 regions (us-east + eu-west + sgp) to BlockVectra's no-key Sonic endpoint."
+    queries:
+      p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="blockvectra", chain="sonic"})
+      p90: avg(ocb:rpc_latency_milliseconds:p90_24h{provider="blockvectra", chain="sonic"})
+      p99: avg(ocb:rpc_latency_milliseconds:p99_24h{provider="blockvectra", chain="sonic"})
+      mean: avg(ocb:rpc_latency_milliseconds:mean_24h{provider="blockvectra", chain="sonic"})
+      success: sum(ocb:rpc_call:ok_rate_24h{provider="blockvectra", chain="sonic"}) / sum(ocb:rpc_call:rate_24h{provider="blockvectra", chain="sonic"})
+      sample_size: sum(ocb:rpc_call:increase_24h{provider="blockvectra", chain="sonic"})
+      series: avg(avg_over_time(rpc_latency_milliseconds{provider="blockvectra", chain="sonic"}[1h]))
+      regions:
+        - region: us-east
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="blockvectra", chain="sonic", region="us-east"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="blockvectra", chain="sonic", region="us-east"}[1h])
+        - region: eu-west
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="blockvectra", chain="sonic", region="eu-west"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="blockvectra", chain="sonic", region="eu-west"}[1h])
+        - region: ap-southeast
+          p50: avg(ocb:rpc_latency_milliseconds:p50_24h{provider="blockvectra", chain="sonic", region="sgp"})
+          series: avg_over_time(rpc_latency_milliseconds{provider="blockvectra", chain="sonic", region="sgp"}[1h])
 

@@ -196,6 +196,7 @@ providers:
   - slug: godex
     name: "Godex"
     tier: no-account
+    unranked: "Fee unpublished"
     tag: "Instant exchange, fixed rate, withdrawal fee to confirm"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="godex",asset="XMR",kind="sell"}[24h]))
@@ -266,6 +267,7 @@ providers:
   - slug: htx
     name: "HTX"
     tier: account
+    unranked: "Fee unpublished"
     tag: "Order book, taker fee to confirm"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="htx",asset="XMR",kind="sell"}[24h]))
@@ -280,6 +282,7 @@ providers:
   - slug: poloniex
     name: "Poloniex"
     tier: account
+    unranked: "Fee unpublished"
     tag: "Order book, fees to confirm"
     queries:
       p50: avg(quantile_over_time(0.50, privacy_route_cost_bps{route="poloniex",asset="XMR",kind="sell"}[24h]))

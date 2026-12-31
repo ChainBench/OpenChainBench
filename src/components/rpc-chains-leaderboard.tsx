@@ -58,6 +58,7 @@ const INITIAL_ROWS = 40;
 export function RpcChainsLeaderboard({
   rows,
   linkableSlugs,
+  chainHubs,
   benchQuery = "",
   regions,
   bestLabel = "Best overall (3-region avg)",
@@ -71,6 +72,7 @@ export function RpcChainsLeaderboard({
    *  replaces the declared-count gate, so an expired chain (data older
    *  than a week, noindex) is shown but not linked. */
   linkableSlugs?: string[];
+  chainHubs: Record<string, string>;
   /** Suffix appended to every bench link ("#tier=keyed" on the
    *  API-key view, so the row opens the cohort it ranks). */
   benchQuery?: string;
@@ -279,6 +281,7 @@ export function RpcChainsLeaderboard({
               const linkable = linkableSet
                 ? linkableSet.has(r.slug)
                 : (r.declaredCount ?? r.providerCount) >= THIN_RPC_MIN_RESULTS;
+              const chainHub = chainHubs[r.chain];
               return (
               <tr
                 key={r.slug}
@@ -315,14 +318,16 @@ export function RpcChainsLeaderboard({
                       <span className="text-[10px] text-ink-faint shrink-0">not yet ranked</span>
                     </span>
                     )}
-                    <Link
-                      href={`/chains/${r.chain}`}
-                      className="text-[10px] text-ink-faint hover:text-ink underline underline-offset-2 shrink-0"
-                      title={`Open the ${r.name} chain hub (KPI cards + full RPC leaderboard)`}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      hub
-                    </Link>
+                    {chainHub && (
+                      <Link
+                        href={chainHub}
+                        className="text-[10px] text-ink-faint hover:text-ink underline underline-offset-2 shrink-0"
+                        title={`Open the ${r.name} chain hub (KPI cards + full RPC leaderboard)`}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        hub
+                      </Link>
+                    )}
                   </div>
                 </Td>
                 <Td>

@@ -1337,7 +1337,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   blockvectra: {
     url: "https://blockvectra.com",
     description:
-      "RPC gateway with keyless public endpoints (3 requests per second per IP, 1,000-block history window). Listed on the Ink, Unichain, Fraxtal, Katana, Ethereum, Arbitrum, Optimism, Boba and World Chain RPC pages.",
+      "RPC gateway with keyless public endpoints (3 requests per second per IP). Balances and contract state go back 1,000 blocks on most chains, and about 100 on Sonic, Gnosis and Mantle.",
   },
   willow: {
     url: "https://willow.tech",
@@ -1345,6 +1345,13 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
       "Willow operates keyless public RPC at 5 requests a second per IP (bursts of 40), with no paid-provider fallback. Willow verifies every block before serving it, and the keyless path serves blocks, transactions, receipts, logs and their proofs, plus eth_getBalance up to 128 blocks back (a few reads a minute per IP); other state reads, gas and sends need a key.",
     docs: "https://docs.willow.tech",
     twitter: "@willow_protocol",
+  },
+  blockreq: {
+    url: "https://blockreq.com",
+    description:
+      "Multi-chain RPC gateway with keyless public trial endpoints (5 requests per second per IP, no SLA). The public path serves the last 10,000 blocks on Ethereum, Base, BNB Chain and Optimism, and the last 1,024 on Arbitrum and Polygon; deeper history needs a key.",
+    docs: "https://blockreq.com/docs",
+    twitter: "@blockreq",
   },
   au: {
     url: "https://au.cc",
@@ -3711,6 +3718,25 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   iconblockchain: {
     description:
       "iconblockchain.xyz community-operated public ICON RPC node. Keyless icx_getLastBlock endpoint.",
+  },
+  // ─── Nano providers (bench 335) ──────────────────────────────────────
+  natrium: {
+    url: "https://natrium.io",
+    description:
+      "Natrium is an open-source Nano wallet. Its backend exposes a keyless public Nano node RPC at app.natrium.io/api.",
+  },
+  rainstorm: {
+    description:
+      "Rainstorm community public Nano node RPC at rainstorm.city/api. Keyless, 5,000 requests a day per client.",
+  },
+  nanoslo: {
+    description:
+      "NanOslo community public Nano node RPC proxy at nanoslo.0x.no/proxy. Keyless, rate-limited per client.",
+  },
+  bitrequest: {
+    url: "https://bitrequest.io",
+    description:
+      "Bitrequest is a crypto point-of-sale app. It runs a keyless public Nano node RPC at www.bitrequest.app:8020.",
   },
   // ─── Union providers (bench 253) ─────────────────────────────────────
   "nodes-guru": {

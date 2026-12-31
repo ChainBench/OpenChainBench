@@ -53,7 +53,9 @@ var Registry = []Venue{
 	{Slug: "ostium", Name: "Ostium", Type: "perp", Chain: "arbitrum"},
 	{Slug: "polymarket", Name: "Polymarket", Type: "perp", Chain: "polygon"},
 	{Slug: "synfutures", Name: "SynFutures", Type: "perp", Chain: "base"},
-	{Slug: "kiloex", Name: "KiloEx", Type: "perp", Chain: "bnb"},
+	// KiloEx left on 2026-12-30: CoinGecko's derivatives list has carried a
+	// null 24h volume for all four deployments since 2026-12-08, its own API
+	// answers 403, and DefiLlama volume is Pro-only.
 	{Slug: "orderly", Name: "Orderly", Type: "perp", Chain: "arbitrum"},
 	{Slug: "backpack", Name: "Backpack", Type: "perp", Chain: "solana"},
 	// Ondo Perps: SGX off-chain matching, custody on Ethereum and Arbitrum.

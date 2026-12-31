@@ -33,14 +33,14 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	pinClient := &http.Client{Timeout: 20 * time.Second}
 	vs := venues(cfg)
 	stateByVenue := map[string]*venueState{}
 	for _, v := range vs {
 		v.state = newVenueState()
 		stateByVenue[v.Slug] = v.state
-		go initialPin(ctx, v, pinClient)
-		go repinLoop(ctx, v, v.state, pinClient)
+		pc := pinClientFor(v)
+		go initialPin(ctx, v, pc)
+		go repinLoop(ctx, v, v.state, pc)
 		warmClient := &http.Client{Transport: makeTransport(v.UseProxy)}
 		for _, cl := range v.Classes {
 			go warmLoop(ctx, v, cl, v.state, warmClient)
@@ -78,7 +78,7 @@ func main() {
 		go aggregatorLoop(ctx, ps, st, aggClient)
 	}
 
-	go dailyRepin(ctx, vs, pinClient)
+	go dailyRepin(ctx, vs)
 	go rampLoop(ctx, vs)
 
 	<-ctx.Done()
@@ -105,7 +105,7 @@ func initialPin(ctx context.Context, v *Venue, client *http.Client) {
 // dailyRepin refreshes every venue's pinned market at 00:00 UTC so the target
 // stays the liquid near-the-money market of the day. Failures keep the old
 // pin; probe_invalid handling covers intraday resolutions.
-func dailyRepin(ctx context.Context, vs []*Venue, client *http.Client) {
+func dailyRepin(ctx context.Context, vs []*Venue) {
 	for {
 		now := time.Now().UTC()
 		next := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).Add(24 * time.Hour)
@@ -115,7 +115,7 @@ func dailyRepin(ctx context.Context, vs []*Venue, client *http.Client) {
 		case <-time.After(time.Until(next)):
 		}
 		for _, v := range vs {
-			pin, err := v.PinFunc(ctx, client, "")
+			pin, err := v.PinFunc(ctx, pinClientFor(v), "")
 			if err != nil {
 				log.Printf("[pin][%s] daily re-pin failed, keeping %q: %v", v.Slug, v.state.getPin().Market, err)
 				continue
@@ -124,4 +124,14 @@ func dailyRepin(ctx context.Context, vs []*Venue, client *http.Client) {
 			log.Printf("[pin][%s] daily re-pin -> %q (expiry %s)", v.Slug, pin.Market, pin.Expiry.Format(time.RFC3339))
 		}
 	}
+}
+
+// pinClientFor is the market-discovery client of one venue. It used to be a
+// plain http.Client, so it inherited the process's HTTP(S)_PROXY and every
+// re-pin went through the shared proxy; when that account lapsed (HTTP 402,
+// 2026-12) Polymarket and Myriad stayed pinned on closed markets and every
+// probe read probe_invalid. Discovery now follows the venue's own UseProxy
+// flag, like its probes: direct unless the venue blocks our IPs.
+func pinClientFor(v *Venue) *http.Client {
+	return &http.Client{Timeout: 20 * time.Second, Transport: makeTransport(v.UseProxy)}
 }

@@ -75,9 +75,11 @@ const COHORT_MATRIX: Record<Cohort, string> = {
 export function RpcHubTabs({
   snapshot,
   linkableSlugs,
+  chainHubs,
 }: {
   snapshot: RpcHubSnapshot;
   linkableSlugs?: string[];
+  chainHubs: Record<string, string>;
 }) {
   // One count on the screen: the chains whose page is indexable (the
   // same set the "All N chain RPC pages" nav lists), not the worker's
@@ -286,6 +288,7 @@ export function RpcHubTabs({
           key={`${cohort}:${geo}`}
           rows={view.chains}
           linkableSlugs={linkableSlugs}
+          chainHubs={chainHubs}
           benchQuery={benchQuery}
           geoControl={geoControl}
           {...(geo === "all"

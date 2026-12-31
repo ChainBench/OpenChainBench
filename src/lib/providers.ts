@@ -15,6 +15,7 @@ import { loadProvidersFromBlob } from "@/lib/bench-blob";
 import { isHexAddressSlug } from "@/lib/slug-shape";
 import { defaultViewLabel } from "@/lib/bench-view";
 import { raceShareOf } from "@/lib/format";
+import { sharedRank } from "@/lib/shared-rank";
 
 export { isHexAddressSlug };
 import { loadSpecsUncached } from "@/lib/materialize/load";
@@ -252,6 +253,7 @@ const CANONICAL_NAMES: Record<string, string> = {
   drpc: "dRPC",
   "1rpc": "1RPC",
   meowrpc: "MeowRPC",
+  blockvectra: "BlockVectra",
   usdc: "USDC",
   usdt: "USDT",
   pyusd: "Paxos PYUSD",
@@ -278,7 +280,11 @@ const CANONICAL_NAMES: Record<string, string> = {
   // Camel-cased by its own site and docs. titleCaseSlug would render it
   // "Blockmachine" on every surface that titles a product from this table.
   blockmachine: "BlockMachine",
+  blockreq: "BlockReq",
 };
+
+const lookup = (table: Record<string, string>, key: string): string | undefined =>
+  Object.hasOwn(table, key) ? table[key] : undefined;
 
 function titleCaseSlug(s: string): string {
   return s
@@ -290,8 +296,8 @@ function titleCaseSlug(s: string): string {
 /** Resolves a slug to its canonical (slug, display name) pair. */
 export function canonicalize(slug: string): { slug: string; name: string } {
   const lc = slug.toLowerCase();
-  const canon = PRODUCT_ALIASES[lc] ?? lc;
-  return { slug: canon, name: CANONICAL_NAMES[canon] ?? titleCaseSlug(canon) };
+  const canon = lookup(PRODUCT_ALIASES, lc) ?? lc;
+  return { slug: canon, name: lookup(CANONICAL_NAMES, canon) ?? titleCaseSlug(canon) };
 }
 
 /** Display name for a profile, in priority order:
@@ -307,7 +313,7 @@ function profileDisplayName(
   canonSlug: string,
   r: ProviderResult,
 ): string {
-  const override = CANONICAL_NAMES[canonSlug];
+  const override = lookup(CANONICAL_NAMES, canonSlug);
   if (override) return override;
   if (r.slug.toLowerCase() === canonSlug && r.name) return r.name;
   return titleCaseSlug(canonSlug);
@@ -463,6 +469,11 @@ export function rankProviders(b: Benchmark): ProviderResult[] {
   );
 }
 
+function sharedRanksBySlug(ranked: ProviderResult[]): Map<string, number> {
+  const values = ranked.map((r) => r.ms.p50);
+  return new Map(ranked.map((r, idx) => [r.slug.toLowerCase(), sharedRank(values, idx)]));
+}
+
 /**
  * Compute per-chain leadership for a bench. Bench must declare
  * `dimensions.chain` and have a non-empty `bestPerChain` for anything to be
@@ -543,8 +554,7 @@ export function buildProvidersFromBenches(benches: Benchmark[]): ProviderProfile
     // doesn't disappear when an upstream harness is temporarily down
     // (which would otherwise hide ~80% of products locally).
     const ranked = b.status === "live" ? rankProviders(b) : [];
-    const rankBySlug = new Map<string, number>();
-    ranked.forEach((r, idx) => rankBySlug.set(r.slug.toLowerCase(), idx));
+    const rankBySlug = sharedRanksBySlug(ranked);
     const total = ranked.length;
 
     // Per-chain ranks (soft signal — see rankPerChainForBench notes).
@@ -562,8 +572,8 @@ export function buildProvidersFromBenches(benches: Benchmark[]): ProviderProfile
       // Ranking is per-bench, so look up the rank by the result's own
       // slug (the bench knows it under its original name), not the
       // canonical key.
-      const idx = rankBySlug.get(r.slug.toLowerCase());
-      const isRanked = idx !== undefined;
+      const rank = rankBySlug.get(r.slug.toLowerCase()) ?? 0;
+      const isRanked = rank > 0;
       // Collect per-chain rank for this provider on this bench (if any).
       const rankPerChain: Record<string, { rank: number; totalRanked: number }> = {};
       for (const [chain, perProvider] of Object.entries(perChainRanks)) {
@@ -589,7 +599,7 @@ export function buildProvidersFromBenches(benches: Benchmark[]): ProviderProfile
         for (const entry of Object.values(rankPerChain)) {
           if (entry.rank === 1) winsEarned += 1;
         }
-      } else if (isRanked && idx === 0) {
+      } else if (rank === 1) {
         winsEarned = 1;
       }
 
@@ -615,9 +625,10 @@ export function buildProvidersFromBenches(benches: Benchmark[]): ProviderProfile
           cellRanks: b.cellRanks,
         },
         result: r,
-        rank: isRanked ? (idx as number) + 1 : 0,
+        rank,
         totalRanked: total,
         ...(hasPerChain ? { rankPerChain } : {}),
+        ...(isRanked && b.zeroIsAValue ? { zeroIsAValue: true } : {}),
         ...raceShareField(b, r.slug),
       };
       // Collect chain-leadership tally so the profile can surface
@@ -684,15 +695,13 @@ export function buildProvidersFromBenches(benches: Benchmark[]): ProviderProfile
         b.dimensions?.tier?.find((t) => t.value === tier)?.ranked === false;
       const cohortRanked =
         b.status === "live" && !unrankedCohort ? rankProviders({ ...b, results: rows }) : [];
-      const cohortRankBySlug = new Map<string, number>();
-      cohortRanked.forEach((r, idx) => cohortRankBySlug.set(r.slug.toLowerCase(), idx));
+      const cohortRankBySlug = sharedRanksBySlug(cohortRanked);
       for (const r of rows) {
         const canon = canonicalize(r.slug);
         const key = canon.slug;
         const existing = byKey.get(key);
-        const idx = cohortRankBySlug.get(r.slug.toLowerCase());
-        const isRanked = idx !== undefined;
-        const winsEarned = isRanked && idx === 0 ? 1 : 0;
+        const rank = cohortRankBySlug.get(r.slug.toLowerCase()) ?? 0;
+        const winsEarned = rank === 1 ? 1 : 0;
         const appearance: ProviderAppearance = {
           benchmark: {
             slug: b.slug,
@@ -715,7 +724,7 @@ export function buildProvidersFromBenches(benches: Benchmark[]): ProviderProfile
             cellRanks: b.cellRanks,
           },
           result: r,
-          rank: isRanked ? (idx as number) + 1 : 0,
+          rank,
           totalRanked: cohortRanked.length,
           tier,
           ...(unrankedCohort ? { unrankedCohort: true } : {}),
@@ -1155,8 +1164,18 @@ const buildProvidersCached = unstable_cache(
   // v113: lockstep with bench-unfiltered-v246 (BlockVectra joins BNB Chain).
   // v114: lockstep with bench-unfiltered-v247 (bench 030 adds Feel.cash).
   // v115: lockstep with bench-unfiltered-v248 (BlockVectra joins Gnosis, ZKsync, Linea, Mantle, Monad).
-  // v117: lockstep with bench-unfiltered-v250 (bench 030 adds HyperPodium).
-  ["providers-v117"],
+  // v116: lockstep with bench-unfiltered-v249 (BlockReq is new to the site, six RPC pages).
+  // v117: lockstep with bench-unfiltered-v250 (bench 083 ranks zero incidents).
+  // v118: lockstep with bench-unfiltered-v251 (Maya leaves 330 and 334).
+  // v119: lockstep with bench-unfiltered-v256 (BlockVectra joins the Sonic and Berachain public RPC cohorts).
+  // v120: lockstep with bench-unfiltered-v257 (Variational gains a bench 007 appearance on production).
+  // v121: lockstep with bench-unfiltered-v258 (four Nano node operators).
+  // v122: eleven RPC benches retire and sixteen lose a dead provider, so
+  //       those appearances go. Lockstep with bench-unfiltered-v259.
+  // v123: lockstep with bench-unfiltered-v260 (kiloex, socket, four chains
+  //       and bench 284 leave).
+  // v124: lockstep with bench-unfiltered-v261 (bench 030 adds HyperPodium).
+  ["providers-v124"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).

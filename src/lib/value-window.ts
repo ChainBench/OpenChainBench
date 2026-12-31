@@ -40,11 +40,17 @@ export function valueQualifier(b: WindowBench): string {
   // A quantile_over_time(0.5, ...) headline is a median whatever the unit;
   // the pct/bps rule below would call the stock benches' 7d median an
   // average (review 2026-09-23).
-  if (b.valueKind === "median") return `p50, ${win}`;
+  if (isMedianHeadline(b)) return `p50, ${win}`;
   if (b.unit === "usd" || b.unit === "count") return win;
   if (b.unit === "pct" || b.unit === "bps" || b.unit === "bp") return `${win} avg`;
-  if (b.hasDistribution === false) return win;
-  return `p50, ${win}`;
+  return win;
+}
+
+const AGGREGATE_UNITS: Benchmark["unit"][] = ["usd", "count", "pct", "bps", "bp"];
+
+export function isMedianHeadline(b: WindowBench): boolean {
+  if (b.valueKind) return b.valueKind === "median";
+  return !AGGREGATE_UNITS.includes(b.unit) && b.hasDistribution !== false;
 }
 
 /** The same thing in brackets, for a sentence: "$8.21B (latest value)". */

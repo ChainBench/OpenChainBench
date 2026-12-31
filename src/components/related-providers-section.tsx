@@ -42,7 +42,7 @@ export async function RelatedProvidersSection({
         </h2>
         {candidates.length === 0 ? (
           <p className="mt-2 text-sm text-ink-soft">
-            No comparable providers yet.
+            No head to head page for {providerName} yet.
           </p>
         ) : (
           <>

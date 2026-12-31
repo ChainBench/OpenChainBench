@@ -209,11 +209,13 @@ export function DistributionChart({
           // signal that the percentile story alone can hide. We only show
           // the marker when the data exposes a meaningful mean (not equal
           // to p50, finite, > 0).
+          const mean = r.ms.mean;
           const hasMean =
-            Number.isFinite(r.ms.mean) &&
-            r.ms.mean > 0 &&
-            Math.abs(r.ms.mean - r.ms.p50) > Math.max(r.ms.p50 * 0.01, 1e-9);
-          const meanPct = hasMean ? x(r.ms.mean) : null;
+            mean !== undefined &&
+            Number.isFinite(mean) &&
+            mean > 0 &&
+            Math.abs(mean - r.ms.p50) > Math.max(r.ms.p50 * 0.01, 1e-9);
+          const meanPct = hasMean ? x(mean) : null;
           // Subtle gridline at every landmark — drawn per-row so it
           // sits between the connector and the whisker, never above
           // the data. Same x positions as the tick rail above.

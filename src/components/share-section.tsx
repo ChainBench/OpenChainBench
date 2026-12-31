@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Download, Image as ImageIcon, Loader2, X } from "lucide-react";
 import type { Benchmark } from "@/types/benchmark";
 import { Hint } from "@/components/hint";
+import { measuredRows } from "@/lib/citation";
 import {
   VENUE_TYPE_PARAM,
   filterByVenueType,
@@ -29,10 +30,25 @@ const DIM_LABEL: Record<ScopeDim, string> = {
  *  Same as the bench detail page and the share-card server handler. */
 const ALL_VALUE = "all";
 
-function pickOrder(r: Benchmark["results"][number]): number {
-  const measured = Number.isFinite(r.ms.p50) && r.ms.p50 !== 0;
-  if (!measured) return 2;
-  return r.unrankedLabel ? 1 : 0;
+export function cardProviders(
+  benchmark: Pick<
+    Benchmark,
+    "results" | "higherIsBetter" | "zeroIsAValue" | "expectedN"
+  >,
+  venueView: VenueTypeView,
+): { slug: string; name: string }[] {
+  const measured = new Set(measuredRows(benchmark).map((r) => r.slug));
+  const pickOrder = (r: Benchmark["results"][number]) => {
+    if (!measured.has(r.slug)) return 2;
+    return r.unrankedLabel ? 1 : 0;
+  };
+  return filterByVenueType(benchmark.results, venueView)
+    .sort(
+      (a, b) =>
+        pickOrder(a) - pickOrder(b) ||
+        (benchmark.higherIsBetter ? b.ms.p50 - a.ms.p50 : a.ms.p50 - b.ms.p50),
+    )
+    .map((r) => ({ slug: r.slug, name: r.name }));
 }
 
 function defaultPicks(ordered: readonly { slug: string }[]) {
@@ -91,7 +107,14 @@ type Props = {
    *  receive the whole Benchmark a second time. */
   benchmark: Pick<
     Benchmark,
-    "dimensions" | "metricPanels" | "results" | "higherIsBetter" | "panelMainLabel" | "metric"
+    | "dimensions"
+    | "metricPanels"
+    | "results"
+    | "higherIsBetter"
+    | "zeroIsAValue"
+    | "expectedN"
+    | "panelMainLabel"
+    | "metric"
   >;
   /** When the bench page is filtered by chain, propagate it to the
    * share-card so the generated PNG renders with the same scope. */
@@ -213,16 +236,7 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
   }, [open]);
 
   const orderedProviders = useMemo(
-    () =>
-      filterByVenueType(benchmark.results, venueView)
-        .sort(
-          (a, b) =>
-            pickOrder(a) - pickOrder(b) ||
-            (benchmark.higherIsBetter
-              ? b.ms.p50 - a.ms.p50
-              : a.ms.p50 - b.ms.p50),
-        )
-        .map((r) => ({ slug: r.slug, name: r.name })),
+    () => cardProviders(benchmark, venueView),
     [benchmark, venueView]
   );
 

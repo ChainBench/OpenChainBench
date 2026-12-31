@@ -37,6 +37,10 @@ describe("pickOffPinView", () => {
     expect(v?.totalRanked).toBe(3);
     expect(v?.raceShare?.share).toBe(12.4);
   });
+  test("equal values share a rank", () => {
+    const tab = { label: "Solana", bench: bench([row("codex", 1), row("okx", 20), row("metastreams", 20)]) };
+    expect(pickOffPinView([tab], "metastreams")?.rank).toBe(2);
+  });
   test("null when the provider is on no tab", () => {
     expect(pickOffPinView([{ label: "BNB Chain", bench: bench([row("codex", 10)]) }], "metastreams")).toBeNull();
   });

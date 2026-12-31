@@ -1168,8 +1168,25 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v246: BlockVectra joins the BNB Chain public RPC cohort.
   // v247: bench 030 adds Feel.cash.
   // v248: BlockVectra joins Gnosis, ZKsync, Linea, Mantle, Monad public RPC cohorts.
-  // v250: bench 030 adds HyperPodium.
-  ["bench-unfiltered-v250", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v249: BlockReq joins Ethereum, Base, Arbitrum, BNB Chain, Polygon, Optimism public RPC cohorts.
+  // v250: bench 083 ranks providers with zero incidents.
+  // v251: privacy benches: unranked rows name their reason, sizes of 0 are not
+  //       listed, Maya (ZEC halted) leaves 330 and 334, Exolix footnote.
+  // v252: privacy benches 331 and 332: size median over every sample, a median of 0 dropped.
+  // v253: benches 331 and 332: zeros kept as values (quorum), all-zero rows pruned by the ledger.
+  // v254: benches 043, 117, 271 and 272 name their ledger columns.
+  // v255: benches 331 and 332: p90, p99 and mean follow a median of 0, so the row is pruned.
+  // v256: BlockVectra joins the Sonic and Berachain public RPC cohorts.
+  // v257: bench 007 serves Variational on production.
+  // v258: bench 335 nano-rpc arrives with four Nano node operators.
+  // v259: eleven chain RPC benches retire (sui, interlay, warden, stride, lisk, tac,
+  //       moonriver, moonbeam, nolus, archway, etherlink) and sixteen keep their
+  //       rows minus one dead provider each.
+  // v260: non-RPC cleanup: bebop v3, vest v3, head-lag per-provider samples,
+  //       basedbot cross-chain totals, kiloex, socket, 4 archived chains
+  //       out of 273, bench 284 retired.
+  // v261: bench 030 adds HyperPodium.
+  ["bench-unfiltered-v261", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1596,8 +1613,20 @@ const loadAllBenchmarksCached = unstable_cache(
   // v239: lockstep with bench-unfiltered-v246 (BlockVectra joins BNB Chain public RPC cohort).
   // v240: lockstep with bench-unfiltered-v247 (bench 030 adds Feel.cash).
   // v241: lockstep with bench-unfiltered-v248 (BlockVectra joins Gnosis, ZKsync, Linea, Mantle, Monad).
-  // v243: lockstep with bench-unfiltered-v250 (bench 030 adds HyperPodium).
-  ["all-benchmarks-v243", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v242: lockstep with bench-unfiltered-v249 (BlockReq joins six public RPC cohorts).
+  // v243: lockstep with bench-unfiltered-v250 (bench 083 ranks zero incidents).
+  // v244: lockstep with bench-unfiltered-v251 (privacy labels).
+  // v245: lockstep with bench-unfiltered-v252 (size median).
+  // v246: lockstep with bench-unfiltered-v253 (size median).
+  // v247: lockstep with bench-unfiltered-v254 (ledger columns).
+  // v248: lockstep with bench-unfiltered-v255 (size median).
+  // v249: lockstep with bench-unfiltered-v256 (BlockVectra joins the Sonic and Berachain public RPC cohorts).
+  // v250: lockstep with bench-unfiltered-v257 (bench 007 Variational).
+  // v251: lockstep with bench-unfiltered-v258 (bench 335 nano-rpc).
+  // v252: lockstep with bench-unfiltered-v259 (dead RPC providers and benches).
+  // v253: lockstep with bench-unfiltered-v260 (non-RPC cleanup).
+  // v254: lockstep with bench-unfiltered-v261 (bench 030 adds HyperPodium).
+  ["all-benchmarks-v254", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
@@ -1935,7 +1964,19 @@ const loadBenchmarkFiltered = unstable_cache(
   // v153: lockstep with bench-unfiltered-v245 (privacy benches released).
     // v154: lockstep with bench-unfiltered-v246 (BlockVectra joins BNB Chain public RPC cohort).
   // v155: lockstep with bench-unfiltered-v248 (BlockVectra joins Gnosis, ZKsync, Linea, Mantle, Monad).
-  ["bench-filters-v155", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v156: lockstep with bench-unfiltered-v249 (BlockReq joins six public RPC cohorts).
+  // v157: lockstep with bench-unfiltered-v250 (bench 083 ranks zero incidents).
+  // v158: lockstep with bench-unfiltered-v251 (privacy labels).
+  // v159: lockstep with bench-unfiltered-v252 (size median).
+  // v160: lockstep with bench-unfiltered-v253 (size median).
+  // v161: lockstep with bench-unfiltered-v254 (ledger columns).
+  // v162: lockstep with bench-unfiltered-v255 (size median).
+  // v163: lockstep with bench-unfiltered-v256 (BlockVectra joins the Sonic and Berachain public RPC cohorts).
+  // v164: lockstep with bench-unfiltered-v257 (bench 007 Variational).
+  // v165: lockstep with bench-unfiltered-v258 (bench 335 nano-rpc).
+  // v166: lockstep with bench-unfiltered-v259 (dead RPC providers and benches).
+  // v167: lockstep with bench-unfiltered-v260 (non-RPC cleanup).
+  ["bench-filters-v167", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 
