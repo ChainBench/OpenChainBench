@@ -68,11 +68,12 @@ func TestMetastreamsStream_BaseWithoutTrades(t *testing.T) {
 	const serverCloses = 10 * flowTimeout
 	cases := []struct {
 		name      string
-		rejected  bool
+		errorCode string
 		wantStall bool
 	}{
-		{name: "subscription rejected", rejected: true, wantStall: false},
-		{name: "subscription accepted but silent", rejected: false, wantStall: true},
+		{name: "chain unsupported", errorCode: "UNSUPPORTED_CHAIN", wantStall: false},
+		{name: "subscription refused for now", errorCode: "SERVICE_UNAVAILABLE", wantStall: true},
+		{name: "subscription accepted but silent", wantStall: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -91,8 +92,8 @@ func TestMetastreamsStream_BaseWithoutTrades(t *testing.T) {
 					if conn.ReadJSON(&sub) != nil {
 						return
 					}
-					if sub.ID == "base" && tc.rejected {
-						_ = conn.WriteJSON(map[string]string{"type": "error", "id": sub.ID, "code": "UNSUPPORTED_CHAIN"})
+					if sub.ID == "base" && tc.errorCode != "" {
+						_ = conn.WriteJSON(map[string]string{"type": "error", "id": sub.ID, "code": tc.errorCode})
 					}
 				}
 				for start := time.Now(); time.Since(start) < serverCloses; time.Sleep(flowTimeout / 10) {

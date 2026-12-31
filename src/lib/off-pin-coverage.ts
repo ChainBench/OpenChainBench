@@ -4,9 +4,7 @@ import type { CellRankEntry } from "@/types/benchmark";
  * A bench that pins its headline to one chain (`aggregate_filters.chain`)
  * gives a provider that does not serve that chain no headline figure, and
  * its product page used to say "data warming up" for it. That is false
- * when the provider is measured, today, on the bench's other chain tabs:
- * Metastreams on bench 001 has no Base feed (Base is the pin) and streams
- * BNB, Solana and Robinhood, yet read "warming up" for days (2026-11-23).
+ * when the provider is measured, today, on the bench's other chain tabs.
  *
  * Returns the pinned chain's label and the chains this provider has a cell
  * on, or null when the bench pins no chain, the provider does have a cell

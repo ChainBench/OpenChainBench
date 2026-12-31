@@ -28,6 +28,7 @@ const (
 	// transactions a minute. A gap this long is a dead subscription.
 	metastreamsFlowTimeout  = 10 * time.Minute
 	metastreamsUnauthGiveUp = 3
+	metastreamsUnsupported  = "UNSUPPORTED_CHAIN"
 )
 
 var errMetastreamsUnauthorized = errors.New("401 from api.metastreams.io: key missing, wrong or revoked; retrying cannot fix it")
@@ -304,12 +305,13 @@ func metastreamsStream(conn *websocket.Conn, config *Config, stopChan <-chan str
 		frameType, trade, ok := metastreamsFrameTrade(raw, config.MonitorRegion)
 		if frameType == "error" {
 			log.Printf("[HEAD-LAG][METASTREAMS] error frame: %s", strings.TrimSpace(string(raw)))
-			var rejected struct{ ID string }
+			var rejected struct{ ID, Code string }
 			_ = json.Unmarshal(raw, &rejected)
 			lastMu.Lock()
 			_, watched := lastTrade[rejected.ID]
-			// A later trade puts the chain back under the watchdog.
-			delete(lastTrade, rejected.ID)
+			if rejected.Code == metastreamsUnsupported {
+				delete(lastTrade, rejected.ID)
+			}
 			lastMu.Unlock()
 			if watched {
 				RecordHeadLagError("metastreams", rejected.ID, "subscribe_rejected", config.MonitorRegion)
