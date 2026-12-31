@@ -10,8 +10,7 @@ import type { Benchmark, ProviderResult } from "@/types/benchmark";
  * bench's pinned chain: its row on the chain tab where it ranks best.
  * Same ranking and same value as that tab (rankProviders, the race share
  * when the bench has one), so the product page never claims a standing
- * the bench page does not show. Metastreams on bench 001: no Base feed,
- * measured on BNB, Solana and Robinhood (2026-11-23).
+ * the bench page does not show.
  */
 export type OffPinView = {
   chainLabel: string;
