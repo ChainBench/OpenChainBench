@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { toBenchmarkCardData } from "@/data/benchmarks";
-import { slimForBlobAggregate } from "@/lib/aggregate-blob";
+import { slimForBlobAggregate, slimForStrictAggregate } from "@/lib/aggregate-blob";
+import { headlineSentence, rankedCandidates } from "@/lib/citation";
+import { compactRow } from "@/lib/mcp-tools";
 import { MINI_CHART_POINTS } from "@/lib/downsample";
 import type { Benchmark, ProviderResult } from "@/types/benchmark";
 
@@ -74,5 +76,21 @@ describe("slimForBlobAggregate", () => {
       expect(result.query).toBeUndefined();
       expect(result.formula).toBeUndefined();
     }
+  });
+});
+
+describe("slimForStrictAggregate", () => {
+  test("a machine-readable row is the same without the time series", () => {
+    const full = bench();
+    const slim = slimForStrictAggregate(full);
+    expect(slim.extras.series24h).toEqual({});
+    expect(compactRow(slim, "https://example.com")).toEqual(compactRow(full, "https://example.com"));
+    expect(rankedCandidates(slim).map((x) => x.slug)).toEqual(["drpc", "publicnode", "llamarpc"]);
+    expect(headlineSentence(slim)).toBe(headlineSentence(full));
+  });
+
+  test("keeps the per-chain pages submitted to search engines", () => {
+    const perChainExplainer = [{ slug: "base", h2: "Base", body: "Base endpoints" }];
+    expect(slimForStrictAggregate({ ...bench(), perChainExplainer }).perChainExplainer).toEqual(perChainExplainer);
   });
 });
