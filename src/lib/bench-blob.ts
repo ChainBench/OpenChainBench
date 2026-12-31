@@ -21,6 +21,7 @@ import type { Benchmark, BenchIndexEntry } from "@/types/benchmark";
 import type { ProviderAppearance, ProviderProfile } from "@/lib/providers";
 import {
   MAT_SCHEMA_VERSION,
+  STALE_MAX_MS,
   type MaterializedSnapshot,
 } from "@/lib/materialize/schema";
 import { stagingBlobSig } from "@/lib/removed-benches";
@@ -206,6 +207,11 @@ export function slimProvidersWire(wire: ProvidersWire): ProvidersWire {
   };
 }
 
+export function currentProvidersWire(wire: ProvidersWire, now: number): ProvidersWire {
+  if (now - wire.builtAt <= STALE_MAX_MS) return wire;
+  throw new Error(`providers.json was built at ${wire.builtAt}, over ${STALE_MAX_MS} ms ago`);
+}
+
 const PROVIDERS_REVALIDATE_SEC = 900;
 
 const loadProvidersWire = unstable_cache(
@@ -230,7 +236,7 @@ const loadProvidersWire = unstable_cache(
  *  index itself from the aggregate. */
 export async function loadProvidersFromBlob(): Promise<ProviderProfile[] | null> {
   try {
-    return fromProvidersWire(await loadProvidersWire());
+    return fromProvidersWire(currentProvidersWire(await loadProvidersWire(), Date.now()));
   } catch (err) {
     console.warn(`[bench-blob] provider index unavailable: ${err instanceof Error ? err.message : err}`);
     return null;
