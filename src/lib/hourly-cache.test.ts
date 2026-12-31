@@ -1,7 +1,5 @@
 import { afterAll, beforeEach, expect, mock, setSystemTime, test } from "bun:test";
 
-const MINUTE_MS = 60_000;
-const START = Date.parse("2026-12-10T12:00:00Z");
 let entries = new Map<string, unknown>();
 let storing = true;
 
@@ -13,39 +11,39 @@ mock.module("next/cache", () => ({
     return entries.get(id);
   },
 }));
-const SEPARATE_INSTANCE = "@/lib/bounded-cache?test";
-const { boundedCache }: typeof import("@/lib/bounded-cache") = await import(SEPARATE_INSTANCE);
+const SEPARATE_INSTANCE = "@/lib/hourly-cache?test";
+const { hourlyCache }: typeof import("@/lib/hourly-cache") = await import(SEPARATE_INSTANCE);
 
 beforeEach(() => {
   entries = new Map();
-  setSystemTime(new Date(START));
+  setSystemTime(new Date("2026-12-10T12:00:00Z"));
 });
 afterAll(() => {
   storing = false;
   setSystemTime();
 });
 
-test("an entry missing three refreshes is loaded again", async () => {
+test("an entry is shared for its hour and loaded again in the next", async () => {
   let source = "old";
-  const read = boundedCache(async () => source, ["list"], { revalidate: 300 });
+  const read = hourlyCache(async () => source, ["list"], { revalidate: 300 });
   expect(await read()).toBe("old");
   source = "new";
-  setSystemTime(new Date(START + 15 * MINUTE_MS));
+  setSystemTime(new Date("2026-12-10T12:59:59Z"));
   expect(await read()).toBe("old");
-  setSystemTime(new Date(START + 15 * MINUTE_MS + 1));
+  setSystemTime(new Date("2026-12-10T13:00:00Z"));
   expect(await read()).toBe("new");
 });
 
-test("an outage reaches the caller once the entry is too old", async () => {
+test("an outage reaches the caller in the next hour", async () => {
   let down = false;
   const load = async () => {
     if (down) throw new Error("source down");
     return "old";
   };
-  const read = boundedCache(load, ["list"], { revalidate: 300 });
+  const read = hourlyCache(load, ["list"], { revalidate: 300 });
   await read();
   down = true;
   expect(await read()).toBe("old");
-  setSystemTime(new Date(START + 16 * MINUTE_MS));
+  setSystemTime(new Date("2026-12-10T13:00:00Z"));
   await expect(read()).rejects.toThrow("source down");
 });
