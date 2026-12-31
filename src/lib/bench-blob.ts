@@ -16,9 +16,8 @@
  * path. Never throws.
  */
 
-import { unstable_cache } from "next/cache";
 import type { Benchmark, BenchIndexEntry } from "@/types/benchmark";
-import { boundedCache } from "@/lib/bounded-cache";
+import { hourlyCache } from "@/lib/hourly-cache";
 import type { ProviderAppearance, ProviderProfile } from "@/lib/providers";
 import {
   MAT_SCHEMA_VERSION,
@@ -209,7 +208,7 @@ export function slimProvidersWire(wire: ProvidersWire): ProvidersWire {
 
 const PROVIDERS_REVALIDATE_SEC = 900;
 
-const loadProvidersWire = boundedCache(
+const loadProvidersWire = hourlyCache(
   async (): Promise<ProvidersWire> => {
     const res = await fetch(`${baseUrl()}/providers.json`, {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),

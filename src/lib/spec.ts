@@ -34,7 +34,7 @@ import { DEV_ONLY_BENCH_SLUGS, IS_PRODUCTION } from "@/lib/removed-benches";
 import { readMaterialized } from "@/lib/materialize/store";
 import { loadAggregateFromBlob, slimForStrictAggregate } from "@/lib/aggregate-blob";
 import { loadBenchViewFromBlob } from "@/lib/bench-blob";
-import { boundedCache } from "@/lib/bounded-cache";
+import { hourlyCache } from "@/lib/hourly-cache";
 
 export type { Spec } from "@/lib/spec-schema";
 export type { BenchmarkFilters } from "@/lib/materialize/load";
@@ -1354,7 +1354,7 @@ async function aggregateFullBenchmarks(): Promise<Benchmark[]> {
 // across requests with 300s revalidate (the option is on the call below;
 // several API routes size their own edge windows against this number, so
 // the two have to be read together).
-const loadAllBenchmarksCached = boundedCache(
+const loadAllBenchmarksCached = hourlyCache(
   async (): Promise<Benchmark[]> =>
     requireShareable((await aggregateFullBenchmarks()).map(slimForStrictAggregate)),
   // v6: aggregate cache. Bumped together with bench-unfiltered-v4 so
