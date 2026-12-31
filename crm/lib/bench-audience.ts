@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { addDays, DAY_MS, isoDay } from "@/lib/days";
+import { addDays, DAY_MS } from "@/lib/days";
 import { benchSlugSchema, type LiveBench } from "@/lib/ocb";
 import { queryHogQL } from "@/lib/posthog";
 import type { SectionStatus, Snapshot } from "@/lib/snapshot";
@@ -53,13 +53,14 @@ const source = z.strictObject({
   state: z.enum(["ok", "unavailable"]),
   at: z.iso.datetime().nullable(),
 });
+const countedSource = source.extend({ countedOn: day.nullable() });
 const figure = count.nullable();
 const benchAudienceSchema = z.strictObject({
   generatedAt: z.iso.datetime(),
   sources: z.strictObject({
     liveBenches: source,
-    views: source,
-    copies: source,
+    views: countedSource,
+    copies: countedSource,
   }),
   benches: z.array(z.strictObject({
     slug: benchSlugSchema,
@@ -102,13 +103,15 @@ const quoted = (slugs: string[]) =>
 
 function viewsQuery(slugs: string[], countedOn: string): string {
   const { last7, prev7, last30, prev30 } = periods(countedOn);
+  const visit =
+    "tuple(distinct_id, properties.$session_id, properties.$pathname)";
   return `
     SELECT splitByChar('/', ifNull(properties.$pathname, ''))[3] AS slug,
            toString(min(toDate(timestamp))) AS first_view_on,
-           countIf(${last7}) AS views_7d,
-           countIf(${prev7}) AS views_prev_7d,
-           countIf(${last30}) AS views_30d,
-           countIf(${prev30}) AS views_prev_30d,
+           uniqIf(${visit}, ${last7}) AS views_7d,
+           uniqIf(${visit}, ${prev7}) AS views_prev_7d,
+           uniqIf(${visit}, ${last30}) AS views_30d,
+           uniqIf(${visit}, ${prev30}) AS views_prev_30d,
            uniqIf(distinct_id, ${last7}) AS visitors_7d,
            uniqIf(distinct_id, ${prev7}) AS visitors_prev_7d,
            uniqIf(distinct_id, ${last30}) AS visitors_30d,
@@ -141,30 +144,36 @@ function slugsOf(live: LiveBench[] | null): string[] {
 const bySlug = <T extends { slug: string }>(rows: T[] | undefined) =>
   new Map(rows?.map((row) => [row.slug, row]));
 
+function rowPerBench<Row extends { slug: string }, Empty extends object>(
+  slugs: string[],
+  answered: Row[],
+  empty: Empty,
+) {
+  const rows = bySlug(answered);
+  if (!slugs.some((slug) => rows.has(slug))) {
+    throw new Error("PostHog answered without any live bench");
+  }
+  return slugs.map((slug) => rows.get(slug) ?? { slug, ...empty });
+}
+
 export async function loadBenchViews(
   live: LiveBench[] | null,
+  countedOn: string,
 ): Promise<BenchViews> {
   const slugs = slugsOf(live);
-  const countedOn = isoDay(Date.now());
   const answer = await queryHogQL("benchViews", viewsQuery(slugs, countedOn));
-  const counted = bySlug(z.array(viewsRow).parse(answer));
-  return {
-    countedOn,
-    rows: slugs.map((slug) => counted.get(slug) ?? { slug, ...NO_VIEWS }),
-  };
+  const answered = z.array(viewsRow).parse(answer);
+  return { countedOn, rows: rowPerBench(slugs, answered, NO_VIEWS) };
 }
 
 export async function loadBenchCopies(
   live: LiveBench[] | null,
+  countedOn: string,
 ): Promise<BenchCopies> {
   const slugs = slugsOf(live);
-  const countedOn = isoDay(Date.now());
   const answer = await queryHogQL("benchCopies", copiesQuery(slugs, countedOn));
-  const counted = bySlug(z.array(copiesRow).parse(answer));
-  return {
-    countedOn,
-    rows: slugs.map((slug) => counted.get(slug) ?? { slug, ...NO_COPIES }),
-  };
+  const answered = z.array(copiesRow).parse(answer);
+  return { countedOn, rows: rowPerBench(slugs, answered, NO_COPIES) };
 }
 
 export type AudienceData = Pick<
@@ -250,8 +259,14 @@ export function benchAudience(data: AudienceData, now: number): BenchAudience {
     generatedAt: new Date(now).toISOString(),
     sources: {
       liveBenches: sourceOf(liveOk, "liveBenches"),
-      views: sourceOf(viewsOk, "benchViews"),
-      copies: sourceOf(copiesOk, "benchCopies"),
+      views: {
+        ...sourceOf(viewsOk, "benchViews"),
+        countedOn: views?.countedOn ?? null,
+      },
+      copies: {
+        ...sourceOf(copiesOk, "benchCopies"),
+        countedOn: copies?.countedOn ?? null,
+      },
     },
     benches: liveOk && data.liveBenches
       ? data.liveBenches.map((bench) =>

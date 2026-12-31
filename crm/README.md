@@ -39,9 +39,9 @@ and the section fails instead of showing a partial count.
 PostHog allows **2400 query requests per hour per organisation**, shared by
 every key and every team member. This app never queries in the request path:
 
-- a refresh runs a **fixed list of 49 HogQL queries**, one at a time
-  (`lib/traffic.ts`, `lib/bench-audience.ts`), and writes a snapshot; pages
-  read the snapshot;
+- a refresh runs a **fixed list of 49 HogQL queries**, 52 on the first pass of
+  each UTC day, one at a time (`lib/traffic.ts`, `lib/bench-audience.ts`), and
+  writes a snapshot; pages read the snapshot;
 - the scheduler (`instrumentation.ts`) refreshes every `REFRESH_MINUTES`
   (default 15): **196 queries per hour, 8 % of the organisation's budget**;
 - the Refresh button is refused for 5 minutes after any refresh;
@@ -138,9 +138,15 @@ Without the variable, or under 32 characters, it answers 503.
 - One row per bench of the site's `feed.json`: views, visitors and copies over
   7 and 30 full days, today left out, and over the same length before
   (`Prev`). A visitor of several pages of one bench counts once.
+- A view is one address opened in one visit (PostHog session): reloading it or
+  changing its tabs and filters adds nothing. The CRM pages count every page
+  view event, so their figures are higher.
 - `0` means counted and nothing found, `null` means unknown. A source that
-  failed or is older than 24 h is `unavailable` and its figures are `null`;
-  `benches` is `null` when the live list is.
+  failed, has no row for any live bench or is older than 24 h is `unavailable`
+  and its figures are `null`; `benches` is `null` when the live list is.
+- `countedOn`, on `views` and `copies`, is the UTC day of the refresh that
+  counted them: the periods end the day before. It is `null` when the source is
+  `unavailable`, and can differ between the two after a failed refresh.
 - `onlineSince` is the later of the feed date and the first view measured in
   production, `null` without a view. `Prev` figures are `null` unless the bench
   was online before that period began.
