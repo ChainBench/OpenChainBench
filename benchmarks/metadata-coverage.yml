@@ -11,7 +11,7 @@ per_chain_explainer:
   - slug: base
     h2: "Base token metadata coverage"
     body: |
-      {{best_name:chain:base}} currently leads Base token metadata coverage at {{best_p50:chain:base}} (p50 of hourly rate, 24h). Base launches come from Zora, Clanker, Bankr and Doppler, discovered through Mobula Pulse V2. Jupiter does not index Base, so the tab is read between Mobula, Codex and Serialized on the same four fields (logo, description, twitter, website).
+      {{best_name:chain:base}} currently leads Base token metadata coverage at {{best_p50:chain:base}} (p50 of hourly rate, 24h). Base launches come from Zora, Clanker, Bankr and Doppler, discovered through Mobula Pulse V2. Jupiter does not index Base and this bench does not query Metastreams on Base yet, so the tab is read between Mobula, Codex and Serialized on the same four fields (logo, description, twitter, website).
   - slug: robinhood
     h2: "Robinhood Chain token metadata coverage"
     body: |

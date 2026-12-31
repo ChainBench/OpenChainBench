@@ -112,6 +112,7 @@ func runMetastreamsHeadLagMonitor(config *Config, stopChan <-chan struct{}, wg *
 
 	const baseDelay = 5 * time.Second
 	const maxDelay = 60 * time.Second
+	const healthySession = 2 * time.Minute
 	delay := baseDelay
 	unauth := 0
 	for {
@@ -120,7 +121,11 @@ func runMetastreamsHeadLagMonitor(config *Config, stopChan <-chan struct{}, wg *
 			return
 		default:
 		}
+		started := time.Now()
 		err := metastreamsConnectAndStream(config, stopChan)
+		if time.Since(started) > healthySession {
+			delay = baseDelay
+		}
 		RecordWSConnected("metastreams", config.MonitorRegion, false)
 		select {
 		case <-stopChan:
@@ -221,7 +226,10 @@ func metastreamsConnectAndStream(config *Config, stopChan <-chan struct{}) error
 		return err
 	}
 	defer conn.Close()
+	return metastreamsStream(conn, config, stopChan, metastreamsFlowTimeout, time.Minute)
+}
 
+func metastreamsStream(conn *websocket.Conn, config *Config, stopChan <-chan struct{}, flowTimeout, checkEvery time.Duration) error {
 	for _, c := range metastreamsChains {
 		_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 		if err := conn.WriteJSON(map[string]any{
@@ -248,7 +256,7 @@ func metastreamsConnectAndStream(config *Config, stopChan <-chan struct{}) error
 		lastTrade[c.ChainName] = start
 	}
 	go func() {
-		t := time.NewTicker(time.Minute)
+		t := time.NewTicker(checkEvery)
 		defer t.Stop()
 		for {
 			select {
@@ -260,14 +268,14 @@ func metastreamsConnectAndStream(config *Config, stopChan <-chan struct{}) error
 				lastMu.Lock()
 				var stalled []string
 				for chain, at := range lastTrade {
-					if time.Since(at) > metastreamsFlowTimeout {
+					if time.Since(at) > flowTimeout {
 						stalled = append(stalled, chain)
 					}
 				}
 				lastMu.Unlock()
 				if len(stalled) > 0 {
 					log.Printf("[HEAD-LAG][METASTREAMS] no trade in %v on %v, forcing redial",
-						metastreamsFlowTimeout, stalled)
+						flowTimeout, stalled)
 					for _, chain := range stalled {
 						RecordHeadLagError("metastreams", chain, "flow_stall", config.MonitorRegion)
 						DeleteHeadLagSeries("metastreams", chain, config.MonitorRegion)
@@ -296,6 +304,17 @@ func metastreamsConnectAndStream(config *Config, stopChan <-chan struct{}) error
 		frameType, trade, ok := metastreamsFrameTrade(raw, config.MonitorRegion)
 		if frameType == "error" {
 			log.Printf("[HEAD-LAG][METASTREAMS] error frame: %s", strings.TrimSpace(string(raw)))
+			var rejected struct{ ID string }
+			_ = json.Unmarshal(raw, &rejected)
+			lastMu.Lock()
+			_, watched := lastTrade[rejected.ID]
+			// A later trade puts the chain back under the watchdog.
+			delete(lastTrade, rejected.ID)
+			lastMu.Unlock()
+			if watched {
+				RecordHeadLagError("metastreams", rejected.ID, "subscribe_rejected", config.MonitorRegion)
+				DeleteHeadLagSeries("metastreams", rejected.ID, config.MonitorRegion)
+			}
 		}
 		if !ok {
 			continue
