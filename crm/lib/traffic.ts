@@ -55,7 +55,7 @@ export function kioskCount(): number {
   return kioskIds.length;
 }
 const NOT_KIOSK = (alias = "") =>
-  kioskIds.length === 0 ? "1 = 1" : `${alias}distinct_id NOT IN (${kioskIds.map((d) => `'${d.replace(/'/g, "")}'`).join(", ")})`;
+  kioskIds.length === 0 ? "1 = 1" : `${alias}distinct_id NOT IN (${kioskIds.map((d) => `'${d.replace(/[\\']/g, "\\$&")}'`).join(", ")})`;
 export const PV = () => `${PV_ANY} AND ${NOT_KIOSK()}`;
 // The site's custom events (src/lib/analytics.ts): outbound_click, copy, search.
 const CUSTOM = `event IN ('outbound_click', 'copy', 'search') AND ${HOST_FILTER}`;
