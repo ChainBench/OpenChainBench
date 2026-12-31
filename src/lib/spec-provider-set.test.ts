@@ -53,14 +53,11 @@ describe("the provider set behind the cache keys", () => {
     const hash = createHash("sha256").update(sets.join("\n")).digest("hex").slice(0, 16);
     const count = sets.reduce((n, s) => n + s.split(":")[1].split(",").length, 0);
 
-    // An ADDITION on 2026-12-22: LCX Liberty DEX back on benches 033 and 304,
-    // hidden on production by DEV_ONLY_PROVIDERS: v238/v231/v147, providers-v107.
+    // An ADDITION on 2026-12-22: Nano joins bench 006 l1-finality as a
+    // chain row, new to the site (no dimensions): v233/v226, providers-v102.
     //
-    // A REMOVAL on 2026-12-22: LCX Liberty DEX leaves benches 033 and 304 on
-    // main (its rows stay on dev): v237/v230/v146, providers-v106.
-    //
-    // An ADDITION on 2026-12-22: LCX Liberty DEX joins benches 033 and 304
-    // (chain and region dimensions): v236/v229/v145, providers-v105.
+    // A REMOVAL on 2026-12-18: bench 317 drops Nova x500 and Nova BTC
+    // x1000 (kind and bucket dimensions): v230/v223/v139, providers-v98.
     //
     // An ADDITION on 2026-12-16: Carbium joins bench 102 (venue and chain
     // dimensions): v228/v221/v138, providers-v96.
@@ -282,19 +279,35 @@ describe("the provider set behind the cache keys", () => {
     // six bench 001 feeds: v219/v212/v131, providers-v87.
     // An ADDITION on 2026-12-09: EntropyIO joins bench 030 (no
     // dimensions): v221/v214, providers-v89.
+    // An ADDITION on 2026-12-17: Willow joins the keyed cohorts of four RPC
+    // benches (Ethereum, Arbitrum, Base, Robinhood Chain): v231/v224/v140,
+    // providers-v99.
+    // An ADDITION on 2026-12-22: LCX Liberty DEX joins benches 033 and 304
+    // (chain and region dimensions): v234/v227/v143, providers-v103.
+    //
     // An ADDITION on 2026-12-21: BlockVectra joins the public cohorts of six
     // RPC benches (Base, Hyperliquid/HyperEVM, Polygon, Robinhood Chain,
     // Avalanche, Scroll; #3872): v233/v226/v142, providers-v102.
+    // An ADDITION on 2026-12-22: ZecBlock joins the Zcash RPC bench (#3912):
+    // v235/v228/v144, providers-v104.
     // An ADDITION on 2026-12-23: BlockVectra joins benches 282 (rpc-cost) and
-    // 283 (rpc-free-tier) (#3911): v240/v233/v148, providers-v109.
-    // A REMOVAL on 2026-12-28: bench 317 drops Nova x500 and Nova BTC
-    // x1000 (kind and bucket dimensions): v249/v242/v157, providers-v115.
-    //
-    // An ADDITION on 2026-12-28: BlockVectra joins the BNB Chain, Gnosis, ZKsync,
-    // Linea, Mantle and Monad benches and Feel.cash joins bench 030:
-    // v242/v235/v150, providers-v111.
+    // 283 (rpc-free-tier) (#3871): v237/v230/v145, providers-v106.
+    // A REMOVAL on 2026-12-24: the privacy reset drops benches 301, 306, 307
+    // and 308, and Maya with them: v238/v231/v146, providers-v107.
+    // An ADDITION on 2026-12-24: benches 320 and 321 (privacy routes) bring
+    // eleven new providers and Maya back: v239/v232/v147, providers-v108.
+    // A SPLIT on 2026-12-24: the privacy benches become nine (320 to 328)
+    // with thirteen more providers: v240/v233/v148, providers-v109.
+    // An ADDITION on 2026-12-28: Feel.cash joins bench 030 (no
+    // dimensions): v247/v240, providers-v114.
+    // An ADDITION on 2026-12-28: BlockVectra joins Gnosis, ZKsync, Linea, Mantle, Monad
+    // public cohorts: v248/v241/v155, providers-v115.
     // An ARRIVAL on 2026-12-28: BlockReq joins the Ethereum, Base, Arbitrum, BNB Chain,
-    // Polygon and Optimism public cohorts: v243/v236/v151, providers-v112.
+    // Polygon, Optimism public cohorts: v249/v242/v156, providers-v116.
+    // An ADDITION on 2026-12-29: BlockVectra joins the public Sonic and
+    // Berachain cohorts: v256/v249/v163, providers-v119.
+    // An ARRIVAL on 2026-12-30: bench 335 nano-rpc adds four Nano node
+    // operators, new to the site: v258/v251/v165, providers-v121.
     expect(
       hash,
       [
@@ -313,6 +326,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("c3a419c7695b623a");
+    ).toBe("29fde2eeab7d1bbb");
   });
 });

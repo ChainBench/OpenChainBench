@@ -386,6 +386,8 @@ const RAW: Record<string, string> = {
   paraswap: "/logos/paraswap.png",
   relay: "/logos/relay.svg",
   lifi: "/logos/lifi.png",
+  // LCX Liberty DEX, bench 033 and 304. Square mark supplied by LCX.
+  lcx: "/logos/lcx.svg",
   // Route, added with the Robinhood Chain pair (#3025). The mark Route
   // supplied is a black "r" sitting in a 400px square that is 91% white,
   // so it is cropped to the glyph and the white is dropped to alpha: left
@@ -1148,6 +1150,11 @@ const ALIASES: Record<string, string> = {
   "cheqd-official": "cheqd",
   "icon-solidwallet": "icon",
   "icon-community": "icon",
+  // Nano public node operators (bench 335) → nano chain logo
+  natrium: "nano",
+  rainstorm: "nano",
+  nanoslo: "nano",
+  bitrequest: "nano",
 
   // Non-EVM wave-3 (benches 222-231) — provider-official aliases to chain slug
   "ecadinfra": "tezos",
@@ -1222,6 +1229,8 @@ const ALIASES: Record<string, string> = {
   "alchemy-cold": "alchemy",
   "blockmachine-cold": "blockmachine",
   "holosol-cold": "holosol",
+  willowkeyed: "willow",
+  "willowkeyed-cold": "willow",
   "alchemy-heavy": "alchemy",
   "chainstack-heavy": "chainstack",
   "getblock-heavy": "getblock",
@@ -1229,6 +1238,7 @@ const ALIASES: Record<string, string> = {
   "dwellir-heavy": "dwellir",
   "blockmachine-heavy": "blockmachine",
   "holosol-heavy": "holosol",
+  "willowkeyed-heavy": "willow",
   "chainstack-cold": "chainstack",
   "dwellir-cold": "dwellir",
   "helius-cold": "helius",

@@ -7,6 +7,7 @@ import {
 } from "@/lib/hl-builder-stats";
 import { HlBuilderDashboard } from "@/components/hl-builder-dashboard";
 import { HlFeedCoverageNote } from "@/components/hl-feed-coverage-note";
+import { HlPeerCard } from "@/components/hl-peer-card";
 
 /**
  * Hyperliquid frontend view on /products/<slug>, behind the
@@ -143,21 +144,7 @@ export async function HlFrontendSection({
           <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             {peers.map((p) => (
               <li key={p.slug}>
-                <Link
-                  href={`/products/${p.slug}#hl`}
-                  className="flex flex-col rounded-lg border border-ink/10 bg-paper p-3 hover:border-ink/30 hover:bg-paper-soft/40"
-                >
-                  <span className="truncate text-sm font-semibold text-ink">{p.name}</span>
-                  <span className="mt-1 text-base font-semibold tabular-nums text-ink">
-                    {fmtUSDShort(lastNonNull(p.fees))}
-                  </span>
-                  <span
-                    className="mt-0.5 text-[10px] text-ink-faint"
-                    style={{ fontFamily: "var(--font-mono, monospace)" }}
-                  >
-                    Fees 30d
-                  </span>
-                </Link>
+                <HlPeerCard slug={p.slug} name={p.name} fees={fmtUSDShort(lastNonNull(p.fees))} />
               </li>
             ))}
           </ul>

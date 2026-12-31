@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { ProviderLogo } from "@/components/provider-logo";
+import { TradingAppLink } from "@/components/trading-app-link";
+import { getProviderSlugs } from "@/lib/providers";
 import {
   fmtBps,
   getTerminalFills,
@@ -33,6 +35,7 @@ export async function TerminalFillSection({
 }) {
   const f = await getTerminalFills();
   if (!f || f.terminals.length === 0) return null;
+  const productSlugs = await getProviderSlugs();
   const ordered = rankTerminals(f);
   const ranked = ordered.filter((t) => t.ranked && t.loss);
   const published = ordered.filter((t) => t.healthy && t.loss);
@@ -110,10 +113,7 @@ export async function TerminalFillSection({
                           {t.name}
                         </span>
                       ) : (
-                        <Link href={`/products/${t.product || productOf(t.slug)}#trading-app`} className="inline-flex items-center gap-2 group">
-                          <ProviderLogo slug={t.product || productOf(t.slug)} name={t.name} size={18} />
-                          <span className="font-medium text-ink group-hover:underline underline-offset-2">{t.name}</span>
-                        </Link>
+                        <TradingAppLink slug={t.product || productOf(t.slug)} name={t.name} productSlugs={productSlugs} />
                       )}
                       {isXchain(t.slug) || !t.name.toLowerCase().endsWith(t.kind) ? (
                         <span className="text-[9px] uppercase tracking-[0.12em] text-ink-faint">{isXchain(t.slug) ? xchainLabel(t.slug) : t.kind}</span>

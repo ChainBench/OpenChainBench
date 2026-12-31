@@ -4,8 +4,8 @@ slug: bridge-quote-latency
 number: "002"
 title: Fastest cross-chain bridge quote API, live ms ranking
 seo_title: "Fastest bridge quote API 2026"
-seo_description: "Live p50 latency for cross-chain bridge quote APIs. Mobula, deBridge, Relay, LI.FI, Near Intents, Across, Squid and Socket ranked."
-subtitle: Time to receive a usable cross-chain quote, in milliseconds. Identical route and identical notional, measured every five minutes across Mobula, deBridge, Relay, LI.FI, Near Intents, Across, Squid and Socket.
+seo_description: "Live p50 latency for cross-chain bridge quote APIs. Mobula, deBridge, Relay, LI.FI, Near Intents, Across and Squid ranked."
+subtitle: Time to receive a usable cross-chain quote, in milliseconds. Identical route and identical notional, measured every five minutes across Mobula, deBridge, Relay, LI.FI, Near Intents, Across and Squid.
 category: Bridges
 status: live
 metric: Quote latency
@@ -257,16 +257,3 @@ providers:
       success: avg(ocb:bridge_quote_success:avg24h{bridge="squid", region="eu-west", amount_usd=~"5|50|300"})
       sample_size: round(sum(ocb:bridge_quote_latency_ms_count:increase24h{bridge="squid", region="eu-west", amount_usd=~"5|50|300"}))
       series: histogram_quantile(0.50, sum by (le) (rate(bridge_quote_latency_ms_bucket{bridge="squid"}[1h])))
-
-  - slug: socket
-    name: Socket Protocol
-    tag: Aggregator
-    formula: "Median wall-clock ms for Socket Protocol's v2 API to return a best-output USDC route (via Across, Stargate, CCTP), p50 over 24h, EVM corridors only (Base to Arb)."
-    queries:
-      p50: histogram_quantile(0.50, sum by (le) (ocb:bridge_quote_latency_ms_bucket:rate24h{bridge="socket", region="eu-west", amount_usd=~"5|50|300"}))
-      p90: histogram_quantile(0.90, sum by (le) (ocb:bridge_quote_latency_ms_bucket:rate24h{bridge="socket", region="eu-west", amount_usd=~"5|50|300"}))
-      p99: histogram_quantile(0.99, sum by (le) (ocb:bridge_quote_latency_ms_bucket:rate24h{bridge="socket", region="eu-west", amount_usd=~"5|50|300"}))
-      mean: sum(ocb:bridge_quote_latency_ms_sum:rate24h{bridge="socket", region="eu-west", amount_usd=~"5|50|300"}) / clamp_min(sum(ocb:bridge_quote_latency_ms_count:rate24h{bridge="socket", region="eu-west", amount_usd=~"5|50|300"}), 1e-9)
-      success: avg(ocb:bridge_quote_success:avg24h{bridge="socket", region="eu-west", amount_usd=~"5|50|300"})
-      sample_size: round(sum(ocb:bridge_quote_latency_ms_count:increase24h{bridge="socket", region="eu-west", amount_usd=~"5|50|300"}))
-      series: histogram_quantile(0.50, sum by (le) (rate(bridge_quote_latency_ms_bucket{bridge="socket"}[1h])))

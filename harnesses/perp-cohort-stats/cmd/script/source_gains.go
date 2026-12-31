@@ -6,6 +6,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -207,18 +208,24 @@ func gainsOpenInterestUSD(tv gainsTradingVariables) (total float64, ok bool) {
 	return total, true
 }
 
-// gainsGroupClass maps a Gains pair group to a breadth class. The groups
-// are the venue's own taxonomy (crypto, altcoins, crypto-degen, forex,
-// forex-minor, forex-exotic, stocks-1..3, indices, commodities-1..2);
-// ok is false for a group this table has never seen.
-func gainsGroupClass(group string) (string, bool) {
-	switch {
+var gainsCryptoGroups = []string{
+	"crypto",
+	"altcoins",
+	"crypto-degen",
+	"crypto-degen-ladder",
+	"crypto-top-ladder",
 	// hype-1000 is a Nova group holding one pair, HYPE1000/USD, which is
 	// HYPE at the 1000x tier. Without it Nova's whole breadth read is
 	// withheld for one unknown group (see the unknown-group guard in
 	// markets()), which is the right default and the wrong outcome here.
-	case group == "crypto", group == "altcoins", group == "crypto-degen",
-		group == "hype-1000":
+	"hype-1000",
+}
+
+// gainsGroupClass maps a Gains pair group to a breadth class; ok is false
+// for a group this table has never seen.
+func gainsGroupClass(group string) (string, bool) {
+	switch {
+	case slices.Contains(gainsCryptoGroups, group):
 		return classCrypto, true
 	case strings.HasPrefix(group, "forex"):
 		return classForex, true
@@ -248,6 +255,9 @@ type gainsMarket struct {
 func gainsMarkets(tv gainsTradingVariables) (markets []gainsMarket, unknown []string) {
 	seen := map[string]bool{}
 	for i, p := range tv.Pairs {
+		if p.From == "" && p.To == "" {
+			continue
+		}
 		if i < len(tv.PairInfos.MaxLeverages) {
 			if lev, err := tv.PairInfos.MaxLeverages[i].Int64(); err == nil && lev > 0 && lev < 1000 {
 				continue

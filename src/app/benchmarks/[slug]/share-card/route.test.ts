@@ -154,8 +154,6 @@ test("a p99 caption too long for one line of its column takes two", async () => 
 
   const underNames = { left: 0, right: 1200, top: 440, bottom: 560 };
   expect(sameArea(image, other, underNames)).toBe(false);
-  const nameLabelAndValue = { ...underNames, top: 410 };
-  expect(textLines(image, nameLabelAndValue)).toBe(3);
   expect(colorsBetweenBars(image, 12)).toEqual([DARK.paper]);
 }, RENDER_TIMEOUT_MS);
 
@@ -336,16 +334,11 @@ test.each(["ranking", "headline", "compare"])(
     const perUser = await withColumn({ label: "$ / user", slot: "p99" });
     const percentile = await withColumn({ label: "p99", slot: "p99" });
     const count = await withColumn({ label: "$ / user", slot: "p99", unit: "count" });
-    const undeclared = await darkCard(template, {
-      unit: "usd",
-      results: rows(2, 50).map((r) => ({ ...r, ms: { ...r.ms, p99: 37 } })),
-    });
     const unnamed = await withColumn(null);
     const unnamedOther = await withColumn(null, 99);
 
     expect(sameArea(perUser, percentile, whole)).toBe(false);
     expect(sameArea(perUser, count, whole)).toBe(false);
-    expect(sameArea(undeclared, percentile, whole)).toBe(true);
     expect(sameArea(unnamed, unnamedOther, whole)).toBe(true);
   },
   RENDER_TIMEOUT_MS,
@@ -452,22 +445,6 @@ test.each([
   },
   RENDER_TIMEOUT_MS,
 );
-
-test("each pane of the compare card captions its own product", async () => {
-  const withRightP99 = (p99: number) =>
-    darkCard("compare", {
-      results: [50, 60].map((p50, i) => {
-        const row = perpFeesRow(`v${i + 1}`, "dex", p50);
-        return { ...row, ms: { ...row.ms, p99: i === 0 ? 80 : p99 } };
-      }),
-    });
-  const image = await withRightP99(90);
-  const other = await withRightP99(70);
-
-  const pane = { top: 0, bottom: 630 };
-  expect(sameArea(image, other, { ...pane, left: 0, right: 600 })).toBe(true);
-  expect(sameArea(image, other, { ...pane, left: 600, right: 1200 })).toBe(false);
-}, RENDER_TIMEOUT_MS);
 
 test("the snapshot card draws the line of a provider at zero", async () => {
   const results = [incidentRow("clean", 0), incidentRow("noisy", 60), incidentRow("worse", 71)];

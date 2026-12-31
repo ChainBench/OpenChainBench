@@ -490,6 +490,13 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
       "Route routes swaps across Robinhood Chain liquidity, which spans Uniswap v3 and v4 pools including hooked ones, Pons launchpad pools and oracle-priced prop AMMs. It serves one chain, so it has no cross-chain path selection to do and its quote endpoint answers from a single network. The partner API at partners.route.fun takes a Bearer key and returns a quote and a built transaction together, rather than quoting and building in two calls. Route publishes that swap fees and token creator fees fund ROUTE buybacks, ROUTE/USDG liquidity and its treasury; that is the project's own statement about its economics and nothing here measures it.",
     docs: "https://docs.route.fun",
   },
+  lcx: {
+    url: "https://dex.lcx.com",
+    description:
+      "Non-custodial DEX aggregator on 22 EVM chains. Its swap API returns a quote and the calldata for the user to sign; it holds no funds.",
+    twitter: "@lcx",
+    docs: "https://dex.lcx.com/docs/introduction",
+  },
 
   // ─── Prediction markets (bench 028) ───────────────────────────
   polymarket: {
@@ -1330,7 +1337,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   blockvectra: {
     url: "https://blockvectra.com",
     description:
-      "RPC gateway with keyless public endpoints (3 requests per second per IP, 1,000-block history window). Listed on the Ink, Unichain, Fraxtal, Katana, Ethereum, Arbitrum, Optimism, Boba and World Chain RPC pages.",
+      "RPC gateway with keyless public endpoints (3 requests per second per IP). Balances and contract state go back 1,000 blocks on most chains, and about 100 on Sonic, Gnosis and Mantle.",
   },
   willow: {
     url: "https://willow.tech",
@@ -3705,6 +3712,25 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   iconblockchain: {
     description:
       "iconblockchain.xyz community-operated public ICON RPC node. Keyless icx_getLastBlock endpoint.",
+  },
+  // ─── Nano providers (bench 335) ──────────────────────────────────────
+  natrium: {
+    url: "https://natrium.io",
+    description:
+      "Natrium is an open-source Nano wallet. Its backend exposes a keyless public Nano node RPC at app.natrium.io/api.",
+  },
+  rainstorm: {
+    description:
+      "Rainstorm community public Nano node RPC at rainstorm.city/api. Keyless, 5,000 requests a day per client.",
+  },
+  nanoslo: {
+    description:
+      "NanOslo community public Nano node RPC proxy at nanoslo.0x.no/proxy. Keyless, rate-limited per client.",
+  },
+  bitrequest: {
+    url: "https://bitrequest.io",
+    description:
+      "Bitrequest is a crypto point-of-sale app. It runs a keyless public Nano node RPC at www.bitrequest.app:8020.",
   },
   // ─── Union providers (bench 253) ─────────────────────────────────────
   "nodes-guru": {

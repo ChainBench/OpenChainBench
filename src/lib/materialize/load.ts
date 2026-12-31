@@ -923,7 +923,7 @@ export function applyFullCoverageScope(
       p50,
       p90: avg((m) => m.p90) || p50,
       p99: avg((m) => m.p99) || p50,
-      mean: avg((m) => m.mean) || p50,
+      ...(cells.every((m) => m.mean != null) ? { mean: avg((m) => m.mean) || p50 } : {}),
     };
   }
 }
@@ -1185,6 +1185,7 @@ function applyDimensionsToSpec(spec: Spec, labels: Record<string, string>): Spec
     metric_panels: spec.metric_panels?.map((panel) => ({
       ...panel,
       metric: panelMetricQuery(panel, labels),
+      series: panel.series && panelSeriesQuery(panel, labels),
     })),
     providers: spec.providers.map((p) => ({
       ...p,
@@ -1270,6 +1271,13 @@ export function panelMetricQuery(
     panel.metric.includes("{") ? panel.metric : `${panel.metric}{}`,
     panelLabels,
   );
+}
+
+export function panelSeriesQuery(
+  panel: { metric: string; series?: string; ignore_dimensions?: string[] },
+  labels: Record<string, string>,
+): string {
+  return panelMetricQuery({ ...panel, metric: panel.series ?? panel.metric }, labels);
 }
 
 export function injectLabels(query: string, labels: Record<string, string>): string {
@@ -1421,7 +1429,7 @@ async function tryLoadLive(
       // p95 rides with the optional batch on purpose: no retry and no
       // skip-on-null, so a bench that declares it badly loses a column and
       // not its providers.
-      const [p95, mean, success, sampleSize, slotP50, slotP99, liveActivity, firstRankGate] = await Promise.all([
+      const [p95, firstMean, success, sampleSize, slotP50, slotP99, liveActivity, firstRankGate] = await Promise.all([
         q.p95 ? prom.scalar(q.p95) : Promise.resolve(null),
         q.mean ? prom.scalar(q.mean) : Promise.resolve(null),
         q.success ? prom.scalar(q.success) : Promise.resolve(null),
@@ -1440,6 +1448,8 @@ async function tryLoadLive(
       // ineligible one.
       const rankGate =
         q.ranked && firstRankGate == null ? await prom.scalar(q.ranked) : firstRankGate;
+      const mean =
+        !isFiltered && q.mean && firstMean == null ? await prom.scalar(q.mean) : firstMean;
 
       // One retry on the load-bearing percentiles. A null here is either
       // "provider has no data" (retry returns null again, harmless) or a
@@ -1542,7 +1552,7 @@ async function tryLoadLive(
           p50,
           p90,
           p99,
-          mean: mean ?? p50,
+          ...(mean != null || !q.mean ? { mean: mean ?? p50 } : {}),
           ...(p95 != null && Number.isFinite(p95) ? { p95 } : {}),
         },
         slots:
@@ -1692,14 +1702,13 @@ async function tryLoadLive(
       await Promise.all(
         spec.providers.map(async (p) => {
           const sel = `${panel.label_key}="${escapePromLabelValue(p.slug)}"`;
-          const q = panel.metric.includes("{")
-            ? panel.metric.replace("{", `{${sel},`)
-            : `${panel.metric}{${sel}}`;
+          const q = panelMetricQuery(panel, {}).replace("{", `{${sel},`);
+          const seriesQ = panelSeriesQuery(panel, {}).replace("{", `{${sel},`);
           const [v, s24, s7, s30] = await Promise.all([
             prom.scalar(q),
-            prom.series(q, winSec, 72),
-            prom.series(q, sevenDaysSec, 84),
-            prom.series(q, thirtyDaysSec, 60),
+            prom.series(seriesQ, winSec, 72),
+            prom.series(seriesQ, sevenDaysSec, 84),
+            prom.series(seriesQ, thirtyDaysSec, 60),
           ]);
           if (v != null && Number.isFinite(v)) values[p.slug] = v;
           if (s24 && s24.length > 0) seriesByProvider[p.slug] = s24;

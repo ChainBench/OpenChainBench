@@ -97,13 +97,13 @@ func fetchOne(v VenueConfig, cfg *Config, cexClient *http.Client) PerpSample {
 	case "gmx":
 		return fetchGMX(v, cfg.ArbitrumRPC)
 	case "lighter":
-		return fetchLighter(v)
+		return fetchLighter(v, lighterBase)
 	case "gains":
 		return fetchGains(v, cfg.ArbitrumRPC)
 	case "polymarket":
 		return fetchPolymarket(v)
 	case "paradex":
-		return fetchParadex(v)
+		return fetchParadex(v, paradexBase)
 	case "extended":
 		return fetchExtended(v)
 	case "aster":

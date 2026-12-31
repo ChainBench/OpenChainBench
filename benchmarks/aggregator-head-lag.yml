@@ -288,7 +288,7 @@ providers:
     queries:
       p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="metastreams"})
       success: clamp_max(avg by (aggregator) (count_over_time(head_lag_first_share_pct{aggregator="metastreams"}[24h]) / 2880), 1)
-      sample_size: sum(increase(head_lag_races_total{}[24h]))
+      sample_size: sum(increase(head_lag_races_total{}[24h])) and on() count(head_lag_first_share_pct{aggregator="metastreams"})
       series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="metastreams"}[1h]))
       live_activity: sum(changes(head_lag_first_share_pct{aggregator="metastreams"}[15m]))
       regions:
@@ -326,7 +326,7 @@ providers:
     queries:
       p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="okx"})
       success: clamp_max(avg by (aggregator) (count_over_time(head_lag_first_share_pct{aggregator="okx"}[24h]) / 2880), 1)
-      sample_size: sum(increase(head_lag_races_total{}[24h]))
+      sample_size: sum(increase(head_lag_races_total{}[24h])) and on() count(head_lag_first_share_pct{aggregator="okx"})
       series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="okx"}[1h]))
       live_activity: sum(changes(head_lag_first_share_pct{aggregator="okx"}[15m]))
       regions:
@@ -363,7 +363,7 @@ providers:
     queries:
       p50: avg by (aggregator) (head_lag_first_share_pct{aggregator="birdeye"})
       success: clamp_max(avg by (aggregator) (count_over_time(head_lag_first_share_pct{aggregator="birdeye"}[24h]) / 2880), 1)
-      sample_size: sum(increase(head_lag_races_total{}[24h]))
+      sample_size: sum(increase(head_lag_races_total{}[24h])) and on() count(head_lag_first_share_pct{aggregator="birdeye"})
       series: avg by (aggregator) (avg_over_time(head_lag_first_share_pct{aggregator="birdeye"}[1h]))
       live_activity: sum(changes(head_lag_first_share_pct{aggregator="birdeye"}[15m]))
       regions:

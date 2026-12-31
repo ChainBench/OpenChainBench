@@ -199,10 +199,10 @@ export const PERP_VENUES: VenueSeed[] = [
   // which is why /perps and the /capital open-interest table both dropped a
   // venue holding about $89M of open interest on $126M of 24h volume
   // (2026-09-29). Variational is the other venue in the gauge and not here,
-  // deliberately: api.variational.io is NXDOMAIN, so its open interest comes
-  // from DefiLlama alone and it publishes no volume, market count or top
-  // market (harnesses/perp-cohort-stats/cmd/script/source_variational.go and
-  // bench 043's FAQ). It comes in when a source for its own figures does.
+  // deliberately: perp-cohort-stats does not read the public stats endpoint
+  // bench 007 uses, so its open interest comes from DefiLlama alone and it
+  // has no volume, market count or top market here. It comes in when the
+  // harness reads that endpoint.
   { slug: "ondo",       name: "Ondo Perps", chain: "Ethereum and Arbitrum custody", venueType: "onchain" },
   { slug: "binance",    name: "Binance",    chain: "Offchain",      venueType: "cex" },
   { slug: "okx",        name: "OKX",        chain: "Offchain",      venueType: "cex" },

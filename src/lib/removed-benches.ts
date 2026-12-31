@@ -268,7 +268,6 @@ export function isDevOnlyRoute(path: string): boolean {
 }
 
 export const DEV_ONLY_PROVIDERS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
-  ["perp-fees", new Set(["variational"])],
   ["evm-quote-latency", new Set(["lcx"])],
   ["evm-quote-output", new Set(["lcx"])],
 ]);
@@ -297,6 +296,48 @@ export function withoutDevOnlyProviders(spec: Spec): Spec {
 }
 
 export const REMOVED_BENCH_SLUGS = new Set([
+  // Bench 284 trading-agent-alpha, retired 2026-12-30: the Recall
+  // competitions API it read is gone since 2026-10-29 (DNS for
+  // api.competitions.recall.network no longer resolves; the last pass
+  // completed 2026-10-26, when the arena already had no active round). The
+  // /trading-agents hub read only this bench and goes with it (301 to
+  // /benchmarks in next.config.ts).
+  "trading-agent-alpha",
+  // Eleven chain RPC benches retired 2026-12-30: every keyless provider is
+  // dead, or a single one is left, which compares nothing. Each endpoint was
+  // re-probed by hand on the day with one head-height request (the probe was
+  // checked against healthy dRPC and Tenderly endpoints first):
+  //
+  //   sui        JSON-RPC deprecated on every provider (PublicNode says so;
+  //              BlockVision 502, Suiet 521, OnFinality 404)
+  //   interlay   the only endpoint's hostname no longer resolves
+  //   warden     both endpoints 404
+  //   stride     Polkachu 404, LavenderFive 503
+  //   lisk       official hostname gone, dRPC paid plan only, Thirdweb
+  //              -32603, Tenderly 404
+  //   tac        official unparsable, Ankr 403, dRPC 400, Thirdweb -32603
+  //   moonriver  only OnFinality answers (UnitedBloc TLS error, dRPC 400)
+  //   moonbeam   dRPC moved Moonbeam to its paid plan: one provider left
+  //   nolus      Stakewolle TLS handshake fails (525): one provider left
+  //   archway    LavenderFive 503: one provider left
+  //   etherlink  dRPC paid plan only: one provider left
+  //
+  // Specs and rpc-capabilities harness entries go, and so do the speedtest
+  // entries. Sui, Lisk and Moonbeam stay in the chain registry because other
+  // benches measure them; seven of the others leave it (Interlay was never
+  // in it). The slugs stay here so
+  // indexed URLs answer 410 Gone.
+  "sui-rpc",
+  "interlay-rpc",
+  "warden-rpc",
+  "stride-rpc",
+  "lisk-rpc",
+  "tac-rpc",
+  "moonriver-rpc",
+  "moonbeam-rpc",
+  "nolus-rpc",
+  "archway-rpc",
+  "etherlink-rpc",
   // Thirteen chain RPC pages retired 2026-11-06. Each had no human visitor
   // in PostHog between 2026-09-20 and 2026-11-06 (devices that clicked,
   // viewed two pages or stayed over ten seconds; JS-running crawlers and

@@ -484,6 +484,10 @@ const nextConfig: NextConfig = {
         destination: `/benchmarks/${to}`,
         permanent: true,
       })),
+      // The AI trading agents hub read only bench 284, retired 2026-12-30
+      // with the Recall competitions API it measured (gone since
+      // 2026-10-29). Its readers go to the catalog rather than a 404.
+      { source: "/trading-agents", destination: "/benchmarks", permanent: true },
     ];
   },
 };

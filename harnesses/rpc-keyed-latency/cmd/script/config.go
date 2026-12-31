@@ -33,7 +33,7 @@ type Endpoint struct {
 // eth_blockNumber answered with the key in the query and no header at all.
 // They serve neither Solana nor HyperEVM, so those two cells stay empty and
 // the matrix skips them on its own.
-var providers = []string{"infura", "alchemy", "chainstack", "ankr", "helius", "quicknode", "getblock", "dwellir", "validationcloud", "blockmachine", "fluxrpc", "holosol"}
+var providers = []string{"infura", "alchemy", "chainstack", "ankr", "helius", "quicknode", "getblock", "dwellir", "validationcloud", "blockmachine", "fluxrpc", "holosol", "willowkeyed"}
 
 // Per-provider probe-interval multiplier. Infura's free tier 402'd daily
 // at the old 60 s cadence (its real daily credit budget is below the
@@ -204,6 +204,12 @@ var defaultBudgets = map[string]int64{
 	// At 120 s cadence across eight chains, monthly probe volume is ~173k per
 	// region; 600k is a runaway guard.
 	"holosol": 600_000,
+	// willowkeyed: Willow with an API key. Its own slug because "willow" is the
+	// keyless row on the public cohort, whose queries carry no tier label.
+	// 10M units a month: a tip read is 2 to 5 units by the size of the block and
+	// a primed warm tick sends two requests, so six chains from three regions at
+	// the 120 s cadence cost about 1.6M units. 600k per region is a runaway guard.
+	"willowkeyed": 600_000,
 }
 
 func budgetFor(provider string) int64 {

@@ -22,8 +22,8 @@ export function fmtAsOfUtc(iso: string): string | null {
   )} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
 }
 
-export function fmtUnit(value: number, unit: string): string {
-  if (!Number.isFinite(value)) return "-";
+export function fmtUnit(value: number | undefined, unit: string): string {
+  if (value === undefined || !Number.isFinite(value)) return "-";
   if (unit === "pct") return formatPercent(value);
   if (unit === "bps") {
     // Legacy: bps stored. Convert to percent for display.
@@ -227,6 +227,10 @@ export function unitSuffix(unit: string, value?: number): string {
   return " ms";
 }
 
+export function fmtSignedPct(value: number): string {
+  return `${value > 0 ? "+" : ""}${fmtUnit(value, "pct")}`;
+}
+
 /** Just the formatted number (no unit). used by BigNumber where the unit
  * is rendered separately for typography. */
 export function fmtValue(value: number, unit: string): string {
@@ -330,4 +334,12 @@ export function fmtHeadline(
       : "first";
   }
   return fmtUnit(value, bench.unit);
+}
+
+const PRICE_DIGITS = 6;
+
+export function fmtPriceUsd(value: number): string {
+  return `$${value.toLocaleString("en-US", {
+    maximumSignificantDigits: PRICE_DIGITS,
+  })}`;
 }

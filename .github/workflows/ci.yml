@@ -89,7 +89,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        harness: [gains-stats]
+        harness: [perp-markets, gains-stats]
     defaults:
       run:
         working-directory: harnesses/${{ matrix.harness }}

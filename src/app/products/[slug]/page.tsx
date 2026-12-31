@@ -61,6 +61,7 @@ import { getTradingAppHistory } from "@/lib/trading-app-history";
 import { fetchBridgeHub } from "@/lib/bridge-hub-stats";
 import { OutboundLink } from "@/components/outbound-link";
 import { noFigureLabel, noRankLabel } from "@/lib/no-figure-label";
+import { hasFigure, isRankedWithFigure, orderByShownRank } from "@/lib/appearance-order";
 import { offPinCoverage } from "@/lib/off-pin-coverage";
 import { loadOffPinView, type OffPinView } from "@/lib/off-pin-view";
 import { WalletVendorPricing, walletVendorHeadline, fmtWalletBill } from "@/components/wallet-vendor-pricing";
@@ -70,6 +71,10 @@ import { PaymasterVendorPricing, paymasterVendorHeadline, fmtPaymasterBill } fro
 /** The benches whose figure is a published price, not a measurement. */
 const PRICING_BENCHES = ["wallet-cost", "server-wallet-cost", "paymaster-cost"];
 import { fmtCostUSD } from "@/lib/cost-cell";
+
+function appearanceKey(a: { benchmark: { slug: string }; tier?: string }): string {
+  return a.tier ? `${a.benchmark.slug}#${a.tier}` : a.benchmark.slug;
+}
 
 /** "first to push on 62% of its blocks": a race bench's share of wins in
  *  prose. The share panel's label names the race. */
@@ -276,7 +281,7 @@ export async function generateMetadata({
   // "As of" belongs in the page body (TL;DR, JSON-LD dateModified), not
   // in 22 characters of the snippet.
   const metaRanked = [...appearances]
-    .filter((a) => a.rank > 0 && a.result.ms.p50 !== 0)
+    .filter(isRankedWithFigure)
     // Tie-break on the size of the field a rank was earned in (#1 of 6
     // before #1 of 2), then the title; the alphabetical break opened
     // PublicNode's snippet with Akash and Arbitrum Nova (audit 2026-09-21).
@@ -680,35 +685,26 @@ export default async function ProviderPage({
   // title does ("Privy Benchmark" under "Privy wallet pricing 2026", SEO
   // audit 2026-10-30).
   const pricingPage = living.length > 0 && living.every((a) => PRICING_BENCHES.includes(a.benchmark.slug));
-  const sorted = [...living].sort((a, b) => {
-    if (a.rank !== b.rank) return a.rank - b.rank;
-    // Larger field first (see metaRanked), then the title.
-    if (a.totalRanked !== b.totalRanked) return b.totalRanked - a.totalRanked;
-    return a.benchmark.title.localeCompare(b.benchmark.title);
-  });
   // A row with no figure on its bench's pinned chain borrows its row on the
   // chain tab where it ranks best (off-pin-view.ts), instead of reading
   // "data warming up" for a chain it does not serve.
   const offPinViews = new Map<string, OffPinView>();
   await Promise.all(
-    sorted
+    living
       .filter((a) => a.rank === 0 && a.benchmark.pinnedChain)
       .map(async (a) => {
         const v = await loadOffPinView(a.benchmark, a.result.slug).catch(() => null);
-        if (v) offPinViews.set(a.tier ? `${a.benchmark.slug}#${a.tier}` : a.benchmark.slug, v);
+        if (v) offPinViews.set(appearanceKey(a), v);
       }),
   );
+  const sorted = orderByShownRank(living, (a) => offPinViews.get(appearanceKey(a)));
 
   // Data-driven prose summary of the provider's OCB standing. Replaces the
   // identical templated intro paragraph that used to sit above the fold
   // and made every /products/* page look near-duplicate to Bing (SEO audit
   // 2026-07-05: only 2 of ~5000 pages indexed). Each sentence is derived
   // from live measurements — no editorial claim.
-  // A published price of $0 is a value (Circle bills a 20-wallet bot
-  // nothing), not a missing measurement.
-  const rankedAppearances = sorted.filter(
-    (a) => a.rank > 0 && (a.result.ms.p50 !== 0 || PRICING_BENCHES.includes(a.benchmark.slug)),
-  );
+  const rankedAppearances = sorted.filter(isRankedWithFigure);
   const topLines: string[] = [];
   for (const a of rankedAppearances.slice(0, 4)) {
     // A published price whole, as the rows below print it ($51,299, not
@@ -1367,19 +1363,10 @@ export default async function ProviderPage({
         <ol className="mt-4 divide-y divide-rule border-y border-rule">
           {sorted.map((a) => {
             const catColor = CATEGORY_COLOR[a.benchmark.category];
-            // An unranked cohort (bench 282's free public endpoints) has a
-            // figure and no rank; on a bench where 0 is a value, $0 is that
-            // figure, not missing data.
-            const hasData =
-              // A spec-unranked row (Serialized and Metastreams on bench 305,
-              // "On-chain DEX price") has a figure and no rank, like an
-              // unranked cohort: it read "data warming up" with live data.
-              (a.rank > 0 ||
-                ((a.unrankedCohort === true || !!a.result.unrankedLabel) && a.result.availability !== "unavailable")) &&
-              (a.result.ms.p50 !== 0 || a.zeroIsAValue === true);
+            const hasData = hasFigure(a);
             const pinView = hasData
               ? null
-              : offPinViews.get(a.tier ? `${a.benchmark.slug}#${a.tier}` : a.benchmark.slug) ?? null;
+              : offPinViews.get(appearanceKey(a)) ?? null;
             // A published price prints whole, to the cent when it has cents:
             // fmtUnit compacts $51,299 to "$51.3K" beside the table's
             // $51,299, and would print CDP $49,975 and Lit $50,000 alike.
@@ -1421,7 +1408,7 @@ export default async function ProviderPage({
             // No figure on the pinned chain but measured on other tabs: say so.
             const offPin = hasData || pinView ? null : offPinCoverage(a.benchmark, a.result.slug);
             return (
-              <li key={a.tier ? `${a.benchmark.slug}#tier=${a.tier}` : a.benchmark.slug}>
+              <li key={appearanceKey(a)}>
                 <RowLink
                   href={
                     canLink(a.benchmark.slug)
