@@ -4,6 +4,7 @@ import { AllBenchmarksDraftError, getSpecs, overlayEditorial } from "@/lib/spec"
 import { fmtUnit } from "@/lib/format";
 import { rankingLines, successNote } from "@/lib/markdown-views";
 import {
+  citableAsOf,
   cohortViews,
   fieldValue,
   headlineSentence,
@@ -56,12 +57,12 @@ export async function GET(req: Request) {
     throw err;
   }
   const specBySlug = new Map((await getSpecs()).map((s) => [s.slug, s]));
-  const now = new Date().toISOString();
+  const latestRun = benches.map(citableAsOf).filter((at) => at !== null).sort().at(-1);
 
   const lines: string[] = [];
   lines.push(`# OpenChainBench live state`);
   lines.push("");
-  lines.push(`> Auto-refreshed every 60s · last fetch ${now} · license CC-BY-4.0`);
+  lines.push(`> Latest data ${latestRun ?? "unknown"} · license CC-BY-4.0`);
   lines.push("");
   lines.push(
     `OpenChainBench publishes open, reproducible benchmarks for crypto infrastructure. ` +

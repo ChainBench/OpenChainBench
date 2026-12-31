@@ -1323,6 +1323,33 @@ export async function aggregateBenchmarks(
   return benchmarks.sort((a, b) => a.number.localeCompare(b.number));
 }
 
+export class PartialBenchmarksError extends Error {
+  constructor(readonly benches: Benchmark[], missing: number) {
+    super(`${missing} live benches have no data, the list is not shared`);
+    this.name = "PartialBenchmarksError";
+  }
+}
+
+const MAX_MISSING_SHARE = 0.1;
+
+export function requireShareable(benches: Benchmark[]): Benchmark[] {
+  const live = benches.filter((b) => b.editorialStatus === "live");
+  const missing = live.filter((b) => b.status === "draft").length;
+  if (missing > live.length * MAX_MISSING_SHARE) {
+    throw new PartialBenchmarksError(benches, missing);
+  }
+  return benches;
+}
+
+export async function orPartialList(load: () => Promise<Benchmark[]>): Promise<Benchmark[]> {
+  try {
+    return await load();
+  } catch (err) {
+    if (err instanceof PartialBenchmarksError) return err.benches;
+    throw err;
+  }
+}
+
 async function aggregateFullBenchmarks(): Promise<Benchmark[]> {
   return aggregateBenchmarks(await loadSpecs(), loadBenchmarkUnfilteredCached);
 }
@@ -1335,7 +1362,8 @@ async function aggregateFullBenchmarks(): Promise<Benchmark[]> {
 // several API routes size their own edge windows against this number, so
 // the two have to be read together).
 const loadAllBenchmarksCached = unstable_cache(
-  async (): Promise<Benchmark[]> => (await aggregateFullBenchmarks()).map(slimForStrictAggregate),
+  async (): Promise<Benchmark[]> =>
+    requireShareable((await aggregateFullBenchmarks()).map(slimForStrictAggregate)),
   // v6: aggregate cache. Bumped together with bench-unfiltered-v4 so
   // the per-bench providersPerChain field actually propagates into the
   // benchmark slice the products page reads. Without bumping this, the
@@ -1628,7 +1656,7 @@ const loadAllBenchmarksCached = unstable_cache(
   ["all-benchmarks-v253", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
-export const loadAllBenchmarks = cache(loadAllBenchmarksCached);
+export const loadAllBenchmarks = cache(() => orPartialList(loadAllBenchmarksCached));
 
 /**
  * Safe wrapper for build-time and page-render callers that must produce
