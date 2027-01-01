@@ -185,6 +185,7 @@ export const PERP_VENUES: VenueSeed[] = [
   { slug: "kalshi",     name: "Kalshi",     chain: "US, CFTC DCM",  venueType: "regulated" },
   { slug: "vest",       name: "Vest",       chain: "Vest zk appchain", venueType: "onchain" },
   { slug: "standx",     name: "StandX",     chain: "BNB Chain",     venueType: "onchain" },
+  { slug: "ours",       name: "Ours",       chain: "BNB Chain",     venueType: "onchain" },
   { slug: "apex",       name: "ApeX Omni",  chain: "Omnichain",     venueType: "onchain" },
   { slug: "jupiter",    name: "Jupiter Perps", chain: "Solana",     venueType: "onchain" },
   { slug: "papertrade", name: "Papertrade", chain: "Hyperliquid",   venueType: "onchain" },

@@ -2590,6 +2590,13 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
     twitter: "@StandX_Official",
     docs: "https://docs.standx.com/standx-api/standx-api",
   },
+  ours: {
+    url: "https://ours.meme",
+    description:
+      "Ours v1 is a USDC-margined perpetuals DEX on BNB Smart Chain (chainId 56) featuring 5 Pyth-powered 50x markets (BTC, ETH, BNB, SOL, 24/7 XAU Gold) and permissionless isolated markets with OI-balancing position fees (0.02% / 0.035%, 0% profit haircut).",
+    twitter: "@OursPerp",
+    docs: "https://oursperp.gitbook.io/ours-documentation/",
+  },
   "lighter-rh": {
     url: "https://rh.lighter.xyz",
     description:

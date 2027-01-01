@@ -134,6 +134,7 @@ const (
 	srcKalshiNative     = "kalshi_native"
 	srcVestNative       = "vest_native"
 	srcStandXNative     = "standx_native"
+	srcOursNative       = "ours_native"
 	srcApexNative       = "apex_native"
 	srcJupiterNative    = "jupiter_native"
 	srcPapertradeNative = "papertrade_native"
@@ -211,6 +212,8 @@ func priorityMap(venue, metric string) []string {
 			return []string{srcVestNative}
 		case "standx":
 			return []string{srcStandXNative}
+		case "ours":
+			return []string{srcOursNative}
 		case "apex":
 			return []string{srcApexNative}
 		case "jupiter":
@@ -291,6 +294,8 @@ func priorityMap(venue, metric string) []string {
 			return []string{srcKalshiNative}
 		case "standx":
 			return []string{srcStandXNative}
+		case "ours":
+			return []string{srcOursNative}
 		case "apex":
 			return []string{srcApexNative}
 		case "jupiter":
@@ -384,6 +389,8 @@ func priorityMap(venue, metric string) []string {
 			return []string{srcVestNative}
 		case "standx":
 			return []string{srcStandXNative}
+		case "ours":
+			return []string{srcOursNative}
 		case "apex":
 			return []string{srcApexNative}
 		case "jupiter":
@@ -435,6 +442,8 @@ func priorityMap(venue, metric string) []string {
 			return []string{srcVestNative}
 		case "standx":
 			return []string{srcStandXNative}
+		case "ours":
+			return []string{srcOursNative}
 		case "apex":
 			return []string{srcApexNative}
 		case "jupiter":
@@ -582,6 +591,7 @@ func NewRouter(cfg *Config, now func() time.Time) *Router {
 		NewKalshiNativeSource(),
 		NewVestNativeSource(),
 		NewStandXNativeSource(),
+		NewOursNativeSource(),
 		NewApexNativeSource(),
 		NewJupiterNativeSource(),
 		NewLighterDeploymentSource("lighter-rh", "https://api.rh.lighter.xyz/api/v1", srcLighterRHNative),

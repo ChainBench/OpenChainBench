@@ -51,7 +51,7 @@ abstract: |
   the edgeX `getMetaData` row, the Bitget, MEXC and KuCoin contract
   rows), and from the documented base tier on Extended, Aster, Binance,
   Bybit, OKX and Gate, and from the documented zero fee on Variational. On
-  every venue except GMX v2, Gains and Variational the spread comes from walking the
+  every venue except GMX v2, Gains, Variational and Ours the spread comes from walking the
   book for $1000 of buy-side notional. Variational has no book: its
   liquidity provider quotes an ask at each size and charges no trading
   fee, so its spread is that ask against the mid of its smallest quote. GMX v2 and Gains
@@ -241,6 +241,20 @@ providers:
       success: avg_over_time(perp_fees_health{venue="gmx"}[24h])
       sample_size: count_over_time(perp_fees_all_in_bps{venue="gmx"}[24h])
       series: perp_fees_all_in_bps{venue="gmx"}
+
+  - slug: ours
+    name: Ours
+    venue_type: dex
+    tag: Pyth 50x perps on BNB Chain, OI-balancing fee
+    formula: "Average over 24h of Ours v1 default OI-balancing position fee (2.0 bps when improving balance, 3.5 bps standard, 0% profit haircut) + on-chain pool-priced impact for a $1,000 position, mean of long and short, in bps. Contributed by the Ours team."
+    queries:
+      p50: avg_over_time(perp_fees_all_in_bps{venue="ours"}[24h])
+      p90: quantile_over_time(0.90, perp_fees_all_in_bps{venue="ours"}[24h])
+      p99: quantile_over_time(0.99, perp_fees_all_in_bps{venue="ours"}[24h])
+      mean: avg_over_time(perp_fees_all_in_bps{venue="ours"}[24h])
+      success: avg_over_time(perp_fees_health{venue="ours"}[24h])
+      sample_size: count_over_time(perp_fees_all_in_bps{venue="ours"}[24h])
+      series: perp_fees_all_in_bps{venue="ours"}
 
   - slug: gains
     name: Gains
