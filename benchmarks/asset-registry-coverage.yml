@@ -3,7 +3,7 @@
 slug: asset-registry-coverage
 number: "005"
 title: Crypto data API with most blockchains in asset registry, live coverage ranking
-seo_title: "Crypto data API most chains 2026 (asset registry)"
+seo_title: "Crypto data API most chains {{year}} (asset registry)"
 seo_description: "Which crypto data API knows tokens on the most blockchains? Live asset-registry coverage ranking across CoinGecko, CoinPaprika, Mobula and CoinStats."
 subtitle: Number of blockchains where each major crypto data API knows tokens (contract-address lookups), audited every six hours against each provider's public asset-registry endpoint.
 category: Aggregators

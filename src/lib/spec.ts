@@ -1187,7 +1187,9 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   //       basedbot cross-chain totals, kiloex, socket, 4 archived chains
   //       out of 273, bench 284 retired.
   // v261: bench 030 adds HyperPodium.
-  ["bench-unfiltered-v261", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v262: year labels follow the render clock: 72 seo_titles and 3 FAQ
+  //       questions say {{year}}, 4 H1 titles drop the typed 2026.
+  ["bench-unfiltered-v262", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1661,7 +1663,8 @@ const loadAllBenchmarksCached = hourlyCache(
   // v252: lockstep with bench-unfiltered-v259 (dead RPC providers and benches).
   // v253: lockstep with bench-unfiltered-v260 (non-RPC cleanup).
   // v254: lockstep with bench-unfiltered-v261 (bench 030 adds HyperPodium).
-  ["all-benchmarks-v254", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v255: lockstep with bench-unfiltered-v262 (year labels).
+  ["all-benchmarks-v255", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(() => orPartialList(loadAllBenchmarksCached));
@@ -2011,7 +2014,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v165: lockstep with bench-unfiltered-v258 (bench 335 nano-rpc).
   // v166: lockstep with bench-unfiltered-v259 (dead RPC providers and benches).
   // v167: lockstep with bench-unfiltered-v260 (non-RPC cleanup).
-  ["bench-filters-v167", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v168: lockstep with bench-unfiltered-v262 (year labels).
+  ["bench-filters-v168", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 

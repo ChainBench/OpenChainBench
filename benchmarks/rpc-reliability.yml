@@ -3,7 +3,7 @@
 slug: rpc-reliability
 number: "083"
 title: Most reliable free public RPC, correctness incidents across 7 EVM chains
-seo_title: "Most reliable free public RPC 2026"
+seo_title: "Most reliable free public RPC {{year}}"
 seo_description: "Free public RPCs ranked by correctness incidents: block-hash quorum disagreements, eth_getLogs completeness and eth_getBalance state integrity, live and keyless."
 subtitle: "Correctness incidents per 24 hours for free no-key RPC endpoints: block hashes disagreeing with the cross-provider quorum, eth_getLogs counts deviating from the majority, divergent eth_getBalance state and blocked or gated methods, measured continuously alongside consensus head lag."
 category: RPCs

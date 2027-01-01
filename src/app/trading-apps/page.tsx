@@ -26,13 +26,18 @@ const DESCRIPTION = FILLS_SERVED
   ? "Daily volume, what each app charges on it, fill quality and store ratings for trading apps and Telegram bots, measured on closed UTC days."
   : "Daily volume, what each app charges on it and store ratings for trading apps and Telegram bots, measured on closed UTC days.";
 
-export const metadata: import("next").Metadata = pageMetadata({
-  path: "/trading-apps",
-  title: FILLS_SERVED
-    ? "Trading app benchmarks 2026: volume, fees, fill quality"
-    : "Trading app benchmarks 2026: volume, fees, app ratings",
-  description: DESCRIPTION,
-});
+// The year follows the render clock: a typed year read as last year's page
+// from 1 January on. generateMetadata runs per (re)render, a static
+// `metadata` object would keep the build year until the next deploy.
+export function generateMetadata(): import("next").Metadata {
+  return pageMetadata({
+    path: "/trading-apps",
+    title: FILLS_SERVED
+      ? `Trading app benchmarks ${new Date().getUTCFullYear()}: volume, fees, fill quality`
+      : `Trading app benchmarks ${new Date().getUTCFullYear()}: volume, fees, app ratings`,
+    description: DESCRIPTION,
+  });
+}
 
 export const revalidate = 300; // the fill rows' fetch revalidates at 300 s; an hour here printed a table an hour behind the bench page
 

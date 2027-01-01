@@ -3,7 +3,7 @@
 slug: raw-trade-stream
 number: "315"
 title: Fastest raw transaction stream, first to deliver each trade across 6 data providers
-seo_title: "Fastest raw crypto trade stream 2026: first to deliver, by chain"
+seo_title: "Fastest raw crypto trade stream {{year}}: first to deliver, by chain"
 seo_description: "{{best_name}} delivered {{best_p50}} of Base trades before every other feed (24h), whatever the emission carried. Mobula, Codex, Serialized, OKX, Birdeye and Metastreams raced per trade."
 subtitle: Share of trades each data provider delivered before every other feed, counting any emission that names the transaction, raced per trade for Mobula, Codex, Serialized, OKX, Birdeye and Metastreams on Base, BNB Chain, Solana and Robinhood Chain. OKX and Birdeye do not index Robinhood Chain.
 

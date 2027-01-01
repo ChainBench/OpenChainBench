@@ -1,5 +1,5 @@
 slug: best-rpc-for-indexer
-question: "Which RPC is best for indexers and high-throughput read workloads in 2026?"
+question: "Which RPC is best for indexers and high-throughput read workloads in {{year}}?"
 short_answer: |
   {{best_name}} currently ranks first on the free-tier keyed RPC leaderboard at {{best_p50}} p50 latency (24h avg) on eth_getBlockByNumber probes, and pairs it with archive-depth support across a wide chain footprint, measured live by OpenChainBench from three regions.
 
@@ -36,6 +36,6 @@ related:
   - drpc-vs-publicnode-vs-1rpc
   - which-crypto-price-api-is-the-fastest
 
-seo_title: "Best RPC for indexers 2026 live rankings"
+seo_title: "Best RPC for indexers {{year}} live rankings"
 seo_description: "{{best_name}} ranks first at {{best_p50}} p50 latency (24h avg) on the OpenChainBench keyed and no-key RPC leaderboards, ranked live from three regions with archive-depth matrix."
 status: live

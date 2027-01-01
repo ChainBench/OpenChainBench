@@ -1,5 +1,5 @@
 slug: which-blockchain-has-cheapest-transaction-fees
-question: "Which blockchain has the cheapest transaction fees in 2026?"
+question: "Which blockchain has the cheapest transaction fees in {{year}}?"
 short_answer: |
   {{best_name}} currently posts the lowest median native transfer fee at {{best_p50}}, measured live across 20 L1 and L2 chains over the last 24 hours.
 
@@ -35,6 +35,6 @@ related:
   - which-l1-has-the-fastest-finality
   - which-solana-rpc-lands-the-most-transactions
 
-seo_title: "Which blockchain has the cheapest transaction fees in 2026?"
+seo_title: "Which blockchain has the cheapest transaction fees in {{year}}?"
 seo_description: "{{best_name}} posts the lowest median native transfer fee at {{best_p50}} across 20 L1 and L2 chains, measured live by OpenChainBench. Methodology and limitations on this page."
 status: live

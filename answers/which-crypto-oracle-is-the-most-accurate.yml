@@ -1,5 +1,5 @@
 slug: which-crypto-oracle-is-the-most-accurate
-question: "Which crypto price oracle is the most accurate in 2026?"
+question: "Which crypto price oracle is the most accurate in {{year}}?"
 short_answer: |
   OpenChainBench does not name a single "most accurate" oracle because the bench is per pair, not per provider. It measures cross oracle agreement (p99 max pairwise deviation in bps, 24h) between Chainlink, Pyth, Binance and Coinbase on 10 USD pairs; the ranking by pair shows on which asset the four sources converge tightest and on which they drift. Live per pair numbers at openchainbench.com/benchmarks/oracle-deviation.
 
@@ -38,7 +38,7 @@ related:
   - which-stablecoin-is-the-most-stable
   - which-perp-dex-has-the-lowest-fees
 
-seo_title: "Which crypto price oracle is the most accurate in 2026?"
+seo_title: "Which crypto price oracle is the most accurate in {{year}}?"
 seo_description: "OpenChainBench measures cross oracle agreement (p99 max pairwise deviation in bps, 24h) between Chainlink, Pyth, Binance and Coinbase on 10 USD pairs. Live per pair numbers on the bench page."
 status: live
 

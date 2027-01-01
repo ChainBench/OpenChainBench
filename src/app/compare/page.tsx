@@ -15,15 +15,24 @@ import { pageMetadata } from "@/lib/page-metadata";
 const DESCRIPTION =
   "Head-to-head benchmark data for crypto infrastructure providers. Every pair measured side by side on shared OpenChainBench benchmarks. Live data, no verdict.";
 
+// The title carries the current year: re-render hourly on its own clock,
+// not only when a cache behind the page expires.
+export const revalidate = 3600;
+
 // Go through pageMetadata so the Twitter Card and OG image fall back to
 // the branded root cards. Without this, /compare emitted a generic
 // twitter:title ("OpenChainBench") and no og:image, so every X share
 // previewed as a blank.
-export const metadata: Metadata = pageMetadata({
-  path: "/compare",
-  title: "Head to head comparisons 2026: RPC, perp DEX, bridges",
-  description: DESCRIPTION,
-});
+// The year follows the render clock: a typed year read as last year's page
+// from 1 January on. generateMetadata runs per (re)render, a static
+// `metadata` object would keep the build year until the next deploy.
+export function generateMetadata(): Metadata {
+  return pageMetadata({
+    path: "/compare",
+    title: `Head to head comparisons ${new Date().getUTCFullYear()}: RPC, perp DEX, bridges`,
+    description: DESCRIPTION,
+  });
+}
 
 export default async function ComparePage() {
   // Filter out pairs whose providers don't resolve in the live registry

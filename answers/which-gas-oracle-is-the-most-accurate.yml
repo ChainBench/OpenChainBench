@@ -1,5 +1,5 @@
 slug: which-gas-oracle-is-the-most-accurate
-question: "Which Ethereum gas oracle is the most accurate in 2026?"
+question: "Which Ethereum gas oracle is the most accurate in {{year}}?"
 short_answer: |
   {{best_name}} currently posts the tightest priority fee prediction at {{best_p50}} (gwei, p99 absolute gap, 24h) on Ethereum mainnet across PublicNode feeHistory, Owlracle and Etherscan, ranked on the worst 1% of blocks where gas spikes actually cost money.
 
@@ -39,7 +39,7 @@ related:
   - which-l2-has-the-fastest-block-time
   - which-evm-aggregator-has-the-fastest-quote
 
-seo_title: "Which Ethereum gas oracle is the most accurate in 2026?"
+seo_title: "Which Ethereum gas oracle is the most accurate in {{year}}?"
 seo_description: "{{best_name}} posts the smallest p99 gap at {{best_p50}} gwei (p99 absolute gap, 24h) across PublicNode feeHistory, Owlracle and Etherscan on Ethereum and Polygon, measured per block by OpenChainBench."
 status: live
 

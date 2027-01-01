@@ -3,7 +3,7 @@
 slug: bridge-quote-latency
 number: "002"
 title: Fastest cross-chain bridge quote API, live ms ranking
-seo_title: "Fastest bridge quote API 2026"
+seo_title: "Fastest bridge quote API {{year}}"
 seo_description: "Live p50 latency for cross-chain bridge quote APIs. Mobula, deBridge, Relay, LI.FI, Near Intents, Across and Squid ranked."
 subtitle: Time to receive a usable cross-chain quote, in milliseconds. Identical route and identical notional, measured every five minutes across Mobula, deBridge, Relay, LI.FI, Near Intents, Across and Squid.
 category: Bridges

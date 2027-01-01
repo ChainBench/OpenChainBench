@@ -3,7 +3,7 @@
 slug: pm-resolution-delay
 number: "039"
 title: Resolution delay, Polymarket vs Kalshi
-seo_title: "Prediction market resolution delay live 2026"
+seo_title: "Prediction market resolution delay live {{year}}"
 seo_description: "Polymarket and Kalshi resolution time measured live: median delay from close to payout, broken down by category. Polymarket anchored on UMA ProposePrice, Kalshi on settlement_ts from the public API."
 subtitle: "How long from market close to final settlement: Polymarket measured onchain via UMA ProposePrice to QuestionResolved, Kalshi via settlement_ts minus close_time from the public REST API. Auto-generated multivariate parlays excluded from Kalshi data."
 

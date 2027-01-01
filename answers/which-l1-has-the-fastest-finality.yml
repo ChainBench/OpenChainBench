@@ -33,6 +33,6 @@ related:
   - which-blockchain-has-cheapest-transaction-fees
   - which-solana-rpc-lands-the-most-transactions
 
-seo_title: "Which L1 blockchain has the fastest finality time in 2026?"
+seo_title: "Which L1 blockchain has the fastest finality time in {{year}}?"
 seo_description: "{{best_name}} finalizes in {{best_p50}} (p50, 24h), the lowest finality across {{count}} chains measured live by OpenChainBench. Methodology + limitations included."
 status: live
