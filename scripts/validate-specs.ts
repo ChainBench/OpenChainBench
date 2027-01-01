@@ -349,6 +349,7 @@ async function main() {
     const str = (k: string) => (typeof ans[k] === "string" ? (ans[k] as string) : undefined);
     const faq = Array.isArray(ans.faq) ? (ans.faq as { q?: string; a?: string }[]) : [];
     const templated: [string, string | undefined][] = [
+      ["question", str("question")],
       ["short_answer", str("short_answer")],
       ["seo_title", str("seo_title")],
       ["seo_description", str("seo_description")],
