@@ -44,3 +44,18 @@ describe("bench year labels", () => {
     );
   });
 });
+
+describe("draft placeholder year", () => {
+  // With no stored data a bench renders from its editorial alone, and
+  // /rss.xml and the page title read seoTitle as it is.
+  test("no draft placeholder leaves {{year}} unresolved", async () => {
+    const { draftPlaceholderForSpec, loadSpecsUncached } = await import("@/lib/materialize/load");
+    const leaks: string[] = [];
+    for (const spec of await loadSpecsUncached()) {
+      const d = draftPlaceholderForSpec(spec);
+      const texts = [d.seoTitle, d.seoDescription, d.title, d.subtitle, ...(d.faq ?? []).map((x) => x.q)];
+      if (texts.some((t) => typeof t === "string" && /\{\{\s*year\s*\}\}/i.test(t))) leaks.push(spec.slug);
+    }
+    expect(leaks).toEqual([]);
+  });
+});
