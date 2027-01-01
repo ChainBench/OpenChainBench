@@ -574,5 +574,8 @@ export const REMOVED_PRODUCT_SLUGS = new Set([
   // 2026-11-12). A 410 says they are gone for good.
   "bankr",
   "soneium-official",
+  // lava left its last two benches (rpc-capabilities, rpc-reliability) on
+  // 2027-01-01: its public hosts answer 410 Gone and no harness probes it.
+  "lava",
 ]);
 
