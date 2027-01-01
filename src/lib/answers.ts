@@ -99,6 +99,16 @@ const AnswerSchema = z.object({
 export type Answer = z.infer<typeof AnswerSchema>;
 export type AnswerWithBench = Answer & { bench: Benchmark };
 
+/** `{{year}}` in an answer file is the render year, resolved before the
+ *  file is parsed. The question and seo_title reach surfaces that never go
+ *  through renderTemplate (the H1, JSON-LD, llms.txt, MCP, the OG image),
+ *  so a title typed "in 2026" went stale on 1 January; resolving here makes
+ *  every consumer agree. Only this one token is touched: the bench tokens
+ *  ({{best_name}}, {{p50}} ...) stay for renderTemplate. */
+export function resolveYearToken(text: string, now: Date = new Date()): string {
+  return text.replace(/\{\{\s*year\s*\}\}/gi, String(now.getUTCFullYear()));
+}
+
 export const loadAllAnswers = cache(async (): Promise<Answer[]> => {
   let files: string[] = [];
   try {
@@ -110,7 +120,7 @@ export const loadAllAnswers = cache(async (): Promise<Answer[]> => {
   }
   const parsed = await Promise.all(
     files.map(async (f) => {
-      const raw = await fs.readFile(path.join(ANSWERS_DIR, f), "utf8");
+      const raw = resolveYearToken(await fs.readFile(path.join(ANSWERS_DIR, f), "utf8"));
       const result = AnswerSchema.safeParse(yaml.load(raw));
       if (!result.success) {
         console.warn(`[answers] skipping ${f}:`, result.error.message);

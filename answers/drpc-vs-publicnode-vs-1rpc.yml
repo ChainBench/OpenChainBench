@@ -36,6 +36,6 @@ related:
   - which-l1-has-the-fastest-finality
   - alchemy-vs-quicknode-vs-infura-latency
 
-seo_title: "dRPC vs PublicNode vs 1RPC no-key RPC latency 2026"
+seo_title: "dRPC vs PublicNode vs 1RPC no-key RPC latency {{year}}"
 seo_description: "OpenChainBench ranks dRPC, PublicNode and 1RPC alongside 12 other no-key public RPCs on identical probes from three regions across 10 EVM chains. Live ranking on the bench page."
 status: live

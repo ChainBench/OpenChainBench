@@ -47,7 +47,7 @@ function describe(cohort: Awaited<ReturnType<typeof fetchPerpCohort>>): string {
 
 export async function generateMetadata(): Promise<import("next").Metadata> {
   const cohort = await fetchPerpCohort();
-  const title = "Perp DEX leaderboard 2026: volume, OI, fees, funding, live";
+  const title = `Perp DEX leaderboard ${new Date().getUTCFullYear()}: volume, OI, fees, funding, live`;
   return {
     ...pageMetadata({ path: "/perps", title, description: describe(cohort) }),
     other: buildCitationMeta({

@@ -3,7 +3,7 @@
 slug: terminal-swap-transactions
 number: "207"
 title: "Daily swap transactions per trading terminal: Axiom vs Fomo vs pump.fun vs GMGN"
-seo_title: "Daily swap transactions by trading terminal 2026"
+seo_title: "Daily swap transactions by trading terminal {{year}}"
 seo_description: "{{best_name}} leads trading terminals with {{best_p50}} swap transactions in a day. Axiom, Fomo, pump.fun, GMGN, Terminal and Trojan ranked, per chain or across all."
 subtitle: Swap transactions routed through each trading terminal in one complete day, across every chain or one at a time. Counts transactions, not wallets, so an automated trader sending hundreds of swaps a day counts hundreds of times.
 

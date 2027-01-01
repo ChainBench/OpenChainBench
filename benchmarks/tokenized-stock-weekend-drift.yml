@@ -3,7 +3,7 @@
 slug: tokenized-stock-weekend-drift
 number: "079"
 title: Tokenized stock weekend drift, how far each equity wanders Friday to Monday
-seo_title: "Tokenized stock weekend drift 2026: {{best_p50}} to {{worst_p50}}"
+seo_title: "Tokenized stock weekend drift {{year}}: {{best_p50}} to {{worst_p50}}"
 seo_description: "Last weekend {{best_name}} held closest to Friday's close ({{best_p50}} max drift) and {{worst_name}} moved furthest ({{worst_p50}}), across {{ranked_count}} Robinhood Chain tokenized stocks."
 subtitle: "Maximum deviation between each tokenized stock's pool price and Friday's Nasdaq close, measured every minute from the last regular tick on Friday (4 pm New York) to the first regular tick on Monday (9:30 am), one value per completed weekend."
 

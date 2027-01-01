@@ -3,7 +3,7 @@
 slug: rwa-solana-depth
 number: "278"
 title: Tokenized RWA on Solana, what a $100k sale actually costs
-seo_title: "Solana RWA liquidity 2026: what $100k of USDY, PAXG and xStocks sell for"
+seo_title: "Solana RWA liquidity {{year}}: what $100k of USDY, PAXG and xStocks sell for"
 seo_description: "Executable depth of tokenized real-world assets on Solana: the cost of selling $1k, $10k and $100k of USDY, PAXG and 12 xStocks on Jupiter, in bps, and the on-chain supply that has no market at all (BUIDL, USTB)."
 subtitle: "Cost of selling $100,000 of each tokenized real-world asset on Solana through Jupiter, relative to a $100 sale of the same asset on the same tick, measured every ten minutes; the on-chain supply of each asset is read from its mint, including the funds that have no open market."
 

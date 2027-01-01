@@ -3,7 +3,7 @@
 slug: dex-network-coverage
 number: "090"
 title: DEX indexer with most blockchains, live coverage ranking
-seo_title: "DEX indexer most chains 2026"
+seo_title: "DEX indexer most chains {{year}}"
 seo_description: "Which DEX indexer supports the most blockchains? Live coverage ranking across GeckoTerminal, Codex, DexPaprika and Serialized."
 subtitle: Number of blockchains where each major DEX indexer actively indexes pools + swap volumes, audited every six hours against each provider's public networks endpoint.
 category: Aggregators

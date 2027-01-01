@@ -1,5 +1,5 @@
 slug: which-crypto-price-api-is-the-most-accurate
-question: "Which crypto price API is the most accurate in 2026?"
+question: "Which crypto price API is the most accurate in {{year}}?"
 short_answer: |
   {{best_name}} currently prints closest to the exchange price, a median gap of {{best_p50}} over 24h on BTC, ETH, SOL, BNB, XRP, ADA, DOGE, AVAX and LINK, scored by OpenChainBench against the Coinbase, Kraken and Binance mid of the same moment.
 
@@ -35,7 +35,7 @@ related:
   - which-crypto-oracle-is-the-most-accurate
   - which-crypto-data-api-covers-the-most-blockchains
 
-seo_title: "Which crypto price API is the most accurate in 2026?"
+seo_title: "Which crypto price API is the most accurate in {{year}}?"
 seo_description: "{{best_name}} prints closest to the exchange price: {{best_p50}} median gap over 24h on nine majors, each answer scored live against the exchange mid."
 status: live
 

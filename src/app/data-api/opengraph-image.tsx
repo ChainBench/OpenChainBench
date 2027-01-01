@@ -5,7 +5,7 @@ export const runtime = "nodejs";
 // and link unfurlers fetch them constantly. Without a revalidate the
 // image was regenerated (satori, ~1-2 s of CPU) on every request.
 export const revalidate = 86400;
-export const alt = "Best crypto data API 2026. Live benchmark ranking of price, NFT and DeFi data providers by latency and accuracy.";
+export const alt = `Best crypto data API ${new Date().getUTCFullYear()}. Live benchmark ranking of price, NFT and DeFi data providers by latency and accuracy.`;
 export const size = OG_SIZE;
 export const contentType = "image/png";
 

@@ -3,7 +3,7 @@
 slug: terminal-avg-trade-size
 number: "206"
 title: "Average swap size per trading terminal: who carries the biggest tickets"
-seo_title: "Average trade size by trading terminal 2026"
+seo_title: "Average trade size by trading terminal {{year}}"
 seo_description: "{{best_name}} carries the largest average Solana swap at {{best_p50}}. Fomo, Maestro, Terminal, GMGN, Axiom and pump.fun ranked by ticket."
 subtitle: A day's routed volume divided by that day's swap count, per trading terminal, across every chain or one at a time. Separates the terminals carrying large tickets from the ones carrying many small ones.
 

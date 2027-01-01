@@ -3,7 +3,7 @@
 slug: trading-app-daily-volume
 number: "267"
 title: "Trading app daily volume: GMGN, Axiom, Fomo, Terminal, Photon, Trojan by UTC day"
-seo_title: "Trading app daily volume 2026: GMGN vs Axiom vs Fomo vs Terminal"
+seo_title: "Trading app daily volume {{year}}: GMGN vs Axiom vs Fomo vs Terminal"
 seo_description: "{{best_name}} leads trading apps with {{best_p50}} routed in a UTC day. Eight apps ranked with market share, chain reach and how long each has been running."
 subtitle: Routed volume per trading app for one complete UTC day, with each app's share of the cohort, how many chains it reaches and how long it has been running.
 

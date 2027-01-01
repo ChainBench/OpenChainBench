@@ -3,7 +3,7 @@
 slug: evm-quote-output
 number: "304"
 title: "Best DEX aggregator by quote output: who actually gives you more"
-seo_title: "Best DEX aggregator 2026: quote output compared"
+seo_title: "Best DEX aggregator {{year}}: quote output compared"
 seo_description: "{{best_name}} gives up the least output across all chains, {{best_p50}} against the best quote of the same moment. {{declared_count}} sources compared."
 subtitle: Basis points of output a DEX aggregator gives up against the best quote fired at the same moment, on the same pair, from the same place.
 

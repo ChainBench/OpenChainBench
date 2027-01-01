@@ -10,11 +10,16 @@ import { datedCollectionLd } from "@/lib/hub-dates";
 const DESCRIPTION =
   "Cheapest all-in fee and fastest quote API for a $300 USDC bridge, eight bridges across four corridors, measured every five minutes from public endpoints.";
 
-export const metadata: import("next").Metadata = pageMetadata({
-  path: "/bridge",
-  title: "Cheapest cross-chain bridge 2026, live ranking",
-  description: DESCRIPTION,
-});
+// The year follows the render clock: a typed year read as last year's page
+// from 1 January on. generateMetadata runs per (re)render, a static
+// `metadata` object would keep the build year until the next deploy.
+export function generateMetadata(): import("next").Metadata {
+  return pageMetadata({
+    path: "/bridge",
+    title: `Cheapest cross-chain bridge ${new Date().getUTCFullYear()}, live ranking`,
+    description: DESCRIPTION,
+  });
+}
 
 export const revalidate = 3600;
 

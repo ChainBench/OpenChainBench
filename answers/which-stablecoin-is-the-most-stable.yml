@@ -1,5 +1,5 @@
 slug: which-stablecoin-is-the-most-stable
-question: "Which stablecoin has the smallest peg deviation in 2026?"
+question: "Which stablecoin has the smallest peg deviation in {{year}}?"
 short_answer: |
   {{best_name}} currently holds its peg tightest at {{best_p50}} (median per minute worst deviation in bps, 24h) across USDC, USDT and DAI, measured live by OpenChainBench on USD quoted venues.
 
@@ -37,6 +37,6 @@ related:
   - which-blockchain-has-cheapest-transaction-fees
   - which-perp-dex-has-the-lowest-fees
 
-seo_title: "Which stablecoin has the smallest peg deviation in 2026?"
+seo_title: "Which stablecoin has the smallest peg deviation in {{year}}?"
 seo_description: "{{best_name}} holds its peg tightest at {{best_p50}} (median per minute worst deviation, 24h) across USDC, USDT and DAI. Measured live by OpenChainBench on USD quoted venues."
 status: live

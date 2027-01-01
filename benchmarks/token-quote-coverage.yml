@@ -3,7 +3,7 @@
 slug: token-quote-coverage
 number: "102"
 title: Best DEX aggregator for quoting newly-launched tokens
-seo_title: "Best DEX aggregator for long-tail token coverage 2026"
+seo_title: "Best DEX aggregator for long-tail token coverage {{year}}"
 seo_description: "Which DEX aggregator can quote the most newly-launched tokens? Live coverage rate across Pump.fun, Moonshot, Meteora DBC, Virtuals, Four.meme and Pons."
 subtitle: Share of newly-launched tokens each aggregator can return a valid swap quote for, sampled hourly from 6 launchpads across Solana, Base, BNB and Robinhood.
 
