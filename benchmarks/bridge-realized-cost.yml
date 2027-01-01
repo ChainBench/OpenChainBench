@@ -3,7 +3,7 @@
 slug: bridge-realized-cost
 number: "263"
 title: "Bridge slippage vs quote: what actually settles versus what was quoted"
-seo_title: "Bridge execution slippage 2026: realized cost vs the quote"
+seo_title: "Bridge execution slippage {{year}}: realized cost vs the quote"
 seo_description: "Live gap between a bridge quote and the real on-chain settlement for Mobula, Relay, LI.FI and Near Intents, plus the gas the user actually pays, measured on real executed USDC transfers across Solana, Base and Arbitrum from EU-West."
 subtitle: The gap between what a bridge quotes and what actually settles on-chain, in USD, on real executed USDC transfers, plus our own gas, at $3 and $30, measured from EU-West.
 category: Bridges

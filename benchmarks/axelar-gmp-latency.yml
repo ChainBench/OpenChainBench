@@ -3,7 +3,7 @@
 slug: axelar-gmp-latency
 number: "106"
 title: Fastest Axelar GMP source chain by end-to-end delivery
-seo_title: "Fastest Axelar GMP source chain 2026"
+seo_title: "Fastest Axelar GMP source chain {{year}}"
 seo_description: "{{best_name}} leads Axelar GMP end-to-end delivery at {{best_p50}} (source-tx to destination execution p50, 24h). Observed, not simulated."
 subtitle: Wall-clock seconds from a source-chain transaction to destination-chain execution for an Axelar GMP (General Message Passing) call, measured across supported source chains via the public AxelarScan API.
 

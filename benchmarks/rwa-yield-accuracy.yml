@@ -3,7 +3,7 @@
 slug: rwa-yield-accuracy
 number: "089"
 title: Which tokenized T-bill or yield fund actually pays what it promises
-seo_title: "Tokenized treasury and yield fund promised vs delivered 2026"
+seo_title: "Tokenized treasury and yield fund promised vs delivered {{year}}"
 seo_description: "How far USDY, USTB, OUSG and SyrupUSDC sit from the APY they advertise, in bps over 30 days, with the sign beside it. Delivered yield read on-chain, reproducible."
 subtitle: How far the yield each tokenized U.S. Treasury actually distributes on-chain sits from the APY it advertises, in basis points over 30 days; the closest tracker ranks first, and the signed gap (paid less or more than promised) is the column beside it.
 

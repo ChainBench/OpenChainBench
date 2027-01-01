@@ -3,7 +3,7 @@
 slug: launchpad-wars
 number: "200"
 title: "Launchpad leaderboard: pump.fun vs Pons Family vs Stonk.fun vs long.xyz"
-seo_title: "Memecoin launchpad volume 2026: pump.fun vs Pons Family vs Stonk.fun"
+seo_title: "Memecoin launchpad volume {{year}}: pump.fun vs Pons Family vs Stonk.fun"
 seo_description: "{{best_name}} leads memecoin launchpads with {{best_p50}} in a day. pump.fun, Pons Family, Stonk.fun, long.xyz, LetsBonk and ArgusPad, across Solana, Robinhood Chain and Arc."
 subtitle: Trading volume on each launchpad's tokens for one complete day, whoever routed the trade. Across Solana, Robinhood Chain and Arc, or one chain at a time.
 

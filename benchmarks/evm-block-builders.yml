@@ -3,7 +3,7 @@
 slug: evm-block-builders
 number: "085"
 title: Ethereum block builder market share
-seo_title: "Ethereum block builders benchmark 2026, live builder market share"
+seo_title: "Ethereum block builders benchmark {{year}}, live builder market share"
 seo_description: "Live benchmark of who builds Ethereum blocks. Builder market share attributed via block extraData, cross-checked against MEV-Boost relay bidtraces."
 subtitle: Share of Ethereum mainnet blocks attributed to each block builder via the extraData self-label, cross-checked against relay bidtraces. Observational, no transactions sent.
 category: Trading

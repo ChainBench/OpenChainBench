@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 // and link unfurlers fetch them constantly. Without a revalidate the
 // image was regenerated (satori, ~1-2 s of CPU) on every request.
 export const revalidate = 86400;
-export const alt = `Best Solana trading apps 2026. Live leaderboard ranked by volume, commission${FILLS} and app store ratings.`;
+export const alt = `Best Solana trading apps. Live leaderboard ranked by volume, commission${FILLS} and app store ratings.`;
 export const size = OG_SIZE;
 export const contentType = "image/png";
 

@@ -3,7 +3,7 @@
 slug: pm-api-latency
 number: "038"
 title: Best prediction market API, ranked by live latency and uptime
-seo_title: "Best prediction market API 2026"
+seo_title: "Best prediction market API {{year}}"
 seo_description: "Is the Polymarket API up? Live uptime and latency for Polymarket, Kalshi, Limitless, Manifold, Myriad, PredictIt and Smarkets price endpoints."
 subtitle: Warm price endpoint latency of eight prediction market venue APIs from three regions, plus a live uptime panel that answers whether each API is up right now.
 

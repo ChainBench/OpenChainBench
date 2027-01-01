@@ -1,5 +1,5 @@
 slug: which-bridge-has-the-cheapest-usdc-fee
-question: "Which cross-chain bridge has the cheapest USDC transfer fee in 2026?"
+question: "Which cross-chain bridge has the cheapest USDC transfer fee in {{year}}?"
 short_answer: |
   OpenChainBench ranks six USDC routers (Mobula, Relay, LI.FI, deBridge, Across and Near Intents) on all in bridging cost (fee plus slippage plus destination gas) at $300 notional across the Solana, Base and Arbitrum corridors. The 24h p50 leader today is at openchainbench.com/benchmarks/bridge-fee; per corridor breakdown available on the same page.
 
@@ -37,7 +37,7 @@ related:
   - which-blockchain-has-cheapest-transaction-fees
   - which-evm-aggregator-has-the-fastest-quote
 
-seo_title: "Which cross-chain bridge has the cheapest USDC fee in 2026?"
+seo_title: "Which cross-chain bridge has the cheapest USDC fee in {{year}}?"
 seo_description: "OpenChainBench ranks six USDC routers (Mobula, Relay, LI.FI, deBridge, Across, Near Intents) on all in cost at $300 notional across Solana, Base and Arbitrum. Live 24h p50 leader on the bench page."
 status: live
 

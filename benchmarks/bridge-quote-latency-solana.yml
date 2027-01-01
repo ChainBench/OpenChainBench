@@ -3,7 +3,7 @@
 slug: bridge-quote-latency-solana
 number: "264"
 title: "Fastest Solana cross-chain bridge quote API, live ms ranking"
-seo_title: "Fastest Solana bridge quote API 2026: SOL to Base, Arbitrum, BNB, Ethereum"
+seo_title: "Fastest Solana bridge quote API {{year}}: SOL to Base, Arbitrum, BNB, Ethereum"
 seo_description: "Live p50 quote latency for cross-chain bridges leaving Solana. Mobula, Relay, LI.FI, deBridge, Across and Near Intents ranked on SOL to Base, Arbitrum, BNB and Ethereum, measured every five minutes."
 subtitle: Time to receive a usable cross-chain quote when the source is Solana, in milliseconds. Identical notional, measured every five minutes on SOL to Base, Arbitrum, BNB and Ethereum across Mobula, Relay, LI.FI, deBridge, Across and Near Intents.
 category: Bridges

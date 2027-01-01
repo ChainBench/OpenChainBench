@@ -3,7 +3,7 @@
 slug: wormhole-vaa-latency
 number: "101"
 title: Fastest Wormhole VAA finalization by source chain, live latency
-seo_title: "Fastest Wormhole VAA source chain 2026"
+seo_title: "Fastest Wormhole VAA source chain {{year}}"
 seo_description: "{{best_name}} leads Wormhole VAA finalization at {{best_p50}} (source-tx to Guardian quorum p50, 24h) across 20 source chains. Observed, not simulated."
 subtitle: Wall-clock seconds from a source-chain transaction being observed by the Guardian network to a Wormhole VAA reaching signing quorum, measured across 20 source chains via the public wormholescan indexer.
 

@@ -3,7 +3,7 @@
 slug: pm-ws-latency
 number: "114"
 title: Polymarket WebSocket latency, live connection and update speed from 3 regions
-seo_title: "Polymarket WebSocket latency 2026: connection time and update speed"
+seo_title: "Polymarket WebSocket latency {{year}}: connection time and update speed"
 seo_description: "How fast does the Polymarket WebSocket connect and deliver market updates? Live p50 from us-east, eu-west and Singapore measured continuously by OpenChainBench."
 subtitle: Connect-to-snapshot latency, inter-message update rate, and trade publication lag on the Polymarket WebSocket feed (ranked) and Kalshi WebSocket (measured, not ranked), probed from three regions 24 hours a day.
 

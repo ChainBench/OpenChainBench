@@ -36,6 +36,6 @@ related:
   - which-bridge-has-the-cheapest-usdc-fee
   - which-blockchain-has-cheapest-transaction-fees
 
-seo_title: "Cheapest bridge for USDC to Base 2026 live"
+seo_title: "Cheapest bridge for USDC to Base {{year}} live"
 seo_description: "OpenChainBench ranks six USDC routers (Mobula, Relay, LI.FI, deBridge, Across, Near Intents) on all in cost at $300 notional across Solana, Base and Arbitrum. Live per corridor breakdown on the bench page."
 status: live
