@@ -3,7 +3,7 @@
 slug: ws-head-latency-solana
 number: "088"
 title: Fastest Solana WebSocket slotSubscribe push, live slot-push lag across RPC providers
-seo_title: "Fastest Solana WebSocket RPC slotSubscribe push 2026"
+seo_title: "Fastest Solana WebSocket RPC slotSubscribe push {{year}}"
 seo_description: "{{best_name}} pushes the most Solana slots first over WebSocket, {{best_p50}} of the slots it received (24h), across the free keyless Solana cohort."
 subtitle: Share of Solana slots each keyless provider pushed first over WebSocket, raced per region from us-east, eu-west and Singapore.
 

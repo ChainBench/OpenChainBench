@@ -3,7 +3,7 @@
 slug: solana-rpc-ws
 number: "314"
 title: Fastest private Solana WebSocket push, per-slot race across keyed RPC providers
-seo_title: "Fastest Solana WebSocket RPC push 2026, private endpoints"
+seo_title: "Fastest Solana WebSocket RPC push {{year}}, private endpoints"
 seo_description: "{{best_name}} pushes the most Solana slots first over WebSocket, {{best_p50}} of those it received (24h), among Alchemy, Chainstack, FluxRPC, GetBlock and Quicknode."
 subtitle: Share of Solana slots each provider pushed first over WebSocket, per region, across API-key endpoints probed from us-east, eu-west and Singapore.
 

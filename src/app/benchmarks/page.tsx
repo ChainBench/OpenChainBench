@@ -19,11 +19,16 @@ const DESCRIPTION =
 // appends " · OpenChainBench" and the SERP cuts the tail. Writing the object
 // by hand skipped that rule and rendered 75 characters, and set the social
 // title to "All benchmarks", which says less than the page's own title.
-export const metadata: Metadata = pageMetadata({
-  path: "/benchmarks",
-  title: "Crypto infrastructure benchmarks 2026: RPC, perps, bridges",
-  description: DESCRIPTION,
-});
+// The year follows the render clock: a typed year read as last year's page
+// from 1 January on. generateMetadata runs per (re)render, a static
+// `metadata` object would keep the build year until the next deploy.
+export function generateMetadata(): Metadata {
+  return pageMetadata({
+    path: "/benchmarks",
+    title: `Crypto infrastructure benchmarks ${new Date().getUTCFullYear()}: RPC, perps, bridges`,
+    description: DESCRIPTION,
+  });
+}
 
 export default async function BenchmarksPage() {
   // Thin chain RPC benches (< 3 providers) are noindex on their own page;

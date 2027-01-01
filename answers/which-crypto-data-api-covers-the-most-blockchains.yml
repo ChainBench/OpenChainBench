@@ -1,5 +1,5 @@
 slug: which-crypto-data-api-covers-the-most-blockchains
-question: "Which crypto data API covers the most blockchains in 2026?"
+question: "Which crypto data API covers the most blockchains in {{year}}?"
 short_answer: |
   {{best_name}} currently leads the asset-registry coverage leaderboard at {{best_p50}} unique mainnets, measured live every 6 hours from each provider's own registry endpoint across CoinGecko, CoinPaprika, Mobula and CoinStats. DEX-pool coverage is a different question with a separate leaderboard (GeckoTerminal, Codex, DefiLlama, DexPaprika).
 
@@ -39,7 +39,7 @@ related:
   - which-prediction-market-data-api-is-the-freshest
   - which-crypto-oracle-is-the-most-accurate
 
-seo_title: "Which crypto data API covers the most blockchains in 2026?"
+seo_title: "Which crypto data API covers the most blockchains in {{year}}?"
 seo_description: "{{best_name}} leads the asset-registry coverage leaderboard at {{best_p50}} unique mainnets across CoinGecko, CoinPaprika, Mobula and CoinStats, audited every 6 hours by OpenChainBench. Separate DEX-indexing leaderboard for GeckoTerminal, Codex, DefiLlama and DexPaprika."
 status: live
 

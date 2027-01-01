@@ -1,5 +1,5 @@
 slug: which-solana-rpc-lands-the-most-transactions
-question: "Which Solana RPC provider lands the most transactions in 2026?"
+question: "Which Solana RPC provider lands the most transactions in {{year}}?"
 short_answer: |
   {{best_name}} currently leads Solana transaction landing latency at {{best_p50}} (p50, 24h), the lowest slot-delta between transaction submission and confirmation across the measured RPC field.
 
@@ -33,6 +33,6 @@ related:
   - which-blockchain-has-cheapest-transaction-fees
   - which-l1-has-the-fastest-finality
 
-seo_title: "Which Solana RPC provider lands the most transactions in 2026?"
+seo_title: "Which Solana RPC provider lands the most transactions in {{year}}?"
 seo_description: "{{best_name}} leads Solana transaction landing at {{best_p50}} slot delta (p50, 24h) measured live by OpenChainBench. Methodology, regional probes and limitations on this page."
 status: draft

@@ -3,7 +3,7 @@
 slug: network-fees
 number: "031"
 title: Cheapest blockchain transaction fee, live across L1 and L2 chains
-seo_title: "Cheapest crypto transaction fee 2026"
+seo_title: "Cheapest crypto transaction fee {{year}}"
 seo_description: "Cheapest blockchain transaction fee in USD, live across {{count}} L1 and L2 chains: Solana, Base, Optimism, Arbitrum, BNB, Stellar ranked, L1 data fee included for rollups."
 subtitle: "Live USD cost of one native token transaction on {{count}} Layer 1 and Layer 2 chains, refreshed every 30 seconds."
 

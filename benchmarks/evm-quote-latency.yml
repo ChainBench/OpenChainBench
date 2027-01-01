@@ -3,7 +3,7 @@
 slug: evm-quote-latency
 number: "033"
 title: Fastest EVM swap quote API
-seo_title: "Fastest EVM swap quote API 2026"
+seo_title: "Fastest EVM swap quote API {{year}}"
 seo_description: "Live p50/p90/p99 latency for major EVM swap quote APIs measured every minute on a rotating token basket."
 subtitle: Wall clock p50 latency of GET /quote per provider, measured every minute on a 6 pair basket across 5 chains.
 

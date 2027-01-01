@@ -40,7 +40,7 @@ CHAINS = {
     "unichain":  {"num": "059", "label": "Unichain",  "providers": ["publicnode", "drpc", "1rpc", "tenderly", "unichain-official"]},
     "taiko":     {"num": "061", "label": "Taiko",     "providers": ["publicnode", "drpc", "tenderly", "taiko-official"]},
     "berachain": {"num": "062", "label": "Berachain", "providers": ["publicnode", "drpc", "tenderly", "berachain-official"]},
-    # seo_label keeps "Fastest free zkSync RPC 2026" inside the 26-31
+    # seo_label keeps "Fastest free zkSync RPC {{year}}" inside the 26-31
     # char window ("zkSync Era" pushes it to 32).
     "zksync":    {"num": "063", "label": "zkSync Era", "seo_label": "zkSync", "providers": ["drpc", "1rpc", "tenderly", "zksync-official"]},
     "cronos":    {"num": "064", "label": "Cronos",    "providers": ["publicnode", "drpc", "1rpc", "cronos-official"]},
@@ -373,8 +373,11 @@ def gen_chain(chain, cfg, providers_meta):
     n = len(cfg["providers"])
 
     title = f"Fastest free {label} RPC, live no-key endpoint latency"
-    seo_title = f"Fastest free {cfg.get('seo_label', label)} RPC 2026"
-    assert 26 <= len(seo_title) <= 31, f"{chain}: seo_title is {len(seo_title)} chars: {seo_title!r}"
+    # {{year}} renders to the current year: a typed year goes stale on
+    # 1 January. The length window is checked on the rendered form.
+    seo_title = f"Fastest free {cfg.get('seo_label', label)} RPC {{{{year}}}}"
+    rendered_len = len(seo_title.replace("{{year}}", "2027"))
+    assert 26 <= rendered_len <= 31, f"{chain}: seo_title renders to {rendered_len} chars: {seo_title!r}"
     seo_desc = (
         f"{{{{best_name}}}} leads free {label} RPC at {{{{best_p50}}}} "
         f"(eth_blockNumber p50, 24h). {n} no-key providers measured every 15s from 3 regions."

@@ -1187,8 +1187,13 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   //       basedbot cross-chain totals, kiloex, socket, 4 archived chains
   //       out of 273, bench 284 retired.
   // v261: bench 030 adds HyperPodium.
-  // v262: Nano joins bench 031 network-fees as an L1 row (no dimensions).
-  ["bench-unfiltered-v262", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v262: year labels follow the render clock: 72 seo_titles and 3 FAQ
+  //       questions say {{year}}, 4 H1 titles drop the typed 2026.
+  // v263: review of #4010: draft placeholders resolve {{year}}; Solana and rpc-capabilities FAQ corrected.
+  // v264: review of #4012: Lava out of rpc-capabilities and rpc-reliability (hosts closed); Solana answer counts use {{count}}.
+  // v265: review of #4013: rpc-reliability cohort derived, Arbitrum finding reworded, Lava product retired.
+  // v266: Nano joins bench 031 network-fees as an L1 row (no dimensions).
+  ["bench-unfiltered-v266", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1652,18 +1657,22 @@ const loadAllBenchmarksCached = hourlyCache(
   // v242: lockstep with bench-unfiltered-v249 (BlockReq joins six public RPC cohorts).
   // v243: lockstep with bench-unfiltered-v250 (bench 083 ranks zero incidents).
   // v244: lockstep with bench-unfiltered-v251 (privacy labels).
-  // v245: lockstep with bench-unfiltered-v252 (size median).
-  // v246: lockstep with bench-unfiltered-v253 (size median).
+  // v245: lockstep with bench-unfiltered-v252.
+  // v246: lockstep with bench-unfiltered-v253.
   // v247: lockstep with bench-unfiltered-v254 (ledger columns).
-  // v248: lockstep with bench-unfiltered-v255 (size median).
+  // v248: lockstep with bench-unfiltered-v255.
   // v249: lockstep with bench-unfiltered-v256 (BlockVectra joins the Sonic and Berachain public RPC cohorts).
   // v250: lockstep with bench-unfiltered-v257 (bench 007 Variational).
   // v251: lockstep with bench-unfiltered-v258 (bench 335 nano-rpc).
   // v252: lockstep with bench-unfiltered-v259 (dead RPC providers and benches).
   // v253: lockstep with bench-unfiltered-v260 (non-RPC cleanup).
   // v254: lockstep with bench-unfiltered-v261 (bench 030 adds HyperPodium).
-  // v255: lockstep with bench-unfiltered-v262 (Nano joins bench 031).
-  ["all-benchmarks-v255", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v255: lockstep with bench-unfiltered-v262 (year labels).
+  // v256: lockstep with bench-unfiltered-v263.
+  // v257: lockstep with bench-unfiltered-v264.
+  // v258: lockstep with bench-unfiltered-v265.
+  // v259: lockstep with bench-unfiltered-v266 (Nano joins bench 031).
+  ["all-benchmarks-v259", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(() => orPartialList(loadAllBenchmarksCached));
@@ -2004,16 +2013,20 @@ const loadBenchmarkFiltered = unstable_cache(
   // v156: lockstep with bench-unfiltered-v249 (BlockReq joins six public RPC cohorts).
   // v157: lockstep with bench-unfiltered-v250 (bench 083 ranks zero incidents).
   // v158: lockstep with bench-unfiltered-v251 (privacy labels).
-  // v159: lockstep with bench-unfiltered-v252 (size median).
-  // v160: lockstep with bench-unfiltered-v253 (size median).
+  // v159: lockstep with bench-unfiltered-v252.
+  // v160: lockstep with bench-unfiltered-v253.
   // v161: lockstep with bench-unfiltered-v254 (ledger columns).
-  // v162: lockstep with bench-unfiltered-v255 (size median).
+  // v162: lockstep with bench-unfiltered-v255.
   // v163: lockstep with bench-unfiltered-v256 (BlockVectra joins the Sonic and Berachain public RPC cohorts).
   // v164: lockstep with bench-unfiltered-v257 (bench 007 Variational).
   // v165: lockstep with bench-unfiltered-v258 (bench 335 nano-rpc).
   // v166: lockstep with bench-unfiltered-v259 (dead RPC providers and benches).
   // v167: lockstep with bench-unfiltered-v260 (non-RPC cleanup).
-  ["bench-filters-v167", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v168: lockstep with bench-unfiltered-v262 (year labels).
+  // v169: lockstep with bench-unfiltered-v263.
+  // v170: lockstep with bench-unfiltered-v264.
+  // v171: lockstep with bench-unfiltered-v265.
+  ["bench-filters-v171", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 

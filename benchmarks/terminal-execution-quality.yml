@@ -2,8 +2,8 @@
 
 slug: terminal-execution-quality
 number: "279"
-title: "Trading terminal execution quality 2026: what a swap costs once the app's own fee is removed"
-seo_title: "Trading terminal execution quality 2026, app fee removed"
+title: "Trading terminal execution quality: what a swap costs once the app's own fee is removed"
+seo_title: "Trading terminal execution quality {{year}}, app fee removed"
 seo_description: "{{best_name}} loses the least per swap with its own fee removed: {{best_p50}} median (p50, 24h) across {{count}} trading apps and Telegram bots, read on-chain. What is left is network, pool and protocol cost: how the app routes, not what it charges."
 subtitle: Value lost per swap with the app's own fee removed, on every trading terminal, wallet app and Telegram bot we read on-chain. The fee is a published price. What is left, priority fee and tips, the pool's LP fee and price impact, launchpad and router cuts, is the app's routing. Subtracted on each swap before any median is taken. Rolling 24 hours.
 

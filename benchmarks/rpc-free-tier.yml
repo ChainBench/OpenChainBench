@@ -3,7 +3,7 @@
 slug: rpc-free-tier
 number: "283"
 title: Most requests a free RPC plan buys, across 13 providers
-seo_title: "Best free RPC provider 2026: how far each free plan goes"
+seo_title: "Best free RPC provider {{year}}: how far each free plan goes"
 seo_description: "How many requests a month each free RPC plan actually buys. Alchemy, Infura, Ankr, dRPC, Chainstack and 8 more, converted from credits into requests."
 subtitle: How many requests of a real workload each provider's free plan allowance buys in a month, once credits, Compute Units and Request Units are converted into the requests they actually pay for.
 

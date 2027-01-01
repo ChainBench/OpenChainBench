@@ -159,5 +159,6 @@ export const config = {
     "/products/routescan",
     "/products/bankr",
     "/products/soneium-official",
+    "/products/lava",
   ],
 };

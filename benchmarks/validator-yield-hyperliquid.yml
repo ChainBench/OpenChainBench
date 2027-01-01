@@ -3,7 +3,7 @@
 slug: validator-yield-hyperliquid
 number: "115"
 title: "Hyperliquid validator leaderboard: live net APR, uptime, commission"
-seo_title: "Best Hyperliquid validators 2026: yield, commission, uptime ranked"
+seo_title: "Best Hyperliquid validators {{year}}: yield, commission, uptime ranked"
 seo_description: "Live Hyperliquid validator leaderboard ranked by net APR. All 34 validators tracked: net yield in bps, commission rate, uptime %, delegated stake in USD. Updated every 5 minutes from /info validatorSummaries."
 subtitle: Per-validator net yield (predictedApr.day × uptime) in basis points across all 34 Hyperliquid validators. Ranked by net APR; commission and uptime shown as secondary columns.
 category: Blockchains

@@ -21,11 +21,16 @@ import { hubDateModified, datedCollectionLd } from "@/lib/hub-dates";
 const DESCRIPTION =
   "Live benchmark rankings for crypto data APIs: price feed latency and accuracy, token metadata coverage, wallet labels, DEX chain coverage, and NFT data quality.";
 
-export const metadata: import("next").Metadata = pageMetadata({
-  path: "/data-api",
-  title: "Best Crypto Data API 2026, ranked by benchmark",
-  description: DESCRIPTION,
-});
+// The year follows the render clock: a typed year read as last year's page
+// from 1 January on. generateMetadata runs per (re)render, a static
+// `metadata` object would keep the build year until the next deploy.
+export function generateMetadata(): import("next").Metadata {
+  return pageMetadata({
+    path: "/data-api",
+    title: `Best Crypto Data API ${new Date().getUTCFullYear()}, ranked by benchmark`,
+    description: DESCRIPTION,
+  });
+}
 
 export const revalidate = 3600;
 
