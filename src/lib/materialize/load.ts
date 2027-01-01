@@ -1848,6 +1848,22 @@ async function tryLoadLive(
   }
 }
 
+/** The render-clock year in a draft's editorial text. A draft has no data
+ *  to render the other placeholders against, but its title and FAQ carry
+ *  {{year}}, and /rss.xml and the page title read them as they are. */
+function withYear<T extends object>(editorial: T): T {
+  const year = String(new Date().getUTCFullYear());
+  const sub = (v: unknown): unknown =>
+    typeof v === "string"
+      ? v.replace(/\{\{\s*year\s*\}\}/gi, year)
+      : Array.isArray(v)
+        ? v.map(sub)
+        : v && typeof v === "object"
+          ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, sub(x)]))
+          : v;
+  return sub(editorial) as T;
+}
+
 function draftBenchmark(
   spec: Spec,
   editorial: Omit<Benchmark, "results" | "extras" | "sampleSize" | "lastRunAt">
@@ -1869,7 +1885,7 @@ function draftBenchmark(
     endpoint: p.endpoint,
   }));
   return {
-    ...editorial,
+    ...withYear(editorial),
     status: "draft",
     results,
     extras: { series24h: {}, regions: {} },
