@@ -3,7 +3,7 @@
 slug: aggregator-head-lag-complete
 number: "316"
 title: Fastest crypto price API, first complete trade report across 6 data providers
-seo_title: "Fastest crypto price API 2026: first complete trade, by chain"
+seo_title: "Fastest crypto price API {{year}}: first complete trade, by chain"
 seo_description: "{{best_name}} sent the first complete, checked report on {{best_p50}} of Base trades (24h): USD price, value, maker, DEX and side. Six feeds raced per trade."
 subtitle: Share of trades on which each data provider sent the first complete report, with the USD price, the USD value, the maker, the DEX and the side, cross-checked against the chain and the other feeds. Raced per trade for Mobula, Codex, Serialized, OKX, Birdeye and Metastreams on Base, BNB Chain, Solana and Robinhood Chain.
 

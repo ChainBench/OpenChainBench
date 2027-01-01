@@ -3,7 +3,7 @@
 slug: pm-rate-limits
 number: "037"
 title: Prediction market API rate limits, tested with a daily ramp
-seo_title: "Prediction market API rate limits 2026"
+seo_title: "Prediction market API rate limits {{year}}"
 seo_description: "Prediction market API rate limits measured live: daily request ramp against Polymarket, Kalshi, Limitless, Manifold, Myriad, PredictIt, Smarkets and Metaculus."
 subtitle: Warm latency on book, price and list endpoints of eight prediction market venue APIs, plus a daily rate limit ramp that records added latency and throttle onset per request tier.
 

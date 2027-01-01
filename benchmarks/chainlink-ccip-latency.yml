@@ -3,7 +3,7 @@
 slug: chainlink-ccip-latency
 number: "103"
 title: Fastest Chainlink CCIP source chain by end-to-end delivery latency
-seo_title: "Fastest Chainlink CCIP source chain 2026"
+seo_title: "Fastest Chainlink CCIP source chain {{year}}"
 seo_description: "{{best_name}} leads Chainlink CCIP end-to-end delivery at {{best_p50}} (source-tx to destination execution p50, 24h) across CCIP source chains. Observed, not simulated."
 subtitle: Wall-clock seconds from a source-chain transaction to destination-chain execution for a Chainlink CCIP message, measured across CCIP source chains via the public CCIP Tools API.
 

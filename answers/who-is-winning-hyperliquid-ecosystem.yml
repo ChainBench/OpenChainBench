@@ -1,12 +1,12 @@
 slug: who-is-winning-hyperliquid-ecosystem
-question: "Who is winning the Hyperliquid ecosystem in 2026?"
+question: "Who is winning the Hyperliquid ecosystem in {{year}}?"
 short_answer: |
   {{best_name}} currently leads the Hyperliquid builder revenue leaderboard at {{best_p50}} on the last complete UTC day, measured by OpenChainBench from Hyperliquid's public per-builder daily fills feed across all {{count}} tracked frontends.
 
 benchmark: hyperliquid-frontends
 
 intro: |
-  Hyperliquid is the derivatives narrative of 2026 but the frontend cohort question is systematically undercovered: which application actually owns the trader relationship and captures the revenue that comes with it. Aggregate volume figures from Hyperliquid itself do not decompose by frontend. Third-party dashboards vary in methodology and sometimes double-count builder code claims. OpenChainBench runs a local Hyperliquid node and tails every fill on mainnet, decomposes builder revenue by frontend, and publishes the full frontend leaderboard live. This page answers the ecosystem-level question every Hyperliquid observer eventually asks: who is winning, by how much, and how concentrated is the revenue.
+  Hyperliquid is the derivatives narrative of this cycle but the frontend cohort question is systematically undercovered: which application actually owns the trader relationship and captures the revenue that comes with it. Aggregate volume figures from Hyperliquid itself do not decompose by frontend. Third-party dashboards vary in methodology and sometimes double-count builder code claims. OpenChainBench runs a local Hyperliquid node and tails every fill on mainnet, decomposes builder revenue by frontend, and publishes the full frontend leaderboard live. This page answers the ecosystem-level question every Hyperliquid observer eventually asks: who is winning, by how much, and how concentrated is the revenue.
 
 methodology: |
   Hyperliquid publishes one CSV per builder address and UTC day with every fill that carried that builder code, its notional and its builder fee. The harness downloads each file once the day is published and aggregates builder fee revenue by frontend for the last complete UTC day and the 7 and 30 days ending on it. Wallet identities behind builder codes come from a hand-curated registry (openchainbench.com/hyperliquid) so the mapping from raw builder code to human-readable frontend is transparent and auditable. Rankings expose builder_revenue_usd per frontend as a Prometheus gauge; the leaderboard reads the 24h window and re-orders every scrape cycle.
@@ -26,7 +26,7 @@ faq:
     a: "Extremely concentrated. The top 5 frontends capture the overwhelming majority of daily ecosystem builder revenue; the remaining tracked frontends share what is left. Distribution matches the pattern of most crypto attention markets (few winners take most of the pie) and the cumulative share chart on the hub page shows the honest curve."
   - q: "What is a builder code and how is it credited?"
     a: "Any application routing orders to Hyperliquid can attach a builder code to its trades. Hyperliquid's exchange settles a portion of the taker fee to the wallet designated by that builder code. OpenChainBench reads the per-builder fills feed Hyperliquid publishes for every UTC day and aggregates it by the mapping in the transparent frontend registry. That is why the ranking is reproducible: the feed is public and keyless, and the registry is a file in the open repo."
-  - q: "Which frontends are gaining share in 2026?"
+  - q: "Which frontends are gaining share in {{year}}?"
     a: "The bench page publishes 7d and 30d trend windows alongside the 24h leaderboard. Watching the deltas reveals which frontends are compounding growth (usually the ones with mobile-first UX and a deep pre-existing user base) versus which are losing share to newer entrants. The trend-window ranks change more slowly than the 24h ranks; a frontend consistently in the 7d top 5 is winning the ecosystem in a way that a one-day spike is not."
   - q: "How is this different from Hyperliquid's own volume dashboard?"
     a: "Hyperliquid publishes aggregate volume, not builder revenue by frontend. Third-party dashboards attempt the decomposition but vary in methodology. OpenChainBench runs its own Hyperliquid node, uses the onchain builder-code data as ground truth, and publishes the leaderboard under CC-BY-4.0 with an open registry. The result is a reproducible answer to the ecosystem-level question that Hyperliquid's own dashboard does not decompose."
@@ -36,6 +36,6 @@ related:
   - which-hyperliquid-frontend-generates-the-most-hip3-revenue
   - which-perp-dex-has-the-lowest-fees
 
-seo_title: "Who is winning the Hyperliquid ecosystem 2026, live"
+seo_title: "Who is winning the Hyperliquid ecosystem {{year}}, live"
 seo_description: "{{best_name}} leads at {{best_p50}} (24h) on the OpenChainBench Hyperliquid builder revenue leaderboard. {{ranked_count}} frontends tracked from Hyperliquid's public per-builder fills feed."
 status: live

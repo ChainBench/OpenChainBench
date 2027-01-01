@@ -83,5 +83,5 @@ related:
   - manifold-markets-vs-polymarket
   - polymarket-vs-kalshi-resolution-speed
 
-seo_title: "Best prediction market API for developers 2026"
+seo_title: "Best prediction market API for developers {{year}}"
 seo_description: "Polymarket: WebSocket, deepest CLOB, {{p50:polymarket}} p50. Kalshi: documented contract, CFTC-regulated. Manifold: 500 req/min, bot-friendly. Current leader: {{best_name}} at {{best_p50}}. OCB live bench."

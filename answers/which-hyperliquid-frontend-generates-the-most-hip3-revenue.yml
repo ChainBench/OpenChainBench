@@ -1,5 +1,5 @@
 slug: which-hyperliquid-frontend-generates-the-most-hip3-revenue
-question: "Which Hyperliquid HIP-3 deployer generates the most revenue in 2026?"
+question: "Which Hyperliquid HIP-3 deployer generates the most revenue in {{year}}?"
 short_answer: |
   {{best_name}} leads {{ranked_count}} live HIP-3 dexes on Hyperliquid at {{best_p50}} of notional traded over the last 24 hours. Deployer fee revenue itself is not published by the chain's public endpoints, so the ranking is by volume, the base every deployer's fee cut is taken from.
 

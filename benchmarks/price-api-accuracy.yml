@@ -3,7 +3,7 @@
 slug: price-api-accuracy
 number: "305"
 title: "Crypto price API accuracy: how far each feed sits from the exchange price"
-seo_title: "Crypto price API accuracy 2026: gap to the exchange price"
+seo_title: "Crypto price API accuracy {{year}}: gap to the exchange price"
 seo_description: "{{best_name}} prints closest to the exchange price: {{best_p50}} median gap on nine majors, each answer scored live against the exchange mid of the same moment."
 subtitle: Basis points between the USD price a market-data API publishes and the exchange mid of the same moment, on BTC, ETH, SOL, BNB, XRP, ADA, DOGE, AVAX and LINK.
 

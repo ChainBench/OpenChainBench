@@ -39,7 +39,8 @@ const FALLBACK_DESCRIPTION =
 
 // 57 characters. page-metadata ships hub titles without the brand
 // suffix, so this is the full SERP string.
-const TITLE = "Prediction market leaderboard 2026: open interest";
+// The year follows the render clock (generateMetadata runs per render).
+const title = () => `Prediction market leaderboard ${new Date().getUTCFullYear()}: open interest`;
 
 // Same numbers as the lede and the table, read from the same cohort.
 // 158 characters at most: the SERP truncates beyond that.
@@ -64,6 +65,7 @@ function leaderByOi(cohort: PmCohortSummary) {
 
 export async function generateMetadata(): Promise<import("next").Metadata> {
   const cohort = await fetchPmCohort();
+  const TITLE = title();
   return {
     ...pageMetadata({
       path: "/prediction-markets",

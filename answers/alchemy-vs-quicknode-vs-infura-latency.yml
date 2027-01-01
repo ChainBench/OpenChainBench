@@ -1,5 +1,5 @@
 slug: alchemy-vs-quicknode-vs-infura-latency
-question: "Alchemy vs Quicknode vs Infura, which has the lowest RPC latency in 2026?"
+question: "Alchemy vs Quicknode vs Infura, which has the lowest RPC latency in {{year}}?"
 short_answer: |
   OpenChainBench probes Alchemy, Quicknode and Infura alongside Chainstack, Ankr and Helius from three regions on identical eth_getBlockByNumber calls. Cross-provider leadership swings by chain and region: Quicknode usually wins US-East on the majors, Chainstack often leads Singapore on BNB and Polygon, and Helius is the Solana leg. Live 24h ranking at openchainbench.com/benchmarks/rpc-keyed-latency.
 
@@ -38,6 +38,6 @@ related:
   - which-l1-has-the-fastest-finality
   - which-solana-rpc-lands-the-most-transactions
 
-seo_title: "Alchemy vs Quicknode vs Infura RPC latency, live 2026"
+seo_title: "Alchemy vs Quicknode vs Infura RPC latency, live {{year}}"
 seo_description: "OpenChainBench ranks Alchemy, Quicknode and Infura alongside Chainstack, Ankr and Helius on identical eth_getBlockByNumber probes from three regions. Live per chain and per region leaders on the bench page."
 status: live

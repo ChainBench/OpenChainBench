@@ -3,7 +3,7 @@
 slug: explorer-chain-coverage
 number: "068"
 title: Block explorer chain coverage, registered vs fresh-indexed
-seo_title: "Best block explorer API chains 2026"
+seo_title: "Best block explorer API chains {{year}}"
 seo_description: "Block explorer APIs ranked by chains with a working indexer, probe-verified daily against each vendor's own registry. Blockscout, Etherscan, Routescan, Blockchair."
 subtitle: Chains where each block explorer family serves a working indexer, probed daily against the vendor's own machine-readable registry, with a separate view over the 50 most active mainnets.
 category: Explorers

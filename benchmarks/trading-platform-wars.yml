@@ -3,7 +3,7 @@
 slug: trading-platform-wars
 number: "201"
 title: "Trading terminal leaderboard: what GMGN, Axiom, Fomo and Terminal route and what they charge"
-seo_title: "Trading terminal volume and fees 2026: GMGN vs Axiom vs Fomo"
+seo_title: "Trading terminal volume and fees {{year}}: GMGN vs Axiom vs Fomo"
 seo_description: "{{best_name}} leads trading terminals with {{best_p50}} routed in a day. Volume, fee revenue and observed take rate for {{count}} terminals, per chain or across all."
 subtitle: Routed volume, fee revenue and observed take rate per trading terminal, over one day, seven days or thirty, on one chain or across every chain.
 

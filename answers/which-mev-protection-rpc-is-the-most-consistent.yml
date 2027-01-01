@@ -30,6 +30,6 @@ related:
   - drpc-vs-publicnode-vs-1rpc
   - alchemy-vs-quicknode-vs-infura-latency
 
-seo_title: "Most consistent MEV protection RPC 2026"
+seo_title: "Most consistent MEV protection RPC {{year}}"
 seo_description: "Which MEV protection RPC has the flattest latency tail? Blink, MEV Blocker, Flashbots Protect and 4 more compared on p99 vs p50, measured live and keyless."
 status: live

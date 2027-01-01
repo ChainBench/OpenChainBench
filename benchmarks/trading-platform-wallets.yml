@@ -3,7 +3,7 @@
 slug: trading-platform-wallets
 number: "232"
 title: "Daily active wallets per trading terminal: Fomo vs Axiom vs pump.fun vs GMGN"
-seo_title: "Daily active wallets by trading terminal 2026"
+seo_title: "Daily active wallets by trading terminal {{year}}"
 seo_description: "{{best_name}} leads trading terminals with {{best_p50}} distinct wallets in a day. Fomo, Axiom, GMGN and pump.fun ranked per chain."
 subtitle: Distinct wallets that traded through each terminal in one complete day, counted per chain rather than pooled, with swaps per wallet and volume per wallet beside the count.
 
