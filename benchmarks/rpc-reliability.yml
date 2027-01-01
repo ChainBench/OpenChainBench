@@ -193,19 +193,6 @@ providers:
       sample_size: sum(increase(rpc_integrity_check_total{provider="nodies",region="eu-west"}[24h]))
       series: sum(increase(rpc_integrity_check_total{provider="nodies",region="eu-west",result=~"error|disagree"}[1h])) + sum(increase(rpc_hash_mismatch_total{provider="nodies",region="eu-west"}[1h]))
 
-  - slug: lava
-    name: Lava
-    tag: Decentralized RPC mesh (ETH + Arbitrum no-key)
-    formula: "Incidents in 24h (eu-west) on Ethereum and Arbitrum: integrity checks (USDC eth_getLogs count, eth_getBalance bytes) that errored or diverged from the cross-provider majority, plus block-hash quorum disagreements."
-    queries:
-      p50: sum(increase(rpc_integrity_check_total{provider="lava",region="eu-west",result=~"error|disagree"}[24h])) + sum(increase(rpc_hash_mismatch_total{provider="lava",region="eu-west"}[24h]))
-      p90: avg(quantile_over_time(0.90, rpc_consensus_lag_blocks{provider="lava",region="eu-west"}[24h]))
-      p99: avg(quantile_over_time(0.99, rpc_consensus_lag_blocks{provider="lava",region="eu-west"}[24h]))
-      mean: avg(avg_over_time(rpc_consensus_lag_blocks{provider="lava",region="eu-west"}[24h]))
-      success: sum(increase(rpc_integrity_check_total{provider="lava",region="eu-west",result="ok"}[24h])) / sum(increase(rpc_integrity_check_total{provider="lava",region="eu-west"}[24h]))
-      sample_size: sum(increase(rpc_integrity_check_total{provider="lava",region="eu-west"}[24h]))
-      series: sum(increase(rpc_integrity_check_total{provider="lava",region="eu-west",result=~"error|disagree"}[1h])) + sum(increase(rpc_hash_mismatch_total{provider="lava",region="eu-west"}[1h]))
-
   - slug: meowrpc
     name: MeowRPC
     tag: Free public RPC (ETH + Arbitrum)
