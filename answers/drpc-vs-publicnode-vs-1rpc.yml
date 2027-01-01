@@ -1,25 +1,25 @@
 slug: drpc-vs-publicnode-vs-1rpc
 question: "dRPC vs PublicNode vs 1RPC, which no-key public RPC is fastest?"
 short_answer: |
-  Between the three providers, dRPC and PublicNode trade the top two spots by chain and region; 1RPC was delisted 2026-07-09 for a sustained sub-13% success rate and is pinned below the ranked table. On the wider 15-provider board, chain-official gateways (Binance, Base, Avalanche) often post faster aggregate p50. Live per-chain and per-region ranking at openchainbench.com/benchmarks/rpc-capabilities.
+  Between the three providers, dRPC and PublicNode trade the top two spots by chain and region; 1RPC was delisted 2026-07-09 for a sustained sub-13% success rate and is pinned below the ranked table. On the wider {{declared_count}}-provider board, chain-official gateways (Binance, Base, Avalanche) often post faster aggregate p50. Live per-chain and per-region ranking at openchainbench.com/benchmarks/rpc-capabilities.
 
 benchmark: rpc-capabilities
 
 intro: |
-  Developers picking a no-key public RPC face three defaults recommended by Chainlist blurbs and vendor cross-promo posts. dRPC advertises a consensus-checked decentralized mesh; PublicNode ships an Allnodes-operated footprint across 70+ chains; 1RPC pitches a privacy-preserving gateway from Automata Network. Every one of those descriptions is a marketing frame. What actually matters when a contract call round-trips through the wire is p50 latency, p99 tail, and Success rate under real measurement conditions. This page ranks dRPC, PublicNode and 1RPC head to head on the same eth_getBlockByNumber probe against 10 EVM chains from three regions, and shows which provider actually earns its default recommendation.
+  Developers picking a no-key public RPC face three defaults recommended by Chainlist blurbs and vendor cross-promo posts. dRPC advertises a consensus-checked decentralized mesh; PublicNode ships an Allnodes-operated footprint across 70+ chains; 1RPC pitches a privacy-preserving gateway from Automata Network. Every one of those descriptions is a marketing frame. What actually matters when a contract call round-trips through the wire is p50 latency, p99 tail, and Success rate under real measurement conditions. This page ranks dRPC, PublicNode and 1RPC head to head on the same eth_getBlockByNumber probe on every EVM chain the bench covers, from three regions, and shows which provider actually earns its default recommendation.
 
 methodology: |
   Every 60 seconds the harness sends `{"jsonrpc":"2.0","method":"eth_getBlockByNumber","params":["latest",false]}` against each provider's no-key endpoint on every chain they support, from us-east, eu-west and sgp replicas. Latency is a client-side time.Now() delta around the round-trip, recorded only for successful calls, exposed as gauge + histogram. p50/p90/p99 are computed via Prometheus quantile_over_time over the last 24h and averaged across regions for the headline. Call-result classification (ok, http_err, jsonrpc_err, stale, timeout) drives a companion Success column so a mostly failing provider never posts a fast p50 out of its rare successes. Providers with under 5 percent success get their latency series dropped from the ranking and pinned below the table as unresponsive.
 
 limitations:
-  - "Chain coverage differs. dRPC and PublicNode cover most of the 10 measured chains; 1RPC covers a smaller subset. The All chains tab averages each provider over the chains they actually serve, which lets universal providers compare meaningfully against single-chain specialists. The head-to-head this page focuses on is the intersection where all three compete."
+  - "Chain coverage differs. dRPC and PublicNode cover most of the measured chains; 1RPC covers a smaller subset. The All chains tab averages each provider over the chains they actually serve, which lets universal providers compare meaningfully against single-chain specialists. The head-to-head this page focuses on is the intersection where all three compete."
   - "Latency is conditional on success. A provider failing 30 percent of calls but returning the successes fast will show a fast p50 with a low Success column. The two columns must be read together."
   - "1RPC 2025 to 2026 has struggled with low ok-rate on several chains, sometimes under 15 percent success at minimal load. That does not make 1RPC objectively bad for every workload but does mean the flat p50 leaderboard is not the right ranking for it; the Success column is."
   - "Geography matters. Each of the three providers has a different termination footprint and the per-region breakdown reveals where each wins. The cross-region average obscures that."
 
 faq:
   - q: "Which no-key public RPC is fastest right now, dRPC, PublicNode or 1RPC?"
-    a: "On the aggregate 15-provider board a chain-official gateway (Binance, Base, Avalanche) usually posts the fastest p50, not the multi-chain trio. Between the three named providers dRPC and PublicNode trade places by chain and region; 1RPC was delisted on 2026-07-09 for sub-13 percent success rate and is pinned below the ranked table. Live per chain and per region breakdown is at openchainbench.com/benchmarks/rpc-capabilities."
+    a: "On the aggregate {{declared_count}}-provider board a chain-official gateway (Binance, Base, Avalanche) usually posts the fastest p50, not the multi-chain trio. Between the three named providers dRPC and PublicNode trade places by chain and region; 1RPC was delisted on 2026-07-09 for sub-13 percent success rate and is pinned below the ranked table. Live per chain and per region breakdown is at openchainbench.com/benchmarks/rpc-capabilities."
   - q: "Why does 1RPC show fast latency but a low Success rate?"
     a: "The privacy-preserving gateway introduces additional processing between the client and the underlying node, and 1RPC has run into rate-limit and staleness issues at minimal probe load in 2025 to 2026. Because latency is recorded only on successful calls, the fast p50 hides how often a request would have failed in production. Read the Success column before ranking 1RPC alongside dRPC and PublicNode."
   - q: "Does dRPC's consensus-checking add latency compared to PublicNode?"
@@ -37,5 +37,5 @@ related:
   - alchemy-vs-quicknode-vs-infura-latency
 
 seo_title: "dRPC vs PublicNode vs 1RPC no-key RPC latency {{year}}"
-seo_description: "OpenChainBench ranks dRPC, PublicNode and 1RPC alongside 12 other no-key public RPCs on identical probes from three regions across 10 EVM chains. Live ranking on the bench page."
+seo_description: "OpenChainBench ranks dRPC, PublicNode and 1RPC alongside the other no-key public RPCs on identical probes from three regions. Live ranking on the bench page."
 status: live
