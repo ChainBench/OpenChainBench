@@ -9,7 +9,7 @@ Two honest numbers per provider, once per day:
 | Number | Meaning | How |
 |---|---|---|
 | **listed** | Chains the vendor self-declares via a machine-readable catalog endpoint | One catalog call per provider |
-| **verified** | Chains where the vendor's portfolio API returned a real balance for the shared test-address set | 1 EVM sweep call + up to 129 probe calls per provider, one per distinct address (CoinStats: one per entry it lists, ~105) |
+| **verified** | Chains where the vendor's portfolio API returned a real balance for the shared test-address set | 1 EVM sweep call + up to 129 probe calls per provider (CoinStats: one per entry it lists, ~105); Moralis instead makes one call per candidate chain |
 
 The gap between listed and verified is the story: a chain in a marketing list is not the same as a chain where the balance indexer actually works.
 
@@ -28,20 +28,20 @@ A provider whose key env var is empty is **skipped gracefully** (logged once) �
 
 ## Fairness rules
 
-- **Identical test addresses for every provider.** One shared EVM address (`0xF977814e90dA44bFA03b6295A0616a897441aceC`, Binance 8 hot wallet — covers every EVM chain where it holds a balance in one sweep) plus a pinned set of 140 entries, one per chain: 67 non-EVM chains and 73 long-tail EVM chains, on 129 distinct public high-balance addresses (exchange cold wallets, protocol treasuries, Cosmos community-pool module accounts — full list with sourcing rules in `cmd/script/addresses.go`). Every provider that accepts an address type gets the identical address.
+- **Identical test addresses for every provider.** One shared EVM address (`0xF977814e90dA44bFA03b6295A0616a897441aceC`, Binance 8 hot wallet — covers every EVM chain where it holds a balance in one sweep) plus a pinned set of 140 entries, one per chain: 67 non-EVM chains and 73 long-tail EVM chains, on 128 distinct public high-balance addresses (exchange cold wallets, protocol treasuries, Cosmos community-pool module accounts — full list with sourcing rules in `cmd/script/addresses.go`). Every provider that accepts an address type gets the identical address.
 - **Verified threshold: balance value > $1** per chain — filters dust/spam-token noise while staying far below the real balances these wallets hold. When a response carries no USD pricing at all, native token amount > 0 counts instead.
 - **listed vs verified are never mixed.** `listed` is what the vendor declares; `verified` is what the probe observed. Zapper, Moralis and BTB Finance have no standalone catalog endpoint, so their listed counts come from the probe and are labeled `listed_source="probe"` (vs `"declared"` for the others) so dashboards can qualify the comparison.
-- **Same retry policy for everyone, with one exception for Zerion.** Per-call timeout 20s (45s for Zerion, which computes on demand); one retry after 30s on 5xx/timeout. A 4xx is not retried, except that Zerion gets one retry per cycle, 60s after a 429.
-- **Publish-then-leave.** A provider keeps its previous verified count (Prometheus retention carries it forward) when all its balance calls fail. The same applies when a CoinStats, Zerion or BTB Finance sweep is stopped by a rate limit, when a CoinStats or BTB Finance sweep is stopped by exhausted credits or refused access, and when BTB Finance's call for the shared EVM address fails. In every other partial failure, the cycle publishes what answered, so the count can dip until the next cycle, or for CoinStats long-tail chains until their next sweep, about 9 days later. Timeouts, rate limits and auth errors are counted in `portfolio_probe_errors_total`; other providers are unaffected.
+- **Same timeout and retry policy for everyone except Zerion.** Per-call timeout 20s (45s for Zerion, which computes on demand); one retry after 30s on 5xx/timeout. A 4xx is not retried, except that Zerion gets one retry per cycle, 60s after a 429.
+- **Publish-then-leave.** The provider's previous verified count stays published (Prometheus retention carries it forward) in four cases: all its balance calls fail; a rate limit stops a CoinStats, Zerion or BTB Finance sweep; exhausted credits or refused access stop a CoinStats or BTB Finance sweep; BTB Finance's call for the shared EVM address fails. After any other failure, the cycle publishes the chains that answered, so the count can dip until the next cycle, or for CoinStats chains probed one by one until their next sweep, about 9 days later. Timeouts, rate limits and auth errors that remain after any retry are counted in `portfolio_probe_errors_total`; other providers are unaffected.
 
 ## Probe budget
 
 Probes spend paid API credits, so the cadence is deliberately daily:
 
-- CoinStats: ~107 calls (1 catalog + 1 EVM sweep + ~105 per-chain probes)
+- CoinStats: ~107 calls (1 catalog + 1 EVM sweep + ~105 per-chain probes) when the per-chain probes run, every 9 days (`COINSTATS_SWEEP_INTERVAL_HOURS`, default 216); 2 calls in the other cycles
 - Zerion: ~55 calls (1 catalog + ~54 wallet sweeps, 5s spacing)
 - Zapper: 1 call
-- Mobula: ~117 calls (1 catalog + 1 EVM sweep + ~115 probe wallets best-effort)
+- Mobula: ~131 calls (1 catalog + 1 EVM sweep + 129 probe wallets best-effort)
 - Moralis: ~19-37 calls (1 net-worth per candidate chain + native-balance fallbacks + 1 Solana best-effort)
 - BTB Finance: ~66 calls (one per wallet, 3.5s spacing, no key and no credits)
 
