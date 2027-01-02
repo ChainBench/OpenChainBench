@@ -336,6 +336,7 @@ export type Benchmark = {
     kind?: string;
     venue?: string;
     tier?: string;
+    bucket?: string;
   };
   category: "Aggregators" | "Bridges" | "Blockchains" | "Trading" | "Wallets" | "RPCs" | "NFT APIs" | "Explorers" | "RWA" | "On-ramps";
   results: ProviderResult[];

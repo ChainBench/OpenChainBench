@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  type FocusEvent,
   type ReactNode,
   useEffect,
   useId,
@@ -67,7 +68,8 @@ export function Hint({
   };
   // Focus reveals immediately - keyboard users target intentionally,
   // no need to debounce.
-  const onFocus = () => {
+  const onFocus = (e: FocusEvent<HTMLElement>) => {
+    if (!e.target.matches(":focus-visible")) return;
     cancelTimer();
     setOpen(true);
   };

@@ -13,7 +13,7 @@ export function snapshotScale(values: readonly number[]): SnapshotScale {
   const max = values.length ? Math.max(...values) : 1;
   const positive = values.filter((v) => v > 0);
   const smallest = positive.length ? Math.min(...positive) : 0;
-  if (smallest > 0 && max / smallest >= LOG_SPREAD) {
+  if (min >= 0 && smallest > 0 && max / smallest >= LOG_SPREAD) {
     const floor = Math.log10(smallest / LOG_FLOOR_MARGIN);
     const span = Math.log10(max) - floor;
     return {

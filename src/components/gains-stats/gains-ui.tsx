@@ -20,10 +20,6 @@ export type BoardWindow = {
 	split: Split;
 };
 
-export function capitalized(text: string): string {
-	return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
-}
-
 export function colored(
 	series: Series[],
 	colors: Record<string, string> | string[],

@@ -1061,7 +1061,15 @@ export default async function BenchmarkPage({
                     slug={benchmark.slug}
                     title={benchmark.title}
                     benchmark={{
-                      dimensions: benchmark.dimensions,
+                      dimensions: {
+                        ...benchmark.dimensions,
+                        chain: chainOptions,
+                        region: regionOptions,
+                        venue: venueOptions,
+                      },
+                      dimensionLabels: benchmark.dimensionLabels,
+                      aggregateFilters: benchmark.aggregateFilters,
+                      tierResults: benchmark.tierResults,
                       metricPanels: benchmark.metricPanels,
                       results: benchmark.results,
                       higherIsBetter: benchmark.higherIsBetter,
