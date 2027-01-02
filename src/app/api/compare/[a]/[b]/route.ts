@@ -6,6 +6,7 @@ import { citableAsOf } from "@/lib/citation";
 import { limitApiCall } from "@/lib/api-access/caller";
 import { SLUG_RE } from "@/lib/slug";
 import { SITE } from "@/data/site";
+import { hasMeasuredP50 } from "@/lib/measured-value";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -94,9 +95,13 @@ export async function GET(
       const aP50Raw = aEntry.result.ms.p50;
       const bP50Raw = bEntry.result.ms.p50;
       const aValue =
-        aP50Raw > 0 ? valueInDeclaredUnit(aP50Raw, bench.unit) : null;
+        hasMeasuredP50(aEntry.result, aEntry.zeroIsAValue)
+          ? valueInDeclaredUnit(aP50Raw, bench.unit)
+          : null;
       const bValue =
-        bP50Raw > 0 ? valueInDeclaredUnit(bP50Raw, bench.unit) : null;
+        hasMeasuredP50(bEntry.result, bEntry.zeroIsAValue)
+          ? valueInDeclaredUnit(bP50Raw, bench.unit)
+          : null;
       let winner: "a" | "b" | "tie";
       if (aValue == null && bValue == null) winner = "tie";
       else if (aValue == null) winner = "b";

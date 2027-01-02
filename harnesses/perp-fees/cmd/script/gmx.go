@@ -83,12 +83,20 @@ type gmxMarketsREST struct {
 }
 
 const (
-	gmxReader            = "0x470fbC46bcC0f16532691Df360A07d8Bf5ee0789"
-	gmxDataStore         = "0xFD70de6b91282D8017aA4E741e9Ae325CAb992d8"
 	selGetExecutionPrice = "0x689031a2"
 	gmxUSDDecimals       = 30
 	gmxExecReplyWords    = 3
 )
+
+type gmxContracts struct {
+	Reader    string
+	DataStore string
+}
+
+var gmxArbitrum = gmxContracts{
+	Reader:    "0x470fbC46bcC0f16532691Df360A07d8Bf5ee0789",
+	DataStore: "0xFD70de6b91282D8017aA4E741e9Ae325CAb992d8",
+}
 
 type gmxPriceRange struct {
 	Min *big.Int
@@ -220,11 +228,16 @@ func gmxReadMarketPrices(client *http.Client, m gmxMarketsRESTItem) (gmxMarketPr
 	return p, err
 }
 
-func gmxImpactProbe(market string, p gmxMarketPrices, fees gmxFeeFactors) oracleProbe {
+func gmxImpactProbe(
+	on gmxContracts,
+	market string,
+	p gmxMarketPrices,
+	fees gmxFeeFactors,
+) oracleProbe {
 	prices := abiUint(p.Index.Min) + abiUint(p.Index.Max) +
 		abiUint(p.Long.Min) + abiUint(p.Long.Max) +
 		abiUint(p.Short.Min) + abiUint(p.Short.Max)
-	head := selGetExecutionPrice + abiAddress(gmxDataStore) + abiAddress(market) + prices +
+	head := selGetExecutionPrice + abiAddress(on.DataStore) + abiAddress(market) + prices +
 		abiUint64(0) + abiUint64(0)
 	twiceMid := new(big.Int).Add(p.Index.Min, p.Index.Max)
 	costBps := func(exec *big.Int) float64 {
@@ -235,7 +248,7 @@ func gmxImpactProbe(market string, p gmxMarketPrices, fees gmxFeeFactors) oracle
 		CallsFor: func(notional float64) []ethCallMsg {
 			size := abiUint(usdScaled(notional, gmxUSDDecimals))
 			call := func(long bool) ethCallMsg {
-				return ethCallMsg{To: gmxReader, Data: head + size + abiUint64(0) + abiBool(long)}
+				return ethCallMsg{To: on.Reader, Data: head + size + abiUint64(0) + abiBool(long)}
 			}
 			return []ethCallMsg{call(true), call(false)}
 		},
@@ -293,7 +306,7 @@ func fetchGMX(v VenueConfig, rpcURL string) (s PerpSample) {
 		s.Err = fmt.Sprintf("tickers: %v", err)
 		return s
 	}
-	probe := gmxImpactProbe(market, prices, fees)
+	probe := gmxImpactProbe(gmxArbitrum, market, prices, fees)
 	quotes, err := quoteOracle(client, rpcURL, oracleNotionals(v.NotionalUSD), probe)
 	if err != nil {
 		s.Err = fmt.Sprintf("price_impact: %v", err)

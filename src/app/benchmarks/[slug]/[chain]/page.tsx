@@ -244,7 +244,9 @@ function buildKeyFacts(data: ChainPageData): string {
   if (data.shape === "row") {
     const { result, sorted, rank } = data;
     const subject = `${result.name} ${metricPhrase(b.metric)}`;
-    const hasGoodData = result.ms.p50 > 0 &&
+    const measuredZero =
+      b.zeroIsAValue === true && result.ms.p50 === 0 && result.availability !== "unavailable";
+    const hasGoodData = (result.ms.p50 > 0 || measuredZero) &&
       (result.successRate == null || result.successRate >= MIN_DISPLAY_SUCCESS_PCT);
     if (!hasGoodData) {
       return `${subject} is measured continuously on this benchmark. Live numbers will appear here as soon as the harness reports fresh samples.`;
@@ -271,7 +273,8 @@ function buildKeyFacts(data: ChainPageData): string {
 function pageTitle(data: ChainPageData): string {
   const b = data.benchmark;
   if (data.shape === "row") {
-    return data.result.ms.p50 !== 0
+    return data.result.ms.p50 !== 0 ||
+      (b.zeroIsAValue === true && data.result.availability !== "unavailable")
       ? `${data.explainer.h2}: ${fmtUnit(data.result.ms.p50, b.unit)}`
       : data.explainer.h2;
   }

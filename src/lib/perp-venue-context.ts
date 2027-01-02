@@ -51,6 +51,7 @@ export const PERP_VENUE_META: Record<
   kalshi:      { url: "https://kalshi.com/perpetuals", chainLabel: "US, CFTC DCM" },
   vest:        { url: "https://vest.exchange",   chainLabel: "Vest zk appchain" },
   standx:      { url: "https://standx.com",      chainLabel: "BNB Chain" },
+  ours:        { url: "https://ours.meme",        chainLabel: "BNB Chain" },
   apex:        { url: "https://omni.apex.exchange", chainLabel: "Omnichain" },
   jupiter:     { url: "https://jup.ag/perps",    chainLabel: "Solana" },
   papertrade:  { url: "https://papertrade.xyz",  chainLabel: "Hyperliquid" },

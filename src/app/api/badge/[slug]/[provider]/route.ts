@@ -41,6 +41,7 @@ import { sharedRank } from "@/lib/shared-rank";
 import { PROVIDER_RE, SLUG_RE } from "@/lib/slug";
 import { matchesChainSlug } from "@/lib/chain-aliases";
 import type { Benchmark } from "@/types/benchmark";
+import { badgeRows } from "@/lib/measured-value";
 
 export const dynamic = "force-dynamic";
 
@@ -61,18 +62,10 @@ const W_MIN = 300;
 const W_MAX = 760;
 
 function rankOf(
-  { results, higherIsBetter, zeroIsAValue }: Benchmark,
+  benchmark: Benchmark,
   providerSlug: string,
 ): { rank: number; total: number; value: number } | null {
-  const live = results.filter(
-    (r) =>
-      r.ms.p50 > 0 ||
-      (zeroIsAValue && r.ms.p50 === 0 && !r.unrankedLabel && r.availability !== "unavailable"),
-  );
-  if (live.length === 0) return null;
-  const sorted = [...live].sort((a, b) =>
-    higherIsBetter ? b.ms.p50 - a.ms.p50 : a.ms.p50 - b.ms.p50,
-  );
+  const sorted = badgeRows(benchmark);
   const idx = sorted.findIndex(
     (r) => r.slug.toLowerCase() === providerSlug.toLowerCase(),
   );

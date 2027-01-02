@@ -29,6 +29,7 @@ import { canonicalPairSlug } from "@/lib/compare-pairing-shared";
 import { canonicalize, getProviders } from "@/lib/providers";
 import { isPairLinkable } from "@/lib/related-providers";
 import type { Benchmark } from "@/types/benchmark";
+import { hasMeasuredP50 } from "@/lib/measured-value";
 
 // Mirror of the entry-side filter on /compare/[slug]/page.tsx. HL
 // builder addresses leak into the provider catalog with no search
@@ -67,7 +68,9 @@ export async function CompareThisBench({ benchmark }: { benchmark: Benchmark }) 
   // indices of an ascending sort, pairing two Pre-TGE venues on
   // perp-pf-ratio (release review 2026-09-24). Ranking helpers skip them;
   // so does this block.
-  const live = liveResults(benchmark.results).filter((r) => !r.unrankedLabel && r.ms.p50 !== 0);
+  const live = liveResults(benchmark.results).filter(
+    (r) => !r.unrankedLabel && (r.ms.p50 !== 0 || hasMeasuredP50(r, benchmark.zeroIsAValue)),
+  );
   const ranked = rankResults(live, benchmark.higherIsBetter).filter(
     (r) => !HEX_SLUG_RE.test(r.slug),
   );

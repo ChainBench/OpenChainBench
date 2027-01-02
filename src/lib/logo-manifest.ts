@@ -361,6 +361,7 @@ const RAW: Record<string, string> = {
   nado: "/logos/nado.svg",
   vest: "/logos/vest.svg",
   standx: "/logos/standx.png",
+  ours: "/logos/ours.svg",
   decibel: "/logos/decibel.svg",
   drift: "/logos/drift.png",
   vertex: "/logos/vertex.png",

@@ -21,6 +21,7 @@ const (
 	KindAptos    ChainKind = "aptos"
 	KindNear     ChainKind = "near"
 	KindICP      ChainKind = "icp"
+	KindNano     ChainKind = "nano"
 )
 
 // ChainConfig describes one chain whose native-transfer fee we sample.
@@ -248,6 +249,19 @@ func loadConfig() *Config {
 				Kind:              KindICP,
 				RPCURL:            getenvDefault("RPC_ICP", "https://rosetta-api.internetcomputer.org"),
 				MobulaSlug:        "100006108", // Internet Computer (ICP)
+				HasPriorityMarket: false,
+				Layer:             "l1",
+			},
+			// Nano has no transaction fee; the fetcher reads block_count so
+			// health tracks whether the network answers (see nano.go). The
+			// row's USD figure is 0 at any price, so a missing price does
+			// not drop it (see allZeroFee in main.go).
+			{
+				Slug:              "nano",
+				Name:              "Nano",
+				Kind:              KindNano,
+				RPCURL:            getenvDefault("RPC_NANO", "https://rainstorm.city/api"),
+				MobulaSlug:        "nano",
 				HasPriorityMarket: false,
 				Layer:             "l1",
 			},

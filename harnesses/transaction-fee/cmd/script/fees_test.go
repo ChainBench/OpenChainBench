@@ -175,3 +175,39 @@ func TestEveryChainHasFetcherAndDecimals(t *testing.T) {
 		}
 	}
 }
+
+func TestNanoCemented(t *testing.T) {
+	var r nanoBlockCountResp
+	if err := json.Unmarshal([]byte(`{"count":"227785721","unchecked":"420","cemented":"227785712"}`), &r); err != nil {
+		t.Fatal(err)
+	}
+	n, err := nanoCemented(r)
+	if err != nil || n != 227785712 {
+		t.Fatalf("cemented %d, %v", n, err)
+	}
+	for _, bad := range []string{`{"error":"Unable to parse JSON"}`, `{"cemented":"0"}`, `{"count":"5"}`, `{"cemented":"x"}`} {
+		var b nanoBlockCountResp
+		if err := json.Unmarshal([]byte(bad), &b); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := nanoCemented(b); err == nil {
+			t.Fatalf("%s: accepted", bad)
+		}
+	}
+	// 0 raw is $0 at any XNO price.
+	approx(t, "usd", nativeToUSD(ChainConfig{Kind: KindNano}, 0, 0.9), 0)
+	// The 30-decimal scale: 10^30 raw is 1 XNO.
+	approx(t, "one xno", nativeToUSD(ChainConfig{Kind: KindNano}, 1e30, 0.9), 0.9)
+}
+
+func TestAllZeroFee(t *testing.T) {
+	if !allZeroFee([]FeeSample{{Tier: "single"}}) {
+		t.Fatal("a zero fee needs no price")
+	}
+	if allZeroFee(nil) {
+		t.Fatal("no samples is not a zero fee")
+	}
+	if allZeroFee([]FeeSample{{Tier: "single"}, {Tier: "fast", NativeFee: 5000}}) {
+		t.Fatal("a non-zero tier still needs a price")
+	}
+}

@@ -32,7 +32,10 @@ type oracleProbe struct {
 	CostFrom func(results []string) (sideCosts, error)
 }
 
-var errNoQuote = errors.New("no quote for notional")
+var (
+	errNoQuote        = errors.New("no quote for notional")
+	errBeyondCapacity = errors.New("size exceeds the venue's open capacity")
+)
 
 const maxOracleCostBps = 1000
 
@@ -104,13 +107,21 @@ func quoteAt(quotes map[float64]oracleQuote, notional float64) (sideCosts, error
 
 func applyOracleQuotes(s *PerpSample, headline float64, quotes map[float64]oracleQuote) {
 	for _, n := range oracleNotionals(headline) {
-		if _, err := quoteAt(quotes, n); err != nil {
+		_, err := quoteAt(quotes, n)
+		if n != headline && errors.Is(err, errBeyondCapacity) {
+			continue
+		}
+		if err != nil {
 			s.Err = fmt.Sprintf("price_impact at $%s: %v", notionalLabel(n), err)
 			return
 		}
 	}
 	for _, n := range tierNotionals {
-		costs, _ := quoteAt(quotes, n)
+		costs, err := quoteAt(quotes, n)
+		if err != nil {
+			s.SkippedTiers = append(s.SkippedTiers, notionalLabel(n))
+			continue
+		}
 		s.Tiers = append(s.Tiers, TierSample{
 			Notional:  notionalLabel(n),
 			SpreadBps: costs.averageBps(),

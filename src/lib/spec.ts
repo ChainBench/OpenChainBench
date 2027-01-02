@@ -1192,7 +1192,9 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   // v263: review of #4010: draft placeholders resolve {{year}}; Solana and rpc-capabilities FAQ corrected.
   // v264: review of #4012: Lava out of rpc-capabilities and rpc-reliability (hosts closed); Solana answer counts use {{count}}.
   // v265: review of #4013: rpc-reliability cohort derived, Arbitrum finding reworded, Lava product retired.
-  ["bench-unfiltered-v265", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v266: Nano joins bench 031 network-fees as an L1 row (no dimensions).
+  // v267: Ours joins perp-fees and perp-active-markets.
+  ["bench-unfiltered-v267", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1670,7 +1672,9 @@ const loadAllBenchmarksCached = hourlyCache(
   // v256: lockstep with bench-unfiltered-v263.
   // v257: lockstep with bench-unfiltered-v264.
   // v258: lockstep with bench-unfiltered-v265.
-  ["all-benchmarks-v258", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v259: lockstep with bench-unfiltered-v266 (Nano joins bench 031).
+  // v260: lockstep with bench-unfiltered-v267.
+  ["all-benchmarks-v260", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(() => orPartialList(loadAllBenchmarksCached));
@@ -2024,7 +2028,8 @@ const loadBenchmarkFiltered = unstable_cache(
   // v169: lockstep with bench-unfiltered-v263.
   // v170: lockstep with bench-unfiltered-v264.
   // v171: lockstep with bench-unfiltered-v265.
-  ["bench-filters-v171", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v172: lockstep with bench-unfiltered-v267.
+  ["bench-filters-v172", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] }
 );
 

@@ -50,13 +50,13 @@ abstract: |
   fees endpoint, the Paradex `/markets` fee config, the Ondo contract row,
   the edgeX `getMetaData` row, the Bitget, MEXC and KuCoin contract
   rows), and from the documented base tier on Extended, Aster, Binance,
-  Bybit, OKX and Gate, and from the documented zero fee on Variational. On
-  every venue except GMX v2, Gains and Variational the spread comes from walking the
+  Bybit, OKX and Gate, from the documented two-rate schedule on Ours, and from the documented zero fee on Variational. On
+  every venue except GMX v2, Gains, Variational and Ours the spread comes from walking the
   book for $1000 of buy-side notional. Variational has no book: its
   liquidity provider quotes an ask at each size and charges no trading
-  fee, so its spread is that ask against the mid of its smallest quote. GMX v2 and Gains
-  are oracle priced with no book: their spread and impact are read
-  from each protocol's on-chain pricing, averaged over a long and a
+  fee, so its spread is that ask against the mid of its smallest quote. GMX v2, Gains
+  and Ours are oracle priced with no book: their spread and impact are
+  read from each protocol's on-chain pricing, averaged over a long and a
   short. Seven centralized perp books (Binance, Bybit, OKX, Bitget,
   MEXC, Gate, KuCoin) go through the same order book walk on their
   USDT-margined perpetual, so a DEX row and a CEX row read on the same
@@ -65,7 +65,7 @@ abstract: |
 
 methodology:
   - "Cadence: every 5 minutes, in parallel across all venues."
-  - "Trade simulated: a long at 10x (GMX v2 and Gains: the mean of a long and a short), measured independently on ETH, BTC and SOL (the chain tabs scope the board; the unfiltered view averages the three). Headline notional $1,000 with $10k, $100k and $1M tiers rewalked on the same book."
+  - "Trade simulated: a long at 10x (GMX v2, Gains and Ours: the mean of a long and a short), measured independently on ETH, BTC and SOL (the chain tabs scope the board; the unfiltered view averages the three). Headline notional $1,000 with $10k, $100k and $1M tiers rewalked on the same book."
   - "Hyperliquid: `POST /info {type: l2Book}` for asks + `{type: userFees, user: 0x000...000}` for taker fee + `{type: metaAndAssetCtxs}` for funding."
   - "dYdX v4: indexer `/orderbooks/perpetualMarket/ETH-USD` + `/perpetualMarkets` (funding) + Cosmos REST `/dydxprotocol/v4/feetiers/perpetual_fee_params` for tier-0 default fee."
   - "GMX v2 (Arbitrum): Subsquid GraphQL on the synthetics-arbitrum subgraph for both position fee factors, applied per side from the Reader's `balanceWasImproved`, + gmxinfra REST for funding and oracle prices. Oracle priced, no orderbook: spread plus impact is the gap between the oracle mid and the price the on-chain Reader `getExecutionPrice` returns for a new position of that size, which carries the oracle min/max spread and the position price impact."
@@ -73,6 +73,9 @@ methodology:
   - "Lighter: `/orderBookDetails` (taker fee per market) + `/orderBookOrders` (orderbook walk)."
   - "Gains (Gains v8 on Arbitrum): fees read directly on-chain. `eth_call pairs(N)` gives `spreadP` and `feeIndex`, then `eth_call fees(feeIndex)` gives the open fee (`totalPositionSizeFeeP`). The taker crosses one side of the book, so we charge half of `spreadP`. Values in 1e10 precision, fee tier cached 1h, pair config 6h."
   - "Gains, impact: `getTradeCumulVolPriceImpactP` (cumulative volume) is added at each size. The open interest skew impact (`getTradeSkewPriceImpactP`) is not counted: Gains applies it again with the same sign when the position closes, so a trade opened and closed on an unchanged skew gets it back. SOL has `spreadP` 0, so its cost beyond the fee is the volume impact alone."
+  - "Ours (BNB Chain): oracle priced, no orderbook. Oracle bid and ask, fee mode and remaining capacity per side come from its public `quote_perp_routes` tool; spread plus impact is the gap between the oracle mid and the price its on-chain Reader `getExecutionPrice` returns for a new position of that size. The documented fee is 2 bps when the order improves the long/short balance and 3.5 bps otherwise, applied per side and size from the Reader's `balanceWasImproved`."
+  - "Ours, scope: the ETH, BTC and SOL markets measured are the three live ones, all opened by one market creator on the XFID token, and none carries the venue's `official` flag. A size above the pool's remaining capacity is skipped, and the venue publishes nothing when $1,000 does not fit."
+  - "Ours, settlement: the impact quoted at open settles in PnL when the position closes. Separately, 1% of a positive gross profit goes to the venue's reserve; that 1% is not in the opening cost."
   - "Paradex: `/markets` fee config for the interactive (Retail) taker rate, 0 bps as of 2026-09, + `/orderbook/{market}/interactive?depth=100` walk. Paradex runs two books: the interactive one includes RPI (Retail Price Improvement) maker liquidity and is what UI and interactive-token orders cross; the plain `/orderbook` is the API book, RPI excluded, crossed by Pro (plain API) orders at the 2 bps api-tier fee."
   - "Paradex, continued: the two books diverge on thin pairs (SOL on 2026-09-22: 0.03 % spread on the interactive book against 1.4 % on the API book), so the bench reads the interactive book as the cost of opening a position; an algorithmic taker should add 2 bps and expect the wider API book. The endpoint caps at 100 levels, so the $1M tier can be skipped when the visible book thins."
   - "Extended: full public book from `/info/markets/<m>/orderbook` + `/stats` funding (1h native). Its taker fee is not exposed by any public endpoint, so its documented base rate of 2.5 bps is used. The same holds on Aster (5 bps), Binance (5 bps), Bybit (5.5 bps), OKX (5 bps) and Gate (5 bps)."
@@ -80,10 +83,11 @@ methodology:
   - "CEX taker fee: read live from the public contract row on Bitget, MEXC and KuCoin (MEXC sets it per market). Binance (5 bps), Bybit (5.5 bps), OKX (5 bps) and Gate (5 bps) publish no fee to an anonymous caller, so their documented base tier is used. Gate's contract endpoint returns 7.5 bps, which is not its 5 bps base taker tier, so the documented 5 bps is used."
   - "CEX depth read: Binance 1000 levels, Bybit 500, OKX 5000, Bitget 100, Gate 300, KuCoin 1000 and MEXC 1500, the deepest snapshot each endpoint returns."
   - "Venue type: each venue is classed DEX or CEX. The Venue type selector above the board shows All (default), DEX or CEX, and also filters the $100k and $1M panels, with trading fees included or removed."
-  - "Oracle priced venues, long and short: the price impact differs between a long and a short, so GMX v2 and Gains publish the average of a long and a short of the same size. Orderbook venues are walked on the ask side."
+  - "Oracle priced venues, long and short: the price impact differs between a long and a short, so GMX v2, Gains and Ours publish the average of a long and a short of the same size. Orderbook venues are walked on the ask side."
   - "All-in formula: `all_in_bps = taker_fee_bps + spread_bps`. Both components emitted as separate metrics for transparency."
   - "Trading fees, Removed: the board reads `spread_bps` alone (half-spread plus impact at $1,000) and the $100k and $1M panels subtract each venue's taker fee from the tier."
-  - "Notional tiers: the same measurement runs at $1,000, $10,000, $100,000 and $1,000,000 by rewalking the already fetched book, published to `perp_fees_all_in_bps_tier{venue, chain, notional}` and, fee excluded, `perp_fees_spread_bps_tier`. The headline `perp_fees_all_in_bps` stays defined at $1,000. A tier the book cannot fill is skipped and counted in `perp_fees_tier_skipped_total`, never extrapolated. GMX v2 and Gains are quoted on-chain at each size, Variational at every size but $10,000."
+  - "Notional tiers: the same measurement runs at $1,000, $10,000, $100,000 and $1,000,000 by rewalking the already fetched book, published to `perp_fees_all_in_bps_tier{venue, chain, notional}` and, fee excluded, `perp_fees_spread_bps_tier`. The headline `perp_fees_all_in_bps` stays defined at $1,000. A tier the book cannot fill is skipped and counted in `perp_fees_tier_skipped_total`, never extrapolated."
+  - "Notional tiers without a book: GMX v2 and Gains are quoted on-chain at each size, Ours at each size its pool can still open on both sides, Variational at every size but $10,000."
   - "$100k and $1M views: the 24h average of the tier, ranked only for a venue priced at that size on at least 90% of its readings. The charts plot each reading, ranked or not."
   - "Book depth for the $1M tier: Lighter is walked on its top 100 levels, dYdX on the full indexer book, Polymarket on up to 500 levels. Hyperliquid returns its 20 best raw levels; when those cannot absorb the tier the harness refetches with nSigFigs=5, the finest price aggregation the API offers, which extends coverage with negligible price rounding."
   - "Failures (5xx, timeouts, rate limits) leave the previous gauge in place and increment a per-venue `fetch_errors_total` counter. The page falls back to the last successful sample. A Variational quote older than 15 minutes is not a failure of that kind: the reading is cleared."
@@ -92,7 +96,7 @@ per_chain_explainer:
   - slug: ETH
     h2: "Cheapest perp exchange for ETH"
     body: |
-      The cheapest perp venue for ETH on this benchmark, DEX or CEX, sits at {{best_p50:chain:ETH}} all-in (p50, 24h) for a $1000 ETH long 10x. ETH-PERP is a deep pair on every venue measured, so at $1000 the taker fee decides most of the ranking: Lighter, Paradex and Variational quote 0 bps, Extended and Ondo 2.5, edgeX 3.8, Polymarket 4, Hyperliquid 4.5, dYdX 5 at tier 0, Aster, Binance, OKX and Gate 5, Bybit 5.5, GMX 5 or 6 (the average of the long's and the short's impact branch), and Gains, Bitget, MEXC and KuCoin are read live from their own contracts. Spread plus impact at $1000 notional is added on top via an orderbook walk, the quoted ask on Variational, or the on-chain execution price on GMX v2 and Gains.
+      The cheapest perp venue for ETH on this benchmark, DEX or CEX, sits at {{best_p50:chain:ETH}} all-in (p50, 24h) for a $1000 ETH long 10x. ETH-PERP is a deep pair on every venue measured, so at $1000 the taker fee decides most of the ranking: Lighter, Paradex and Variational quote 0 bps, Extended and Ondo 2.5, edgeX 3.8, Polymarket 4, Hyperliquid 4.5, dYdX 5 at tier 0, Aster, Binance, OKX and Gate 5, Bybit 5.5, GMX 5 or 6 (the average of the long's and the short's impact branch), and Gains, Bitget, MEXC and KuCoin are read live from their own contracts. Spread plus impact at $1000 notional is added on top via an orderbook walk, the quoted ask on Variational, or the on-chain execution price on GMX v2, Gains and Ours.
   - slug: BTC
     h2: "Cheapest perp exchange for BTC"
     body: |
@@ -100,7 +104,7 @@ per_chain_explainer:
   - slug: SOL
     h2: "Cheapest perp exchange for SOL"
     body: |
-      The cheapest perp venue for SOL on this benchmark, DEX or CEX, sits at {{best_p50:chain:SOL}} all-in (p50, 24h) for a $1000 SOL long 10x. SOL-PERP books are thinner than ETH or BTC on every venue, so the spread plus impact component carries more weight in the all-in figure and a 5 bps taker venue can land above a 0 bps taker venue once the orderbook is walked. Every orderbook venue quotes SOL-PERP on its own book; GMX v2 and Gains price it off an oracle on Arbitrum.
+      The cheapest perp venue for SOL on this benchmark, DEX or CEX, sits at {{best_p50:chain:SOL}} all-in (p50, 24h) for a $1000 SOL long 10x. SOL-PERP books are thinner than ETH or BTC on every venue, so the spread plus impact component carries more weight in the all-in figure and a 5 bps taker venue can land above a 0 bps taker venue once the orderbook is walked. Every orderbook venue quotes SOL-PERP on its own book; GMX v2 and Gains price it off an oracle on Arbitrum, Ours off an oracle on BNB Chain.
 
 findings:
   - "{{best_name}} currently leads the leaderboard at {{best_p50}} all-in (24 h average) across {{count}} measured perp venues. The number includes taker fee plus the spread crossed at $1000 notional, not the rack-rate taker fee alone."
@@ -241,6 +245,20 @@ providers:
       success: avg_over_time(perp_fees_health{venue="gmx"}[24h])
       sample_size: count_over_time(perp_fees_all_in_bps{venue="gmx"}[24h])
       series: perp_fees_all_in_bps{venue="gmx"}
+
+  - slug: ours
+    name: Ours
+    venue_type: dex
+    tag: Pyth 50x perps on BNB Chain, OI-balancing fee
+    formula: "Average over 24h of Ours position fee (2 or 3.5 bps per side, from `balanceWasImproved`) + oracle half-spread and impact of a $1,000 position from its on-chain Reader, mean of long and short, in bps. Contributed by the Ours team."
+    queries:
+      p50: avg_over_time(perp_fees_all_in_bps{venue="ours"}[24h])
+      p90: quantile_over_time(0.90, perp_fees_all_in_bps{venue="ours"}[24h])
+      p99: quantile_over_time(0.99, perp_fees_all_in_bps{venue="ours"}[24h])
+      mean: avg_over_time(perp_fees_all_in_bps{venue="ours"}[24h])
+      success: avg_over_time(perp_fees_health{venue="ours"}[24h])
+      sample_size: count_over_time(perp_fees_all_in_bps{venue="ours"}[24h])
+      series: perp_fees_all_in_bps{venue="ours"}
 
   - slug: gains
     name: Gains
@@ -479,6 +497,6 @@ metric_panels:
 fees_removed:
   metric: Spread + impact
   panel_main_label: Spread + impact at $1k
-  formula: "Average over 24h of the half-spread plus price impact of a $1,000 market buy in the selected asset, taker fee removed, in bps. Orderbook venues: the public book walked from mid. Variational: the ask its liquidity provider quotes at $1,000 against the mid of its smallest quote. GMX v2 and Gains: the on-chain execution price against the oracle, averaged over a long and a short."
+  formula: "Average over 24h of the half-spread plus price impact of a $1,000 market buy in the selected asset, taker fee removed, in bps. Orderbook venues: the public book walked from mid. Variational: the ask its liquidity provider quotes at $1,000 against the mid of its smallest quote. GMX v2, Gains and Ours: the on-chain execution price against the oracle, averaged over a long and a short."
   metric_rename:
     perp_fees_all_in_bps: perp_fees_spread_bps
