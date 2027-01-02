@@ -58,6 +58,17 @@ function defaultPicks(ordered: readonly { slug: string }[]) {
   };
 }
 
+export function linesOnChart(picked: number, total: number): string {
+  const wanted = picked || total;
+  return [
+    `${Math.min(wanted, SNAPSHOT_LINES)} of ${total} on chart`,
+    picked === 0 && "empty selection falls back to all",
+    wanted > SNAPSHOT_LINES && `${SNAPSHOT_LINES} lines at most, best first`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 type Template = {
   id: string;
   label: string;
@@ -428,8 +439,7 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
                     </button>
                   </div>
                   <p className="mt-2 text-[10px] font-medium uppercase tracking-[0.16em] text-ink-faint">
-                    {multiSelected.size} of {orderedProviders.length} on chart
-                    {multiSelected.size === 0 && " · empty selection falls back to all"}
+                    {linesOnChart(multiSelected.size, orderedProviders.length)}
                   </p>
                 </div>
               )}
