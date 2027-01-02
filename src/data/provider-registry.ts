@@ -2593,7 +2593,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
   ours: {
     url: "https://ours.meme",
     description:
-      "Ours v1 is a USDC-margined perpetuals DEX on BNB Smart Chain (chainId 56) featuring 5 Pyth-powered 50x markets (BTC, ETH, BNB, SOL, 24/7 XAU Gold) and permissionless isolated markets with OI-balancing position fees (0.02% / 0.035%, 0% profit haircut).",
+      "Ours v1 is a USDC-margined perpetuals DEX on BNB Smart Chain (chainId 56) where anyone can open a Pyth-priced market of up to 50x. The position fee is 0.02% when an order improves the long/short balance and 0.035% otherwise, and 1% of positive gross profit goes to the risk reserve.",
     twitter: "@OursPerp",
     docs: "https://oursperp.gitbook.io/ours-documentation/",
   },

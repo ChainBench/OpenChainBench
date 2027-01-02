@@ -22,6 +22,13 @@ type venueDef struct {
 	assets  []string
 }
 
+func envOr(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
 func loadConfig() *Config {
 	notional := 1000.0
 	if v := os.Getenv("PERP_NOTIONAL_USD"); v != "" {
@@ -50,8 +57,6 @@ func loadConfig() *Config {
 		// maps asset → market address (gmxMarkets in gmx.go), verified
 		// against gmxinfra /markets/info.
 		{slug: "gmx", display: "GMX v2", assets: []string{"ETH", "BTC", "SOL", "HYPE"}},
-		// Ours v1 on BNB Smart Chain (chainId 56) — Pyth 50x perpetual markets
-		// with OI-balancing default fee mode (0.02% balancing / 0.035% standard).
 		{slug: "ours", display: "Ours", assets: []string{"ETH", "BTC", "SOL"}},
 		// Gains v8 on Arbitrum — reads fees on-chain via Arbitrum RPC. Pair index
 		// for each asset is discovered by scanning the diamond's
@@ -104,17 +109,10 @@ func loadConfig() *Config {
 	c := &Config{
 		Interval:    5 * time.Minute,
 		NotionalUSD: notional,
-		ArbitrumRPC: "https://arb1.arbitrum.io/rpc",
-		BSCRPC:      "https://bsc-dataseed.binance.org",
+		ArbitrumRPC: envOr("RPC_ARBITRUM", "https://arb1.arbitrum.io/rpc"),
+		BSCRPC:      envOr("RPC_BSC", "https://bsc-dataseed.binance.org"),
 		Venues:      venues,
 	}
-	if v := os.Getenv("RPC_ARBITRUM"); v != "" {
-		c.ArbitrumRPC = v
-	}
-	if v := os.Getenv("RPC_BSC"); v != "" {
-		c.BSCRPC = v
-	}
-
 	if v := os.Getenv("REFRESH_INTERVAL_SECONDS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n >= 30 {
 			c.Interval = time.Duration(n) * time.Second
