@@ -45,6 +45,7 @@ import type { ChainMeta } from "@/components/chain-tabs";
 import { FileText, Check } from "lucide-react";
 import { Hint } from "@/components/hint";
 import { StackedShareChart } from "@/components/stacked-share-chart";
+import { tierInHash } from "@/lib/tier-hash";
 
 type ChainOption = { value: string; label: string };
 
@@ -371,8 +372,8 @@ export function BenchmarkBody({
   useEffect(() => {
     if (resolvable.length === 0) return;
     const apply = () => {
-      const m = /(?:^#|[#&])tier=([A-Za-z0-9_-]+)/.exec(window.location.hash);
-      const fromHash = m ? resolvable.find((t) => t.value === m[1])?.value : undefined;
+      const asked = tierInHash(window.location.hash);
+      const fromHash = resolvable.find((t) => t.value === asked)?.value;
       if (fromHash) setTier(fromHash);
     };
     apply();

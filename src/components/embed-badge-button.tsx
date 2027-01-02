@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Code2, Loader2, X } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
+import { useModalDialog } from "@/components/use-modal-dialog";
 
 type Format = "html" | "markdown" | "json";
 
@@ -120,51 +121,7 @@ export function EmbedBadgeButton({
     };
   }, [open, benchSlug, providerSlug, scopeQs]);
 
-  // Esc to close + body scroll lock + outside click + initial focus.
-  useEffect(() => {
-    if (!open) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        setOpen(false);
-      } else if (e.key === "Tab" && dialogRef.current) {
-        // Simple focus trap.
-        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
-          'button, [href], textarea, input, select, [tabindex]:not([tabindex="-1"])',
-        );
-        if (focusables.length === 0) return;
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    window.addEventListener("keydown", onKey);
-
-    // Defer focus so the dialog has mounted.
-    const focusTimer = window.setTimeout(() => {
-      const focusables = dialogRef.current?.querySelectorAll<HTMLElement>(
-        'button, [href], textarea, input, select, [tabindex]:not([tabindex="-1"])',
-      );
-      focusables?.[0]?.focus();
-    }, 0);
-
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener("keydown", onKey);
-      window.clearTimeout(focusTimer);
-      previouslyFocused?.focus?.();
-    };
-  }, [open]);
+  useModalDialog(open, dialogRef, setOpen);
 
   const ariaLabel = `Embed badge for ${providerName} on ${benchTitle}`;
 

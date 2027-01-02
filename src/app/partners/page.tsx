@@ -104,9 +104,9 @@ export default function PartnersPage() {
       </Section>
 
       <Section
-        title="Share cards (1200 x 630)"
+        title="Share cards (1200 x 630 or 1600 x 900)"
         slug="share-cards"
-        description="High-resolution PNG poster of any benchmark. Five layouts: full ranking, leaderboard, 24h chart snapshot, single-provider headline, two-provider compare. Each is rendered server-side from React, so the values are always the most recent ones the benchmark holds at request time."
+        description="High-resolution PNG poster of any benchmark. Five layouts: top 10 ranking, top 20 leaderboard, chart snapshot over time, single-provider headline, two-provider compare. Each is rendered server-side from React, so the values are always the most recent ones the benchmark holds at request time."
       >
         <Example
           label="Endpoint"
@@ -117,7 +117,11 @@ export default function PartnersPage() {
           <code className="mono-tag">leaderboard</code>,{" "}
           <code className="mono-tag">snapshot</code>,{" "}
           <code className="mono-tag">headline</code>,{" "}
-          <code className="mono-tag">compare</code>. Each benchmark page
+          <code className="mono-tag">compare</code>. Cards are 1200 x 630;
+          add <code className="mono-tag">&amp;size=1600x900</code> for a
+          16:9 card, and{" "}
+          <code className="mono-tag">&amp;theme=dark</code> for the dark
+          version. Each benchmark page
           ships with a Share dialog that previews every template and
           downloads the PNG, so you can pick visually if the URL form is
           not your preference.
