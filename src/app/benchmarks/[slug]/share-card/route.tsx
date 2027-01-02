@@ -115,7 +115,7 @@ function panelBenchmark(b: Benchmark, panel: MetricPanel): Benchmark {
     results: b.results
       .filter((r) => Number.isFinite(panel.values[r.slug]))
       .map((r) => ({ ...r, ms: { ...r.ms, p50: panel.values[r.slug] } })),
-    extras: { ...b.extras, series24h: panel.seriesByProvider ?? b.extras.series24h },
+    extras: { ...b.extras, series24h: panel.seriesByProvider ?? {} },
   };
 }
 

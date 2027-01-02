@@ -532,6 +532,15 @@ describe("a metric panel", () => {
     },
     RENDER_TIMEOUT_MS,
   );
+
+  test(
+    "without a history draws no line of the main metric",
+    async () => {
+      const bare = { ...over, metricPanels: [panel()] };
+      expect(await text("snapshot", bare, { view: "fee" })).toContain(EMPTY);
+    },
+    RENDER_TIMEOUT_MS,
+  );
 });
 
 describe("the field", () => {
