@@ -65,6 +65,7 @@ var Registry = []Venue{
 	{Slug: "kalshi", Name: "Kalshi", Type: "perp", Chain: "offchain"},
 	{Slug: "vest", Name: "Vest", Type: "perp", Chain: "vest"},
 	{Slug: "standx", Name: "StandX", Type: "perp", Chain: "bnb"},
+	{Slug: "ours", Name: "Ours", Type: "perp", Chain: "bnb"},
 	{Slug: "apex", Name: "ApeX Omni", Type: "perp", Chain: "omni"},
 	{Slug: "jupiter", Name: "Jupiter Perps", Type: "perp", Chain: "solana"},
 	// Papertrade: synthetic perps on Hyperliquid, launched 2026-10-10, two

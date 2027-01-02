@@ -312,6 +312,8 @@ describe("the provider set behind the cache keys", () => {
     // dimensions): v261/v254, providers-v124.
     // An ADDITION on 2026-12-31: Nano joins bench 031 network-fees as an
     // L1 row (no dimensions): v266/v259, providers-v126.
+    // An ARRIVAL on 2027-01-02: Ours, new to the site, joins perp-fees and
+    // perp-active-markets: v267/v260/v172, providers-v127.
     expect(
       hash,
       [
@@ -330,6 +332,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("5f16712fb2b80518");
+    ).toBe("1acf8e833c147133");
   });
 });
