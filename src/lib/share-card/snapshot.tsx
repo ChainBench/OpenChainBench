@@ -249,6 +249,8 @@ function SeriesLabels({
       <div
         style={scaled({
           display: "flex",
+          justifyContent: "flex-end",
+          width: chart.valueWidth,
           marginLeft: TICK_GAP,
           ...MONO_TEXT,
           fontSize: chart.fontSize * 0.9,

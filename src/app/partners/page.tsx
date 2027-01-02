@@ -106,7 +106,7 @@ export default function PartnersPage() {
       <Section
         title="Share cards (1200 x 630 or 1600 x 900)"
         slug="share-cards"
-        description="High-resolution PNG poster of any benchmark. Five layouts: full ranking, leaderboard, 24h chart snapshot, single-provider headline, two-provider compare. Each is rendered server-side from React, so the values are always the most recent ones the benchmark holds at request time."
+        description="High-resolution PNG poster of any benchmark. Five layouts: top 10 ranking, top 20 leaderboard, chart snapshot over time, single-provider headline, two-provider compare. Each is rendered server-side from React, so the values are always the most recent ones the benchmark holds at request time."
       >
         <Example
           label="Endpoint"
