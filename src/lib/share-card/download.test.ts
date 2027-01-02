@@ -23,12 +23,23 @@ test("a card that was made is handed over as an image", async () => {
 });
 
 test.each([
-  ["a failed render", new Response("render_error", { status: 500 })],
-  ["a rate limit", new Response("slow down", { status: 429 })],
-  ["a lost connection", new TypeError("offline")],
-])("%s is a problem with a next step, not an image", async (_, answer) => {
-  if (answer instanceof Error) network.mockRejectedValue(answer);
-  else network.mockResolvedValue(answer);
-  const card = await fetchCard("/card");
-  expect(card).toEqual({ problem: expect.stringMatching(/download again/i) });
-});
+  [
+    "a failed render",
+    new Response("render_error", { status: 500 }),
+    /another layout/,
+  ],
+  [
+    "a rate limit",
+    new Response("slow down", { status: 429 }),
+    /wait a minute/i,
+  ],
+  ["a lost connection", new TypeError("offline"), /connection/],
+])(
+  "%s is a problem with a next step, not an image",
+  async (_, answer, step) => {
+    if (answer instanceof Error) network.mockRejectedValue(answer);
+    else network.mockResolvedValue(answer);
+    const card = await fetchCard("/card");
+    expect(card).toEqual({ problem: expect.stringMatching(step) });
+  },
+);
