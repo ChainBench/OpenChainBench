@@ -450,6 +450,7 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
                       return (
                         <button
                           key={p.slug}
+                          aria-pressed={isOn}
                           onClick={() => toggleMulti(p.slug)}
                           className={`px-2.5 py-1 rounded-full border text-[11px] font-medium uppercase tracking-[0.12em] transition-colors ${
                             isOn
@@ -491,6 +492,7 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
                       return (
                         <button
                           key={p.slug}
+                          aria-pressed={isOn}
                           onClick={() => setSingleSelected(p.slug)}
                           className={`px-3 py-1.5 rounded-full border text-[11px] font-medium uppercase tracking-[0.12em] transition-colors ${
                             isOn
@@ -536,6 +538,7 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
                           return (
                             <button
                               key={p.slug}
+                              aria-pressed={isOn}
                               onClick={() => pickPairA(p.slug)}
                               className={`px-3 py-1.5 rounded border text-[11px] font-medium uppercase tracking-[0.12em] transition-colors ${
                                 isOn
@@ -565,6 +568,7 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
                           return (
                             <button
                               key={p.slug}
+                              aria-pressed={isOn}
                               onClick={() => pickPairB(p.slug)}
                               className={`px-3 py-1.5 rounded border text-[11px] font-medium uppercase tracking-[0.12em] transition-colors ${
                                 isOn
