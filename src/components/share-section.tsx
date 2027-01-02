@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Image as ImageIcon, Loader2, X } from "lucide-react";
 import type { Benchmark } from "@/types/benchmark";
 import { ChoiceTabs } from "@/components/choice-tabs";
 import { Hint } from "@/components/hint";
+import { useModalDialog } from "@/components/use-modal-dialog";
 import { measuredRows } from "@/lib/citation";
 import {
   LEADERBOARD_ROWS,
@@ -232,20 +233,8 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
     }
   }
 
-  // Lock body scroll while modal open and close on Escape.
-  useEffect(() => {
-    if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useModalDialog(open, dialogRef, setOpen);
 
   const orderedProviders = useMemo(
     () => cardProviders(benchmark, venueView),
@@ -376,6 +365,8 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Export image"
+          aria-haspopup="dialog"
+          aria-expanded={open}
           className="inline-flex items-center justify-center rounded-md border border-ink/15 bg-paper p-1.5 text-ink shadow-sm transition-colors hover:bg-paper-soft"
         >
           <ImageIcon size={13} strokeWidth={2} />
@@ -388,6 +379,10 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
           onClick={() => setOpen(false)}
         >
           <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Export ${title} as an image`}
             className="relative w-full max-w-4xl rounded-md border border-rule bg-paper shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
