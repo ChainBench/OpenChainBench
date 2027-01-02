@@ -10,6 +10,7 @@ type Panel = {
   rank: number;
   p50: number;
   p99: number;
+  measured: boolean;
   sampleSize?: number;
 };
 
@@ -35,6 +36,7 @@ export type PanelScope = {
   bValue: number;
   /** When true, don't apply win/lose coloring — size/scale metric, not quality. */
   neutral?: boolean;
+  zeroIsAValue?: boolean;
 };
 
 export type CompareBench = {
@@ -264,7 +266,7 @@ function ScopeTable({
                   const winner = decideWinner(c.aValue, c.bValue, c.higherIsBetter);
                   const leads = !c.neutral && winner === side;
                   const trails = !c.neutral && winner !== side && winner !== "tie";
-                  const hasData = val > 0;
+                  const hasData = val > 0 || (c.zeroIsAValue === true && val === 0);
                   return (
                     <td
                       key={c.id}
@@ -301,12 +303,12 @@ function AggregatePanel({
 }: {
   name: string;
   value: number;
-  details: Panel | null;
+  details: Panel;
   unit: Benchmark["unit"];
   winner: boolean;
   loser: boolean;
 }) {
-  const hasData = value > 0;
+  const hasData = details.measured;
   const containerCls = winner
     ? "border-good/60 bg-good/5"
     : loser

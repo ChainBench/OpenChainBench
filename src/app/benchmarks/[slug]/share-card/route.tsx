@@ -16,6 +16,7 @@ import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { SLUG_RE } from "@/lib/slug";
 import { isMedianHeadline } from "@/lib/value-window";
 import { scopeFromParams, venueScopeLabel } from "@/lib/venue-type-filter";
+import { snapshotScale } from "@/lib/snapshot-scale";
 import { isNegativeField } from "@/lib/views";
 
 function byP50(b: Benchmark) {
@@ -1263,26 +1264,7 @@ async function renderSnapshot(
   const all = seriesList
     .flatMap((s) => s.values)
     .filter((v) => v > 0 || (zeroRanked && v === 0));
-  const rawMin = all.length ? Math.min(...all) : 0;
-  const max = all.length ? Math.max(...all) : 1;
-  // Log-scale when the roster spans more than one order of magnitude
-  // (e.g. evm-swap-quote-latency has Mobula at 160 ms next to CoW at
-  // 3.34 s → 20x spread that squashes 4 of 5 lines into a single wiggle
-  // on a linear scale). Mirrors the on-page chart's LOG SCALE toggle.
-  const useLog = rawMin > 0 && max / rawMin >= 10;
-  // Log lower bound sits below the smallest value so that value doesn't
-  // pin to the very bottom edge. Linear keeps the true min so the "min
-  // <n>" caption reads honestly.
-  const min = useLog ? rawMin / 1.4 : rawMin;
-  const range = max - min || 1;
-  const logMin = useLog ? Math.log10(min) : 0;
-  const logRange = useLog ? Math.log10(max) - logMin || 1 : 1;
-  const project = (v: number) => {
-    if (useLog && v > 0) {
-      return (Math.log10(v) - logMin) / logRange;
-    }
-    return (v - min) / range;
-  };
+  const { log: useLog, min, max, project } = snapshotScale(all);
   const maxLen = Math.max(...seriesList.map((s) => s.values.length), 1);
 
   return ogResponse(
@@ -1410,7 +1392,7 @@ async function renderSnapshot(
                 letterSpacing: "0.06em",
               }}
             >
-              min {fmtUnit(rawMin, benchmark.unit)}
+              min {fmtUnit(min, benchmark.unit)}
             </div>
             {useLog && (
               <div

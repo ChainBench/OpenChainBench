@@ -30,6 +30,7 @@ import { padSnippet } from "@/lib/seo-text";
 import { matchesChainSlug } from "@/lib/chain-aliases";
 import type { Benchmark } from "@/types/benchmark";
 import { OutboundLink } from "@/components/outbound-link";
+import { hasMeasuredP50 } from "@/lib/measured-value";
 
 export const revalidate = 3600;
 export const maxDuration = 60;
@@ -273,7 +274,7 @@ export default async function ChainPage({
                   ? `/benchmarks/${b.slug}/${slug}`
                   : `/benchmarks/${b.slug}`;
                 const showOwnValue =
-                  ownResult && ownResult.ms.p50 > 0;
+                  ownResult && hasMeasuredP50(ownResult, b.zeroIsAValue);
                 return (
                   <li key={b.slug}>
                     <Link

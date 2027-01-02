@@ -310,6 +310,8 @@ describe("the provider set behind the cache keys", () => {
     // operators, new to the site: v258/v251/v165, providers-v121.
     // An ADDITION on 2026-12-31: HyperPodium joins bench 030 (no
     // dimensions): v261/v254, providers-v124.
+    // An ADDITION on 2026-12-31: Nano joins bench 031 network-fees as an
+    // L1 row (no dimensions): v266/v259, providers-v126.
     expect(
       hash,
       [
@@ -328,6 +330,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("c262f30007c3cb79");
+    ).toBe("5f16712fb2b80518");
   });
 });

@@ -29,7 +29,8 @@ import {
   readPairCache,
   writePairCache,
 } from "@/lib/compare-cache";
-import { sharedBenchSlugs } from "@/lib/compare-compute";
+import { bothMeasured, sharedBenchSlugs } from "@/lib/compare-compute";
+import { hasMeasuredP50 } from "@/lib/measured-value";
 import { isLiveAppearance } from "@/lib/related-providers";
 
 /**
@@ -288,7 +289,7 @@ export async function generateMetadata({
   let bWins = 0;
   let scored = 0;
   for (const s of verdictRows) {
-    if (s.aResult.p50 <= 0 || s.bResult.p50 <= 0) continue;
+    if (!s.aResult.measured || !s.bResult.measured) continue;
     scored += 1;
     if (s.aggregateWinner === "a") aWins += 1;
     else if (s.aggregateWinner === "b") bWins += 1;
@@ -344,6 +345,7 @@ type Panel = {
   rank: number;
   p50: number;
   p99: number;
+  measured: boolean;
   sampleSize?: number;
 };
 
@@ -446,6 +448,10 @@ function decideWinner(
   return aP50 < bP50 ? "a" : "b";
 }
 
+function panelHasFigure(p: Panel): boolean {
+  return p.measured || p.p50 !== 0;
+}
+
 /** Build a data-driven prose summary of the head-to-head. Emitted above
  *  the fold so Google/Bing get substantive, unique text per pair instead
  *  of the identical template paragraph that used to sit here (which was
@@ -468,7 +474,7 @@ function buildComparisonProse(
   for (const s of shared) {
     const aP50 = s.aResult.p50;
     const bP50 = s.bResult.p50;
-    if (aP50 <= 0 || bP50 <= 0) continue;
+    if (!s.aResult.measured || !s.bResult.measured) continue;
     const aVal = fmtUnit(aP50, s.unit);
     const bVal = fmtUnit(bP50, s.unit);
     const dt = s.compareTitle ?? shortBenchTitle(s.title);
@@ -541,7 +547,7 @@ async function loadBreakdown(
       const aRes = variant.results.find((r) => r.slug === providerA);
       const bRes = variant.results.find((r) => r.slug === providerB);
       if (!aRes || !bRes) return null;
-      if (aRes.ms.p50 <= 0 || bRes.ms.p50 <= 0) return null;
+      if (!bothMeasured(variant, aRes, bRes)) return null;
       const winner = decideWinner(aRes.ms.p50, bRes.ms.p50, higherIsBetter);
       return {
         value: opt.value,
@@ -619,7 +625,7 @@ async function loadChainRegionMatrix(
     const aChain = chainVariant.results.find((r) => r.slug === providerA);
     const bChain = chainVariant.results.find((r) => r.slug === providerB);
     if (!aChain || !bChain) continue;
-    if (aChain.ms.p50 <= 0 || bChain.ms.p50 <= 0) continue;
+    if (!bothMeasured(chainVariant, aChain, bChain)) continue;
     const chainWinner = decideWinner(
       aChain.ms.p50,
       bChain.ms.p50,
@@ -632,7 +638,7 @@ async function loadChainRegionMatrix(
       const aRes = rv.variant.results.find((x) => x.slug === providerA);
       const bRes = rv.variant.results.find((x) => x.slug === providerB);
       if (!aRes || !bRes) continue;
-      if (aRes.ms.p50 <= 0 || bRes.ms.p50 <= 0) continue;
+      if (!bothMeasured(rv.variant, aRes, bRes)) continue;
       const regionMeta = regions.find((r) => r.value === rv.region);
       if (!regionMeta) continue;
       const winner = decideWinner(aRes.ms.p50, bRes.ms.p50, higherIsBetter);
@@ -712,12 +718,14 @@ async function buildSharedBenches(
         rank: aEntry.rank,
         p50: aEntry.result.ms.p50,
         p99: aEntry.result.ms.p99,
+        measured: hasMeasuredP50(aEntry.result, fullBench.zeroIsAValue),
         sampleSize: aEntry.result.sampleSize,
       };
       const bPanel: Panel = {
         rank: bEntry.rank,
         p50: bEntry.result.ms.p50,
         p99: bEntry.result.ms.p99,
+        measured: hasMeasuredP50(bEntry.result, fullBench.zeroIsAValue),
         sampleSize: bEntry.result.sampleSize,
       };
       const aggregateWinner = decideWinner(
@@ -796,7 +804,7 @@ async function buildSharedBenches(
       // first column so the primary comparison is never hidden by the
       // scope table replacing the aggregate panel.
       const panelScopes =
-        extraScopes.length > 0 && aPanel.p50 > 0 && bPanel.p50 > 0
+        extraScopes.length > 0 && aPanel.measured && bPanel.measured
           ? [
               {
                 id: "main",
@@ -805,6 +813,7 @@ async function buildSharedBenches(
                 higherIsBetter,
                 aValue: aPanel.p50,
                 bValue: bPanel.p50,
+                zeroIsAValue: fullBench.zeroIsAValue,
               },
               ...extraScopes,
             ]
@@ -921,12 +930,12 @@ export default async function ComparePage({
     // returned data so we never publish a fabricated zero.
     variableMeasured: shared.map((s) => {
       const winner = s.aggregateWinner === "a" ? s.aResult : s.bResult;
-      const v = winner?.p50;
+      const v = winner.p50;
       return {
         "@type": "PropertyValue" as const,
         name: s.title,
         unitText: s.unit,
-        ...(typeof v === "number" && v > 0 ? { value: v } : {}),
+        ...(winner.measured ? { value: v } : {}),
       };
     }),
     // isBasedOn is a cross-doc reference to each bench Dataset. Google
@@ -974,8 +983,8 @@ export default async function ComparePage({
   };
 
   const faqEntries: Array<{ q: string; a: string }> = [];
-  const aWinsBench = shared.find((s) => s.aggregateWinner === "a" && s.aResult.p50 !== 0 && s.bResult.p50 !== 0);
-  const bWinsBench = shared.find((s) => s.aggregateWinner === "b" && s.aResult.p50 > 0 && s.bResult.p50 > 0);
+  const aWinsBench = shared.find((s) => s.aggregateWinner === "a" && panelHasFigure(s.aResult) && panelHasFigure(s.bResult));
+  const bWinsBench = shared.find((s) => s.aggregateWinner === "b" && s.aResult.measured && s.bResult.measured);
   faqEntries.push({
     q: `${a.name} vs ${b.name}: which one is better?`,
     a: `${a.name} and ${b.name} are compared on ${shared.length} shared OpenChainBench benchmarks. ${aWinsBench ? `${a.name} leads on ${aWinsBench.compareTitle ?? shortBenchTitle(aWinsBench.title)}.` : ""} ${bWinsBench ? `${b.name} leads on ${bWinsBench.compareTitle ?? shortBenchTitle(bWinsBench.title)}.` : ""} See the live table on this page for every metric.`.trim(),
@@ -1052,7 +1061,7 @@ export default async function ComparePage({
   // on one screen (audit 2026-09-22).
   // Same predicate as the lede's denominator and the meta description
   // (`scored`): both sides measured, ties included.
-  const decidedCount = shared.filter((s) => s.aResult.p50 > 0 && s.bResult.p50 > 0).length;
+  const decidedCount = shared.filter((s) => s.aResult.measured && s.bResult.measured).length;
   const perpPair =
     pair.hero === "perp-volume" ||
     (PERP_VOLUME_COHORT.has(a.slug) && PERP_VOLUME_COHORT.has(b.slug));
