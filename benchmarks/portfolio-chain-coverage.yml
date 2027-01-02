@@ -35,7 +35,7 @@ abstract: |
   own catalog endpoint, and probe-verified, the number of distinct
   chains where the vendor's portfolio API returned a balance above $1
   for canonical public test addresses (a Binance-labeled EVM hot
-  wallet plus fixed Solana and Bitcoin addresses, identical across
+  wallet plus one pinned address per other chain, identical across
   providers). Both numbers are published side by side because
   self-declared lists can be inflated while verified is a conservative,
   address-dependent lower bound. The cohort is currently limited to
@@ -109,7 +109,7 @@ providers:
   - slug: coinstats
     name: CoinStats
     tag: Portfolio + market data
-    formula: "Distinct chains where CoinStats returned a balance above $1 for the shared test addresses (EVM in one call, Solana and Bitcoin via connectionId probes); listed is the row count of its /wallet/blockchains catalog. Probed daily."
+    formula: "Distinct chains above $1 on CoinStats: one call for the shared EVM address, plus one connectionId probe per other chain of the shared set that CoinStats lists; listed is the row count of its /wallet/blockchains catalog. Probed daily."
     queries:
       p50: last_over_time(portfolio_chains_verified{provider="coinstats"}[48h])
       p90: last_over_time(portfolio_chains_listed{provider="coinstats"}[48h])
