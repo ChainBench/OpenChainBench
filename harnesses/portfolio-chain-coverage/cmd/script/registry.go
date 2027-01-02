@@ -14,11 +14,15 @@ package main
 // a coverage struct. Fields set to -1 mean "unknown this cycle, do
 // not publish" so the previous gauge value carries forward via Prom
 // retention (publish-then-leave, same convention as pm-cohort-stats).
+//
+// Keyless marks a vendor whose public tier needs no key: it is probed
+// even though KeyEnv is empty.
 type Provider struct {
-	Slug   string
-	Name   string
-	KeyEnv string
-	Probe  func(key string) coverage
+	Slug    string
+	Name    string
+	KeyEnv  string
+	Keyless bool
+	Probe   func(key string) coverage
 }
 
 // coverage is the outcome of one provider probe cycle.
@@ -84,4 +88,5 @@ var Registry = []Provider{
 	{Slug: "zapper", Name: "Zapper", KeyEnv: "ZAPPER_API_KEY", Probe: probeZapper},
 	{Slug: "mobula", Name: "Mobula", KeyEnv: "MOBULA_API_KEY", Probe: probeMobula},
 	{Slug: "moralis", Name: "Moralis", KeyEnv: "MORALIS_API_KEY", Probe: probeMoralis},
+	{Slug: "btb-finance", Name: "BTB Finance", Keyless: true, Probe: probeBTB},
 }
