@@ -20,7 +20,7 @@ import { perpProductSlug } from "@/lib/perp-product-slug";
 
 export const PERP_ASSET_PAGES_KEY = "perp-asset-pages";
 
-export const ORACLE_PRICED = new Set(["gmx", "gains"]);
+export const ORACLE_PRICED = new Set(["gmx", "gains", "ours"]);
 
 /** Hourly samples that count as a full month behind a 30d average
  *  (24 of 30 days; the same floor ranks perp-funding-cost-30d). */

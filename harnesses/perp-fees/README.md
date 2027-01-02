@@ -13,6 +13,7 @@ Exposes Prometheus metrics on `:2112/metrics`.
 | GMX v2 (Arbitrum) | Subsquid GraphQL position fee factors (positive and negative impact) + gmxinfra REST oracle prices + Reader `getExecutionPrice` for spread and impact |
 | Lighter | `/orderBookDetails` taker fee + `/orderBookOrders` orderbook walk |
 | Gains (v8 on Arbitrum) | `eth_call` on the on-chain fee oracle + cumulative-volume price impact |
+| Ours (BNB Chain) | `quote_perp_routes` for the oracle bid/ask, fee mode and remaining capacity + Reader `getExecutionPrice` for spread and impact + `/api/v1/markets` funding |
 | Binance, Bybit, OKX, Bitget, MEXC, Gate, KuCoin (CEX) | Public order book of the USDT-margined perpetual, contracts converted with each instrument's contract size; taker fee from the public contract row (Bitget, MEXC, KuCoin) or the documented base tier (Binance, Bybit, OKX, Gate) |
 
 Cadence: every 5 minutes, in parallel across all venues. Failed scrapes leave the previous gauge in place and increment `perp_fees_fetch_errors_total`.
@@ -47,9 +48,10 @@ No API keys required. All sources are public REST / RPC.
 | `PROM_LISTEN_ADDR` | `:2112` | listen address for the Prometheus scrape endpoint |
 | `LOGS_TOKEN` | (unset) | optional, gates `/logs?tail=N` for remote log inspection |
 | `RPC_ARBITRUM` | `https://arb1.arbitrum.io/rpc` | JSON-RPC for the GMX v2 Reader and the Gains reads |
+| `RPC_BSC` | `https://bsc-dataseed.binance.org` | JSON-RPC for the Ours Reader |
 
 See [`.env.example`](./.env.example) for the template.
 
 ## Notes
 
-The harness has no off-chain config beyond venue endpoints. Each venue's quote logic lives in `cmd/script/<venue>.go` (`dydx.go`, `gmx.go`, `hyperliquid.go`, `lighter.go`, `gains.go`). Adding a venue is one file + a registration in `main.go`.
+The harness has no off-chain config beyond venue endpoints. Each venue's quote logic lives in `cmd/script/<venue>.go` (`dydx.go`, `gmx.go`, `hyperliquid.go`, `lighter.go`, `gains.go`, `ours.go`). Adding a venue is one file + a registration in `main.go`.

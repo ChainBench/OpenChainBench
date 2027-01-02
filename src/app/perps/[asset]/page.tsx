@@ -285,7 +285,7 @@ export default async function PerpAssetPage({ params }: { params: Promise<{ asse
     {
       q: `Where does a $100k ${a.asset} market order slip the least?`,
       a: slip
-        ? `${slip.name}, at ${fmtBps(slip.slippage100kBps)} of half spread plus impact with the fee excluded, walked on the venue's public order book every 30 seconds (perp-execution-quality benchmark). Venues whose book filled $100k on fewer than 90 percent of the ticks are not shown in that column, and oracle-priced venues (GMX v2, Gains) have no book to walk.`
+        ? `${slip.name}, at ${fmtBps(slip.slippage100kBps)} of half spread plus impact with the fee excluded, walked on the venue's public order book every 30 seconds (perp-execution-quality benchmark). Venues whose book filled $100k on fewer than 90 percent of the ticks are not shown in that column, and oracle-priced venues (GMX v2, Gains, Ours) have no book to walk.`
         : `The perp-execution-quality benchmark ranks it live.`,
     },
     {

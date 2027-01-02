@@ -44,7 +44,7 @@ methodology:
   - "edgeX: native markets endpoint, count of active perp markets on its StarkEx-settled book."
   - "Aster: fapi exchangeInfo, count of instruments with contractType==PERPETUAL and status==TRADING on BNB Chain."
   - "Nado (the Vertex team's venue on Ink, published as Vertex until 2026-09-22): gateway /v1/symbols, count of perp products with trading_status live."
-  - "Kalshi: margin/markets rows with status active. Vest: /v2/ticker/latest rows with status TRADING. StandX: summary.symbol_count. ApeX Omni: live perpetual and stock contracts. Jupiter Perps: markets answering market-stats. Lighter RH: active perp books on api.rh.lighter.xyz. trade.xyz: non-delisted xyz dex universe."
+  - "Kalshi: margin/markets rows with status active. Vest: /v2/ticker/latest rows with status TRADING. StandX: summary.symbol_count. Ours: distinct underlyings with a live market in GET https://api.ours.meme/api/v1/markets; anyone can open a market, so several on one underlying count once. ApeX Omni: live perpetual and stock contracts. Jupiter Perps: markets answering market-stats. Lighter RH: active perp books on api.rh.lighter.xyz. trade.xyz: non-delisted xyz dex universe."
   - "GRVT: public markets endpoint, count of active instruments on ZK Stack."
   - "Extended: public markets API, count of active perp markets on StarkEx."
   - "Aevo: public markets endpoint, count of active perp instruments on OP Stack."
@@ -335,6 +335,18 @@ providers:
       success: avg_over_time(perp_venue_health{venue="standx"}[24h])
       sample_size: count_over_time(perp_venue_active_markets{venue="standx"}[24h])
       series: perp_venue_active_markets{venue="standx"}
+  - slug: ours
+    name: Ours
+    tag: Pyth 50x & permissionless perps on BNB Chain
+    formula: "Distinct underlyings with a live market in GET https://api.ours.meme/api/v1/markets; several markets on one underlying count once. Contributed by the Ours team."
+    queries:
+      p50: avg_over_time(perp_venue_active_markets{venue="ours"}[24h])
+      p90: quantile_over_time(0.90, perp_venue_active_markets{venue="ours"}[24h])
+      p99: quantile_over_time(0.99, perp_venue_active_markets{venue="ours"}[24h])
+      mean: avg_over_time(perp_venue_active_markets{venue="ours"}[24h])
+      success: avg_over_time(perp_venue_health{venue="ours"}[24h])
+      sample_size: count_over_time(perp_venue_active_markets{venue="ours"}[24h])
+      series: perp_venue_active_markets{venue="ours"}
   - slug: apex
     name: ApeX Omni
     tag: Omnichain orderbook perps, crypto and US stock contracts
