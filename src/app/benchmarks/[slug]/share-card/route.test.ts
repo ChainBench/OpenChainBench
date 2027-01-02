@@ -16,13 +16,15 @@ const EMPTY = "No measured value yet";
 const TEMPLATES = ["ranking", "leaderboard", "snapshot", "headline", "compare"];
 
 let board = perpFeesBoard();
+let filteredDataExists = true;
 let drawn: ReactElement | null = null;
 
 const actualData = { ...(await import("@/data/benchmarks")) };
 const actualOg = { ...(await import("@/lib/og-response")) };
 mock.module("@/data/benchmarks", () => ({
   ...actualData,
-  getBenchmark: async () => board,
+  getBenchmark: async (_: string, filters = {}) =>
+    Object.keys(filters).length === 0 || filteredDataExists ? board : undefined,
 }));
 mock.module("@/lib/og-response", () => ({
   ogResponse: (...args: Parameters<typeof actualOg.ogResponse>) => {
@@ -479,6 +481,21 @@ describe("the slice", () => {
       expect(await text(template, sliced, { chain: "BTC" })).toContain(
         "BTC · Buy XMR · $1,000",
       );
+    },
+    RENDER_TIMEOUT_MS,
+  );
+
+  test(
+    "a filter without data prints the default one",
+    async () => {
+      filteredDataExists = false;
+      try {
+        const card = await text("ranking", sliced, { chain: "BTC" });
+        expect(card).toContain("ETH");
+        expect(card).not.toContain("BTC");
+      } finally {
+        filteredDataExists = true;
+      }
     },
     RENDER_TIMEOUT_MS,
   );

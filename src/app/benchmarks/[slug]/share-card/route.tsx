@@ -81,7 +81,7 @@ async function loadScope(
       : undefined;
   return filtered
     ? { benchmark: filtered, filters, feesRemoved: false }
-    : { benchmark: aggregate, filters, feesRemoved: false };
+    : { benchmark: aggregate, filters: {}, feesRemoved: false };
 }
 
 function activePanel(
