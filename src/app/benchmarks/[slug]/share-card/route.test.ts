@@ -544,6 +544,17 @@ describe("a metric panel", () => {
     },
     RENDER_TIMEOUT_MS,
   );
+
+  test(
+    "kept out of the page's tabs is not a view",
+    async () => {
+      const hidden = { ...over, metricPanels: [panel({ tab: false })] };
+      expect(await text("ranking", hidden, { view: "fee" })).toContain(
+        "v1 posts the lowest all-in cost",
+      );
+    },
+    RENDER_TIMEOUT_MS,
+  );
 });
 
 describe("the field", () => {

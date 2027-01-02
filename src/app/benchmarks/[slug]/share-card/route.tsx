@@ -3,6 +3,7 @@ import { matchesChainSlug } from "@/lib/chain-aliases";
 import { feesFilter } from "@/lib/fees-filter";
 import { ogResponse } from "@/lib/og-response";
 import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
+import { resolvePanelView } from "@/lib/panel-view";
 import { figureKind } from "@/lib/share-card/board";
 import { compareCard } from "@/lib/share-card/compare";
 import { cardFonts } from "@/lib/share-card/fonts";
@@ -88,7 +89,8 @@ function activePanel(
   { metricPanels = [] }: Benchmark,
   view: string | null,
 ): MetricPanel | null {
-  return metricPanels.find((panel) => panel.id === view) ?? null;
+  const id = resolvePanelView(view, metricPanels);
+  return metricPanels.find((panel) => panel.id === id) ?? null;
 }
 
 // Metric-panel override. Perp-fees and any bench declaring
