@@ -3,7 +3,9 @@ import { join } from "node:path";
 
 export const TEXT = "Inter";
 export const DISPLAY = "Inter Tight";
-export const MONO = "JetBrains Mono";
+const MONO = "JetBrains Mono";
+
+export const MONO_TEXT = { fontFamily: MONO, fontWeight: 600 } as const;
 
 const FILES = [
   { name: TEXT, weight: 500, file: "Inter-Medium.ttf" },

@@ -7,7 +7,10 @@ const LOGO_GAP_TO_FONT = 0.5;
 const NAME_SLACK = 1.12;
 
 export function providerNameWidth(name: string, fontSize: number): number {
-  return Math.ceil(textWidth(name, fontSize) * NAME_SLACK + fontSize * (LOGO_TO_FONT + LOGO_GAP_TO_FONT));
+  return Math.ceil(
+    textWidth(name, fontSize) * NAME_SLACK +
+      fontSize * (LOGO_TO_FONT + LOGO_GAP_TO_FONT),
+  );
 }
 
 export function ProviderName({
@@ -27,7 +30,15 @@ export function ProviderName({
   const logo = Math.round(fontSize * LOGO_TO_FONT);
   const gap = Math.round(fontSize * LOGO_GAP_TO_FONT);
   return (
-    <div style={scaled({ display: "flex", flexShrink: 0, alignItems: "center", gap, width })}>
+    <div
+      style={scaled({
+        display: "flex",
+        flexShrink: 0,
+        alignItems: "center",
+        gap,
+        width,
+      })}
+    >
       <CardLogo slug={slug} name={name} size={logo} look={look} />
       <div
         style={scaled({

@@ -23,7 +23,7 @@ export const THEMES = {
   },
 } as const;
 
-export type CardTheme = (typeof THEMES)[keyof typeof THEMES];
+type CardTheme = (typeof THEMES)[keyof typeof THEMES];
 
 export const LOGO_CHIP = "#ffffff";
 
@@ -35,6 +35,13 @@ export const CARD_SIZES = {
 export type CardSizeId = keyof typeof CARD_SIZES;
 export type CardSize = (typeof CARD_SIZES)[CardSizeId];
 
+const isCardSizeId = (id: string): id is CardSizeId =>
+  Object.hasOwn(CARD_SIZES, id);
+
+export function cardSize(param: string | null): CardSize {
+  return CARD_SIZES[param && isCardSizeId(param) ? param : "1200x630"];
+}
+
 export const LAYOUT_WIDTH = 1600;
 export const PADDING = { top: 60, x: 88, bottom: 52 } as const;
 export const CONTENT_WIDTH = LAYOUT_WIDTH - 2 * PADDING.x;
@@ -43,19 +50,30 @@ export function layoutHeight(size: CardSize): number {
   return Math.round((size.height * LAYOUT_WIDTH) / size.width);
 }
 
-const UNITLESS = new Set(["flexGrow", "flexShrink", "fontWeight", "lineHeight"]);
+const UNITLESS = new Set([
+  "flexGrow",
+  "flexShrink",
+  "fontWeight",
+  "lineHeight",
+]);
 
-export type StyleScale = (style: CSSProperties) => CSSProperties;
+type StyleScale = (style: CSSProperties) => CSSProperties;
 
-export function styleScale(size: CardSize): StyleScale {
+function styleScale(size: CardSize): StyleScale {
   const factor = size.width / LAYOUT_WIDTH;
   const scaled = (key: string, value: unknown) => {
-    if (typeof value === "number") return UNITLESS.has(key) ? value : value * factor;
+    if (typeof value === "number")
+      return UNITLESS.has(key) ? value : value * factor;
     if (typeof value !== "string") return value;
-    return value.replace(/([\d.]+)px/g, (_, length) => `${Number(length) * factor}px`);
+    return value.replace(
+      /([\d.]+)px/g,
+      (_, length) => `${Number(length) * factor}px`,
+    );
   };
   return (style) =>
-    Object.fromEntries(Object.entries(style).map(([key, value]) => [key, scaled(key, value)]));
+    Object.fromEntries(
+      Object.entries(style).map(([key, value]) => [key, scaled(key, value)]),
+    );
 }
 
 export type CardLook = { theme: CardTheme; size: CardSize; scaled: StyleScale };

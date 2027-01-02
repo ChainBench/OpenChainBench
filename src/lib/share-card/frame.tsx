@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
+import { capitalized } from "@/lib/capitalized";
 import { headlineParts, leaders, measuredRows } from "@/lib/citation";
 import { fmtUnit } from "@/lib/format";
 import { nounFor } from "@/lib/row-noun";
 import type { Benchmark } from "@/types/benchmark";
-import { figureKind } from "./board";
+import { samplesText } from "./board";
 import { DISPLAY, TEXT } from "./fonts";
 import { siteMark } from "./logo";
 import { layoutTitle, type TitleLayout, type TitleText } from "./text";
@@ -19,7 +20,8 @@ import {
 export type CardInput = {
   benchmark: Benchmark;
   look: CardLook;
-  scope: string | null;
+  scope: string;
+  figureKind: string | null;
   namesLeader: boolean;
 };
 
@@ -29,14 +31,12 @@ export function contextLine(parts: (string | null)[]): string {
   return parts.filter(Boolean).join(" · ");
 }
 
-const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
 export function boardHeading(
-  { benchmark, scope, namesLeader }: CardInput,
+  { benchmark, scope, figureKind, namesLeader }: CardInput,
   visible: string[],
   notes: (string | null)[],
 ): CardHeading {
-  const context = contextLine([scope, figureKind(benchmark), ...notes]);
+  const context = contextLine([scope, figureKind, ...notes]);
   const [top] = leaders(benchmark);
   const { claim } = headlineParts(benchmark);
   if (!namesLeader || !top || !claim || !visible.includes(top.slug)) {
@@ -77,7 +77,14 @@ export function bodyHeight(size: CardSize, heading: CardHeading): number {
     CONTEXT.gap +
     CONTEXT.height;
   const foot = 1 + FOOTER.padding + FOOTER.height;
-  return layoutHeight(size) - PADDING.top - PADDING.bottom - head - foot - 2 * BODY_GAP;
+  return (
+    layoutHeight(size) -
+    PADDING.top -
+    PADDING.bottom -
+    head -
+    foot -
+    2 * BODY_GAP
+  );
 }
 
 function formatTimestamp(iso: string): string {
@@ -113,7 +120,14 @@ function Header({ benchmark, look: { theme, scaled } }: CardInput) {
           alt=""
           style={scaled({ width: HEADER_HEIGHT, height: HEADER_HEIGHT })}
         />
-        <div style={scaled({ display: "flex", fontSize: 26, fontWeight: 600, letterSpacing: "-0.015em" })}>
+        <div
+          style={scaled({
+            display: "flex",
+            fontSize: 26,
+            fontWeight: 600,
+            letterSpacing: "-0.015em",
+          })}
+        >
           OpenChainBench
         </div>
       </div>
@@ -128,7 +142,13 @@ function Title({ heading, look }: { heading: CardHeading; look: CardLook }) {
   const { theme, scaled } = look;
   const { fontSize, lines } = layoutTitle(heading, CONTENT_WIDTH);
   return (
-    <div style={scaled({ display: "flex", flexDirection: "column", marginTop: TITLE_GAP })}>
+    <div
+      style={scaled({
+        display: "flex",
+        flexDirection: "column",
+        marginTop: TITLE_GAP,
+      })}
+    >
       {lines.map((words, at) => (
         <div
           key={at}
@@ -145,7 +165,10 @@ function Title({ heading, look }: { heading: CardHeading; look: CardLook }) {
           })}
         >
           {words.map((word, i) => (
-            <span key={i} style={scaled({ color: word.accent ? theme.accent : theme.ink })}>
+            <span
+              key={i}
+              style={scaled({ color: word.accent ? theme.accent : theme.ink })}
+            >
               {word.text}
             </span>
           ))}
@@ -155,7 +178,7 @@ function Title({ heading, look }: { heading: CardHeading; look: CardLook }) {
   );
 }
 
-function Line({
+function TextLine({
   text,
   color,
   style,
@@ -188,7 +211,7 @@ function Line({
 
 function Footer({ benchmark, look: { theme, scaled } }: CardInput) {
   const count = measuredRows(benchmark).length;
-  const samples = Math.round(benchmark.sampleSize).toLocaleString("en-US");
+  const noun = nounFor(benchmark, count);
   return (
     <div
       style={scaled({
@@ -202,11 +225,13 @@ function Footer({ benchmark, look: { theme, scaled } }: CardInput) {
       })}
     >
       <div style={scaled({ display: "flex" })}>
-        <span style={scaled({ color: theme.ink, fontWeight: 600 })}>openchainbench.com</span>
+        <span style={scaled({ color: theme.ink, fontWeight: 600 })}>
+          openchainbench.com
+        </span>
         <span>/benchmarks/{benchmark.slug}</span>
       </div>
       <div style={scaled({ display: "flex" })}>
-        {`${count} ${nounFor(benchmark, count)} · ${samples} samples`}
+        {`${count} ${noun} measured · ${samplesText(benchmark.sampleSize)}`}
       </div>
     </div>
   );
@@ -238,8 +263,18 @@ export function CardFrame({
     >
       <Header {...input} />
       <Title heading={heading} look={input.look} />
-      <Line text={heading.subtitle} color={theme.soft} style={SUBTITLE} scaled={scaled} />
-      <Line text={heading.context} color={theme.mute} style={CONTEXT} scaled={scaled} />
+      <TextLine
+        text={heading.subtitle}
+        color={theme.soft}
+        style={SUBTITLE}
+        scaled={scaled}
+      />
+      <TextLine
+        text={heading.context}
+        color={theme.mute}
+        style={CONTEXT}
+        scaled={scaled}
+      />
       <div
         style={scaled({
           display: "flex",
@@ -253,5 +288,22 @@ export function CardFrame({
       </div>
       <Footer {...input} />
     </div>
+  );
+}
+
+export function EmptyCard({
+  input,
+  heading,
+}: {
+  input: CardInput;
+  heading: CardHeading;
+}) {
+  const { theme, scaled } = input.look;
+  return (
+    <CardFrame input={input} heading={heading}>
+      <div style={scaled({ display: "flex", fontSize: 52, color: theme.mute })}>
+        No measured value yet
+      </div>
+    </CardFrame>
   );
 }

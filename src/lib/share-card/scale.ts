@@ -1,55 +1,69 @@
+import { niceTicks } from "@/lib/nice-ticks";
+import { snapshotScale } from "@/lib/snapshot-scale";
+
 export type Scale = {
   log: boolean;
   ticks: number[];
   position: (value: number) => number;
 };
 
-const LOG_SPREAD = 10;
+export type PrintedTick = { value: number; text: string };
+
 const LINEAR_TICKS = 4;
-const STEPS = [1, 2, 2.5, 5, 10];
 
 function linearTicks(low: number, high: number): number[] {
-  const rough = (high - low) / LINEAR_TICKS;
-  const magnitude = 10 ** Math.floor(Math.log10(rough));
-  const step = magnitude * (STEPS.find((s) => s * magnitude >= rough) ?? 10);
-  const first = Math.ceil(low / step);
-  const last = Math.floor(high / step);
-  return Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step);
+  return niceTicks(low, high, LINEAR_TICKS).yTicks.filter(
+    (tick) => tick >= low && tick <= high,
+  );
 }
 
-function logTicks(low: number, high: number): number[] {
-  const first = Math.ceil(Math.log10(low));
-  const last = Math.floor(Math.log10(high));
-  return Array.from({ length: last - first + 1 }, (_, i) => 10 ** (first + i));
+function logTicks(values: number[]): number[] {
+  const positive = values.filter((value) => value > 0);
+  const first = Math.ceil(Math.log10(Math.min(...positive)));
+  const last = Math.floor(Math.log10(Math.max(...positive)));
+  const powers = Array.from(
+    { length: last - first + 1 },
+    (_, i) => 10 ** (first + i),
+  );
+  return positive.length < values.length ? [0, ...powers] : powers;
 }
 
 export function valueScale(values: number[]): Scale {
-  const low = values.length > 0 ? Math.min(...values) : 0;
-  const high = values.length > 0 ? Math.max(...values) : 1;
-  if (low > 0 && high / low >= LOG_SPREAD) {
-    const from = Math.log10(low);
-    const range = Math.log10(high) - from;
-    return {
-      log: true,
-      ticks: logTicks(low, high),
-      position: (value) => (Math.log10(value) - from) / range,
-    };
-  }
-  if (high === low) return { log: false, ticks: [low], position: () => 0.5 };
-  return {
-    log: false,
-    ticks: linearTicks(low, high),
-    position: (value) => (value - low) / (high - low),
-  };
+  const { log, min, max, project } = snapshotScale(values);
+  if (min === max) return { log, ticks: [min], position: () => 0.5 };
+  const ticks = log ? logTicks(values) : linearTicks(min, max);
+  return { log, ticks, position: project };
 }
 
-export function spreadLabels(wanted: number[], spacing: number, bottom: number): number[] {
+export function printedTicks(
+  ticks: number[],
+  print: (value: number) => string,
+): PrintedTick[] {
+  const printed = ticks
+    .map((value) => ({ value, text: print(value) }))
+    .reverse();
+  return printed.filter(
+    ({ text }, at) => printed.findIndex((tick) => tick.text === text) === at,
+  );
+}
+
+export function spreadLabels(
+  wanted: number[],
+  spacing: number,
+  bottom: number,
+): number[] {
   const down = wanted.reduce<number[]>(
-    (placed, y) => [...placed, Math.max(y, (placed.at(-1) ?? -Infinity) + spacing)],
+    (placed, y) => [
+      ...placed,
+      Math.max(y, (placed.at(-1) ?? -Infinity) + spacing),
+    ],
     [],
   );
   return down.reduceRight<number[]>(
-    (placed, y) => [Math.min(y, (placed[0] ?? bottom + spacing) - spacing), ...placed],
+    (placed, y) => [
+      Math.min(y, (placed[0] ?? bottom + spacing) - spacing),
+      ...placed,
+    ],
     [],
   );
 }

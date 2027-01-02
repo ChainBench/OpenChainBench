@@ -1,4 +1,11 @@
-import { leaders, measuredRows, rankedFirst, rankedSlugs } from "@/lib/citation";
+import {
+  declaredHeading,
+  leaders,
+  measuredRows,
+  notRankedHeading,
+  rankedFirst,
+  rankedSlugs,
+} from "@/lib/citation";
 import { fmtUnit } from "@/lib/format";
 import { nounFor } from "@/lib/row-noun";
 import { rankedRows } from "@/lib/stats";
@@ -12,6 +19,9 @@ export type Board = {
   leads: (slug: string) => boolean;
 };
 
+const figureOf = (b: Benchmark, row: ProviderResult) =>
+  fmtUnit(row.ms.p50, b.unit);
+
 export function readBoard(b: Benchmark): Board {
   const ranked = rankedSlugs(b);
   const best = new Set(leaders(b).map((l) => l.slug));
@@ -21,13 +31,26 @@ export function readBoard(b: Benchmark): Board {
     ),
     ranked,
   );
-  const order = rows.filter((r) => ranked.has(r.slug)).map((r) => r.slug);
+  const placed = rows.filter((r) => ranked.has(r.slug));
+  const figures = placed.map((r) => figureOf(b, r));
+  const ranks = new Map(
+    placed.map((r, at) => [r.slug, figures.indexOf(figures[at]) + 1]),
+  );
   return {
     rows,
-    rankOf: (slug) => (ranked.has(slug) ? order.indexOf(slug) + 1 : null),
-    rankedCount: order.length,
+    rankOf: (slug) => ranks.get(slug) ?? null,
+    rankedCount: placed.length,
     leads: (slug) => best.has(slug),
   };
+}
+
+export function betterOf(
+  b: Benchmark,
+  one: ProviderResult,
+  two: ProviderResult,
+): ProviderResult | null {
+  if (figureOf(b, one) === figureOf(b, two)) return null;
+  return one.ms.p50 > two.ms.p50 === b.higherIsBetter ? one : two;
 }
 
 export function rankText(board: Board, row: ProviderResult): string {
@@ -35,10 +58,26 @@ export function rankText(board: Board, row: ProviderResult): string {
   return rank ? `#${rank}` : (row.unrankedLabel ?? "Not ranked");
 }
 
+const isDeclared = ({ unrankedLabel }: ProviderResult) =>
+  unrankedLabel !== undefined && unrankedLabel !== "Provisional";
+
+export function unrankedCaption(rows: ProviderResult[]): string {
+  const declared = rows.filter(isDeclared);
+  const measured = rows.filter((r) => !isDeclared(r));
+  return [
+    measured.length > 0 && notRankedHeading(measured),
+    declared.length > 0 &&
+      declaredHeading(declared.map((r) => r.unrankedLabel ?? "")),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 function isGauge(b: Benchmark): boolean {
   const rows = rankedRows(measuredRows(b));
   return (
-    rows.length > 0 && rows.every((r) => r.ms.p99 === r.ms.p50 && r.ms.p90 === r.ms.p50)
+    rows.length > 0 &&
+    rows.every((r) => r.ms.p99 === r.ms.p50 && r.ms.p90 === r.ms.p50)
   );
 }
 
@@ -52,10 +91,12 @@ function readsP50(b: Benchmark): boolean {
 export function figureKind(b: Benchmark): string {
   const window = b.window ?? "24h";
   if (readsP50(b)) return `${window} median (p50)`;
-  return isMedianHeadline(b) ? window : valueQualifier(b).replace(/ avg$/, " average");
+  return isMedianHeadline(b)
+    ? window
+    : valueQualifier(b).replace(/ avg$/, " average");
 }
 
-export type Tail = { label: string; value: (row: ProviderResult) => string };
+type Tail = { label: string; value: (row: ProviderResult) => string };
 
 export function tailColumn(b: Benchmark): Tail | null {
   if (isGauge(b)) return null;
@@ -67,11 +108,33 @@ export function tailColumn(b: Benchmark): Tail | null {
   return { label: column.label, value: (row) => fmtUnit(row.ms.p99, unit) };
 }
 
-export function showing(b: Benchmark, shown: number, total: number): string | null {
-  return shown < total ? `Top ${shown} of ${total} ${nounFor(b, total)}` : null;
+export function samplesText(count: number): string {
+  return `${Math.round(count).toLocaleString("en-US")} samples`;
 }
 
-export type BarSpan = { start: number; length: number; reversed: boolean };
+export function showing(
+  b: Benchmark,
+  board: Board,
+  shown: ProviderResult[],
+  picked = false,
+): string | null {
+  const total = measuredRows(b).length;
+  const count = shown.length;
+  if (count === 0 || count >= total) return null;
+  const isTop =
+    count < board.rankedCount &&
+    shown.every((row, at) => row.slug === board.rows[at].slug);
+  if (isTop && !picked) {
+    const noun = nounFor(b, board.rankedCount);
+    return `Top ${count} of ${board.rankedCount} ranked ${noun}`;
+  }
+  const part = `${count} of ${total} ${nounFor(b, total)}`;
+  return picked ? `${part}, selected` : part;
+}
+
+export const SHORTEST_BAR = 3;
+
+type BarSpan = { start: number; length: number; reversed: boolean };
 
 export function barSpans(values: number[]): BarSpan[] {
   const low = Math.min(0, ...values);

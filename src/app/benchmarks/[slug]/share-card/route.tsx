@@ -3,6 +3,7 @@ import { matchesChainSlug } from "@/lib/chain-aliases";
 import { feesFilter } from "@/lib/fees-filter";
 import { ogResponse } from "@/lib/og-response";
 import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
+import { figureKind } from "@/lib/share-card/board";
 import { compareCard } from "@/lib/share-card/compare";
 import { cardFonts } from "@/lib/share-card/fonts";
 import type { CardInput } from "@/lib/share-card/frame";
@@ -10,9 +11,15 @@ import { headlineCard } from "@/lib/share-card/headline";
 import { leaderboardCard } from "@/lib/share-card/leaderboard";
 import { rankingCard } from "@/lib/share-card/ranking";
 import { snapshotCard } from "@/lib/share-card/snapshot";
-import { CARD_SIZES, THEMES, cardLook } from "@/lib/share-card/theme";
+import {
+  CARD_DIMENSIONS,
+  sliceLabels,
+  type CardFilters,
+} from "@/lib/share-card/scope";
+import { THEMES, cardLook, cardSize } from "@/lib/share-card/theme";
 import { SLUG_RE } from "@/lib/slug";
 import { scopeFromParams, venueScopeLabel } from "@/lib/venue-type-filter";
+import type { Benchmark, MetricPanel } from "@/types/benchmark";
 
 export const runtime = "nodejs";
 
@@ -23,6 +30,94 @@ export const runtime = "nodejs";
 const CARD_HEADERS = {
   "cache-control": "public, s-maxage=3600, stale-while-revalidate=86400",
 };
+
+// Validate every declared dimension (chain / region / venue / kind)
+// against the spec's option list before passing to the loader. The
+// share-section UI mirrors the whole live filter set into the URL, so
+// the export must apply every filter the reader currently has active
+// on the dashboard, not just chain. Pre-fix (until 2026-07-27), only
+// chain was read; a user on `?region=us-east` or `?venue=polymarket`
+// got a cross-region / cross-venue aggregate PNG that did not match
+// what they were staring at.
+//
+// `all` is the synthetic "no filter" sentinel per dimension - matches
+// the bench detail page. Do not pass it to the loader or the Prom
+// label selector matches nothing and every value reads 0.
+function chosenFilters(
+  params: URLSearchParams,
+  dimensions: Benchmark["dimensions"],
+): CardFilters {
+  return Object.fromEntries(
+    CARD_DIMENSIONS.flatMap((dim) => {
+      const param = params.get(dim);
+      if (!param || param === "all" || dim === "bucket") return [];
+      const match = dimensions?.[dim]?.find(({ value }) =>
+        dim === "chain" ? matchesChainSlug(value, param) : value === param,
+      );
+      return match ? [[dim, match.value]] : [];
+    }),
+  );
+}
+
+async function loadScope(
+  aggregate: Benchmark,
+  params: URLSearchParams,
+): Promise<{
+  benchmark: Benchmark;
+  filters: CardFilters;
+  feesRemoved: boolean;
+}> {
+  const filters = chosenFilters(params, aggregate.dimensions);
+  const fees = feesFilter(params.get("fees"), aggregate) ?? {};
+  const withoutFees = fees.fees
+    ? await getBenchmark(aggregate.slug, { ...filters, ...fees })
+    : undefined;
+  if (withoutFees) {
+    return { benchmark: withoutFees, filters, feesRemoved: true };
+  }
+  const filtered =
+    Object.keys(filters).length > 0
+      ? await getBenchmark(aggregate.slug, filters)
+      : undefined;
+  return filtered
+    ? { benchmark: filtered, filters, feesRemoved: false }
+    : { benchmark: aggregate, filters, feesRemoved: false };
+}
+
+function activePanel(
+  { metricPanels = [] }: Benchmark,
+  view: string | null,
+): MetricPanel | null {
+  return metricPanels.find((panel) => panel.id === view) ?? null;
+}
+
+// Metric-panel override. Perp-fees and any bench declaring
+// `metric_panels` in its YAML expose per-provider companion scalars
+// (e.g. ALL-IN AT $1K / $100K / $1M for perp-fees). The reader picks
+// one via the on-page ViewSwitcher; the URL carries the choice as
+// ?view=<panelId>. Without this transformation the exported PNG
+// always rendered the spec's main metric even though the reader was
+// clearly staring at a panel — the mismatch was the reported bug.
+//
+// Mirrors the panelViewBenchmark logic in benchmark-body.tsx: swap
+// metric label + unit, remap results[i].ms.p50 to the panel's scalar,
+// drop providers with no value for this panel, and (for the snapshot
+// template) swap extras.series24h to the panel's per-provider series
+// so the 24h chart line follows the panel too.
+function panelBenchmark(b: Benchmark, panel: MetricPanel): Benchmark {
+  return {
+    ...b,
+    metric: panel.label,
+    unit: panel.unit ?? b.unit,
+    higherIsBetter: panel.higherIsBetter,
+    ledgerColumns: [],
+    zeroIsAValue: false,
+    results: b.results
+      .filter((r) => Number.isFinite(panel.values[r.slug]))
+      .map((r) => ({ ...r, ms: { ...r.ms, p50: panel.values[r.slug] } })),
+    extras: { ...b.extras, series24h: panel.seriesByProvider ?? b.extras.series24h },
+  };
+}
 
 export async function GET(
   request: Request,
@@ -47,7 +142,7 @@ export async function GET(
   // current `<html class="dark">` state and appends `?theme=dark` so the
   // exported PNG matches what the user is looking at.
   const theme = url.searchParams.get("theme") === "dark" ? THEMES.dark : THEMES.light;
-  const size = CARD_SIZES[url.searchParams.get("size") === "1600x900" ? "1600x900" : "1200x630"];
+  const size = cardSize(url.searchParams.get("size"));
 
   // Validate `?chain=` against the spec-declared dimension before passing
   // it to the loader - same pattern as the bench detail page.
@@ -58,116 +153,18 @@ export async function GET(
       headers: { "cache-control": "public, s-maxage=60" },
     });
   }
-  // Validate every declared dimension (chain / region / venue / kind)
-  // against the spec's option list before passing to the loader. The
-  // share-section UI mirrors the whole live filter set into the URL, so
-  // the export must apply every filter the reader currently has active
-  // on the dashboard, not just chain. Pre-fix (until 2026-07-27), only
-  // chain was read; a user on `?region=us-east` or `?venue=polymarket`
-  // got a cross-region / cross-venue aggregate PNG that did not match
-  // what they were staring at.
-  //
-  // `all` is the synthetic "no filter" sentinel per dimension - matches
-  // the bench detail page. Do not pass it to the loader or the Prom
-  // label selector matches nothing and every value reads 0.
-  const aggregateDims = aggregate.dimensions ?? {};
-  function pickOption(
-    dim: "chain" | "region" | "venue" | "kind" | "tier",
-    matcher?: (optValue: string, param: string) => boolean,
-  ): { value: string; label: string } | null {
-    const param = url.searchParams.get(dim);
-    if (!param || param === "all") return null;
-    const opts = aggregateDims[dim] ?? [];
-    const match = matcher
-      ? opts.find((o) => matcher(o.value, param))
-      : opts.find((o) => o.value === param);
-    return match ?? null;
-  }
-  const chainOption = pickOption("chain", matchesChainSlug);
-  const regionOption = pickOption("region");
-  const venueOption = pickOption("venue");
-  const kindOption = pickOption("kind");
-  const tierOption = pickOption("tier");
-  const filters: {
-    chain?: string;
-    region?: string;
-    venue?: string;
-    kind?: string;
-    tier?: string;
-  } = {};
-  if (chainOption) filters.chain = chainOption.value;
-  if (regionOption) filters.region = regionOption.value;
-  if (venueOption) filters.venue = venueOption.value;
-  if (kindOption) filters.kind = kindOption.value;
-  if (tierOption) filters.tier = tierOption.value;
-  const fees = feesFilter(url.searchParams.get("fees"), aggregate) ?? {};
-  const feesRemovedBenchmark = fees.fees
-    ? await getBenchmark(slug, { ...filters, ...fees })
-    : undefined;
-  const unscoped =
-    feesRemovedBenchmark ??
-    (Object.keys(filters).length > 0
-      ? (await getBenchmark(slug, filters)) ?? aggregate
-      : aggregate);
-  const { view: venueView, bench: rawBenchmark } = scopeFromParams(
-    unscoped,
+  const { benchmark: scoped, filters, feesRemoved } = await loadScope(
+    aggregate,
     url.searchParams,
   );
-  // Metric-panel override. Perp-fees and any bench declaring
-  // `metric_panels` in its YAML expose per-provider companion scalars
-  // (e.g. ALL-IN AT $1K / $100K / $1M for perp-fees). The reader picks
-  // one via the on-page ViewSwitcher; the URL carries the choice as
-  // ?view=<panelId>. Without this transformation the exported PNG
-  // always rendered the spec's main metric even though the reader was
-  // clearly staring at a panel — the mismatch was the reported bug.
-  //
-  // Mirrors the panelViewBenchmark logic in benchmark-body.tsx: swap
-  // metric label + unit, remap results[i].ms.p50 to the panel's scalar,
-  // drop providers with no value for this panel, and (for the snapshot
-  // template) swap extras.series24h to the panel's per-provider series
-  // so the 24h chart line follows the panel too.
-  const viewParam = url.searchParams.get("view");
-  const activePanel =
-    viewParam && rawBenchmark.metricPanels
-      ? rawBenchmark.metricPanels.find((p) => p.id === viewParam) ?? null
-      : null;
-  const benchmark = activePanel
-    ? {
-        ...rawBenchmark,
-        metric: activePanel.label,
-        unit: activePanel.unit ?? rawBenchmark.unit,
-        higherIsBetter: activePanel.higherIsBetter,
-        ledgerColumns: [],
-        zeroIsAValue: false,
-        results: rawBenchmark.results
-          .filter(
-            (r) =>
-              activePanel.values[r.slug] != null &&
-              Number.isFinite(activePanel.values[r.slug]),
-          )
-          .map((r) => ({
-            ...r,
-            ms: { ...r.ms, p50: activePanel.values[r.slug] },
-          })),
-        extras: {
-          ...rawBenchmark.extras,
-          series24h: activePanel.seriesByProvider ?? rawBenchmark.extras.series24h,
-        },
-      }
-    : rawBenchmark;
-  // Pill label: chain reads cleanest as-is; region / venue / kind get
-  // prefixed so a reader glancing at the card understands what slice
-  // they are looking at. Concatenated with " · " when multiple filters
-  // are active so a Solana + US-East pin renders as "Solana · US-East".
-  const labelParts: string[] = [];
-  if (chainOption) labelParts.push(chainOption.label);
-  if (regionOption) labelParts.push(regionOption.label);
-  if (venueOption) labelParts.push(venueOption.label);
-  if (kindOption) labelParts.push(kindOption.label);
-  if (tierOption) labelParts.push(tierOption.label);
-  if (feesRemovedBenchmark) labelParts.push("Fees removed");
-  if (venueView !== "all") labelParts.push(venueScopeLabel(venueView));
-  const scope = labelParts.length > 0 ? labelParts.join(" · ") : null;
+  const { view: venueView, bench } = scopeFromParams(scoped, url.searchParams);
+  const panel = activePanel(bench, url.searchParams.get("view"));
+  const benchmark = panel ? panelBenchmark(bench, panel) : bench;
+  const scope = [
+    ...sliceLabels(bench, filters, panel),
+    ...(feesRemoved ? ["Fees removed"] : []),
+    ...(venueView === "all" ? [] : [venueScopeLabel(venueView)]),
+  ].join(" · ");
 
   const rawTemplate = url.searchParams.get("template");
   const template: "ranking" | "snapshot" | "headline" | "compare" | "leaderboard" =
@@ -194,7 +191,8 @@ export async function GET(
     benchmark,
     look: cardLook(theme, size),
     scope,
-    namesLeader: !activePanel && !kindOption && !feesRemovedBenchmark,
+    figureKind: panel ? null : figureKind(benchmark),
+    namesLeader: !panel && !filters.kind && !feesRemoved,
   };
 
   const element = () => {

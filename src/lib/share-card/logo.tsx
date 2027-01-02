@@ -73,7 +73,8 @@ function InitialsChip({ slug, name, size, look }: LogoProps) {
 export function CardLogo({ slug, name, size, look }: LogoProps) {
   const { theme, scaled } = look;
   const url = logoUrl(slug);
-  if (!url) return <InitialsChip slug={slug} name={name} size={size} look={look} />;
+  if (!url)
+    return <InitialsChip slug={slug} name={name} size={size} look={look} />;
   return (
     <div
       style={scaled({
@@ -88,7 +89,11 @@ export function CardLogo({ slug, name, size, look }: LogoProps) {
       })}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={url} alt="" style={scaled({ width: size, height: size, objectFit: "contain" })} />
+      <img
+        src={url}
+        alt=""
+        style={scaled({ width: size, height: size, objectFit: "contain" })}
+      />
     </div>
   );
 }
