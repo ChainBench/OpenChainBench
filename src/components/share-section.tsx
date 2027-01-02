@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, Image as ImageIcon, Loader2, X } from "lucide-react";
+import { Download, Image as ImageIcon, X } from "lucide-react";
 import type { Benchmark } from "@/types/benchmark";
 import { ChoiceTabs } from "@/components/choice-tabs";
 import { Hint } from "@/components/hint";
+import { SharePreview } from "@/components/share-preview";
 import { useModalDialog } from "@/components/use-modal-dialog";
 import { measuredRows } from "@/lib/citation";
 import { fetchCard } from "@/lib/share-card/download";
@@ -13,7 +14,7 @@ import {
   RANKING_ROWS,
   SNAPSHOT_LINES,
 } from "@/lib/share-card/limits";
-import { CARD_SIZES, type CardSize, type CardSizeId } from "@/lib/share-card/theme";
+import { CARD_SIZES, type CardSizeId } from "@/lib/share-card/theme";
 import {
   VENUE_TYPE_PARAM,
   filterByVenueType,
@@ -786,56 +787,6 @@ function ScopePicker({
         <p className="mt-2 text-[10px] font-medium uppercase tracking-[0.16em] text-amber-600">
           No data for this scope. Card will fall back to the aggregate.
         </p>
-      )}
-    </div>
-  );
-}
-
-/** Preview frame with a "Generating preview…" overlay while the PNG loads. */
-function SharePreview({ src, alt, size }: { src: string; alt: string; size: CardSize }) {
-  const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState(false);
-  // Reset during render when src changes (the documented "adjust state
-  // when a prop changes" pattern) instead of a setState-in-effect.
-  const [prevSrc, setPrevSrc] = useState(src);
-  if (prevSrc !== src) {
-    setPrevSrc(src);
-    setLoaded(false);
-    setError(false);
-  }
-
-  return (
-    <div
-      className="relative border border-rule rounded overflow-hidden bg-paper-soft"
-      style={{ aspectRatio: `${size.width} / ${size.height}` }}
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={src}
-        alt={alt}
-        width={size.width}
-        height={size.height}
-        className={`w-full h-auto transition-opacity duration-300 ${
-          loaded ? "opacity-100" : "opacity-0"
-        }`}
-        onLoad={() => setLoaded(true)}
-        onError={() => {
-          setError(true);
-          setLoaded(true);
-        }}
-      />
-      {!loaded && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-ink-muted">
-          <Loader2 size={28} strokeWidth={1.6} className="animate-spin" />
-          <span className="text-[11px] font-medium uppercase tracking-[0.16em]">
-            Generating preview…
-          </span>
-        </div>
-      )}
-      {error && loaded && (
-        <div className="absolute inset-0 flex items-center justify-center text-ink-muted text-sm">
-          Failed to generate this preview.
-        </div>
       )}
     </div>
   );
