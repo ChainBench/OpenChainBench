@@ -336,3 +336,51 @@ func TestParseMoralisNativeBalance(t *testing.T) {
 		t.Fatal("expected error on missing balance field")
 	}
 }
+
+// ─── BTB Finance ────────────────────────────────────────────────────
+
+func TestParseBTBTokensEVM(t *testing.T) {
+	fixture := `{"wallet":"0xabc","totalUsd":101.3,"tokens":[
+		{"chain":"ethereum","symbol":"ETH","usd":60.5},
+		{"chain":"base","symbol":"USDC","usd":0.7},
+		{"chain":"base","symbol":"ETH","usd":0.6},
+		{"chain":"celo","symbol":"CELO","usd":0.4},
+		{"chain":"ink","symbol":"XYZ","usd":null}
+	],"chainsRead":[
+		{"chainId":1,"chain":"ethereum","partial":"token index did not answer"},
+		{"chainId":8453,"chain":"base"},
+		{"chainId":42220,"chain":"celo"},
+		{"chainId":57073,"chain":"ink","skipped":"node did not answer"}
+	]}`
+	ans, err := parseBTBTokens([]byte(fixture))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	// base clears $1 only as a sum; celo ($0.40) and ink (no price) do not.
+	if len(ans.verified) != 2 || !ans.verified["ethereum"] || !ans.verified["base"] {
+		t.Fatalf("verified = %v, want ethereum and base", ans.verified)
+	}
+	if len(ans.listed) != 4 {
+		t.Fatalf("listed = %v, want 4 chains", ans.listed)
+	}
+	// A skipped or partial chain is not a definitive answer.
+	if len(ans.read) != 2 || !ans.read["base"] || !ans.read["celo"] {
+		t.Fatalf("read = %v, want base and celo", ans.read)
+	}
+}
+
+func TestParseBTBTokensSingleChain(t *testing.T) {
+	ans, err := parseBTBTokens([]byte(`{"chain":"Solana","tokens":[{"chain":"Solana","symbol":"SOL","usd":12}]}`))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !ans.verified["solana"] || !ans.read["solana"] || len(ans.listed) != 1 {
+		t.Fatalf("got %+v, want solana verified, read and listed", ans)
+	}
+}
+
+func TestParseBTBTokensBadShape(t *testing.T) {
+	if _, err := parseBTBTokens([]byte(`{"error":"nope"}`)); err == nil {
+		t.Fatal("expected error when tokens is missing")
+	}
+}

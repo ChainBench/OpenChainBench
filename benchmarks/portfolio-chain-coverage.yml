@@ -46,8 +46,8 @@ methodology:
   - "Verified threshold: a chain counts when the returned balance value exceeds $1; when a response carries no USD pricing at all, a native token amount above 0 counts instead. This filters dust and spam-token noise."
   - "listed = chains the vendor self-declares via its own machine-readable catalog endpoint. verified = chains where the probe observed a real balance. The two are never mixed; both are published because self-declared lists can be inflated and verified is an address-dependent lower bound."
   - "probed = chains tested with an address known to hold a real balance (validated against the chain's own explorer when pinned) where the API answered definitively. A miss only counts against a vendor when the wallet's target chain appears in the vendor's OWN catalog, so nobody is debited for chains they never claimed. verified/probed is the demonstrable indexer success rate on the vendor's claimed surface; listed minus probed is the residue no funded public address could be sourced for."
-  - "Providers without a catalog endpoint (Moralis) publish listed with listed_source=probe: the count of chains their portfolio API acknowledged during the probe, bounded by the harness candidate list. It is a floor on the vendor's surface, not a self-declared claim, and the metric label keeps the two comparable but distinguishable."
-  - "Invocation policy: every vendor is probed through its most precise documented invocation, never a convenience shortcut. CoinStats gets one call per catalog connectionId, Mobula gets explicit blockchains= targeting over its own catalog, Zerion gets one portfolio call per EVM probe wallet (45s timeout: it computes on demand), Moralis gets one net-worth call per accepted chain. A vendor is never penalized for a weakness of the probe protocol."
+  - "Providers without a catalog endpoint (Moralis, BTB Finance) publish listed with listed_source=probe: the count of chains their portfolio API acknowledged during the probe, bounded by the harness candidate list. It is a floor on the vendor's surface, not a self-declared claim, and the metric label keeps the two comparable but distinguishable."
+  - "Invocation policy: every vendor is probed through its most precise documented invocation, never a convenience shortcut. CoinStats gets one call per catalog connectionId, Mobula gets explicit blockchains= targeting over its own catalog, Zerion gets one portfolio call per EVM probe wallet (45s timeout: it computes on demand), Moralis gets one net-worth call per accepted chain, BTB Finance one per probe wallet (EVM, Solana, Sui). A vendor is never penalized for a weakness of the probe protocol."
   - "Cadence: one probe cycle every one to two days. Multi-chain sweeps space calls by 1.5s so no vendor sees a burst; per-call timeout is 20s (45s for vendors that compute on demand) with a single retry on 5xx or timeout only, never on 4xx. CoinStats long-tail probes rerun every ~9 days to respect its credit budget; its catalog and EVM sweep refresh every cycle and cached long-tail results are merged, so published numbers stay complete each cycle."
   - "Failures (timeouts, rate limits, auth errors) leave the provider's previous gauges in place and increment portfolio_probe_errors_total, so a temporary outage does not silently drop a provider off the leaderboard."
   - "Cohort limited to providers with free, reproducible API access; expansions welcome. Zapper is excluded pending an API key, DeBank offers no free tier, and Codex gates its balances query behind the paid Growth plan."
@@ -154,3 +154,16 @@ providers:
       success: clamp_max(last_over_time(portfolio_chains_verified{provider="moralis"}[48h]) > bool 0, 1)
       sample_size: last_over_time(portfolio_chains_verified{provider="moralis"}[48h])
       series: portfolio_chains_verified{provider="moralis"}
+
+  - slug: btb-finance
+    name: BTB Finance
+    tag: DeFi data API
+    formula: "Distinct chains above $1 in BTB's wallet tokens answers for the shared EVM, Solana and Sui addresses and every EVM probe wallet; no catalog endpoint, so listed counts chains its answers name (listed_source=probe). Probed daily."
+    queries:
+      p50: last_over_time(portfolio_chains_verified{provider="btb-finance"}[48h])
+      p90: last_over_time(portfolio_chains_listed{provider="btb-finance"}[48h])
+      p99: last_over_time(portfolio_chains_probed{provider="btb-finance"}[48h])
+      mean: last_over_time(portfolio_chains_verified{provider="btb-finance"}[48h])
+      success: clamp_max(last_over_time(portfolio_chains_verified{provider="btb-finance"}[48h]) > bool 0, 1)
+      sample_size: last_over_time(portfolio_chains_verified{provider="btb-finance"}[48h])
+      series: portfolio_chains_verified{provider="btb-finance"}

@@ -45,6 +45,10 @@ func main() {
 
 	cfg := loadConfig()
 	for _, p := range Registry {
+		if p.Keyless {
+			fmt.Printf("  - %-10s keyless\n", p.Slug)
+			continue
+		}
 		fmt.Printf("  - %-10s key_env=%s key_set=%v\n",
 			p.Slug, p.KeyEnv, strings.TrimSpace(os.Getenv(p.KeyEnv)) != "")
 	}
@@ -115,7 +119,7 @@ func runCycle() {
 
 	for _, p := range Registry {
 		key := strings.TrimSpace(os.Getenv(p.KeyEnv))
-		if key == "" {
+		if key == "" && !p.Keyless {
 			if !skipLogged[p.Slug] {
 				fmt.Printf("[cycle] skipping %s: %s is empty (set it to enable this provider)\n", p.Slug, p.KeyEnv)
 				skipLogged[p.Slug] = true
