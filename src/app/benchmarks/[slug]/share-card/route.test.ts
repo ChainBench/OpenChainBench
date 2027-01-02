@@ -553,6 +553,26 @@ describe("the slice", () => {
     RENDER_TIMEOUT_MS,
   );
 
+  test.each([
+    ["every kind pooled", { value: "eoa", label: "EOA" }, true],
+    ["an All option", { value: "all", label: "All kinds" }, true],
+    ["one kind under all", { value: "all", label: "Dapp frontend" }, false],
+  ])(
+    "another kind than %s keeps the metric only if it named none",
+    async (_, first, kept) => {
+      const kind = [first, { value: "contract", label: "Contract" }];
+      const card = await text(
+        "ranking",
+        withSeries(results, { dimensions: { kind } }),
+        { kind: "contract" },
+      );
+      expect(card.includes("All-in cost Contract")).toBe(kept);
+      expect(card).toContain("Contract");
+      expect(card).not.toContain("lowest");
+    },
+    RENDER_TIMEOUT_MS,
+  );
+
   test(
     "a metric panel prints the options its query selects",
     async () => {

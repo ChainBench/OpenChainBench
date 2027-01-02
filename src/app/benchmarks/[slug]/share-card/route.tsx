@@ -15,8 +15,10 @@ import { snapshotCard } from "@/lib/share-card/snapshot";
 import {
   ALL_VALUE,
   CARD_DIMENSIONS,
+  drawnName,
   openedByPage,
   sliceLabels,
+  type CardDimension,
   type CardFilters,
 } from "@/lib/share-card/scope";
 import { THEMES, cardLook, cardSize } from "@/lib/share-card/theme";
@@ -89,10 +91,13 @@ async function loadScope(
     : { benchmark: aggregate, filters: {}, feesRemoved: false };
 }
 
-function isOpeningView(aggregate: Benchmark, filters: CardFilters): boolean {
-  return (["kind", "bucket"] as const).every(
+function changedFromOpeningView(
+  aggregate: Benchmark,
+  filters: CardFilters,
+): CardDimension[] {
+  return (["kind", "bucket"] as const).filter(
     (dim) =>
-      !filters[dim] || filters[dim] === openedByPage(aggregate, dim)?.value,
+      filters[dim] && filters[dim] !== openedByPage(aggregate, dim)?.value,
   );
 }
 
@@ -197,14 +202,15 @@ export async function GET(
     const wanted = url.searchParams.get(param);
     return benchmark.results.find((r) => r.slug === wanted);
   };
-  const openingView = isOpeningView(aggregate, filters);
+  const changed = changedFromOpeningView(aggregate, filters);
+  const metricNamesDefault = changed.some((dim) => drawnName(aggregate, dim));
   const input: CardInput = {
     benchmark,
     look: cardLook(theme, size),
     scope,
-    metric: panel || openingView ? benchmark.metric : null,
+    metric: panel || !metricNamesDefault ? benchmark.metric : null,
     figureKind: panel ? null : figureKind(benchmark),
-    namesLeader: !panel && openingView && !feesRemoved,
+    namesLeader: !panel && changed.length === 0 && !feesRemoved,
   };
 
   const element = () => {

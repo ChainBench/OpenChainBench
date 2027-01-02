@@ -31,6 +31,14 @@ export function drawnByDefault(
   return options.find((option) => option.value === value);
 }
 
+export function drawnName(
+  b: Pick<Benchmark, "dimensions" | "aggregateFilters">,
+  dim: CardDimension,
+): string | null {
+  const drawn = drawnByDefault(b, dim);
+  return drawn ? sliceLabel(drawn.label) : null;
+}
+
 export function openedByPage(
   b: Pick<Benchmark, "dimensions" | "aggregateFilters">,
   dim: CardDimension,

@@ -1,10 +1,10 @@
-import { sliceLabel } from "@/lib/citation";
 import { tierInHash } from "@/lib/tier-hash";
 import type { Benchmark } from "@/types/benchmark";
 import {
   ALL_VALUE,
   CARD_DIMENSIONS,
   drawnByDefault,
+  drawnName,
   openedByPage,
   type CardDimension,
   type CardFilters,
@@ -41,7 +41,7 @@ export function scopeMenus(
       {
         dim,
         label: b.dimensionLabels?.[dim] ?? MENU_LABEL[dim],
-        unset: (drawn && sliceLabel(drawn.label)) ?? "All",
+        unset: drawnName(b, dim) ?? "All",
         opensOn: openedByPage(b, dim)?.value,
         options,
       },
