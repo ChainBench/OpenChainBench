@@ -1164,7 +1164,8 @@ const buildProvidersCached = unstable_cache(
   // v121: lockstep with bench-unfiltered-v256 (bench 030 adds HyperPodium).
   // v122: lockstep with bench-unfiltered-v258 (Lava leaves rpc-capabilities and rpc-reliability).
   // v123: lockstep with bench-unfiltered-v259 (Nano gains a bench 031 appearance).
-  ["providers-v123"],
+  // v124: lockstep with bench-unfiltered-v260 (Ours joins perp-fees and perp-active-markets).
+  ["providers-v124"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).

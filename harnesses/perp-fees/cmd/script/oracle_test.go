@@ -56,7 +56,7 @@ func TestGainsImpactProbe(t *testing.T) {
 }
 
 func TestGMXImpactProbe(t *testing.T) {
-	probe := gmxImpactProbe(gmxMarkets["ETH"], gmxTestPrices(), gmxTestFees)
+	probe := gmxImpactProbe(gmxArbitrum, gmxMarkets["ETH"], gmxTestPrices(), gmxTestFees)
 
 	calls := probe.CallsFor(1e6)
 	want := "0x689031a2" +
@@ -66,7 +66,7 @@ func TestGMXImpactProbe(t *testing.T) {
 		abiUint64(30) + abiUint64(32) + abiUint64(0) + abiUint64(0) +
 		strings.Repeat("0", 34) + "c097ce7bc90715b34b9f1000000000" +
 		abiUint64(0) + abiUint64(1)
-	if len(calls) != 2 || calls[0].To != gmxReader || calls[0].Data != want {
+	if len(calls) != 2 || calls[0].To != gmxArbitrum.Reader || calls[0].Data != want {
 		t.Fatalf("long call\n got %+v\nwant %s", calls[0], want)
 	}
 
@@ -134,7 +134,7 @@ func quoteGMX(t *testing.T, broken map[int]map[string]any) *PerpSample {
 	t.Helper()
 	srv := fakeRPC(t, gmxAnswer(broken))
 	defer srv.Close()
-	probe := gmxImpactProbe(gmxMarkets["ETH"], gmxTestPrices(), gmxTestFees)
+	probe := gmxImpactProbe(gmxArbitrum, gmxMarkets["ETH"], gmxTestPrices(), gmxTestFees)
 	quotes, err := quoteOracle(srv.Client(), srv.URL, oracleNotionals(1000), probe)
 	if err != nil {
 		t.Fatal(err)
