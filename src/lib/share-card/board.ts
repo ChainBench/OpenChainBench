@@ -8,6 +8,7 @@ import {
 } from "@/lib/citation";
 import { fmtUnit } from "@/lib/format";
 import { nounFor } from "@/lib/row-noun";
+import { sharedRank } from "@/lib/shared-rank";
 import { rankedRows } from "@/lib/stats";
 import { isMedianHeadline, valueQualifier } from "@/lib/value-window";
 import type { Benchmark, ProviderResult } from "@/types/benchmark";
@@ -34,7 +35,7 @@ export function readBoard(b: Benchmark): Board {
   const placed = rows.filter((r) => ranked.has(r.slug));
   const figures = placed.map((r) => figureOf(b, r));
   const ranks = new Map(
-    placed.map((r, at) => [r.slug, figures.indexOf(figures[at]) + 1]),
+    placed.map((r, at) => [r.slug, sharedRank(figures, at)]),
   );
   return {
     rows,
