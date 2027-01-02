@@ -180,10 +180,15 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
   // inside effect bodies). `prevOpen` gates the reseed so subsequent
   // renders while the modal stays open don't clobber the dropdowns.
   const [prevOpen, setPrevOpen] = useState(false);
+  const [failedDownload, setFailedDownload] = useState<{
+    url: string;
+    problem: string;
+  } | null>(null);
   if (open !== prevOpen) {
     setPrevOpen(open);
     if (open && typeof window !== "undefined") {
       const url = new URL(window.location.href);
+      setFailedDownload(null);
       setScope(scopeInUrl(url, menus));
       const removed = url.searchParams.get("fees") === "removed";
       setFeesRemoved(removed);
@@ -308,11 +313,6 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
     }
     return base;
   };
-
-  const [failedDownload, setFailedDownload] = useState<{
-    url: string;
-    problem: string;
-  } | null>(null);
 
   async function handleDownload(templateId: string) {
     const url = cardSrc(templateId);
