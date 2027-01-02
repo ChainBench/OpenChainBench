@@ -12,7 +12,7 @@
 // the two is the story the bench tells.
 //
 // Probes run once per PROBE_INTERVAL_HOURS (default 24h — the calls
-// spend paid API credits, ~300-340 calls per cycle across the cohort,
+// spend paid API credits, ~365-405 calls per cycle across the cohort,
 // so never lower the default). Gauges are publish-then-leave: a failed
 // cycle for one provider carries the previous value forward via Prom
 // retention and buckets the failure in portfolio_probe_errors_total.
@@ -45,6 +45,10 @@ func main() {
 
 	cfg := loadConfig()
 	for _, p := range Registry {
+		if p.Keyless {
+			fmt.Printf("  - %-10s keyless\n", p.Slug)
+			continue
+		}
 		fmt.Printf("  - %-10s key_env=%s key_set=%v\n",
 			p.Slug, p.KeyEnv, strings.TrimSpace(os.Getenv(p.KeyEnv)) != "")
 	}
@@ -101,7 +105,7 @@ func runProbeLoop(cfg *Config, stop <-chan struct{}) {
 	}
 }
 
-// skipLogged remembers which keyless providers were already announced
+// skipLogged remembers which providers with an empty key were already announced
 // so the skip line is logged once, not once per day. Only touched from
 // the single probe goroutine, so no lock is needed.
 var skipLogged = map[string]bool{}
@@ -115,7 +119,7 @@ func runCycle() {
 
 	for _, p := range Registry {
 		key := strings.TrimSpace(os.Getenv(p.KeyEnv))
-		if key == "" {
+		if key == "" && !p.Keyless {
 			if !skipLogged[p.Slug] {
 				fmt.Printf("[cycle] skipping %s: %s is empty (set it to enable this provider)\n", p.Slug, p.KeyEnv)
 				skipLogged[p.Slug] = true
