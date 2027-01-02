@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { THEMES } from "@/lib/share-card/theme";
 import { perpFeesBoard, perpFeesRow } from "@/test/benchmark";
 import { decodePng, type Pixels } from "@/test/png";
+import { quietConsole } from "@/test/quiet-console";
 import type {
   Benchmark,
   LedgerColumn,
@@ -18,6 +19,7 @@ const TEMPLATES = ["ranking", "leaderboard", "snapshot", "headline", "compare"];
 let board = perpFeesBoard();
 let filteredDataExists = true;
 let drawn: ReactElement | null = null;
+let failure: Error | null = null;
 
 const actualData = { ...(await import("@/data/benchmarks")) };
 const actualOg = { ...(await import("@/lib/og-response")) };
@@ -28,6 +30,7 @@ mock.module("@/data/benchmarks", () => ({
 }));
 mock.module("@/lib/og-response", () => ({
   ogResponse: (...args: Parameters<typeof actualOg.ogResponse>) => {
+    if (failure) throw failure;
     drawn = args[0];
     return actualOg.ogResponse(...args);
   },
@@ -644,6 +647,24 @@ describe("the field", () => {
       expect(tie.words).not.toContain("#2");
       expect(tie.accented).toBe(false);
       expect((await duel(350)).accented).toBe(true);
+    },
+    RENDER_TIMEOUT_MS,
+  );
+});
+
+describe("a failed render", () => {
+  const { errors } = quietConsole();
+
+  test(
+    "keeps its reason in the log",
+    async () => {
+      failure = new Error("unreadable font");
+      const res = await send({}).finally(() => {
+        failure = null;
+      });
+      expect(res.status).toBe(500);
+      expect(await res.text()).toBe("render_error");
+      expect(String(errors().mock.calls)).toContain("unreadable font");
     },
     RENDER_TIMEOUT_MS,
   );

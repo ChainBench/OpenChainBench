@@ -215,7 +215,7 @@ export async function GET(
   } catch (err) {
     const msg = err instanceof Error ? `${err.message}\n${err.stack}` : String(err);
     console.error(`[share-card] ${slug} template=${template} ERROR:`, msg);
-    return new Response(`render_error: ${err instanceof Error ? err.message : String(err)}`, {
+    return new Response("render_error", {
       status: 500,
       headers: { "content-type": "text/plain" },
     });
