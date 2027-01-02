@@ -429,6 +429,14 @@ export function headlineParts(b: Benchmark): { claim: string; rest: string } {
   };
 }
 
+export const VIEW_DIMENSIONS = ["kind", "bucket", "venue"] as const;
+
+export function sliceLabel(optionLabel: string): string | null {
+  const label = optionLabel.trim();
+  if (!label || /^all\b/i.test(label)) return null;
+  return label.replace(/\s*\(default\)\s*$/i, "");
+}
+
 /** The slice a headline figure was measured on, when the default view is a
  *  slice rather than an aggregate.
  *
@@ -450,12 +458,9 @@ function sliceClause(b: Benchmark): string {
   const dims = b.dimensions;
   if (!dims) return "";
   const parts: string[] = [];
-  for (const key of ["kind", "bucket", "venue"] as const) {
-    const first = dims[key]?.[0];
-    if (!first) continue;
-    const label = first.label.trim();
-    if (/^all\b/i.test(label)) continue;
-    parts.push(label.replace(/\s*\(default\)\s*$/i, ""));
+  for (const key of VIEW_DIMENSIONS) {
+    const label = sliceLabel(dims[key]?.[0]?.label ?? "");
+    if (label) parts.push(label);
   }
   if (parts.length === 0) return "";
   return `, measured on ${parts.join(", ")}`;

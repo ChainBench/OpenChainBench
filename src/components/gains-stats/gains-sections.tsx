@@ -1,10 +1,10 @@
+import { capitalized } from "@/lib/capitalized";
 import { fmtCountFull } from "@/lib/live/format";
 import { formatDay, formatGains } from "./format";
 import { BreakdownTable, FeesByChainTable } from "./gains-tables";
 import {
 	type BoardWindow,
 	Change,
-	capitalized,
 	ChartPanel,
 	colored,
 	Kpi,

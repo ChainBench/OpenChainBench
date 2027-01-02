@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { niceTicks } from "@/components/time-series-chart/scales";
+import { niceTicks } from "@/lib/nice-ticks";
 import { fmtCountFull } from "@/lib/live/format";
 import {
 	type GainsUnit,

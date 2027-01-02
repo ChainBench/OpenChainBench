@@ -117,6 +117,7 @@ const nextConfig: NextConfig = {
       // ship in the serverless bundle.
       "./data/page-mtimes.json",
       "./public/share/*.png",
+      "./src/app/fonts/cards/*.ttf",
     ],
   },
   async headers() {

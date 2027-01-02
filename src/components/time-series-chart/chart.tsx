@@ -2,9 +2,9 @@ import { useMemo, useRef, useState } from "react";
 import { useAnimatedDomain } from "@/hooks/use-animated-domain";
 import {
   buildXTicks,
-  niceTicks,
   type LineWithColor,
 } from "./scales";
+import { niceTicks } from "@/lib/nice-ticks";
 import { YAxis, XAxis } from "./axis";
 import { SeriesGradients, SeriesPaths, HoverMarkers, type DrawnLine } from "./series";
 import { Legend } from "./legend";
