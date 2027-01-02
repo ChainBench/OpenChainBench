@@ -105,7 +105,7 @@ func runProbeLoop(cfg *Config, stop <-chan struct{}) {
 	}
 }
 
-// skipLogged remembers which keyless providers were already announced
+// skipLogged remembers which providers with an empty key were already announced
 // so the skip line is logged once, not once per day. Only touched from
 // the single probe goroutine, so no lock is needed.
 var skipLogged = map[string]bool{}

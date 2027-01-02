@@ -47,11 +47,7 @@ func probeBTB(_ string) coverage {
 		}
 	}
 
-	namesByAddr := probeNamesByAddr()
-	listed := map[string]bool{}
-	verified := map[string]bool{}
-	missed := map[string]bool{}
-	evmOK := false
+	answers := map[string]btbAnswer{}
 	for i, wallet := range wallets {
 		if i > 0 {
 			time.Sleep(btbSweepSpacing)
@@ -76,45 +72,52 @@ func probeBTB(_ string) coverage {
 			fmt.Printf("[btb-finance] tokens parse failed for %s: %v\n", wallet, perr)
 			continue
 		}
-		if i == 0 {
-			evmOK = true
-		}
+		answers[wallet] = ans
+	}
+
+	cov = btbCoverage(answers, probeNamesByAddr())
+	cov.latencyMs = float64(total.Milliseconds())
+	return cov
+}
+
+// btbCoverage merges the answers, keyed by wallet, into the published
+// counts. targets maps a probe wallet to the chains it is funded on. The
+// shared EVM wallet carries most chains: without its answer every count
+// stays unknown, so the previous gauges remain.
+func btbCoverage(answers map[string]btbAnswer, targets map[string][]string) coverage {
+	cov := coverage{listed: -1, listedSource: "probe", verified: -1, probed: -1}
+	if _, ok := answers[evmTestAddress]; !ok {
+		return cov
+	}
+	listed := map[string]bool{}
+	verified := map[string]bool{}
+	for _, ans := range answers {
 		for c := range ans.listed {
 			listed[c] = true
 		}
 		for c := range ans.verified {
 			verified[c] = true
 		}
-		// A funded wallet whose target chain was read but came back
-		// without a balance is a miss. Chains the API does not read are
-		// never debited, same rule as the other vendors.
-		for _, n := range namesByAddr[wallet] {
-			if ans.read[n] && !ans.verified[n] {
-				missed[n] = true
+	}
+	missed := map[string]bool{}
+	for wallet, ans := range answers {
+		for _, c := range targets[wallet] {
+			if ans.read[c] && !verified[c] {
+				missed[c] = true
 			}
 		}
 	}
-
-	// The shared EVM wallet carries most chains: without it the count
-	// would be an artifact, so the previous gauges stay.
-	if evmOK {
-		misses := 0
-		for n := range missed {
-			if !verified[n] {
-				misses++
-			}
-		}
-		cov.listed = len(listed)
-		cov.verified = len(verified)
-		cov.probed = len(verified) + misses
-	}
-	cov.latencyMs = float64(total.Milliseconds())
+	cov.listed = len(listed)
+	cov.verified = len(verified)
+	cov.probed = len(verified) + len(missed)
 	return cov
 }
 
 // parseBTBTokens reads one /tokens answer. EVM answers carry chainsRead
 // (with skipped or partial set on a chain that was not read in full);
-// Solana and Sui answers carry a single top-level chain instead.
+// Solana and Sui answers carry a single top-level chain instead. The
+// answer stops at 100 tokens: when priced ones were left out, a chain may
+// be hidden, so none counts as read in full.
 func parseBTBTokens(raw []byte) (btbAnswer, error) {
 	ans := btbAnswer{verified: map[string]bool{}, read: map[string]bool{}, listed: map[string]bool{}}
 	var resp struct {
@@ -128,6 +131,9 @@ func parseBTBTokens(raw []byte) (btbAnswer, error) {
 			Skipped json.RawMessage `json:"skipped"`
 			Partial json.RawMessage `json:"partial"`
 		} `json:"chainsRead"`
+		TokensOmitted struct {
+			USD float64 `json:"usd"`
+		} `json:"tokensOmitted"`
 	}
 	if err := json.Unmarshal(raw, &resp); err != nil {
 		return ans, fmt.Errorf("parse tokens: %w", err)
@@ -135,9 +141,10 @@ func parseBTBTokens(raw []byte) (btbAnswer, error) {
 	if resp.Tokens == nil {
 		return ans, fmt.Errorf("parse tokens: no tokens field")
 	}
+	complete := resp.TokensOmitted.USD == 0
 	if n := normalizeChainName(resp.Chain); n != "" {
 		ans.listed[n] = true
-		ans.read[n] = true
+		ans.read[n] = complete
 	}
 	for _, c := range resp.ChainsRead {
 		n := normalizeChainName(c.Chain)
@@ -145,7 +152,7 @@ func parseBTBTokens(raw []byte) (btbAnswer, error) {
 			continue
 		}
 		ans.listed[n] = true
-		if c.Skipped == nil && c.Partial == nil {
+		if complete && c.Skipped == nil && c.Partial == nil {
 			ans.read[n] = true
 		}
 	}

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"sort"
 	"testing"
 )
@@ -382,5 +384,83 @@ func TestParseBTBTokensSingleChain(t *testing.T) {
 func TestParseBTBTokensBadShape(t *testing.T) {
 	if _, err := parseBTBTokens([]byte(`{"error":"nope"}`)); err == nil {
 		t.Fatal("expected error when tokens is missing")
+	}
+}
+
+func TestParseBTBTokensOmitted(t *testing.T) {
+	cases := []struct {
+		name, omitted string
+		read          bool
+	}{
+		{"priced tokens left out", `{"count":12,"usd":340.5}`, false},
+		{"only unpriced tokens left out", `{"count":12,"usd":0}`, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ans, err := parseBTBTokens([]byte(`{"tokens":[],"chainsRead":[{"chain":"celo"}],"tokensOmitted":` + c.omitted + `}`))
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if ans.read["celo"] != c.read || !ans.listed["celo"] {
+				t.Fatalf("read = %v, listed = %v, want read %v and listed", ans.read, ans.listed, c.read)
+			}
+		})
+	}
+}
+
+func TestBTBCoverage(t *testing.T) {
+	set := func(names ...string) map[string]bool {
+		out := map[string]bool{}
+		for _, n := range names {
+			out[n] = true
+		}
+		return out
+	}
+	shared := btbAnswer{verified: set("ethereum"), read: set("ethereum", "celo"), listed: set("ethereum", "celo", "ink")}
+	targets := map[string][]string{"celoWallet": {"celo"}, "inkWallet": {"ink"}}
+	cases := []struct {
+		name                     string
+		answers                  map[string]btbAnswer
+		listed, verified, probed int
+	}{
+		{"shared wallet missing", map[string]btbAnswer{"celoWallet": {verified: set("celo")}}, -1, -1, -1},
+		{"no target wallet", map[string]btbAnswer{evmTestAddress: shared}, 3, 1, 1},
+		{"target read without a balance", map[string]btbAnswer{evmTestAddress: shared, "celoWallet": {read: set("celo")}}, 3, 1, 2},
+		{"target not read in full", map[string]btbAnswer{evmTestAddress: shared, "inkWallet": {listed: set("ink")}}, 3, 1, 1},
+		{"miss covered by another wallet", map[string]btbAnswer{
+			evmTestAddress: shared,
+			"celoWallet":   {read: set("celo")},
+			"inkWallet":    {verified: set("ink", "celo"), read: set("ink", "celo")},
+		}, 3, 3, 3},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := btbCoverage(c.answers, targets)
+			if got.listed != c.listed || got.verified != c.verified || got.probed != c.probed {
+				t.Fatalf("got %+v, want listed %d verified %d probed %d", got, c.listed, c.verified, c.probed)
+			}
+		})
+	}
+}
+
+func TestProbeBTBRateLimitedMidSweep(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		if calls > 1 {
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		_, _ = w.Write([]byte(`{"tokens":[{"chain":"ethereum","usd":50}],"chainsRead":[{"chain":"ethereum"}]}`))
+	}))
+	defer srv.Close()
+	t.Setenv("BTB_BASE_URL", srv.URL)
+
+	got := probeBTB("")
+	if got.listed != -1 || got.verified != -1 || got.probed != -1 {
+		t.Fatalf("got %+v, want nothing to publish", got)
+	}
+	if calls != 2 {
+		t.Fatalf("calls = %d, want the sweep to stop at the 429", calls)
 	}
 }
