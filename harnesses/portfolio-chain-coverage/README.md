@@ -32,7 +32,7 @@ A provider whose key env var is empty is **skipped gracefully** (logged once) â€
 - **Verified threshold: balance value > $1** per chain â€” filters dust/spam-token noise while staying far below the real balances these wallets hold. When a response carries no USD pricing at all, native token amount > 0 counts instead.
 - **listed vs verified are never mixed.** `listed` is what the vendor declares; `verified` is what the probe observed. Zapper, Moralis and BTB Finance have no standalone catalog endpoint, so their listed counts come from the probe and are labeled `listed_source="probe"` (vs `"declared"` for the others) so dashboards can qualify the comparison.
 - **Same retry policy for everyone.** Per-call timeout 20s; one retry after 30s on 5xx/timeout only, never on 4xx.
-- **Publish-then-leave.** A failed cycle leaves the provider's previous gauge values in place (Prometheus retention carries them forward) and buckets the failure in the error counter; other providers are unaffected.
+- **Publish-then-leave.** When all of a provider's balance calls fail, its previous verified gauge stays in place (Prometheus retention carries it forward). When only some fail, the cycle publishes what answered, so the count can dip until the next cycle. A CoinStats, Zerion or BTB Finance sweep stopped by a rate limit publishes no verified count, and neither does a BTB Finance sweep without the shared EVM address. Every failure lands in the error counter; other providers are unaffected.
 
 ## Probe budget
 
