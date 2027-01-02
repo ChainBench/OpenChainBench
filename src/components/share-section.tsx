@@ -3,8 +3,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Download, Image as ImageIcon, Loader2, X } from "lucide-react";
 import type { Benchmark } from "@/types/benchmark";
+import { ChoiceTabs } from "@/components/choice-tabs";
 import { Hint } from "@/components/hint";
 import { measuredRows } from "@/lib/citation";
+import {
+  LEADERBOARD_ROWS,
+  RANKING_ROWS,
+  SNAPSHOT_LINES,
+} from "@/lib/share-card/limits";
 import { CARD_SIZES, type CardSize, type CardSizeId } from "@/lib/share-card/theme";
 import {
   VENUE_TYPE_PARAM,
@@ -72,31 +78,31 @@ const TEMPLATES: Template[] = [
   {
     id: "ranking",
     label: "Ranking",
-    description: "The top 10 as horizontal bars, with the benchmark's leader in the title.",
+    description: `The top ${RANKING_ROWS} as horizontal bars.`,
     pick: "none",
   },
   {
     id: "leaderboard",
     label: "Leaderboard",
-    description: "The top 20 as a table: rank, provider and figure.",
+    description: `The top ${LEADERBOARD_ROWS} as a table: rank, provider and figure.`,
     pick: "none",
   },
   {
     id: "snapshot",
     label: "Snapshot",
-    description: "The last 24 hours, one line per provider, 12 at most. Pick which ones to plot.",
+    description: `One line per provider over time, ${SNAPSHOT_LINES} at most. Pick which ones to plot.`,
     pick: "multi",
   },
   {
     id: "headline",
     label: "Headline",
-    description: "One provider's figure in large type, with its rank. Pick which provider to feature.",
+    description: "One provider's figure in large type, with its place among the others. Pick which provider to feature.",
     pick: "single",
   },
   {
     id: "compare",
     label: "Compare",
-    description: "Two providers side by side, with the gap between them in the title.",
+    description: "Two providers side by side. Pick both.",
     pick: "pair",
   },
 ];
@@ -353,7 +359,7 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
       const blob = await res.blob();
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `${slug}-${templateId}.png`;
+      a.download = `${slug}-${templateId}-${sizeId}.png`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -399,7 +405,7 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
             </div>
       <div className="px-4 sm:px-6 py-5 space-y-5">
         <p className="text-sm text-ink-muted leading-relaxed max-w-2xl">
-          Pick a layout and a size, then download the PNG. The card shows the same figures as this page, in the light or dark theme you are using.
+          Pick a layout and a size, then download the PNG. The card uses the light or dark theme you have on.
         </p>
 
         {(hasAnyDim || pickerPanels.length > 0) && (
@@ -615,42 +621,6 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
         </div>
       )}
     </>
-  );
-}
-
-function ChoiceTabs<Id extends string>({
-  choices,
-  active,
-  onPick,
-  label,
-}: {
-  choices: { id: Id; label: string }[];
-  active: Id;
-  onPick: (id: Id) => void;
-  label: string;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className="flex flex-wrap items-center gap-1 border border-rule rounded p-1 bg-paper-soft w-fit"
-    >
-      {choices.map((choice) => (
-        <button
-          key={choice.id}
-          type="button"
-          aria-pressed={active === choice.id}
-          onClick={() => onPick(choice.id)}
-          className={`px-3 py-1.5 text-xs font-medium uppercase tracking-[0.14em] rounded transition-colors ${
-            active === choice.id
-              ? "bg-paper text-ink shadow-sm"
-              : "text-ink-muted hover:text-ink"
-          }`}
-        >
-          {choice.label}
-        </button>
-      ))}
-    </div>
   );
 }
 
