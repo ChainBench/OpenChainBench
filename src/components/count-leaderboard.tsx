@@ -119,7 +119,13 @@ export function CountLeaderboard({
         <CountStat
           label="Gap"
           value={validRanked.length > 1 && gapRatio != null && gapRatio > 0 ? `${gapRatio.toFixed(1)}×` : "-"}
-          hint={validRanked.length > 1 ? "leader vs lowest" : undefined}
+          hint={
+            validRanked.length < 2
+              ? undefined
+              : leader.ms.p50 === 0
+                ? "no ratio from a leader at 0"
+                : "leader vs lowest"
+          }
         />
       </dl>
 

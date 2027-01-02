@@ -91,23 +91,25 @@ export const TimeSeriesRace: React.FC<TimeSeriesRaceProps> = ({
   // ride the edge of the plot (clipped), labels included.
   const allValues = bench.providers.flatMap((p) => p.values).filter(Number.isFinite).sort((a, b) => a - b);
   const pct = (q: number) => allValues[Math.max(0, Math.min(allValues.length - 1, Math.round(q * (allValues.length - 1))))];
-  const rawMin = pct(0.02);
+  const positives = allValues.filter((v) => v > 0);
+  const linearMin = pct(0.02);
+  const logFloor = linearMin < 0 ? 0 : (positives[Math.round(0.02 * (positives.length - 1))] ?? 0);
   const rawMax = pct(0.98);
   // ~20× spread = mixed orders of magnitude. Threshold sits at 15 so the
   // canonical bug case (800 ms vs 15 000 ms, ratio 18.75) flips to log.
-  const useLog = rawMin > 0 && rawMax / rawMin > 15;
+  const useLog = logFloor > 0 && rawMax / logFloor > 15;
 
   let yMin: number;
   let yMax: number;
   if (useLog) {
     // Pad ~6% of the log span on each side so lines never touch edges.
-    const logMin = Math.log10(rawMin);
+    const logMin = Math.log10(logFloor);
     const logMax = Math.log10(rawMax);
     const pad = Math.max(0.04, (logMax - logMin) * 0.06);
     yMin = Math.pow(10, logMin - pad);
     yMax = Math.pow(10, logMax + pad);
   } else {
-    yMin = rawMin * 0.9;
+    yMin = linearMin * 0.9;
     yMax = rawMax * 1.05;
   }
 

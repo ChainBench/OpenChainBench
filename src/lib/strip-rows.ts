@@ -1,3 +1,4 @@
+import { hasMeasuredP50 } from "@/lib/measured-value";
 import type { ProviderResult } from "@/types/benchmark";
 
 /**
@@ -11,6 +12,5 @@ export function isStripRow(
   { hasNegative, zeroIsAValue }: { hasNegative: boolean; zeroIsAValue?: boolean },
 ): boolean {
   if (hasNegative) return Number.isFinite(r.ms.p50);
-  if (r.ms.p50 > 0) return true;
-  return zeroIsAValue === true && r.ms.p50 === 0 && r.availability !== "unavailable";
+  return hasMeasuredP50(r, zeroIsAValue);
 }

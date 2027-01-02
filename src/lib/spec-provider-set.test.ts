@@ -311,7 +311,7 @@ describe("the provider set behind the cache keys", () => {
     // An ADDITION on 2026-12-31: HyperPodium joins bench 030 (no
     // dimensions): v261/v254, providers-v124.
     // An ADDITION on 2026-12-31: Nano joins bench 031 network-fees as an
-    // L1 row (no dimensions): v262/v255, providers-v125.
+    // L1 row (no dimensions): v266/v259, providers-v126.
     expect(
       hash,
       [
