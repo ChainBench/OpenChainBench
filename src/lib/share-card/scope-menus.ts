@@ -2,6 +2,7 @@ import { tierInHash } from "@/lib/tier-hash";
 import type { Benchmark } from "@/types/benchmark";
 import {
   CARD_DIMENSIONS,
+  defaultOption,
   type CardDimension,
   type CardFilters,
   type DimensionOption,
@@ -21,18 +22,22 @@ const MENU_LABEL: Record<CardDimension, string> = {
 export type ScopeMenu = {
   dim: CardDimension;
   label: string;
+  unset: string;
   options: DimensionOption[];
 };
 
 export function scopeMenus(
-  b: Pick<Benchmark, "dimensions" | "dimensionLabels">,
+  b: Pick<Benchmark, "dimensions" | "dimensionLabels" | "aggregateFilters">,
 ): ScopeMenu[] {
   return CARD_DIMENSIONS.flatMap((dim) => {
+    const unset = defaultOption(b, dim);
     const options = (b.dimensions?.[dim] ?? []).filter(
-      (option) => option.value !== ALL_VALUE,
+      ({ value }) => value !== ALL_VALUE && value !== unset?.value,
     );
     const label = b.dimensionLabels?.[dim] ?? MENU_LABEL[dim];
-    return options.length > 0 ? [{ dim, label, options }] : [];
+    return options.length > 0
+      ? [{ dim, label, unset: unset?.label ?? "All", options }]
+      : [];
   });
 }
 

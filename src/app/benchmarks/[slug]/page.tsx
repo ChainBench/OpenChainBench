@@ -1063,6 +1063,7 @@ export default async function BenchmarkPage({
                     benchmark={{
                       dimensions: benchmark.dimensions,
                       dimensionLabels: benchmark.dimensionLabels,
+                      aggregateFilters: benchmark.aggregateFilters,
                       tierResults: benchmark.tierResults,
                       metricPanels: benchmark.metricPanels,
                       results: benchmark.results,

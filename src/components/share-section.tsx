@@ -113,6 +113,7 @@ type Props = {
     Benchmark,
     | "dimensions"
     | "dimensionLabels"
+    | "aggregateFilters"
     | "tierResults"
     | "metricPanels"
     | "results"
@@ -664,7 +665,7 @@ function ScopePicker({
         <span className="text-[10px] font-medium uppercase tracking-[0.16em] text-ink-faint pb-1.5">
           Scope
         </span>
-        {menus.map(({ dim, label, options }) => {
+        {menus.map(({ dim, label, unset, options }) => {
           return (
             <label key={dim} className="flex flex-col gap-1">
               <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-ink-muted">
@@ -675,7 +676,7 @@ function ScopePicker({
                 onChange={(e) => onChange(dim, e.target.value)}
                 className="rounded border border-rule bg-paper px-2 py-1 text-xs text-ink focus:outline-none focus:ring-1 focus:ring-ink/20"
               >
-                <option value={ALL_VALUE}>All</option>
+                <option value={ALL_VALUE}>{unset}</option>
                 {options.map((o) => (
                   <option key={o.value} value={o.value}>
                     {o.label}
