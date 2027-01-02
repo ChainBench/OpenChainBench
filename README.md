@@ -140,7 +140,7 @@ Every benchmark is CC-BY-4.0 and reachable without a key.
 | `Accept: text/markdown` | Returns Markdown instead of HTML at the page's own URL, on `/benchmarks/<slug>`, `/products/<slug>`, `/perps`, `/rwa` and `/capital`. Browsers are unaffected because their `Accept` header includes `text/html`. |
 | [`/api/freshness`](https://openchainbench.com/api/freshness) | `{slug: asOf}` in epoch milliseconds for every benchmark, plus the server's `now`. Cached 30 s. |
 | [`/api/og/<slug>`](https://openchainbench.com/api/og/aggregator-head-lag) | The 1200x630 card with the current value, leader and sparkline, at a stable URL. |
-| [`/benchmarks/<slug>/share-card`](https://openchainbench.com/benchmarks/aggregator-head-lag/share-card) | Export card in five templates (`ranking`, `snapshot`, `headline`, `compare`, `leaderboard`), with `?theme=dark`. |
+| [`/benchmarks/<slug>/share-card`](https://openchainbench.com/benchmarks/aggregator-head-lag/share-card) | Export card in five templates (`ranking`, `snapshot`, `headline`, `compare`, `leaderboard`), 1200x630 by default, with `?size=1600x900` and `?theme=dark`. |
 | [`/api/badge/<bench>/<provider>`](https://openchainbench.com/api/badge/aggregator-head-lag/mobula) | Embeddable SVG with that provider's rank and figure. Add `/snippet` for paste-ready Markdown. |
 | [`/rss.xml`](https://openchainbench.com/rss.xml) · [`/feed.json`](https://openchainbench.com/feed.json) | RSS 2.0 and JSON Feed 1.1, one entry per live benchmark. |
 | [`/sitemap.xml`](https://openchainbench.com/sitemap.xml) · [`/robots.txt`](https://openchainbench.com/robots.txt) | Every URL we publish. More than thirty AI and answer-engine crawlers are named and allowed explicitly. |

@@ -5,6 +5,7 @@ import { Download, Image as ImageIcon, Loader2, X } from "lucide-react";
 import type { Benchmark } from "@/types/benchmark";
 import { Hint } from "@/components/hint";
 import { measuredRows } from "@/lib/citation";
+import { CARD_SIZES, type CardSize, type CardSizeId } from "@/lib/share-card/theme";
 import {
   VENUE_TYPE_PARAM,
   filterByVenueType,
@@ -71,33 +72,38 @@ const TEMPLATES: Template[] = [
   {
     id: "ranking",
     label: "Ranking",
-    description: "Vertical bars sorted ascending by p50, with provider names and p99 tails.",
+    description: "The top 10 as horizontal bars, with the benchmark's leader in the title.",
     pick: "none",
   },
   {
     id: "leaderboard",
     label: "Leaderboard",
-    description: "Ranked rows with horizontal mini-bars in each provider's signature color.",
+    description: "The top 20 as a table: rank, provider and figure.",
     pick: "none",
   },
   {
     id: "snapshot",
     label: "Snapshot",
-    description: "Full 24-hour multi-line chart. Toggle providers in or out of the plot.",
+    description: "The last 24 hours, one line per provider, 12 at most. Pick which ones to plot.",
     pick: "multi",
   },
   {
     id: "headline",
     label: "Headline",
-    description: "Big-number poster of one provider's p50. Pick which provider to feature.",
+    description: "One provider's figure in large type, with its rank. Pick which provider to feature.",
     pick: "single",
   },
   {
     id: "compare",
     label: "Compare",
-    description: "Two providers head-to-head. Pick the pair you want to compare.",
+    description: "Two providers side by side, with the gap between them in the title.",
     pick: "pair",
   },
+];
+
+const SIZE_LABELS: { id: CardSizeId; label: string }[] = [
+  { id: "1600x900", label: "X post · 1600×900" },
+  { id: "1200x630", label: "Link preview · 1200×630" },
 ];
 
 type Props = {
@@ -258,6 +264,8 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
     () => defaultPicks(orderedProviders).second
   );
 
+  const [sizeId, setSizeId] = useState<CardSizeId>("1600x900");
+
   const [pickedView, setPickedView] = useState(venueView);
   if (pickedView !== venueView) {
     const picks = defaultPicks(orderedProviders);
@@ -314,7 +322,7 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
       typeof window !== "undefined" &&
       document.documentElement.classList.contains("dark");
     const themeParam = isDark ? "&theme=dark" : "";
-    const base = `/benchmarks/${slug}/share-card?template=${templateId}${dimParams.join("")}${themeParam}`;
+    const base = `/benchmarks/${slug}/share-card?template=${templateId}&size=${sizeId}${dimParams.join("")}${themeParam}`;
     if (!tpl) return base;
     if (tpl.pick === "multi") {
       if (
@@ -391,7 +399,7 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
             </div>
       <div className="px-4 sm:px-6 py-5 space-y-5">
         <p className="text-sm text-ink-muted leading-relaxed max-w-2xl">
-          Pick a layout and download a 1200×630 PNG ready for Twitter, Reddit, LinkedIn or any OG-card embed. Same data, same colors as this dashboard.
+          Pick a layout and a size, then download the PNG. The card shows the same figures as this page, in the light or dark theme you are using.
         </p>
 
         {(hasAnyDim || pickerPanels.length > 0) && (
@@ -418,21 +426,9 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
           />
         )}
 
-        {/* Tabs */}
-        <div className="flex flex-wrap items-center gap-1 border border-rule rounded p-1 bg-paper-soft w-fit">
-          {TEMPLATES.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setActiveId(t.id)}
-              className={`px-3 py-1.5 text-xs font-medium uppercase tracking-[0.14em] rounded transition-colors ${
-                activeId === t.id
-                  ? "bg-paper text-ink shadow-sm"
-                  : "text-ink-muted hover:text-ink"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-3">
+          <ChoiceTabs choices={TEMPLATES} active={activeId} onPick={setActiveId} label="Layout" />
+          <ChoiceTabs choices={SIZE_LABELS} active={sizeId} onPick={setSizeId} label="Size" />
         </div>
 
         {TEMPLATES.map((t) => {
@@ -591,6 +587,7 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
                 key={cardSrc(t.id)}
                 src={cardSrc(t.id)}
                 alt={`${title}. ${t.label} share card`}
+                size={CARD_SIZES[sizeId]}
               />
 
               <div className="flex flex-wrap items-center gap-3">
@@ -618,6 +615,42 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
         </div>
       )}
     </>
+  );
+}
+
+function ChoiceTabs<Id extends string>({
+  choices,
+  active,
+  onPick,
+  label,
+}: {
+  choices: { id: Id; label: string }[];
+  active: Id;
+  onPick: (id: Id) => void;
+  label: string;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="flex flex-wrap items-center gap-1 border border-rule rounded p-1 bg-paper-soft w-fit"
+    >
+      {choices.map((choice) => (
+        <button
+          key={choice.id}
+          type="button"
+          aria-pressed={active === choice.id}
+          onClick={() => onPick(choice.id)}
+          className={`px-3 py-1.5 text-xs font-medium uppercase tracking-[0.14em] rounded transition-colors ${
+            active === choice.id
+              ? "bg-paper text-ink shadow-sm"
+              : "text-ink-muted hover:text-ink"
+          }`}
+        >
+          {choice.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -780,7 +813,7 @@ function ScopePicker({
 }
 
 /** Preview frame with a "Generating preview…" overlay while the PNG loads. */
-function SharePreview({ src, alt }: { src: string; alt: string }) {
+function SharePreview({ src, alt, size }: { src: string; alt: string; size: CardSize }) {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(false);
   // Reset during render when src changes (the documented "adjust state
@@ -793,13 +826,16 @@ function SharePreview({ src, alt }: { src: string; alt: string }) {
   }
 
   return (
-    <div className="relative border border-rule rounded overflow-hidden bg-paper-soft aspect-[1200/630]">
+    <div
+      className="relative border border-rule rounded overflow-hidden bg-paper-soft"
+      style={{ aspectRatio: `${size.width} / ${size.height}` }}
+    >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}
         alt={alt}
-        width={1200}
-        height={630}
+        width={size.width}
+        height={size.height}
         className={`w-full h-auto transition-opacity duration-300 ${
           loaded ? "opacity-100" : "opacity-0"
         }`}

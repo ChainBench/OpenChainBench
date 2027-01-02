@@ -1,25 +1,25 @@
-import { afterAll, expect, mock, test } from "bun:test";
-import { buildProviderColors } from "@/lib/series-colors";
+import { afterAll, describe, expect, mock, test } from "bun:test";
+import type { ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { THEMES } from "@/lib/share-card/theme";
 import { perpFeesBoard, perpFeesRow } from "@/test/benchmark";
 import { decodePng, type Pixels } from "@/test/png";
-import type { Benchmark, LedgerColumn } from "@/types/benchmark";
+import type { Benchmark, LedgerColumn, ProviderResult } from "@/types/benchmark";
 
-const LONG_TITLE =
-  "Perp DEX liquidation rate: 30 days of liquidated notional over 30 days of traded notional, live";
-const DARK = { paper: "#0a0b0d", ink: "#f8fafc" };
-const FOOTER_TOP = 566;
-const CONTENT_LEFT = 56;
-const CONTENT_WIDTH = 1088;
 const RENDER_TIMEOUT_MS = 20_000;
+const TEMPLATES = ["ranking", "leaderboard", "snapshot", "headline", "compare"];
 
-let board = perpFeesBoard({
-  results: [perpFeesRow("lighter", "dex", 1), perpFeesRow("hyperliquid", "dex", 5)],
-});
+let board = perpFeesBoard();
+let drawn: ReactElement | null = null;
 
 const actualData = { ...(await import("@/data/benchmarks")) };
-mock.module("@/data/benchmarks", () => ({
-  ...actualData,
-  getBenchmark: async () => board,
+const actualOg = { ...(await import("@/lib/og-response")) };
+mock.module("@/data/benchmarks", () => ({ ...actualData, getBenchmark: async () => board }));
+mock.module("@/lib/og-response", () => ({
+  ogResponse: (...args: Parameters<typeof actualOg.ogResponse>) => {
+    drawn = args[0];
+    return actualOg.ogResponse(...args);
+  },
 }));
 afterAll(() => mock.restore());
 
@@ -27,457 +27,275 @@ const { GET } = await import("./route");
 
 let clients = 0;
 
-async function card(
-  theme: "light" | "dark",
-  template = "leaderboard",
-  selection: Record<string, string> = {},
-): Promise<Buffer> {
-  const query = new URLSearchParams({ template, theme, ...selection });
+async function request(query: Record<string, string>): Promise<Response> {
   clients += 1;
   const res = await GET(
-    new Request(`http://localhost/share-card?${query}`, {
+    new Request(`http://localhost/share-card?${new URLSearchParams(query)}`, {
       headers: { "x-vercel-forwarded-for": `client-${clients}` },
     }),
     { params: Promise.resolve({ slug: "perp-fees" }) },
   );
   expect(res.status).toBe(200);
-  return Buffer.from(await res.arrayBuffer());
+  return res;
 }
 
-async function darkCard(
+async function png(query: Record<string, string>): Promise<Buffer> {
+  return Buffer.from(await (await request(query)).arrayBuffer());
+}
+
+async function markup(query: Record<string, string>, over: Partial<Benchmark>): Promise<string> {
+  board = perpFeesBoard(over);
+  await request(query);
+  return renderToStaticMarkup(drawn!);
+}
+
+async function text(
   template: string,
   over: Partial<Benchmark>,
-  selection?: Record<string, string>,
-): Promise<Pixels> {
-  board = perpFeesBoard(over);
-  return decodePng(await card("dark", template, selection));
+  query: Record<string, string> = {},
+): Promise<string> {
+  const html = await markup({ template, ...query }, over);
+  return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 }
 
-function rows(count: number, p50: number) {
-  return Array.from({ length: count }, (_, i) =>
-    perpFeesRow(`v${i + 1}`, "dex", p50 - i),
-  );
+function row(slug: string, p50: number, over: Partial<ProviderResult> = {}): ProviderResult {
+  return { ...perpFeesRow(slug, "dex", p50), availability: "live", ...over };
 }
 
-function colors(
-  image: Pixels,
-  area: { left: number; right: number; top: number; bottom: number },
-): string[] {
-  const found: string[] = [];
+const withP99 = (r: ProviderResult, p99: number) => ({ ...r, ms: { ...r.ms, p99 } });
+
+const flatSeries = (rows: ProviderResult[]) => ({
+  regions: {},
+  series24h: Object.fromEntries(rows.map((r) => [r.slug, [r.ms.p50, r.ms.p50, r.ms.p50]])),
+});
+
+function withSeries(results: ProviderResult[], over: Partial<Benchmark> = {}): Partial<Benchmark> {
+  return { results, extras: flatSeries(results), ...over };
+}
+
+type Area = { left: number; right: number; top: number; bottom: number };
+
+function colors(image: Pixels, area: Area): Set<string> {
+  const found = new Set<string>();
   for (let y = area.top; y < area.bottom; y++) {
-    for (let x = area.left; x < area.right; x++) found.push(image.colorAt(x, y));
+    for (let x = area.left; x < area.right; x++) found.add(image.colorAt(x, y));
   }
   return found;
 }
 
-function sameArea(a: Pixels, b: Pixels, area: Parameters<typeof colors>[1]): boolean {
-  return colors(a, area).join() === colors(b, area).join();
-}
+describe("the image", () => {
+  test("cards rendered at the same time keep their own theme", async () => {
+    board = perpFeesBoard({ results: [row("lighter", 1), row("hyperliquid", 5)] });
+    const light = await png({ theme: "light" });
+    const dark = await png({ theme: "dark" });
+    expect(light.equals(dark)).toBe(false);
 
-function brightness(color: string): number {
-  return Math.max(...[1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16)));
-}
+    const together = await Promise.all([png({ theme: "light" }), png({ theme: "dark" })]);
 
-function colorsBetweenBars(image: Pixels, bars: number): string[] {
-  const gap = 14;
-  const pitch = (CONTENT_WIDTH + gap) / bars;
-  const gaps = Array.from({ length: bars - 1 }, (_, i) => {
-    const middle = Math.round(CONTENT_LEFT + pitch * (i + 1) - gap / 2);
-    return colors(image, { left: middle, right: middle + 1, top: 170, bottom: 560 });
-  });
-  return [...new Set(gaps.flat())];
-}
+    expect(together[0].equals(light)).toBe(true);
+    expect(together[1].equals(dark)).toBe(true);
+  }, RENDER_TIMEOUT_MS);
 
-test("cards rendered at the same time keep their own theme", async () => {
-  const light = await card("light");
-  const dark = await card("dark");
-  expect(light.equals(dark)).toBe(false);
+  test.each([
+    [{}, 1200, 630],
+    [{ size: "1600x900" }, 1600, 900],
+    [{ size: "9000x9000" }, 1200, 630],
+  ])("%o is drawn at %i by %i", async (query, width, height) => {
+    board = perpFeesBoard({ results: [row("v1", 1)] });
+    const image = decodePng(await png(query as Record<string, string>));
+    expect([image.width, image.height]).toEqual([width, height]);
+  }, RENDER_TIMEOUT_MS);
 
-  const [lightTogether, darkTogether] = await Promise.all([card("light"), card("dark")]);
-
-  expect(lightTogether.equals(light)).toBe(true);
-  expect(darkTogether.equals(dark)).toBe(true);
-}, RENDER_TIMEOUT_MS);
-
-test("a full leaderboard with a long title stays above the footer", async () => {
-  const footer = { left: 0, right: 600, top: FOOTER_TOP, bottom: 630 };
-  const short = await darkCard("leaderboard", { title: LONG_TITLE, results: rows(1, 50) });
-  const full = await darkCard("leaderboard", { title: LONG_TITLE, results: rows(12, 50) });
-
-  expect(new Set(colors(short, footer)).has(DARK.ink)).toBe(true);
-  expect(sameArea(full, short, footer)).toBe(true);
-}, RENDER_TIMEOUT_MS);
-
-test.each(["ranking", "snapshot"])("a long title stays above the %s subtitle", async (template) => {
-  const withText = (word: string) =>
-    darkCard(template, {
-      title: LONG_TITLE,
-      metric: word,
-      subtitle: Array(40).fill(word).join(" "),
-      results: rows(4, 50),
-    });
-  const one = await withText("nnnnnnnn");
-  const other = await withText("uuuuuuuu");
-  const line = (y: number, left = 0, right = 1200) => ({ left, right, top: y, bottom: y + 1 });
-
-  const subtitleLines = Array.from({ length: 630 }, (_, y) => y).filter(
-    (y) => !sameArea(one, other, line(y)),
-  );
-  expect(subtitleLines.length).toBeGreaterThan(5);
-  const covered = subtitleLines.filter(
-    (y) =>
-      colors(one, line(y)).includes(DARK.ink) ||
-      colors(one, line(y, 1060, 1144)).some((color) => color !== DARK.paper),
-  );
-  expect(covered).toEqual([]);
-}, RENDER_TIMEOUT_MS);
-
-test("values and p99 captions of twelve bars stay in their column", async () => {
-  const results = rows(12, 6854.68).map((r) => ({ ...r, ms: { ...r.ms, p99: 8751.32 } }));
-  const image = await darkCard("ranking", { unit: "usd", results });
-
-  expect(colorsBetweenBars(image, results.length)).toEqual([DARK.paper]);
-}, RENDER_TIMEOUT_MS);
-
-test("a p99 caption too long for one line of its column takes two", async () => {
-  const withP99 = (p99: number) =>
-    darkCard("ranking", {
-      unit: "bp",
-      ledgerColumns: [
-        { label: "Cost $100k", slot: "p50" },
-        { label: "p99 $100k", slot: "p99" },
-      ],
-      results: rows(12, 50).map((r) => ({ ...r, ms: { ...r.ms, p99 } })),
-    });
-  const image = await withP99(3.62);
-  const other = await withP99(4.71);
-
-  const underNames = { left: 0, right: 1200, top: 440, bottom: 560 };
-  expect(sameArea(image, other, underNames)).toBe(false);
-  expect(colorsBetweenBars(image, 12)).toEqual([DARK.paper]);
-}, RENDER_TIMEOUT_MS);
-
-const USD_REVENUE: LedgerColumn = { label: "Revenue", slot: "p50" };
-const WHOLE = { left: 0, right: 1200, top: 0, bottom: 630 };
-
-function changedRows(a: Pixels, b: Pixels): number[] {
-  return Array.from({ length: 630 }, (_, y) => y).filter(
-    (y) => !sameArea(a, b, { left: 0, right: 1200, top: y, bottom: y + 1 }),
-  );
-}
-
-test("a p99 label too long for one line of its column leaves its value readable", async () => {
-  const withP99 = (p99: number) =>
-    darkCard("ranking", {
-      unit: "count",
-      ledgerColumns: [
-        { label: "Free allowance", slot: "p50" },
-        { label: "Most generous workload", slot: "p99" },
-      ],
-      results: rows(12, 50).map((r) => ({ ...r, ms: { ...r.ms, p99 } })),
-    });
-  const image = await withP99(362);
-  const valueRows = changedRows(image, await withP99(471));
-
-  expect(valueRows.length).toBeGreaterThanOrEqual(7);
-  expect(colorsBetweenBars(image, 12)).toEqual([DARK.paper]);
-}, RENDER_TIMEOUT_MS);
-
-test.each([
-  ["one line", 12, "p99"],
-  ["two lines", 12, "p99 $100k"],
-  ["three lines", 12, "Most generous workload"],
-  ["one line, wide bars", 3, "p99"],
-])("the tallest value stays clear of the subtitle: caption on %s", async (_, count, label) => {
-  const withText = (metric: string, tallest: number) =>
-    darkCard("ranking", {
-      metric,
-      unit: "bp",
-      ledgerColumns: [
-        { label: "p50", slot: "p50" },
-        { label, slot: "p99" },
-      ],
-      results: rows(count, 50).map((r, i) => ({
-        ...r,
-        ms: { ...r.ms, p50: i === 0 ? tallest : r.ms.p50, p99: 3.62 },
-      })),
-    });
-  const image = await withText("nnnnnnnn", 88.8);
-  const subtitle = changedRows(image, await withText("uuuuuuuu", 88.8));
-  const value = changedRows(image, await withText("nnnnnnnn", 88.9));
-
-  expect(value[0] - subtitle[subtitle.length - 1]).toBeGreaterThanOrEqual(8);
-}, RENDER_TIMEOUT_MS);
-
-test.each([
-  ["Validation Cloud", 12, { top: 415, bottom: 442 }, 1149],
-  ["Kraken proof of reserves", 6, { top: 436, bottom: 462 }, 1142],
-])("%s fits a ranking of %i bars", async (name, count, nameRow, clippingEdge) => {
-  const results = rows(count, 50).map((r) => ({ ...r, ms: { ...r.ms, p99: 80 } }));
-  results[0] = { ...results[0], name };
-  const image = await darkCard("ranking", { results });
-
-  const written = colors(image, { ...nameRow, left: 1070, right: clippingEdge });
-  const atEdge = colors(image, { ...nameRow, left: clippingEdge, right: clippingEdge + 6 });
-  expect(Math.max(...written.map(brightness))).toBeGreaterThan(150);
-  expect(new Set(atEdge)).toEqual(new Set([DARK.paper]));
-}, RENDER_TIMEOUT_MS);
-
-test("a bench with one figure per product prints no p99", async () => {
-  const single = { unit: "ms" as const, results: rows(2, 50) };
-  const unnamed = await darkCard("ranking", single);
-  const withoutP99 = await darkCard("ranking", { ...single, ledgerColumns: [USD_REVENUE] });
-
-  expect(sameArea(unnamed, withoutP99, WHOLE)).toBe(true);
-}, RENDER_TIMEOUT_MS);
-
-function brightPixels(image: Pixels): number {
-  return colors(image, WHOLE).filter((color) => brightness(color) > 100).length;
-}
-
-test.each(["ranking", "leaderboard", "headline", "compare"])(
-  "the %s card says p50 only where the bench's headline figure is one",
-  async (template) => {
-    const withHeadline = (over: Partial<Benchmark>) =>
-      darkCard(template, {
-        metric: "x",
-        results: rows(2, 50).map((r) => ({ ...r, ms: { ...r.ms, p99: 80 } })),
-        ...over,
-      });
-    const named = (label: string) =>
-      withHeadline({
-        ledgerColumns: [
-          { label, slot: "p50" },
-          { label: "p99", slot: "p99" },
-        ],
-      });
-    const percentile = await named("Warm price p50");
-    const revenue = await named("Revenue");
-
-    expect(brightPixels(percentile)).toBeGreaterThan(brightPixels(revenue));
-    expect(sameArea(await named("Median gap"), percentile, WHOLE)).toBe(true);
-    expect(sameArea(await withHeadline({ valueKind: "median" }), percentile, WHOLE)).toBe(true);
-    expect(sameArea(await withHeadline({ unit: "bps" }), revenue, WHOLE)).toBe(true);
-  },
-  RENDER_TIMEOUT_MS,
-);
-
-test.each(["v1", "v2"])(
-  "the headline card of %s names the best of the field by the bench's direction",
-  async (provider) => {
-    const tied = [perpFeesRow("v1", "dex", 50), perpFeesRow("v2", "dex", 50)];
-    const withDirection = (higherIsBetter: boolean) =>
-      darkCard("headline", { higherIsBetter, results: tied }, { provider });
-    const max = await withDirection(true);
-    const min = await withDirection(false);
-
-    const line = changedRows(max, min);
-    const area = { left: 0, right: 1200, top: line[0], bottom: line[line.length - 1] + 1 };
-    const textWidth = (image: Pixels) => {
-      const inked = Array.from({ length: 1200 }, (_, x) => x).filter((x) =>
-        colors(image, { ...area, left: x, right: x + 1 }).some((color) => color !== DARK.paper),
+  test.each(TEMPLATES)(
+    "a crowded %s card keeps its margins and its footer clear",
+    async (template) => {
+      const results = Array.from({ length: 24 }, (_, i) =>
+        withP99(
+          row(`v${i}`, 8_999_000 - i * 137_000, { name: `Kraken proof of reserves attestation on mainnet ${i}` }),
+          9_751_000,
+        ),
       );
-      return inked[inked.length - 1] - inked[0];
-    };
-    expect(textWidth(max)).toBeGreaterThan(textWidth(min));
-  },
-  RENDER_TIMEOUT_MS,
-);
-
-test("all-negative bars stay under the title, smallest loss shortest", async () => {
-  const withValues = (p50s: number[]) =>
-    darkCard("ranking", {
-      higherIsBetter: true,
-      results: p50s.map((p50, i) => perpFeesRow(`v${i + 1}`, "dex", p50)),
-    });
-  const losses = await withValues([-10, -20, -40]);
-  const gains = await withValues([40, 20, 10]);
-
-  const barTop = (image: Pixels, bar: number) => {
-    const x = Math.round(CONTENT_LEFT + ((CONTENT_WIDTH + 22) / 3) * bar + 10);
-    return Array.from({ length: 400 }, (_, y) => y + 190).find(
-      (y) => image.colorAt(x, y) !== DARK.paper,
-    );
-  };
-  expect([0, 1, 2].map((bar) => barTop(losses, bar))).toEqual(
-    [2, 1, 0].map((bar) => barTop(gains, bar)),
-  );
-}, RENDER_TIMEOUT_MS);
-
-test.each(["Phantom", "GOOGLx"])("%s leaves its logo whole", async (name) => {
-  const results = rows(12, 50).map((r) => ({
-    ...r,
-    name,
-    ms: { ...r.ms, p99: 80 },
-  }));
-  const image = await darkCard("ranking", { results });
-
-  const inked = (x: number) =>
-    colors(image, { left: x, right: x + 1, top: 415, bottom: 442 }).some((c) => c !== DARK.paper);
-  let logoLeft = CONTENT_LEFT;
-  while (!inked(logoLeft)) logoLeft++;
-  let logoRight = logoLeft;
-  while (inked(logoRight)) logoRight++;
-  expect(logoRight - logoLeft).toBeGreaterThanOrEqual(17);
-}, RENDER_TIMEOUT_MS);
-
-test.each(["ranking", "headline", "compare"])(
-  "the %s card captions the p99 slot the way the bench's table does",
-  async (template) => {
-    const withColumn = (column: LedgerColumn | null, p99 = 37) =>
-      darkCard(template, {
-        unit: "usd",
-        ledgerColumns: [{ label: "Revenue", slot: "p50" }, ...(column ? [column] : [])],
-        results: rows(2, 50).map((r) => ({ ...r, ms: { ...r.ms, p99 } })),
-      });
-    const whole = { left: 0, right: 1200, top: 0, bottom: 630 };
-    const perUser = await withColumn({ label: "$ / user", slot: "p99" });
-    const percentile = await withColumn({ label: "p99", slot: "p99" });
-    const count = await withColumn({ label: "$ / user", slot: "p99", unit: "count" });
-    const unnamed = await withColumn(null);
-    const unnamedOther = await withColumn(null, 99);
-
-    expect(sameArea(perUser, percentile, whole)).toBe(false);
-    expect(sameArea(perUser, count, whole)).toBe(false);
-    expect(sameArea(unnamed, unnamedOther, whole)).toBe(true);
-  },
-  RENDER_TIMEOUT_MS,
-);
-
-test.each([
-  ["ranking", "a named p99 column", [{ label: "$ / user", slot: "p99" }]],
-  ["headline", "a named p99 column", [{ label: "$ / user", slot: "p99" }]],
-  ["compare", "a named p99 column", [{ label: "$ / user", slot: "p99" }]],
-  ["compare", "no ledger columns", undefined],
-] satisfies [string, string, LedgerColumn[] | undefined][])(
-  "the %s card of a metric panel leaves out the main metric's p99, with %s",
-  async (template, _, ledgerColumns) => {
-    const withP99 = (p99: number) =>
-      darkCard(
-        template,
-        {
-          unit: "usd",
-          ledgerColumns,
-          metricPanels: [
-            {
-              id: "effective_fee",
-              label: "Effective fee",
-              metric: "effective_fee",
-              unit: "bps",
-              higherIsBetter: false,
-              values: { v1: 4, v2: 5 },
-            },
+      board = perpFeesBoard(
+        withSeries(results, {
+          title: "Perp DEX liquidation rate: 30 days of liquidated notional over traded notional, ".repeat(2),
+          metric: "liquidated notional over thirty days of traded notional on every listed market",
+          unit: "count",
+          higherIsBetter: true,
+          ledgerColumns: [
+            { label: "Free allowance", slot: "p50" },
+            { label: "Most generous workload", slot: "p99" },
           ],
-          results: rows(2, 50).map((r) => ({ ...r, ms: { ...r.ms, p99 } })),
-        },
-        { view: "effective_fee" },
+        }),
       );
-    const whole = { left: 0, right: 1200, top: 0, bottom: 630 };
+      const image = decodePng(await png({ template }));
 
-    expect(sameArea(await withP99(37), await withP99(99), whole)).toBe(true);
-  },
-  RENDER_TIMEOUT_MS,
-);
+      const paper = new Set([THEMES.light.paper]);
+      expect(colors(image, { left: 0, right: 64, top: 0, bottom: 630 })).toEqual(paper);
+      expect(colors(image, { left: 1136, right: 1200, top: 0, bottom: 630 })).toEqual(paper);
+      expect(colors(image, { left: 0, right: 1200, top: 540, bottom: 553 })).toEqual(paper);
+    },
+    RENDER_TIMEOUT_MS,
+  );
 
-const ABOVE_FOOTER = { left: 0, right: 1200, top: 0, bottom: FOOTER_TOP };
+  test("the snapshot draws the line of a provider at zero", async () => {
+    const results = [row("clean", 0), row("noisy", 60), row("worse", 71)];
+    board = perpFeesBoard(withSeries(results, { unit: "count", zeroIsAValue: true }));
+    const image = decodePng(await png({ template: "snapshot" }));
 
-function incidentRow(slug: string, p50: number) {
-  return { ...perpFeesRow(slug, "dex", p50), availability: "live" as const };
-}
+    const chart = { left: 300, right: 800, top: 230, bottom: 540 };
+    expect(colors(image, chart)).toContain(THEMES.light.accent);
+  }, RENDER_TIMEOUT_MS);
 
-function incidents(template: string, p50s: number[], over: Partial<Benchmark> = {}) {
-  return darkCard(template, {
-    unit: "count",
-    zeroIsAValue: true,
-    results: p50s.map((p50, i) => incidentRow(`v${i + 1}`, p50)),
-    ...over,
-  });
-}
+  test("a black logo shows on the dark card", async () => {
+    board = perpFeesBoard({ results: [row("lighter", 5)] });
+    const image = decodePng(await png({ template: "headline", theme: "dark" }));
 
-function textLines(image: Pixels, area: Parameters<typeof colors>[1]): number {
-  const inked = (y: number) =>
-    y < area.bottom &&
-    colors(image, { ...area, top: y, bottom: y + 1 }).some((c) => c !== DARK.paper);
-  let lines = 0;
-  for (let y = area.top; y < area.bottom; y++) {
-    if (inked(y) && !inked(y + 1)) lines++;
-  }
-  return lines;
-}
+    const logo = { left: 66, right: 123, top: 200, bottom: 320 };
+    expect(colors(image, logo)).toContain("#ffffff");
+  }, RENDER_TIMEOUT_MS);
 
-test.each(["ranking", "leaderboard", "headline", "compare"])(
-  "the %s card ranks a measured zero only where the bench counts zero as a value",
-  async (template) => {
-    const measured = [29, 71, 0];
-    const unmeasured = [
-      incidentRow("v1", 29),
-      incidentRow("v2", 71),
-      { ...incidentRow("v3", 0), availability: "unavailable" as const },
-    ];
-    const kept = await incidents(template, measured);
-    const dropped = await incidents(template, measured, { zeroIsAValue: false });
-    const silent = await incidents(template, [], { results: unmeasured });
+  test("a JPEG logo named .png is embedded as a JPEG", async () => {
+    const html = await markup({ template: "headline" }, { results: [row("axiom", 5)] });
+    expect(html).toContain("data:image/jpeg;base64,");
+  }, RENDER_TIMEOUT_MS);
+});
 
-    expect(sameArea(kept, silent, ABOVE_FOOTER)).toBe(false);
-    expect(sameArea(dropped, silent, ABOVE_FOOTER)).toBe(true);
-  },
-  RENDER_TIMEOUT_MS,
-);
+describe("the title", () => {
+  const results = [row("v1", 100), row("v2", 300)];
+  const claim = "v1 posts the lowest all-in cost at 1.00%";
 
-test("the headline card counts the products tied with the leader", async () => {
-  const tied = await incidents("headline", [5, 5, 71]);
-  const alone = await incidents("headline", [5, 29, 71]);
+  test.each(["ranking", "leaderboard", "snapshot"])(
+    "the %s card names the leader and its figure",
+    async (template) => {
+      expect(await text(template, withSeries(results))).toContain(claim);
+    },
+    RENDER_TIMEOUT_MS,
+  );
 
-  expect(sameArea(tied, alone, ABOVE_FOOTER)).toBe(false);
-}, RENDER_TIMEOUT_MS);
+  test("a snapshot without the leader claims nothing about it", async () => {
+    const card = await text("snapshot", withSeries(results), { providers: "v2" });
+    expect(card).not.toContain("lowest");
+    expect(card).toContain("Perp fees");
+  }, RENDER_TIMEOUT_MS);
 
-test.each([
-  ["a gap from zero", [0, 71], 3],
-  ["a tie", [0, 0], 3],
-  ["a gap from a positive value", [29, 71], 4],
-] satisfies [string, number[], number][])(
-  "the compare card prints a percentage only when it exists: %s",
-  async (_, p50s, lines) => {
-    const image = await incidents("compare", p50s);
+  test("a metric panel keeps the benchmark's title and names the panel", async () => {
+    const card = await text(
+      "ranking",
+      {
+        results,
+        metricPanels: [
+          {
+            id: "fee",
+            label: "effective fee",
+            metric: "fee",
+            unit: "bps",
+            higherIsBetter: false,
+            values: { v1: 4, v2: 5 },
+          },
+        ],
+      },
+      { view: "fee" },
+    );
+    expect(card).not.toContain("lowest");
+    expect(card).toContain("Perp fees Effective fee");
+  }, RENDER_TIMEOUT_MS);
 
-    const betweenPanes = { left: 560, right: 640, top: 170, bottom: 540 };
-    expect(textLines(image, betweenPanes)).toBe(lines);
-  },
-  RENDER_TIMEOUT_MS,
-);
+  test.each([
+    ["a ratio", [100, 300], {}, "v1 leads v2 by 3×"],
+    ["a ratio, higher is better", [100, 300], { higherIsBetter: true }, "v2 leads v1 by 3×"],
+    ["a close ratio", [100, 104], {}, "v1 leads v2 by 1.04×"],
+    ["a tie", [100, 100], {}, "v1 and v2 are tied at 1.00%"],
+    ["a gap from zero", [0, 71], { unit: "count", zeroIsAValue: true }, "v1 leads v2 by 71"],
+  ] satisfies [string, number[], Partial<Benchmark>, string][])(
+    "the compare card states %s",
+    async (_, [a, b], over, title) => {
+      const card = await text(
+        "compare",
+        { results: [row("v1", a), row("v2", b)], ...over },
+        { a: "v1", b: "v2" },
+      );
+      expect(card).toContain(title);
+    },
+    RENDER_TIMEOUT_MS,
+  );
 
-test("the snapshot card draws the line of a provider at zero", async () => {
-  const results = [incidentRow("clean", 0), incidentRow("noisy", 60), incidentRow("worse", 71)];
-  const series24h = { clean: [0, 0, 0], noisy: [60, 61, 60], worse: [71, 70, 71] };
-  const image = await incidents("snapshot", [], {
-    results,
-    extras: { series24h, regions: {} },
-  });
+  test("the compare card declares no winner against an unranked provider", async () => {
+    const results = [row("v1", 100), row("v2", 300), row("v3", 50, { unrankedLabel: "Provisional" })];
+    const card = await text("compare", { results }, { a: "v1", b: "v3" });
+    expect(card).toContain("v1 vs v3");
+    expect(card).toContain("Provisional");
+  }, RENDER_TIMEOUT_MS);
+});
 
-  const chart = { left: 300, right: 900, top: 200, bottom: 480 };
-  const line = buildProviderColors(results).get("clean");
-  expect(colors(image, chart)).toContain(line!.toLowerCase());
-}, RENDER_TIMEOUT_MS);
+describe("the figures", () => {
+  const spread = [row("v1", 50), row("v2", 60)].map((r) => withP99(r, 80));
+  const headlineColumn = (label: string): LedgerColumn[] => [
+    { label, slot: "p50" },
+    { label: "p99", slot: "p99" },
+  ];
 
-test.each([
-  ["a black mark", "lighter"],
-  ["a JPEG named .png", "axiom"],
-])("%s is visible on a dark card", async (_, slug) => {
-  const image = await darkCard("leaderboard", { results: [perpFeesRow(slug, "dex", 5)] });
-  const logo = { left: 110, right: 134, top: 170, bottom: 210 };
+  test.each(TEMPLATES)("the %s card says median only where the headline is one", async (template) => {
+    const card = (over: Partial<Benchmark>) => text(template, withSeries(spread, over));
 
-  expect(Math.max(...colors(image, logo).map(brightness))).toBeGreaterThan(200);
-}, RENDER_TIMEOUT_MS);
+    expect(await card({ ledgerColumns: headlineColumn("Warm price p50") })).toContain("median (p50)");
+    expect(await card({ valueKind: "median" })).toContain("median (p50)");
+    expect(await card({ ledgerColumns: headlineColumn("Revenue") })).not.toContain("median");
+    expect(await card({ unit: "bps" })).not.toContain("median");
+  }, RENDER_TIMEOUT_MS);
 
-test("a line crossing the snapshot's max caption leaves it readable", async () => {
-  const snapshot = (values: number[]) =>
-    darkCard("snapshot", {
-      results: [perpFeesRow("v1", "dex", 5)],
-      extras: { regions: {}, series24h: { v1: values } },
-    });
-  const caption = { left: 69, right: 142, top: 173, bottom: 185 };
-  const clear = await snapshot([5, 5, 5, 5, 9]);
-  const crossed = await snapshot([9, 9, 9, 9, 5]);
+  test.each(["ranking", "headline", "compare"])(
+    "the %s card captions the p99 slot the way the bench's table does",
+    async (template) => {
+      const results = [row("v1", 50), row("v2", 60)].map((r) => withP99(r, 37));
+      const card = (columns: LedgerColumn[]) =>
+        text(template, {
+          unit: "usd",
+          ledgerColumns: [{ label: "Revenue", slot: "p50" }, ...columns],
+          results,
+        });
 
-  expect(sameArea(crossed, clear, caption)).toBe(true);
-}, RENDER_TIMEOUT_MS);
+      const perUser = await card([{ label: "$ / user", slot: "p99", unit: "count" }]);
+      expect(perUser).toContain("$ / user");
+      expect(perUser).toContain(" 37 ");
+      expect(await card([])).not.toContain("37");
+    },
+    RENDER_TIMEOUT_MS,
+  );
+
+  test("a bench with one figure per product prints no p99", async () => {
+    const card = await text("ranking", { unit: "ms", results: [row("v1", 50), row("v2", 60)] });
+    expect(card).not.toContain("p99");
+  }, RENDER_TIMEOUT_MS);
+
+  test.each(["ranking", "leaderboard", "headline", "compare"])(
+    "the %s card ranks a measured zero only where zero is a value",
+    async (template) => {
+      const results = [row("v1", 29), row("v2", 71), row("clean", 0)];
+      const card = (zeroIsAValue: boolean) => text(template, { unit: "count", results, zeroIsAValue });
+
+      expect(await card(true)).toContain("clean");
+      expect(await card(false)).not.toContain("clean");
+    },
+    RENDER_TIMEOUT_MS,
+  );
+
+  test.each([
+    ["the best", [100, 300, 400], {}, "v1", "The lowest of 3 ranked"],
+    ["the best, higher is better", [400, 300, 100], { higherIsBetter: true }, "v1", "The highest of 3 ranked"],
+    ["a tie", [100, 100, 400], {}, "v2", "Tied with 1 other for the lowest of 3 ranked"],
+    ["a follower", [100, 300, 400], {}, "v2", "#2 of 3 ranked providers · lowest: 1.00%, v1"],
+  ] satisfies [string, number[], Partial<Benchmark>, string, string][])(
+    "the headline card places %s",
+    async (_, p50s, over, provider, place) => {
+      const results = p50s.map((p50, i) => row(`v${i + 1}`, p50));
+      expect(await text("headline", { results, ...over }, { provider })).toContain(place);
+    },
+    RENDER_TIMEOUT_MS,
+  );
+
+  test("a provider below the success floor is listed last without a rank", async () => {
+    const results = [row("flaky", 10, { successRate: 20 }), row("v1", 100), row("v2", 300)];
+    const card = await text("leaderboard", { results });
+    expect(card).toContain("1 V1 v1 1.00% 2 V2 v2 3.00% – FL flaky 0.10%");
+  }, RENDER_TIMEOUT_MS);
+});
