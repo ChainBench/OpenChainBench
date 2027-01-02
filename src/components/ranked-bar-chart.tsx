@@ -17,6 +17,7 @@ import { ProviderLogo } from "@/components/provider-logo";
 import { TopNSelector } from "@/components/top-n-selector";
 import { ChartExportButton } from "@/components/chart-export-button";
 import { ChartWatermarkHtml } from "@/components/chart-watermark";
+import { hasMeasuredP50 } from "@/lib/measured-value";
 
 type Props = {
   benchmark: Benchmark;
@@ -90,7 +91,7 @@ export function RankedBarChart({
     // the bottom (or, when lower-is-better, falsely lead the ranking).
     const negative = isNegativeField(benchmark.results);
     const scored = benchmark.results.filter(
-      (r) => (negative ? r.ms.p50 < 0 : r.ms.p50 > 0 || r.ms.p90 > 0 || r.ms.p99 > 0 || (r.ms.mean ?? 0) > 0) &&
+      (r) => (negative ? r.ms.p50 < 0 : hasMeasuredP50(r, benchmark.zeroIsAValue) || r.ms.p90 > 0 || r.ms.p99 > 0 || (r.ms.mean ?? 0) > 0) &&
         (r.successRate ?? 100) >= MIN_DISPLAY_SUCCESS_PCT &&
         // Unranked rows are excluded from the RANKING, which is what this
         // surface is. The ledger below keeps them, in its labelled block,

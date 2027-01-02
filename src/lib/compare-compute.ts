@@ -17,7 +17,8 @@ import {
 import { nonAllValues } from "@/lib/dimensions";
 import type { ComparePair } from "@/data/compare-pairs";
 import type { getProvider } from "@/lib/providers";
-import type { Benchmark } from "@/types/benchmark";
+import { hasMeasuredP50 } from "@/lib/measured-value";
+import type { Benchmark, ProviderResult } from "@/types/benchmark";
 
 export { nonAllValues };
 
@@ -110,6 +111,14 @@ export function decideWinner(
   return aP50 < bP50 ? "a" : "b";
 }
 
+export function bothMeasured(
+  bench: Pick<Benchmark, "zeroIsAValue">,
+  a: ProviderResult,
+  b: ProviderResult,
+): boolean {
+  return hasMeasuredP50(a, bench.zeroIsAValue) && hasMeasuredP50(b, bench.zeroIsAValue);
+}
+
 /** Load the per-dimension breakdown for one shared bench against one
  *  axis. Resolves each dimension value to a filtered Benchmark via
  *  loadBenchmark, then picks both providers' results. Drops rows where
@@ -135,7 +144,7 @@ export async function loadBreakdown(
       const aRes = variant.results.find((r) => r.slug === providerA);
       const bRes = variant.results.find((r) => r.slug === providerB);
       if (!aRes || !bRes) return null;
-      if (aRes.ms.p50 <= 0 || bRes.ms.p50 <= 0) return null;
+      if (!bothMeasured(variant, aRes, bRes)) return null;
       const winner = decideWinner(aRes.ms.p50, bRes.ms.p50, higherIsBetter);
       return {
         value: opt.value,
@@ -213,7 +222,7 @@ export async function loadChainRegionMatrix(
     const aChain = chainVariant.results.find((r) => r.slug === providerA);
     const bChain = chainVariant.results.find((r) => r.slug === providerB);
     if (!aChain || !bChain) continue;
-    if (aChain.ms.p50 <= 0 || bChain.ms.p50 <= 0) continue;
+    if (!bothMeasured(chainVariant, aChain, bChain)) continue;
     const chainWinner = decideWinner(
       aChain.ms.p50,
       bChain.ms.p50,
@@ -226,7 +235,7 @@ export async function loadChainRegionMatrix(
       const aRes = rv.variant.results.find((x) => x.slug === providerA);
       const bRes = rv.variant.results.find((x) => x.slug === providerB);
       if (!aRes || !bRes) continue;
-      if (aRes.ms.p50 <= 0 || bRes.ms.p50 <= 0) continue;
+      if (!bothMeasured(rv.variant, aRes, bRes)) continue;
       const regionMeta = regions.find((r) => r.value === rv.region);
       if (!regionMeta) continue;
       const winner = decideWinner(aRes.ms.p50, bRes.ms.p50, higherIsBetter);
