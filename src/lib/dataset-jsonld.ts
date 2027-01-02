@@ -236,7 +236,7 @@ export function buildBenchVariableMeasured(input: {
     if (sampled) out.push("sample_size");
     return out;
   }
-  if (!input.leader || input.leader.p50 <= 0) {
+  if (!input.leader || input.leader.p50 < 0) {
     // A pricing bench has one figure, not percentiles of a sample.
     if (!sampled) return [input.metric];
     return [
