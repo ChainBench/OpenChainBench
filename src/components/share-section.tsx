@@ -7,6 +7,7 @@ import { ChoiceTabs } from "@/components/choice-tabs";
 import { Hint } from "@/components/hint";
 import { useModalDialog } from "@/components/use-modal-dialog";
 import { measuredRows } from "@/lib/citation";
+import { fetchCard } from "@/lib/share-card/download";
 import {
   LEADERBOARD_ROWS,
   RANKING_ROWS,
@@ -341,21 +342,26 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
     return base;
   };
 
+  const [failedDownload, setFailedDownload] = useState<{
+    url: string;
+    problem: string;
+  } | null>(null);
+
   async function handleDownload(templateId: string) {
     const url = cardSrc(templateId);
-    try {
-      const res = await fetch(url);
-      const blob = await res.blob();
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `${slug}-${templateId}-${sizeId}.png`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(a.href);
-    } catch (err) {
-      console.error("download failed", err);
+    setFailedDownload(null);
+    const card = await fetchCard(url);
+    if ("problem" in card) {
+      setFailedDownload({ url, problem: card.problem });
+      return;
     }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(card.blob);
+    a.download = `${slug}-${templateId}-${sizeId}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(a.href);
   }
 
   return (
@@ -611,6 +617,10 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
                 >
                   Open raw ↗
                 </a>
+                <p role="alert" className="text-sm text-ink">
+                  {failedDownload?.url === cardSrc(t.id) &&
+                    failedDownload.problem}
+                </p>
               </div>
             </div>
           );
