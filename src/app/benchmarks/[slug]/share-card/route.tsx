@@ -50,7 +50,7 @@ function chosenFilters(
   return Object.fromEntries(
     CARD_DIMENSIONS.flatMap((dim) => {
       const param = params.get(dim);
-      if (!param || param === "all" || dim === "bucket") return [];
+      if (!param || param === "all") return [];
       const match = dimensions?.[dim]?.find(({ value }) =>
         dim === "chain" ? matchesChainSlug(value, param) : value === param,
       );
@@ -192,7 +192,7 @@ export async function GET(
     look: cardLook(theme, size),
     scope,
     figureKind: panel ? null : figureKind(benchmark),
-    namesLeader: !panel && !filters.kind && !feesRemoved,
+    namesLeader: !panel && !filters.kind && !filters.bucket && !feesRemoved,
   };
 
   const element = () => {

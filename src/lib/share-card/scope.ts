@@ -19,8 +19,7 @@ type Sliced = Pick<
   "dimensions" | "aggregateFilters" | "headlineSlice"
 >;
 
-const isView = (dim: CardDimension) =>
-  VIEW_DIMENSIONS.some((view) => view === dim);
+const SINGLE_OPTION: readonly CardDimension[] = [...VIEW_DIMENSIONS, "tier"];
 
 export function defaultOption(
   b: Sliced,
@@ -30,7 +29,7 @@ export function defaultOption(
   const pinned = b.aggregateFilters?.[dim];
   const option = pinned
     ? options.find((o) => o.value === pinned)
-    : options.find((_, at) => at === 0 && isView(dim));
+    : options.find((_, at) => at === 0 && SINGLE_OPTION.includes(dim));
   const label = option && sliceLabel(option.label);
   return option && label ? { value: option.value, label } : null;
 }

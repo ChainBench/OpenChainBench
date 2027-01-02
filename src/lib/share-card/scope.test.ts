@@ -26,7 +26,12 @@ const panel = (metric: string): MetricPanel => ({
 });
 
 test.each([
-  ["the pinned and default options", trades, {}, ["ETH", "Buy XMR", "$1,000"]],
+  [
+    "the pinned and default options",
+    trades,
+    {},
+    ["ETH", "Buy XMR", "$1,000", "Public"],
+  ],
   [
     "the chosen option in place of the default",
     trades,
@@ -38,7 +43,7 @@ test.each([
     "options once a written slice is filtered",
     sliced,
     { kind: "sell" },
-    ["ETH", "Sell XMR", "$1,000"],
+    ["ETH", "Sell XMR", "$1,000", "Public"],
   ],
   ["nothing without dimensions", {}, {}, []],
 ])("the slice is %s", (_, bench, filters, labels) => {
@@ -46,9 +51,13 @@ test.each([
 });
 
 test.each([
-  ["every selector", 'a{chain="ETH"} / b{x="1",chain="ETH"}', ["ETH"]],
-  ["only one selector", 'a{chain="ETH"} / b{x="1"}', []],
-  ["no selector", "a", []],
+  [
+    "every selector",
+    'a{chain="ETH"} / b{x="1",chain="ETH"}',
+    ["ETH", "Public"],
+  ],
+  ["only one selector", 'a{chain="ETH"} / b{x="1"}', ["Public"]],
+  ["no selector", "a", ["Public"]],
 ])("a panel query with the option in %s", (_, metric, labels) => {
   expect(sliceLabels(sliced, {}, panel(metric))).toEqual(labels);
 });

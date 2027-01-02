@@ -485,6 +485,7 @@ describe("the slice", () => {
 
   test.each([
     [{ kind: "sell" }, "Sell XMR"],
+    [{ bucket: "25" }, "$25"],
     [{ fees: "removed" }, "Fees removed"],
   ] satisfies [Record<string, string>, string][])(
     "%o names no leader",

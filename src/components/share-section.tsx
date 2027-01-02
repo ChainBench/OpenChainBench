@@ -14,6 +14,13 @@ import {
   RANKING_ROWS,
   SNAPSHOT_LINES,
 } from "@/lib/share-card/limits";
+import type { CardDimension, CardFilters } from "@/lib/share-card/scope";
+import {
+  ALL_VALUE,
+  scopeInUrl,
+  scopeMenus,
+  type ScopeMenu,
+} from "@/lib/share-card/scope-menus";
 import { CARD_SIZES, type CardSizeId } from "@/lib/share-card/theme";
 import {
   VENUE_TYPE_PARAM,
@@ -21,24 +28,6 @@ import {
   viewFromParams,
   type VenueTypeView,
 } from "@/lib/venue-type-filter";
-
-/** Dimensions the share-card handler on the server understands. Kept in
- *  sync with the pickOption() dims in
- *  src/app/benchmarks/[slug]/share-card/route.tsx. */
-const SCOPE_DIMS = ["chain", "region", "venue", "kind"] as const;
-type ScopeDim = (typeof SCOPE_DIMS)[number];
-
-/** Human-readable label for each dimension dropdown. */
-const DIM_LABEL: Record<ScopeDim, string> = {
-  chain: "Chain",
-  region: "Region",
-  venue: "Venue",
-  kind: "Kind",
-};
-
-/** Sentinel value the dropdowns use for "no filter on this dimension".
- *  Same as the bench detail page and the share-card server handler. */
-const ALL_VALUE = "all";
 
 export function cardProviders(
   benchmark: Pick<
@@ -123,6 +112,8 @@ type Props = {
   benchmark: Pick<
     Benchmark,
     | "dimensions"
+    | "dimensionLabels"
+    | "tierResults"
     | "metricPanels"
     | "results"
     | "higherIsBetter"
@@ -140,23 +131,7 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
   const [activeId, setActiveId] = useState<string>("ranking");
   const [open, setOpen] = useState(false);
 
-  // Which dimensions this bench actually declares. Only those get a
-  // dropdown in the modal; the rest are hidden. Kept as a plain object
-  // so template rendering can `dimOptions.venue?.length` without a
-  // per-render `.filter().find()` pass.
-  const dimOptions = useMemo(() => {
-    const out: Partial<Record<ScopeDim, { value: string; label: string }[]>> = {};
-    for (const dim of SCOPE_DIMS) {
-      const opts = benchmark.dimensions?.[dim] ?? [];
-      // Drop the synthetic "all" option if the spec includes it: the
-      // modal always prepends its own "All" entry as the default so
-      // duplicating breaks the value equality check on select onChange.
-      const filtered = opts.filter((o) => o.value !== ALL_VALUE);
-      if (filtered.length > 0) out[dim] = filtered;
-    }
-    return out;
-  }, [benchmark]);
-  const hasAnyDim = Object.keys(dimOptions).length > 0;
+  const menus = useMemo(() => scopeMenus(benchmark), [benchmark]);
 
   // Metric-panel options. Benches like perp-fees expose companion
   // scalars via `metricPanels` (e.g. ALL-IN AT $1K / $100K / $1M).
@@ -172,18 +147,12 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
     [benchmark],
   );
 
-  // Scope state: one entry per SCOPE_DIMS. Default is "all" per dim.
   // Re-seeded from window.location every time the modal opens, so the
   // dropdowns start on whatever the reader was filtering on the
   // dashboard (not surprising) but can be changed freely from inside
   // the modal.
-  const [scope, setScope] = useState<Record<ScopeDim, string>>({
-    chain: chain ?? ALL_VALUE,
-    region: ALL_VALUE,
-    venue: ALL_VALUE,
-    kind: ALL_VALUE,
-  });
-  // View (metric panel) state, orthogonal to SCOPE_DIMS. ALL_VALUE
+  const [scope, setScope] = useState<CardFilters>(chain ? { chain } : {});
+  // View (metric panel) state, orthogonal to the scope. ALL_VALUE
   // means "main spec metric" (no ?view= param). Re-seeded on open like
   // the scope dropdowns.
   const [panelView, setPanelView] = useState<string>(ALL_VALUE);
@@ -200,27 +169,7 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
     setPrevOpen(open);
     if (open && typeof window !== "undefined") {
       const url = new URL(window.location.href);
-      const next: Record<ScopeDim, string> = {
-        chain: url.searchParams.get("chain") || ALL_VALUE,
-        region: url.searchParams.get("region") || ALL_VALUE,
-        venue: url.searchParams.get("venue") || ALL_VALUE,
-        kind: url.searchParams.get("kind") || ALL_VALUE,
-      };
-      // Coerce values the current bench does not offer back to "all".
-      // A chain the reader was previously filtering by can vanish
-      // between deploys (spec edit); silently falling back beats a
-      // broken picker.
-      for (const dim of SCOPE_DIMS) {
-        const opts = dimOptions[dim];
-        if (
-          opts &&
-          next[dim] !== ALL_VALUE &&
-          !opts.some((o) => o.value === next[dim])
-        ) {
-          next[dim] = ALL_VALUE;
-        }
-      }
-      setScope(next);
+      setScope(scopeInUrl(url, menus));
       const removed = url.searchParams.get("fees") === "removed";
       setFeesRemoved(removed);
       setVenueView(viewFromParams(benchmark.results, url.searchParams));
@@ -238,9 +187,11 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useModalDialog(open, dialogRef, setOpen);
 
+  const cohort =
+    (scope.tier && benchmark.tierResults?.[scope.tier]) || benchmark.results;
   const orderedProviders = useMemo(
-    () => cardProviders(benchmark, venueView),
-    [benchmark, venueView]
+    () => cardProviders({ ...benchmark, results: cohort }, venueView),
+    [benchmark, cohort, venueView]
   );
 
   // Snapshot: multi-select, default = all
@@ -263,10 +214,10 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
 
   const [sizeId, setSizeId] = useState<CardSizeId>("1600x900");
 
-  const [pickedView, setPickedView] = useState(venueView);
-  if (pickedView !== venueView) {
+  const [pickedFrom, setPickedFrom] = useState(orderedProviders);
+  if (pickedFrom !== orderedProviders) {
     const picks = defaultPicks(orderedProviders);
-    setPickedView(venueView);
+    setPickedFrom(orderedProviders);
     setMultiSelected(picks.multi);
     setSingleSelected(picks.single);
     setPairA(picks.single);
@@ -299,7 +250,7 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
   const cardSrc = (templateId: string) => {
     const tpl = TEMPLATES.find((t) => t.id === templateId);
     const dimParams: string[] = [];
-    for (const dim of SCOPE_DIMS) {
+    for (const { dim } of menus) {
       const val = scope[dim];
       if (val && val !== ALL_VALUE) {
         dimParams.push(`&${dim}=${encodeURIComponent(val)}`);
@@ -410,20 +361,15 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
           Pick a layout and a size, then download the PNG. The card uses the light or dark theme you have on.
         </p>
 
-        {(hasAnyDim || pickerPanels.length > 0) && (
+        {(menus.length > 0 || pickerPanels.length > 0) && (
           <ScopePicker
-            dimOptions={dimOptions}
+            menus={menus}
             scope={scope}
             onChange={(dim, value) =>
               setScope((prev) => ({ ...prev, [dim]: value }))
             }
             onReset={() => {
-              setScope({
-                chain: ALL_VALUE,
-                region: ALL_VALUE,
-                venue: ALL_VALUE,
-                kind: ALL_VALUE,
-              });
+              setScope({});
               if (!feesRemoved) setPanelView(ALL_VALUE);
             }}
             slug={slug}
@@ -644,7 +590,7 @@ export function ShareSection({ slug, title, benchmark, chain }: Props) {
  *  "does NOT fall back to the unfiltered aggregate"), which is exactly
  *  the signal we need. */
 function ScopePicker({
-  dimOptions,
+  menus,
   scope,
   onChange,
   onReset,
@@ -654,9 +600,9 @@ function ScopePicker({
   onPanelChange,
   mainLabel,
 }: {
-  dimOptions: Partial<Record<ScopeDim, { value: string; label: string }[]>>;
-  scope: Record<ScopeDim, string>;
-  onChange: (dim: ScopeDim, value: string) => void;
+  menus: ScopeMenu[];
+  scope: CardFilters;
+  onChange: (dim: CardDimension, value: string) => void;
   onReset: () => void;
   slug: string;
   panelOptions: { value: string; label: string }[];
@@ -664,27 +610,24 @@ function ScopePicker({
   onPanelChange: (v: string) => void;
   mainLabel: string;
 }) {
-  const activeDims = SCOPE_DIMS.filter((d) => dimOptions[d]);
+  const filters = menus.flatMap(({ dim }) => {
+    const value = scope[dim];
+    return value && value !== ALL_VALUE ? [[dim, value]] : [];
+  });
+  const query = new URLSearchParams(filters).toString();
   const hasFilter =
-    activeDims.some((d) => scope[d] !== ALL_VALUE) || panelView !== ALL_VALUE;
+    filters.length > 0 || panelView !== ALL_VALUE;
 
   // Data-existence probe. `probe.key` is the URL we last resolved; the
   // rendered status is derived (below), so the effect body only needs
   // async setState inside .then() / .catch() callbacks — no sync
   // setState-in-effect (blocked by react-hooks/set-state-in-effect).
-  const probeKey = useMemo(() => {
-    if (!hasFilter) return "";
-    const qs = new URLSearchParams();
-    for (const d of activeDims) {
-      if (scope[d] !== ALL_VALUE) qs.set(d, scope[d]);
-    }
-    // /api/stat doesn't apply metric-panel overrides, so we only include
-    // scope dims in the probe URL. The panel choice is validated
-    // separately via panelOptions membership; a bad panel id is not a
-    // "no data for this cell" state, it just can't happen from the
-    // dropdown at all.
-    return `/api/stat/${slug}?${qs.toString()}`;
-  }, [slug, activeDims, scope, hasFilter]);
+  // /api/stat doesn't apply metric-panel overrides, so we only include
+  // scope dims in the probe URL. The panel choice is validated
+  // separately via panelOptions membership; a bad panel id is not a
+  // "no data for this cell" state, it just can't happen from the
+  // dropdown at all.
+  const probeKey = hasFilter ? `/api/stat/${slug}?${query}` : "";
   const [probe, setProbe] = useState<{
     key: string;
     result: "ok" | "empty" | null;
@@ -721,20 +664,19 @@ function ScopePicker({
         <span className="text-[10px] font-medium uppercase tracking-[0.16em] text-ink-faint pb-1.5">
           Scope
         </span>
-        {activeDims.map((dim) => {
-          const opts = dimOptions[dim]!;
+        {menus.map(({ dim, label, options }) => {
           return (
             <label key={dim} className="flex flex-col gap-1">
               <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-ink-muted">
-                {DIM_LABEL[dim]}
+                {label}
               </span>
               <select
-                value={scope[dim]}
+                value={scope[dim] ?? ALL_VALUE}
                 onChange={(e) => onChange(dim, e.target.value)}
                 className="rounded border border-rule bg-paper px-2 py-1 text-xs text-ink focus:outline-none focus:ring-1 focus:ring-ink/20"
               >
                 <option value={ALL_VALUE}>All</option>
-                {opts.map((o) => (
+                {options.map((o) => (
                   <option key={o.value} value={o.value}>
                     {o.label}
                   </option>
