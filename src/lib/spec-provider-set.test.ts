@@ -305,6 +305,8 @@ describe("the provider set behind the cache keys", () => {
     // L1 row (no dimensions): v259/v252, providers-v123.
     // An ARRIVAL on 2027-01-02: Ours, new to the site, joins perp-fees and
     // perp-active-markets: v260/v253/v166, providers-v124.
+    // An ADDITION on 2027-01-02: BTB Finance joins bench 067 (no
+    // dimensions): v261/v254, providers-v125.
     expect(
       hash,
       [
@@ -323,6 +325,6 @@ describe("the provider set behind the cache keys", () => {
         "Then set EXPECTED to the hash in this failure, and add the provider",
         `to PRODUCT_NAMES if it needs a display name. Providers now: ${count}.`,
       ].join("\n"),
-    ).toBe("205371d5bc40e581");
+    ).toBe("74cdb923dc61958d");
   });
 });

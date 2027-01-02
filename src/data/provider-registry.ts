@@ -398,6 +398,12 @@ export const PROVIDER_REGISTRY: Record<string, ProviderRegistryEntry> = {
       "No API key required on public tier",
     ],
   },
+  "btb-finance": {
+    url: "https://btb.finance",
+    description:
+      "DeFi data API over REST and MCP. Wallet balances, DeFi positions, pools, lending and staking rates, and token checks across EVM chains, Solana and Sui, with a public tier that needs no key.",
+    docs: "https://btb.finance/developers",
+  },
   coinstats: {
     url: "https://coinstats.app",
     description:

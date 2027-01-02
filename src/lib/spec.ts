@@ -1179,7 +1179,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   //       Lava out of rpc-capabilities and rpc-reliability, derived counts.
   // v259: Nano joins bench 031 network-fees as an L1 row (no dimensions).
   // v260: Ours joins perp-fees and perp-active-markets.
-  ["bench-unfiltered-v260", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v261: bench 067 adds BTB Finance.
+  ["bench-unfiltered-v261", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1651,7 +1652,8 @@ const loadAllBenchmarksCached = hourlyCache(
   // v251: lockstep with bench-unfiltered-v258.
   // v252: lockstep with bench-unfiltered-v259 (Nano joins bench 031).
   // v253: lockstep with bench-unfiltered-v260.
-  ["all-benchmarks-v253", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v254: lockstep with bench-unfiltered-v261 (bench 067 adds BTB Finance).
+  ["all-benchmarks-v254", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(() => orPartialList(loadAllBenchmarksCached));

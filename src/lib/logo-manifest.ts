@@ -694,6 +694,7 @@ const RAW: Record<string, string> = {
 
   // ─── portfolio-chain-coverage bench providers (bench № 067) ───
   zerion: "/logos/zerion.svg",
+  "btb-finance": "/logos/btb-finance.png",
   allium: "/logos/allium.png",
   goldrush: "/logos/covalent.svg",
 
