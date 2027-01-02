@@ -6,6 +6,7 @@ import { pageMetadata } from "@/lib/page-metadata";
 import { safeJsonLd, buildBreadcrumbJsonLd } from "@/lib/jsonld";
 import { SITE } from "@/data/site";
 import type { Benchmark } from "@/types/benchmark";
+import { badgeRows } from "@/lib/measured-value";
 
 /**
  * Public discovery page for the per-(benchmark, provider) badge endpoints.
@@ -89,12 +90,9 @@ export default async function BadgesPage() {
   // bench, benches grouped alphabetically by category then title.
   const pairs: BadgePair[] = [];
   for (const b of live) {
-    const livePr = b.results.filter((r) => r.ms.p50 > 0);
-    if (livePr.length === 0) continue;
+    const sorted = badgeRows(b);
+    if (sorted.length === 0) continue;
     const scopable = scopableDimensions(b);
-    const sorted = [...livePr].sort((a, c) =>
-      b.higherIsBetter ? c.ms.p50 - a.ms.p50 : a.ms.p50 - c.ms.p50,
-    );
     sorted.forEach((r, idx) => {
       pairs.push({
         benchSlug: b.slug,

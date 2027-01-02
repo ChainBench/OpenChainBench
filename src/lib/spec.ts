@@ -1177,7 +1177,8 @@ const loadBenchmarkUnfilteredCached = unstable_cache(
   //       questions), dev #4010.
   // v258: reviews of #4010 to #4013: draft placeholders resolve {{year}},
   //       Lava out of rpc-capabilities and rpc-reliability, derived counts.
-  ["bench-unfiltered-v258", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v259: Nano joins bench 031 network-fees as an L1 row (no dimensions).
+  ["bench-unfiltered-v259", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 
@@ -1647,7 +1648,8 @@ const loadAllBenchmarksCached = hourlyCache(
   // v249: lockstep with bench-unfiltered-v256 (bench 030 adds HyperPodium).
   // v250: lockstep with bench-unfiltered-v257 (year labels).
   // v251: lockstep with bench-unfiltered-v258.
-  ["all-benchmarks-v251", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
+  // v252: lockstep with bench-unfiltered-v259 (Nano joins bench 031).
+  ["all-benchmarks-v252", process.env.VERCEL_ENV === "production" ? "prod" : "all"],
   { revalidate: 300, tags: ["benchmarks"] },
 );
 export const loadAllBenchmarks = cache(() => orPartialList(loadAllBenchmarksCached));

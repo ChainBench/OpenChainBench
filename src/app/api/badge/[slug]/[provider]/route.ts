@@ -40,6 +40,7 @@ import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { PROVIDER_RE, SLUG_RE } from "@/lib/slug";
 import { matchesChainSlug } from "@/lib/chain-aliases";
 import type { Benchmark } from "@/types/benchmark";
+import { badgeRows } from "@/lib/measured-value";
 
 export const dynamic = "force-dynamic";
 
@@ -60,15 +61,10 @@ const W_MIN = 300;
 const W_MAX = 760;
 
 function rankOf(
-  results: { slug: string; ms: { p50: number } }[],
+  benchmark: Benchmark,
   providerSlug: string,
-  higherIsBetter: boolean,
 ): { rank: number; total: number; value: number } | null {
-  const live = results.filter((r) => r.ms.p50 > 0);
-  if (live.length === 0) return null;
-  const sorted = [...live].sort((a, b) =>
-    higherIsBetter ? b.ms.p50 - a.ms.p50 : a.ms.p50 - b.ms.p50,
-  );
+  const sorted = badgeRows(benchmark);
   const idx = sorted.findIndex(
     (r) => r.slug.toLowerCase() === providerSlug.toLowerCase(),
   );
@@ -250,7 +246,7 @@ export async function GET(
   const r =
     scope.serve === "cell"
       ? scope.rank
-      : rankOf(b.results, provider, b.higherIsBetter);
+      : rankOf(b, provider);
   if (!r) return placeholderSvg(b.title);
 
   // Colour signals rank. green for #1, dark ink for everyone else.

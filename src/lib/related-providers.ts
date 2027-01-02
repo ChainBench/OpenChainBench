@@ -42,7 +42,7 @@ export function isLiveAppearance(a: ProviderAppearance): boolean {
   if (a.result.availability === "unavailable") return false;
   // A daily-cut metric (Hyperliquid builder fees) reads 0 on a quiet day;
   // the 7d mean says whether the row is alive (audit 2026-09-24).
-  return a.result.ms.p50 > 0 || (a.result.ms.mean ?? 0) > 0;
+  return hasMeasuredP50(a.result, a.zeroIsAValue) || (a.result.ms.mean ?? 0) > 0;
 }
 
 /** Two appearances on the same bench are comparable only in the same
@@ -95,6 +95,7 @@ export function isPairLinkable(
 }
 import { loadAllAlternatives } from "@/lib/alternatives";
 import { loadScopedBench } from "@/lib/scoped-bench";
+import { hasMeasuredP50 } from "@/lib/measured-value";
 
 export type CompareCandidate = {
   /** Canonical product slug (matches /products/<slug>). */
@@ -203,7 +204,7 @@ async function buildAlternativesReverseMap(): Promise<
       .replace(/\s+/g, "-");
     const seen = new Set<string>();
     for (const r of bench.results) {
-      if (r.ms.p50 <= 0) continue;
+      if (!hasMeasuredP50(r, bench.zeroIsAValue)) continue;
       const canon = canonicalize(r.slug).slug.toLowerCase();
       if (canon === altTargetSlug) continue;
       if (DEAD_COMPOSITE_SLUGS.has(canon)) continue;
