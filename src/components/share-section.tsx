@@ -19,6 +19,7 @@ import {
   type CardDimension,
   type CardFilters,
 } from "@/lib/share-card/scope";
+import { scopeHasNoData } from "@/lib/share-card/scope-probe";
 import {
   scopeInUrl,
   scopeMenus,
@@ -632,43 +633,22 @@ function ScopePicker({
   const hasFilter =
     filters.length > 0 || panelView !== ALL_VALUE;
 
-  // Data-existence probe. `probe.key` is the URL we last resolved; the
-  // rendered status is derived (below), so the effect body only needs
-  // async setState inside .then() / .catch() callbacks — no sync
-  // setState-in-effect (blocked by react-hooks/set-state-in-effect).
+  // Data-existence probe. `probe.key` is the URL we last resolved.
   // /api/stat doesn't apply metric-panel overrides, so we only include
   // scope dims in the probe URL. The panel choice is validated
   // separately via panelOptions membership; a bad panel id is not a
   // "no data for this cell" state, it just can't happen from the
   // dropdown at all.
   const probeKey = hasFilter ? `/api/stat/${slug}?${query}` : "";
-  const [probe, setProbe] = useState<{
-    key: string;
-    result: "ok" | "empty" | null;
-  }>({ key: "", result: null });
-  const status: "ok" | "empty" | "checking" | "idle" = !hasFilter
-    ? "idle"
-    : probe.key !== probeKey || probe.result == null
-      ? "checking"
-      : probe.result;
+  const [probe, setProbe] = useState({ key: "", noData: false });
+  const checking = hasFilter && probe.key !== probeKey;
 
   useEffect(() => {
     if (!probeKey) return;
     const ctrl = new AbortController();
-    fetch(probeKey, { signal: ctrl.signal })
-      .then((r) => {
-        if (r.status === 404) return { rankings: [] as unknown[] };
-        return r.json();
-      })
-      .then((json: { rankings?: unknown[]; leader?: unknown } | undefined) => {
-        const hasRows =
-          !!json && Array.isArray(json.rankings) && json.rankings.length > 0;
-        setProbe({ key: probeKey, result: hasRows ? "ok" : "empty" });
-      })
-      .catch((err) => {
-        if ((err as Error).name === "AbortError") return;
-        setProbe({ key: probeKey, result: "empty" });
-      });
+    scopeHasNoData(probeKey, ctrl.signal).then((noData) => {
+      if (!ctrl.signal.aborted) setProbe({ key: probeKey, noData });
+    });
     return () => ctrl.abort();
   }, [probeKey]);
 
@@ -734,12 +714,12 @@ function ScopePicker({
           </button>
         )}
       </div>
-      {status === "checking" && (
+      {checking && (
         <p className="mt-2 text-[10px] font-medium uppercase tracking-[0.16em] text-ink-faint">
           Checking data for this cell…
         </p>
       )}
-      {status === "empty" && (
+      {hasFilter && !checking && probe.noData && (
         <p className="mt-2 text-[10px] font-medium uppercase tracking-[0.16em] text-amber-600">
           No data for this scope. Card will fall back to the aggregate.
         </p>
