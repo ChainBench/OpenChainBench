@@ -165,7 +165,7 @@ export function compareCard(
   input: CardInput,
   picked: { a?: ProviderResult; b?: ProviderResult },
 ) {
-  const { benchmark, look, scope, figureKind } = input;
+  const { benchmark, look, scope, metric, figureKind } = input;
   const { scaled } = look;
   const board = readBoard(benchmark);
   const a = picked.a ?? board.rows[0];
@@ -178,7 +178,7 @@ export function compareCard(
   const heading = {
     ...duelTitle(benchmark, duel),
     subtitle: benchmark.title,
-    context: contextLine([scope, benchmark.metric, figureKind]),
+    context: contextLine([scope, metric, figureKind]),
   };
   const figureSize = Math.min(
     ...[a, b].map((row) =>

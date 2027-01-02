@@ -13,7 +13,9 @@ import { leaderboardCard } from "@/lib/share-card/leaderboard";
 import { rankingCard } from "@/lib/share-card/ranking";
 import { snapshotCard } from "@/lib/share-card/snapshot";
 import {
+  ALL_VALUE,
   CARD_DIMENSIONS,
+  openedByPage,
   sliceLabels,
   type CardFilters,
 } from "@/lib/share-card/scope";
@@ -51,7 +53,7 @@ function chosenFilters(
   return Object.fromEntries(
     CARD_DIMENSIONS.flatMap((dim) => {
       const param = params.get(dim);
-      if (!param || param === "all") return [];
+      if (!param || param === ALL_VALUE) return [];
       const match = dimensions?.[dim]?.find(({ value }) =>
         dim === "chain" ? matchesChainSlug(value, param) : value === param,
       );
@@ -83,6 +85,13 @@ async function loadScope(
   return filtered
     ? { benchmark: filtered, filters, feesRemoved: false }
     : { benchmark: aggregate, filters: {}, feesRemoved: false };
+}
+
+function isOpeningView(aggregate: Benchmark, filters: CardFilters): boolean {
+  return (["kind", "bucket"] as const).every(
+    (dim) =>
+      !filters[dim] || filters[dim] === openedByPage(aggregate, dim)?.value,
+  );
 }
 
 function activePanel(
@@ -189,12 +198,14 @@ export async function GET(
     const wanted = url.searchParams.get(param);
     return benchmark.results.find((r) => r.slug === wanted);
   };
+  const openingView = isOpeningView(aggregate, filters);
   const input: CardInput = {
     benchmark,
     look: cardLook(theme, size),
     scope,
+    metric: panel || openingView ? benchmark.metric : null,
     figureKind: panel ? null : figureKind(benchmark),
-    namesLeader: !panel && !filters.kind && !filters.bucket && !feesRemoved,
+    namesLeader: !panel && openingView && !feesRemoved,
   };
 
   const element = () => {

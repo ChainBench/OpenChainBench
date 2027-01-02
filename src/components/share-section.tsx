@@ -14,9 +14,12 @@ import {
   RANKING_ROWS,
   SNAPSHOT_LINES,
 } from "@/lib/share-card/limits";
-import type { CardDimension, CardFilters } from "@/lib/share-card/scope";
 import {
   ALL_VALUE,
+  type CardDimension,
+  type CardFilters,
+} from "@/lib/share-card/scope";
+import {
   scopeInUrl,
   scopeMenus,
   type ScopeMenu,

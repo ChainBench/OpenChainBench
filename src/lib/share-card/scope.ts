@@ -1,5 +1,5 @@
 import { capitalized } from "@/lib/capitalized";
-import { VIEW_DIMENSIONS, sliceLabel } from "@/lib/citation";
+import { sliceLabel } from "@/lib/citation";
 import type { Benchmark, MetricPanel } from "@/types/benchmark";
 
 export const CARD_DIMENSIONS = [
@@ -19,19 +19,23 @@ type Sliced = Pick<
   "dimensions" | "aggregateFilters" | "headlineSlice"
 >;
 
-const SINGLE_OPTION: readonly CardDimension[] = [...VIEW_DIMENSIONS, "tier"];
+export const ALL_VALUE = "all";
 
-export function defaultOption(
-  b: Sliced,
+export function drawnByDefault(
+  b: Pick<Benchmark, "dimensions" | "aggregateFilters">,
   dim: CardDimension,
-): DimensionOption | null {
+): DimensionOption | undefined {
   const options = b.dimensions?.[dim] ?? [];
-  const pinned = b.aggregateFilters?.[dim];
-  const option = pinned
-    ? options.find((o) => o.value === pinned)
-    : options.find((_, at) => at === 0 && SINGLE_OPTION.includes(dim));
-  const label = option && sliceLabel(option.label);
-  return option && label ? { value: option.value, label } : null;
+  const unfiltered = dim === "tier" ? options[0]?.value : ALL_VALUE;
+  const value = b.aggregateFilters?.[dim] ?? unfiltered;
+  return options.find((option) => option.value === value);
+}
+
+export function openedByPage(
+  b: Pick<Benchmark, "dimensions" | "aggregateFilters">,
+  dim: CardDimension,
+): DimensionOption | undefined {
+  return drawnByDefault(b, dim) ?? b.dimensions?.[dim]?.[0];
 }
 
 function panelSelects(
@@ -40,15 +44,17 @@ function panelSelects(
   value: string,
 ): boolean {
   if (dim === "tier") return true;
-  const selectors = panel.metric.match(/\{[^}]*\}/g) ?? [];
-  return (
-    selectors.length > 0 &&
-    selectors.every((selector) =>
+  const narrowing = (panel.metric.match(/\{[^}]*\}/g) ?? [])
+    .map((selector) =>
       selector
         .slice(1, -1)
         .split(",")
-        .some((matcher) => matcher.trim() === `${dim}="${value}"`),
+        .map((matcher) => matcher.trim()),
     )
+    .filter((matchers) => !matchers.includes(`${dim}=~".*"`));
+  return (
+    narrowing.length > 0 &&
+    narrowing.every((matchers) => matchers.includes(`${dim}="${value}"`))
   );
 }
 
@@ -63,10 +69,9 @@ export function sliceLabels(
   }
   return CARD_DIMENSIONS.flatMap((dim) => {
     const chosen = b.dimensions?.[dim]?.find((o) => o.value === filters[dim]);
-    const option = chosen ?? defaultOption(b, dim);
-    if (!option) return [];
-    return panel && !panelSelects(panel, dim, option.value)
-      ? []
-      : [option.label];
+    const option = chosen ?? drawnByDefault(b, dim);
+    const label = option && sliceLabel(option.label);
+    if (!label) return [];
+    return panel && !panelSelects(panel, dim, option.value) ? [] : [label];
   });
 }

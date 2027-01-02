@@ -21,18 +21,22 @@ export type CardInput = {
   benchmark: Benchmark;
   look: CardLook;
   scope: string;
+  metric: string | null;
   figureKind: string | null;
   namesLeader: boolean;
 };
 
-export type CardHeading = TitleText & { subtitle: string; context: string };
+export type CardHeading = TitleText & {
+  subtitle: string | null;
+  context: string;
+};
 
 export function contextLine(parts: (string | null)[]): string {
   return parts.filter(Boolean).join(" · ");
 }
 
 export function boardHeading(
-  { benchmark, scope, figureKind, namesLeader }: CardInput,
+  { benchmark, scope, metric, figureKind, namesLeader }: CardInput,
   visible: string[],
   notes: (string | null)[],
 ): CardHeading {
@@ -43,7 +47,7 @@ export function boardHeading(
     return {
       title: benchmark.title,
       figure: null,
-      subtitle: capitalized(benchmark.metric),
+      subtitle: metric && capitalized(metric),
       context,
     };
   }
@@ -72,8 +76,7 @@ export function bodyHeight(size: CardSize, heading: CardHeading): number {
     HEADER_HEIGHT +
     TITLE_GAP +
     titleHeight(title) +
-    SUBTITLE.gap +
-    SUBTITLE.height +
+    (heading.subtitle ? SUBTITLE.gap + SUBTITLE.height : 0) +
     CONTEXT.gap +
     CONTEXT.height;
   const foot = 1 + FOOTER.padding + FOOTER.height;
@@ -263,12 +266,14 @@ export function CardFrame({
     >
       <Header {...input} />
       <Title heading={heading} look={input.look} />
-      <TextLine
-        text={heading.subtitle}
-        color={theme.soft}
-        style={SUBTITLE}
-        scaled={scaled}
-      />
+      {heading.subtitle && (
+        <TextLine
+          text={heading.subtitle}
+          color={theme.soft}
+          style={SUBTITLE}
+          scaled={scaled}
+        />
+      )}
       <TextLine
         text={heading.context}
         color={theme.mute}

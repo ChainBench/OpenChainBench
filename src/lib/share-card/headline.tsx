@@ -36,7 +36,7 @@ export function headlineCard(
   input: CardInput,
   featured: ProviderResult | undefined,
 ) {
-  const { benchmark, look, scope, figureKind } = input;
+  const { benchmark, look, scope, metric, figureKind } = input;
   const { theme, scaled } = look;
   const board = readBoard(benchmark);
   const row = featured ?? board.rows[0];
@@ -44,7 +44,7 @@ export function headlineCard(
     title: benchmark.title,
     figure: null,
     largestTitle: 44,
-    subtitle: benchmark.metric,
+    subtitle: metric,
     context: contextLine([scope, figureKind]),
   };
   if (!row) return <EmptyCard input={input} heading={heading} />;

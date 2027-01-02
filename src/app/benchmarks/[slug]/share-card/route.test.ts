@@ -459,7 +459,8 @@ describe("the figures", () => {
 describe("the slice", () => {
   const results = [row("v1", 100), row("v2", 300)];
   const sliced = withSeries(results, {
-    aggregateFilters: { chain: "ETH" },
+    metric: "Cost to buy XMR for $1,000",
+    aggregateFilters: { chain: "ETH", kind: "buy", bucket: "1000" },
     dimensions: {
       chain: [
         { value: "ETH", label: "ETH" },
@@ -516,6 +517,55 @@ describe("the slice", () => {
     },
     RENDER_TIMEOUT_MS,
   );
+
+  test.each(["ranking", "headline", "compare"])(
+    "the %s card drops a metric written for another one",
+    async (template) => {
+      const metric = "to buy XMR for $1,000";
+      const other = (query: Record<string, string>) =>
+        text(template, sliced, query);
+      expect(await other({ kind: "sell" })).not.toContain(metric);
+      expect(await other({ bucket: "25" })).not.toContain(metric);
+      expect(await text("headline", sliced, { bucket: "1000" })).toContain(
+        metric,
+      );
+    },
+    RENDER_TIMEOUT_MS,
+  );
+
+  test(
+    "a kind the figures pool is named only once it is chosen",
+    async () => {
+      const wallets = withSeries(results, {
+        dimensions: {
+          kind: [
+            { value: "eoa", label: "EOA" },
+            { value: "contract", label: "Contract" },
+          ],
+        },
+      });
+      expect(await text("ranking", wallets)).not.toContain("EOA");
+
+      const chosen = await text("ranking", wallets, { kind: "eoa" });
+      expect(chosen).toContain("EOA");
+      expect(chosen).toContain("v1 posts the lowest");
+    },
+    RENDER_TIMEOUT_MS,
+  );
+
+  test(
+    "a metric panel prints the options its query selects",
+    async () => {
+      const card = await text(
+        "ranking",
+        { ...sliced, metricPanels: [panel({ metric: 'fee{chain="ETH"}' })] },
+        { view: "fee" },
+      );
+      expect(card).toContain("ETH");
+      expect(card).not.toContain("Buy XMR");
+    },
+    RENDER_TIMEOUT_MS,
+  );
 });
 
 describe("a metric panel", () => {
@@ -560,18 +610,18 @@ describe("a metric panel", () => {
 describe("the field", () => {
   const field = (count: number) =>
     Array.from({ length: count }, (_, i) => row(`v${i}`, 100 + i * 10));
+  const flaky = row("flaky", 10, { successRate: 20 });
 
   test.each([
     ["ranking", 12, {}, "Top 10 of 12 ranked providers"],
     ["leaderboard", 24, {}, "Top 20 of 24 ranked providers"],
     ["snapshot", 14, {}, "Top 12 of 14 ranked providers"],
-    ["snapshot", 14, { providers: "v3,v5" }, "2 of 14 providers, selected"],
+    ["snapshot", 14, { providers: "v0,v1" }, "2 of 15 providers, selected"],
   ] satisfies [string, number, Record<string, string>, string][])(
     "the %s card of %i providers says which are on it, with %o",
     async (template, count, query, note) => {
-      expect(await text(template, withSeries(field(count)), query)).toContain(
-        note,
-      );
+      const results = [...field(count), flaky];
+      expect(await text(template, withSeries(results), query)).toContain(note);
       expect(await text(template, withSeries(field(3)))).not.toContain(
         " of 3 ",
       );
@@ -582,7 +632,7 @@ describe("the field", () => {
   test.each(["ranking", "leaderboard", "snapshot"])(
     "the %s card says why a provider is not ranked",
     async (template) => {
-      const results = [row("v1", 100), row("flaky", 10, { successRate: 20 })];
+      const results = [row("v1", 100), flaky];
       const reason = "Measured, not ranked: success rate below the 50 % floor";
       expect(await text(template, withSeries(results))).toContain(reason);
       expect(
@@ -637,12 +687,22 @@ describe("the field", () => {
   );
 
   test(
-    "two providers printed alike share a rank and no colour",
+    "the snapshot prints no tick twice",
     async () => {
-      const duel = async (b: number) => {
+      const results = [row("v1", 304), row("v2", 307)];
+      const card = await text("snapshot", withSeries(results, { unit: "ms" }));
+      expect(card.match(/305 ms/g)).toHaveLength(1);
+    },
+    RENDER_TIMEOUT_MS,
+  );
+
+  test(
+    "a duel is coloured only when both are ranked and printed apart",
+    async () => {
+      const duel = async (b: number, rival: Partial<ProviderResult> = {}) => {
         const over = {
           unit: "ms",
-          results: [row("v1", 304.2), row("v2", b)],
+          results: [row("v1", 304.2), row("v2", b, rival)],
         } satisfies Partial<Benchmark>;
         const query = { template: "compare", a: "v1", b: "v2" };
         const words = await text("compare", over, query);
@@ -658,6 +718,8 @@ describe("the field", () => {
       expect(tie.words).not.toContain("#2");
       expect(tie.accented).toBe(false);
       expect((await duel(350)).accented).toBe(true);
+      const unranked = await duel(350, { unrankedLabel: "Provisional" });
+      expect(unranked.accented).toBe(false);
     },
     RENDER_TIMEOUT_MS,
   );
