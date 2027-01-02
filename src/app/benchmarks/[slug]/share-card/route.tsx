@@ -34,6 +34,8 @@ const CARD_HEADERS = {
   "cache-control": "public, s-maxage=3600, stale-while-revalidate=86400",
 };
 
+const LONGEST_PROVIDERS_PARAM = 8192;
+
 // Validate every declared dimension (chain / region / venue / kind)
 // against the spec's option list before passing to the loader. The
 // share-section UI mirrors the whole live filter set into the URL, so
@@ -186,12 +188,9 @@ export async function GET(
       ? rawTemplate
       : "ranking";
 
-  // Cap both raw length and result count so a 50KB `?providers=` cannot
-  // amplify the in-memory filter pass beyond what a normal share-card
-  // request needs. 16 providers is more than any current bench has.
   const providersParam = url.searchParams.get("providers");
   const selected = providersParam
-    ? new Set(providersParam.slice(0, 1024).split(",").filter(Boolean).slice(0, 16))
+    ? new Set(providersParam.slice(0, LONGEST_PROVIDERS_PARAM).split(",").filter(Boolean))
     : null;
 
   const resultOf = (param: string) => {

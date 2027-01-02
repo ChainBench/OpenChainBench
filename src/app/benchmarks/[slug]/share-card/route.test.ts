@@ -629,6 +629,27 @@ describe("the field", () => {
     RENDER_TIMEOUT_MS,
   );
 
+  test(
+    "the snapshot finds the best of a long selection wherever they are listed",
+    async () => {
+      const results = Array.from({ length: 40 }, (_, i) =>
+        row(`provider-with-a-rather-long-slug-${i}`, 100 + i * 10, {
+          name: `P${i}`,
+        }),
+      );
+      const providers = results
+        .slice(1)
+        .map((r) => r.slug)
+        .reverse()
+        .join(",");
+      const card = await text("snapshot", withSeries(results), { providers });
+      expect(card).toContain("12 of 40 providers, selected");
+      expect(card).toContain(" P1 ");
+      expect(card).not.toContain(" P13 ");
+    },
+    RENDER_TIMEOUT_MS,
+  );
+
   test.each(["ranking", "leaderboard", "snapshot"])(
     "the %s card says why a provider is not ranked",
     async (template) => {
