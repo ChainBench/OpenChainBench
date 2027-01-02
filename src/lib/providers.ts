@@ -221,6 +221,7 @@ const CANONICAL_NAMES: Record<string, string> = {
   coinpaprika: "CoinPaprika",
   coingecko: "CoinGecko",
   coinstats: "CoinStats",
+  "btb-finance": "BTB Finance",
   // Gram (formerly Toncoin). Without explicit casing, the title-case
   // fallback would render the slug-renamed entry as "Gram" already, but
   // the API surface for TonAPI (the provider, NOT the chain) keeps its
@@ -1165,7 +1166,8 @@ const buildProvidersCached = unstable_cache(
   // v122: lockstep with bench-unfiltered-v258 (Lava leaves rpc-capabilities and rpc-reliability).
   // v123: lockstep with bench-unfiltered-v259 (Nano gains a bench 031 appearance).
   // v124: lockstep with bench-unfiltered-v260 (Ours joins perp-fees and perp-active-markets).
-  ["providers-v124"],
+  // v125: lockstep with bench-unfiltered-v261 (bench 067 adds BTB Finance).
+  ["providers-v125"],
   // 900 s: the provider index feeds products / compare / answers, whose
   // numbers move slowly, and this revalidate is also the effective ISR
   // period of those ~500 pages (Next takes the min across a route's caches).
